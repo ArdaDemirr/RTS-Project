@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using Emberfront.Core;
 using UnityEngine;
+using EntityId = Emberfront.Core.EntityId;
 
 namespace Emberfront.Tests.EditMode
 {

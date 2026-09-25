@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEngine;
+using EntityId = Emberfront.Core.EntityId;
 
 namespace Emberfront.Core
 {

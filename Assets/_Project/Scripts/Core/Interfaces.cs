@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using EntityId = Emberfront.Core.EntityId;
 
 namespace Emberfront.Core
 {
