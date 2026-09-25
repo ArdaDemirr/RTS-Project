@@ -4,7 +4,8 @@
     "references": [
         "Emberfront.Core",
         "Emberfront.Data",
-        "Emberfront.Gameplay"
+        "Emberfront.Gameplay",
+        "Fusion.Unity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
