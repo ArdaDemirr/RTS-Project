@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "techs": [
+    { "id": "age_2", "name": "Age II", "researched_at": "town_center", "cost": { "food": 300, "gold": 150 }, "time": 30,
+      "requires": ["barracks"], "requires_age": 1,
+      "effects": [ { "type": "set_age", "value": 2 }, { "type": "unlock_units", "units": ["swordsman", "knight"] },
+                   { "type": "building_hp_bonus", "building": "town_center", "value": 200 },
+                   { "type": "vision_bonus", "building": "town_center", "value": 2 } ],
+      "description": "Advances to Age II. Unlocks Swordsman and Knight, and strengthens the Town Center." },
+    { "id": "iron_weapons", "name": "Iron Weapons", "researched_at": "barracks", "cost": { "food": 150, "gold": 100 }, "time": 25,
+      "requires": ["age_2"], "requires_age": 2,
+      "effects": [ { "type": "damage_bonus", "classes": ["infantry", "cavalry"], "value": 2, "melee_only": true } ],
+      "description": "Melee units (spearman, swordsman, cavalry, knight) deal +2 damage. Requires Age II." },
+    { "id": "fletching", "name": "Fletching", "researched_at": "archery_range", "cost": { "wood": 100, "gold": 75 }, "time": 20,
+      "requires": [], "requires_age": 1,
+      "effects": [ { "type": "damage_bonus", "units": ["archer"], "value": 2 }, { "type": "range_bonus", "units": ["archer"], "value": 1.0 } ],
+      "description": "Archers deal +2 damage and gain +1 range." },
+    { "id": "wheelbarrow", "name": "Wheelbarrow", "researched_at": "town_center", "cost": { "food": 100, "wood": 50 }, "time": 20,
+      "requires": [], "requires_age": 1,
+      "effects": [ { "type": "carry_bonus", "value": 5 }, { "type": "speed_multiplier", "units": ["worker"], "value": 1.1 } ],
+      "description": "Workers carry +5 resources and move 10% faster." }
+  ]
+}

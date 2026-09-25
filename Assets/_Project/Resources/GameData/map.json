@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "size": [128, 128],
+  "spawns": [
+    { "slot": 0, "position": [24, 0, 24], "zone": "south_west" },
+    { "slot": 1, "position": [104, 0, 104], "zone": "north_east" }
+  ],
+  "start_resource_nodes_per_player": [
+    { "def": "berry_bush", "count": 5, "radius_from_tc": [12, 18] },
+    { "def": "tree",       "count": 8, "radius_from_tc": [15, 25] },
+    { "def": "gold_mine",  "count": 1, "radius_from_tc": [18, 24] }
+  ],
+  "neutral_resource_nodes": [
+    { "def": "gold_mine", "position": [64, 0, 64] },
+    { "def": "gold_mine", "position": [40, 0, 88] },
+    { "def": "gold_mine", "position": [88, 0, 40] }
+  ]
+}

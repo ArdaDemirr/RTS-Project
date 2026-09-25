@@ -1,0 +1,23 @@
+{
+    "name": "Emberfront.Editor",
+    "rootNamespace": "Emberfront.Editor",
+    "references": [
+        "Emberfront.Core",
+        "Emberfront.Data",
+        "Emberfront.Gameplay",
+        "Emberfront.AI",
+        "Emberfront.Network",
+        "Emberfront.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

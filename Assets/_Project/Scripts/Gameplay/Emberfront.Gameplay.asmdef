@@ -1,0 +1,19 @@
+{
+    "name": "Emberfront.Gameplay",
+    "rootNamespace": "Emberfront.Gameplay",
+    "references": [
+        "Emberfront.Core",
+        "Emberfront.Data",
+        "Unity.AI.Navigation",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

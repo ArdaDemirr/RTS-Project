@@ -112,3 +112,26 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ---- Photon / secrets (course requirement: credentials must never be committed) ----
+**/Photon/Fusion/Resources/PhotonAppSettings.asset
+**/Photon/Fusion/Resources/PhotonAppSettings.asset.meta
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# ---- Python ----
+ai/**/.venv/
+ai/**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+ai/rag/index/
+ai/logs/*
+!ai/logs/.gitkeep
+ai/runtime/*
+!ai/runtime/.gitkeep
+
