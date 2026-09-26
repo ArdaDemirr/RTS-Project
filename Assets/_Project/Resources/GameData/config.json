@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "match": {
+    "max_population": 50,
+    "queue_max_items": 5,
+    "start_resources": { "food": 200, "wood": 200, "gold": 100 },
+    "start_units": [ { "def": "worker", "count": 4 } ],
+    "start_buildings": [ { "def": "town_center", "count": 1 } ],
+    "surrender_enabled": true,
+    "disconnect_grace_seconds": 20
+  },
+  "economy": {
+    "base_carry_capacity": 15,
+    "construction_worker_exponent": 0.7,
+    "cancel_refund_ratio": 1.0
+  },
+  "commands": {
+    "max_entities_per_command": 32,
+    "max_commands_per_second_per_player": 20
+  },
+  "ai": {
+    "snapshot_max_age_seconds": 10,
+    "max_plan_actions": 8,
+    "max_agent_steps": 6
+  },
+  "fog": {
+    "cell_size": 2.0,
+    "update_interval_seconds": 0.25
+  }
+}

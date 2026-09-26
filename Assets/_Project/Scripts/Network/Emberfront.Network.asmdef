@@ -1,0 +1,19 @@
+{
+    "name": "Emberfront.Network",
+    "rootNamespace": "Emberfront.Network",
+    "references": [
+        "Emberfront.Core",
+        "Emberfront.Data",
+        "Emberfront.Gameplay",
+        "Fusion.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "grid": [3, 3],
+  "zones": [
+    { "id": "south_west", "center": [21.3, 0, 21.3],  "label": "South-West" },
+    { "id": "south",      "center": [64.0, 0, 21.3],  "label": "South" },
+    { "id": "south_east", "center": [106.7, 0, 21.3], "label": "South-East" },
+    { "id": "west",       "center": [21.3, 0, 64.0],  "label": "West" },
+    { "id": "center",     "center": [64.0, 0, 64.0],  "label": "Center" },
+    { "id": "east",       "center": [106.7, 0, 64.0], "label": "East" },
+    { "id": "north_west", "center": [21.3, 0, 106.7], "label": "North-West" },
+    { "id": "north",      "center": [64.0, 0, 106.7], "label": "North" },
+    { "id": "north_east", "center": [106.7, 0, 106.7], "label": "North-East" }
+  ]
+}
