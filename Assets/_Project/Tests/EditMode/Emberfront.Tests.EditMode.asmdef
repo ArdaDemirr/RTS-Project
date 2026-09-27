@@ -4,6 +4,7 @@
     "references": [
         "Emberfront.Core",
         "Emberfront.Data",
+        "Emberfront.Gameplay",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -1,0 +1,152 @@
+using UnityEngine;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// Visual ping/waypoint spawned on the terrain when a right-click movement order is issued.
+    /// Features an expanding tactical pulse ring and smooth fade out.
+    /// </summary>
+    public class GroundMarker : MonoBehaviour
+    {
+        [SerializeField] private Color markerColor = new Color(0.2f, 1.0f, 0.5f, 0.85f); // Vibrant tactical green
+        [SerializeField] private float duration = 0.75f;
+        [SerializeField] private float startScale = 0.3f;
+        [SerializeField] private float endScale = 1.6f;
+
+        private float _elapsed;
+        private Material _ringMaterial;
+        private MeshRenderer _renderer;
+        private Transform _ringTransform;
+
+        public static GroundMarker Spawn(Vector3 position, Color? color = null)
+        {
+            var go = new GameObject("GroundMarker_Ping");
+            // Slightly above ground to prevent z-fighting
+            go.transform.position = position + new Vector3(0, 0.05f, 0);
+
+            var marker = go.AddComponent<GroundMarker>();
+            if (color.HasValue)
+            {
+                marker.markerColor = color.Value;
+            }
+            return marker;
+        }
+
+        private void Awake()
+        {
+            BuildMarkerMesh();
+        }
+
+        private void Update()
+        {
+            _elapsed += Time.deltaTime;
+            float t = _elapsed / duration;
+
+            if (t >= 1.0f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            // Expand scale outward
+            float currentScale = Mathf.Lerp(startScale, endScale, Mathf.Sqrt(t));
+            transform.localScale = new Vector3(currentScale, currentScale, currentScale);
+
+            // Fade alpha out smoothly
+            if (_ringMaterial != null)
+            {
+                Color c = markerColor;
+                c.a = Mathf.Lerp(markerColor.a, 0f, t * t);
+                _ringMaterial.color = c;
+            }
+        }
+
+        private void BuildMarkerMesh()
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+
+            _ringMaterial = new Material(shader);
+            _ringMaterial.color = markerColor;
+
+            if (_ringMaterial.HasProperty("_Surface")) _ringMaterial.SetFloat("_Surface", 1);
+            if (_ringMaterial.HasProperty("_Blend")) _ringMaterial.SetFloat("_Blend", 0);
+            if (_ringMaterial.HasProperty("_ZWrite")) _ringMaterial.SetFloat("_ZWrite", 0);
+            if (_ringMaterial.HasProperty("_Cull")) _ringMaterial.SetFloat("_Cull", 0);
+
+            _ringMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            _ringMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            _ringMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 20;
+
+            // Horizontal ring lying on ground
+            var ringGo = new GameObject("Ring");
+            ringGo.transform.SetParent(transform, false);
+            ringGo.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+
+            var mf = ringGo.AddComponent<MeshFilter>();
+            _renderer = ringGo.AddComponent<MeshRenderer>();
+            _renderer.material = _ringMaterial;
+            _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _renderer.receiveShadows = false;
+
+            mf.sharedMesh = GenerateRingMesh(0.7f, 1.0f, 24);
+        }
+
+        private static Mesh GenerateRingMesh(float innerR, float outerR, int segments)
+        {
+            Mesh mesh = new Mesh();
+            mesh.name = "GroundMarkerRingMesh";
+
+            int vertexCount = (segments + 1) * 2;
+            Vector3[] vertices = new Vector3[vertexCount];
+            Vector2[] uvs = new Vector2[vertexCount];
+            int[] triangles = new int[segments * 6];
+
+            float angleStep = (2f * Mathf.PI) / segments;
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = i * angleStep;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+
+                int innerIdx = i * 2;
+                vertices[innerIdx] = new Vector3(cos * innerR, sin * innerR, 0f);
+                uvs[innerIdx] = new Vector2((float)i / segments, 0f);
+
+                int outerIdx = innerIdx + 1;
+                vertices[outerIdx] = new Vector3(cos * outerR, sin * outerR, 0f);
+                uvs[outerIdx] = new Vector2((float)i / segments, 1f);
+            }
+
+            int t = 0;
+            for (int i = 0; i < segments; i++)
+            {
+                int in0 = i * 2;
+                int out0 = in0 + 1;
+                int in1 = (i + 1) * 2;
+                int out1 = in1 + 1;
+
+                triangles[t++] = in0;
+                triangles[t++] = out0;
+                triangles[t++] = in1;
+
+                triangles[t++] = in1;
+                triangles[t++] = out0;
+                triangles[t++] = out1;
+            }
+
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private void OnDestroy()
+        {
+            if (_ringMaterial != null) Destroy(_ringMaterial);
+        }
+    }
+}
