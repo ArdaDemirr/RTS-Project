@@ -100,6 +100,12 @@ namespace Emberfront.Gameplay
             var mouse = Mouse.current;
             if (mouse == null) return;
 
+            // If building placement mode is active, yield input to BuildingPlacementManager
+            if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing)
+            {
+                return;
+            }
+
             var keyboard = Keyboard.current;
             bool isShiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
 
