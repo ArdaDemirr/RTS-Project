@@ -13,12 +13,12 @@ TagManager:
   - UI
   - Ground
   - Unit
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Building
+  - ResourceNode
+  - Projectile
+  - FogHidden
+  - MinimapOnly
+  - PlacementGhost
   - 
   - 
   - 

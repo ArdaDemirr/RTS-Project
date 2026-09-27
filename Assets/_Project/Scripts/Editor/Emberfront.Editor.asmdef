@@ -7,7 +7,8 @@
         "Emberfront.Gameplay",
         "Emberfront.AI",
         "Emberfront.Network",
-        "Emberfront.UI"
+        "Emberfront.UI",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

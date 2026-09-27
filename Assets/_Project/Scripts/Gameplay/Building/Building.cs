@@ -1,0 +1,142 @@
+using System;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// Represents a building entity in the RTS world (Town Center, Barracks, House, Farm, etc.).
+    /// Handles building HP, construction status, NavMesh obstacle carving, and selection.
+    /// Does NOT depend on Fusion (strictly Core/Gameplay separation).
+    /// </summary>
+    [SelectionBase]
+    [DisallowMultipleComponent]
+    public class Building : MonoBehaviour
+    {
+        [Header("Building Definition")]
+        [Tooltip("Matches id in GameData/buildings.json (e.g., 'barracks', 'town_center')")]
+        [SerializeField] private string buildingId = "barracks";
+        [SerializeField] private string buildingName = "Barracks";
+        [SerializeField] private Vector2Int sizeInTiles = new Vector2Int(5, 5);
+
+        [Header("Health & Construction")]
+        [SerializeField] private int maxHp = 700;
+        [SerializeField] private int currentHp = 700;
+        [SerializeField] private bool isConstructed = true;
+        [SerializeField] private float constructionProgress = 1f;
+
+        [Header("Components")]
+        [SerializeField] private NavMeshObstacle obstacle;
+        [SerializeField] private Selectable selectable;
+        [SerializeField] private BoxCollider boxCollider;
+
+        public string BuildingId => buildingId;
+        public string BuildingName => buildingName;
+        public Vector2Int SizeInTiles => sizeInTiles;
+        public int MaxHp => maxHp;
+        public int CurrentHp => currentHp;
+        public bool IsConstructed => isConstructed;
+        public float ConstructionProgress => constructionProgress;
+        public Selectable Selectable => selectable;
+        public NavMeshObstacle Obstacle => obstacle;
+
+        public event Action<Building> OnBuildingDestroyed;
+        public event Action<int, int> OnHpChanged;
+        public event Action<float> OnConstructionProgressChanged;
+
+        private void Awake()
+        {
+            if (boxCollider == null) boxCollider = GetComponent<BoxCollider>();
+            if (obstacle == null) obstacle = GetComponent<NavMeshObstacle>();
+            if (selectable == null) selectable = GetComponent<Selectable>();
+
+            ConfigureObstacle();
+        }
+
+        private void Start()
+        {
+            // Set layer to Building if not already set
+            int buildingLayer = LayerMask.NameToLayer("Building");
+            if (buildingLayer != -1 && gameObject.layer != buildingLayer)
+            {
+                gameObject.layer = buildingLayer;
+            }
+        }
+
+        private void ConfigureObstacle()
+        {
+            if (obstacle != null)
+            {
+                obstacle.carving = true;
+                obstacle.carveOnlyStationary = false;
+                obstacle.shape = NavMeshObstacleShape.Box;
+
+                if (boxCollider != null)
+                {
+                    obstacle.center = boxCollider.center;
+                    obstacle.size = boxCollider.size;
+                }
+            }
+        }
+
+        public void Initialize(string id, string bName, int hp, Vector2Int size)
+        {
+            buildingId = id;
+            buildingName = bName;
+            maxHp = hp;
+            currentHp = hp;
+            sizeInTiles = size;
+        }
+
+        public void TakeDamage(int damage)
+        {
+            if (currentHp <= 0) return;
+
+            currentHp = Mathf.Max(0, currentHp - damage);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            if (currentHp <= 0)
+            {
+                Die();
+            }
+        }
+
+        public void Repair(int amount)
+        {
+            if (currentHp >= maxHp) return;
+
+            currentHp = Mathf.Min(maxHp, currentHp + amount);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
+
+        public void SetConstructionProgress(float progress)
+        {
+            constructionProgress = Mathf.Clamp01(progress);
+            isConstructed = constructionProgress >= 1f;
+            OnConstructionProgressChanged?.Invoke(constructionProgress);
+
+            if (obstacle != null)
+            {
+                obstacle.enabled = isConstructed;
+            }
+        }
+
+        private void Die()
+        {
+            OnBuildingDestroyed?.Invoke(this);
+
+            if (obstacle != null)
+            {
+                obstacle.enabled = false;
+            }
+
+            Destroy(gameObject, 0.1f);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireCube(transform.position + Vector3.up * 0.1f, new Vector3(sizeInTiles.x, 0.2f, sizeInTiles.y));
+        }
+    }
+}
