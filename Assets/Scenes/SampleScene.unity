@@ -582,36 +582,294 @@ MonoBehaviour:
     hotkey: 16
     woodCost: 150
     size: {x: 5, y: 5}
+    category: Main
   - buildingId: house
     displayName: House
     prefab: {fileID: 761376494824014458, guid: e4595c9fe2be99f46b49736ef9cf8ef8, type: 3}
     hotkey: 22
     woodCost: 50
     size: {x: 3, y: 3}
+    category: Main
   - buildingId: farm
     displayName: Farm
     prefab: {fileID: 4875365009949105075, guid: ad74a80c47edc22449c384e457dd8d0f, type: 3}
     hotkey: 20
     woodCost: 60
     size: {x: 3, y: 3}
+    category: Main
   - buildingId: archery_range
     displayName: Archery Range
     prefab: {fileID: 2018908210458888834, guid: 898d2213d84c695458aec362919465f4, type: 3}
     hotkey: 32
     woodCost: 175
     size: {x: 5, y: 5}
+    category: Main
   - buildingId: town_center
     displayName: Town Center
     prefab: {fileID: 4182241958263934130, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
     hotkey: 34
     woodCost: 350
     size: {x: 6, y: 6}
+    category: Main
   - buildingId: mining_camp
     displayName: Mining Camp
     prefab: {fileID: 4290857933651666456, guid: 40f18f78b28ea194ab014f7c394fc62a, type: 3}
     hotkey: 27
     woodCost: 60
     size: {x: 3, y: 3}
+    category: Main
+  - buildingId: stable
+    displayName: Stable
+    prefab: {fileID: 1744853697363026837, guid: 8b71badbb8ed7604890d6a0cf4b09b32, type: 3}
+    hotkey: 36
+    woodCost: 175
+    size: {x: 5, y: 5}
+    category: Main
+  - buildingId: lumber_camp
+    displayName: Lumber Camp
+    prefab: {fileID: 4180769967607010075, guid: 23154f6801d940d40a73de276a31ec45, type: 3}
+    hotkey: 26
+    woodCost: 60
+    size: {x: 3, y: 3}
+    category: Main
+  - buildingId: watch_tower
+    displayName: Watch Tower
+    prefab: {fileID: 2291733587657889329, guid: 8f38df0ba1077a144ba140f01037c22b, type: 3}
+    hotkey: 30
+    woodCost: 100
+    size: {x: 2, y: 2}
+    category: Main
+  - buildingId: market
+    displayName: Market
+    prefab: {fileID: 1560769609104301183, guid: 390bc0e764271d54c9192a74d59c0c46, type: 3}
+    hotkey: 25
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: Main
+  - buildingId: blacksmith
+    displayName: Blacksmith
+    prefab: {fileID: 1671226936056638544, guid: 7b827acc927ee7d41aebe9129febd89e, type: 3}
+    hotkey: 28
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: Main
+  - buildingId: windmill
+    displayName: Windmill
+    prefab: {fileID: 718101337630141699, guid: 7dee845564063ec4ca4b231f41b1f833, type: 3}
+    hotkey: 23
+    woodCost: 100
+    size: {x: 3, y: 3}
+    category: Main
+  - buildingId: kaykit_castle
+    displayName: KayKit Castle
+    prefab: {fileID: 282331709274557671, guid: caf0688d03224ce499eb72feee8aa183, type: 3}
+    hotkey: 0
+    woodCost: 400
+    size: {x: 6, y: 6}
+    category: KayKit
+  - buildingId: kaykit_church
+    displayName: KayKit Church
+    prefab: {fileID: 1910495072215292830, guid: 2d6fb403db550a648987bc2d9a549351, type: 3}
+    hotkey: 0
+    woodCost: 200
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_tavern
+    displayName: KayKit Tavern
+    prefab: {fileID: 4687592762549548110, guid: 49f6e3b704185f64b80d9330b6c48193, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_watermill
+    displayName: KayKit Watermill
+    prefab: {fileID: 7236123471693351627, guid: af4619bfce73722429b160cf740f0d76, type: 3}
+    hotkey: 0
+    woodCost: 120
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_well
+    displayName: KayKit Well
+    prefab: {fileID: 1850799777176926085, guid: 0a30383bb1af11245b35f910ddcd9e5a, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 2, y: 2}
+    category: KayKit
+  - buildingId: kaykit_tower_a
+    displayName: KayKit Guard Tower
+    prefab: {fileID: 8206458697209640177, guid: 5990a73f3e28efc4cb05a4d7b105cb33, type: 3}
+    hotkey: 0
+    woodCost: 100
+    size: {x: 2, y: 2}
+    category: KayKit
+  - buildingId: kaykit_tower_b
+    displayName: KayKit Round Tower
+    prefab: {fileID: 717831841614801081, guid: 424636d95e858524c94d5e5e6883701f, type: 3}
+    hotkey: 0
+    woodCost: 100
+    size: {x: 2, y: 2}
+    category: KayKit
+  - buildingId: kaykit_tower_catapult
+    displayName: KayKit Catapult Tower
+    prefab: {fileID: 615721615551235646, guid: 07d41cb79cef3654d8d1e2e525705725, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 2, y: 2}
+    category: KayKit
+  - buildingId: kaykit_lumbermill
+    displayName: KayKit Lumbermill
+    prefab: {fileID: 7265678226915884276, guid: 9e1d4d5980807914abac6e4abc5e49a6, type: 3}
+    hotkey: 0
+    woodCost: 100
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_mine
+    displayName: KayKit Mine
+    prefab: {fileID: 7622165964130455565, guid: 6b2910db570df2a46a36a4a8d9e92677, type: 3}
+    hotkey: 0
+    woodCost: 100
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_archery
+    displayName: KayKit Archery
+    prefab: {fileID: 7537566662171855330, guid: 696045f2127bd9045a4db77eae88a409, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 5, y: 5}
+    category: KayKit
+  - buildingId: kaykit_barracks
+    displayName: KayKit Barracks
+    prefab: {fileID: 4144642334018924789, guid: 277b16a9d5d4fd84189f5af98ff2cfc4, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 5, y: 5}
+    category: KayKit
+  - buildingId: kaykit_blacksmith
+    displayName: KayKit Blacksmith
+    prefab: {fileID: 8053212581901850209, guid: 15b2caa5051389a4cade8aa8fd17c09b, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_house_a
+    displayName: KayKit House A
+    prefab: {fileID: 5684419089095738537, guid: c0e168faa3548384cace71f9b2159e18, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 3, y: 3}
+    category: KayKit
+  - buildingId: kaykit_house_b
+    displayName: KayKit House B
+    prefab: {fileID: 9000217008747702882, guid: 51ec6b4e84c760b4c89399140c8d5f3e, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 3, y: 3}
+    category: KayKit
+  - buildingId: kaykit_windmill
+    displayName: KayKit Windmill
+    prefab: {fileID: 501985970930575035, guid: 25d41d377be27814891d483d7b80a22a, type: 3}
+    hotkey: 0
+    woodCost: 100
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: kaykit_market
+    displayName: KayKit Market
+    prefab: {fileID: 4531507378957656597, guid: 025da3a14950618409ee812cb875b1c5, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: KayKit
+  - buildingId: mv_inn
+    displayName: Village Inn
+    prefab: {fileID: 3603394307017711389, guid: 5672200fc23d92747b6de0f5a9a43a00, type: 3}
+    hotkey: 0
+    woodCost: 250
+    size: {x: 5, y: 5}
+    category: Village
+  - buildingId: mv_mill
+    displayName: Village Mill
+    prefab: {fileID: 8713619478395456740, guid: c92d500601bee984b9aa07f1921cea4d, type: 3}
+    hotkey: 0
+    woodCost: 120
+    size: {x: 4, y: 4}
+    category: Village
+  - buildingId: mv_sawmill
+    displayName: Village Sawmill
+    prefab: {fileID: 3327872060048714512, guid: 2e6b625f0e79cf749bfe03eec1506a2e, type: 3}
+    hotkey: 0
+    woodCost: 120
+    size: {x: 4, y: 4}
+    category: Village
+  - buildingId: mv_bell_tower
+    displayName: Village Bell Tower
+    prefab: {fileID: 2238967661147088813, guid: d662a96da61a95d4bb5f3595a83a8b39, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 3, y: 3}
+    category: Village
+  - buildingId: mv_house_1
+    displayName: Village House 1
+    prefab: {fileID: 6602863546116039950, guid: 561b09f929cfd3e47bae69d7c96cf307, type: 3}
+    hotkey: 0
+    woodCost: 60
+    size: {x: 3, y: 3}
+    category: Village
+  - buildingId: mv_house_2
+    displayName: Village House 2
+    prefab: {fileID: 5248414290827459631, guid: b1fd1638e2711544db59226dec3ee46e, type: 3}
+    hotkey: 0
+    woodCost: 60
+    size: {x: 3, y: 3}
+    category: Village
+  - buildingId: mv_house_3
+    displayName: Village House 3
+    prefab: {fileID: 8271045719484598178, guid: 81c855c0fb2d4984b8699408e58e1430, type: 3}
+    hotkey: 0
+    woodCost: 60
+    size: {x: 3, y: 3}
+    category: Village
+  - buildingId: mv_house_4
+    displayName: Village House 4
+    prefab: {fileID: 6272183772165994783, guid: 02fb118403f8a8d42a42283f434908e6, type: 3}
+    hotkey: 0
+    woodCost: 60
+    size: {x: 3, y: 3}
+    category: Village
+  - buildingId: temple
+    displayName: Temple
+    prefab: {fileID: 154490208914555767, guid: 4b3dcf4c19850594f9896f4479c362b3, type: 3}
+    hotkey: 0
+    woodCost: 200
+    size: {x: 4, y: 4}
+    category: Fantasy
+  - buildingId: dock
+    displayName: Dock
+    prefab: {fileID: 8782362155727102702, guid: f3308840320dfc14e8c9b3d48997d321, type: 3}
+    hotkey: 0
+    woodCost: 150
+    size: {x: 4, y: 4}
+    category: Fantasy
+  - buildingId: wonder
+    displayName: Wonder
+    prefab: {fileID: 1918508287245968345, guid: 27800dad6cfe3394eb58824309f6de5b, type: 3}
+    hotkey: 0
+    woodCost: 500
+    size: {x: 6, y: 6}
+    category: Fantasy
+  - buildingId: house_2
+    displayName: House Var 2
+    prefab: {fileID: 8266844763839071201, guid: 593fee3e15a724e468391200a3017490, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 3, y: 3}
+    category: Fantasy
+  - buildingId: house_3
+    displayName: House Var 3
+    prefab: {fileID: 7033393473921633639, guid: 1ab52391c102fe04a9d1516659123421, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 3, y: 3}
+    category: Fantasy
   groundLayerMask:
     serializedVersion: 2
     m_Bits: 64
@@ -620,6 +878,7 @@ MonoBehaviour:
     m_Bits: 896
   snapToGrid: 1
   gridSize: 1
+  fixedPlacementYAngle: -45
   validColor: {r: 0.2, g: 1, b: 0.3, a: 0.55}
   invalidColor: {r: 1, g: 0.2, b: 0.2, a: 0.65}
   showDebugUI: 1
