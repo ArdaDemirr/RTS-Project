@@ -61,6 +61,15 @@ namespace Emberfront.Gameplay
             if (IsSelected) return;
 
             IsSelected = true;
+            if (indicator == null)
+            {
+                indicator = GetComponentInChildren<SelectionIndicator>(true);
+                if (indicator == null)
+                {
+                    CreateDefaultIndicator();
+                }
+            }
+
             if (indicator != null)
             {
                 indicator.SetSelected(true);

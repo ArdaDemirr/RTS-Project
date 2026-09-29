@@ -34,6 +34,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4726256802725803260}
+  - {fileID: 1059115153181601611}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &5294734203286247973
@@ -55,8 +56,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 7.0526867, y: 3.8064485, z: 7.3303995}
-  m_Center: {x: 0, y: 1.9032242, z: 0}
+  m_Size: {x: 6.4214997, y: 5.846273, z: 6.8061867}
+  m_Center: {x: 0, y: 2.9231365, z: 0}
 --- !u!208 &7964719893084165451
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -67,11 +68,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 3.5263433, y: 1.9032242, z: 3.6651998}
+  m_Extents: {x: 3.2107499, y: 2.9231365, z: 3.4030933}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 0
-  m_Center: {x: 0, y: 1.9032242, z: 0}
+  m_Center: {x: 0, y: 2.9231365, z: 0}
   m_TimeToStationary: 0.5
 --- !u!114 &2794415035173706404
 MonoBehaviour:
@@ -109,6 +110,59 @@ MonoBehaviour:
   obstacle: {fileID: 0}
   selectable: {fileID: 0}
   boxCollider: {fileID: 0}
+--- !u!1 &4294413271868172357
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1059115153181601611}
+  - component: {fileID: 3200475232994833484}
+  m_Layer: 0
+  m_Name: SelectionIndicator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1059115153181601611
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4294413271868172357}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3610550966927554079}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3200475232994833484
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4294413271868172357}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e410aa5dffbd49940a38e2b176e0c999, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.SelectionIndicator
+  beamTransform: {fileID: 0}
+  ringTransform: {fileID: 0}
+  boxOutlineTransform: {fileID: 0}
+  ringRotationSpeed: 30
+  beamHeight: 25
+  beamBottomRadius: 1.1
+  beamTopRadius: 0.75
+  ringInnerRadius: 0.75
+  ringOuterRadius: 1.1
 --- !u!1 &7996945443914490819
 GameObject:
   m_ObjectHideFlags: 0
@@ -135,8 +189,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7996945443914490819}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -0, y: 0.02012384, z: -0.52094805}
+  m_LocalRotation: {x: 0.000000030908623, y: 0.7071068, z: 0.7071068, w: -0.000000030908623}
+  m_LocalPosition: {x: -0.5648731, y: 0.07717824, z: 0.15322718}
   m_LocalScale: {x: 500, y: 500, z: 500}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -149,7 +203,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7996945443914490819}
-  m_Mesh: {fileID: 1651764487844020942, guid: 2992820887fea5f478e82e4426dc2d5c, type: 3}
+  m_Mesh: {fileID: -801319282681951034, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
 --- !u!23 &6326070557994774774
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -175,8 +229,11 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -1444460858095362738, guid: 2992820887fea5f478e82e4426dc2d5c, type: 3}
-  - {fileID: 4253588671899480465, guid: 2992820887fea5f478e82e4426dc2d5c, type: 3}
+  - {fileID: 963798294112862009, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
+  - {fileID: -4973734387028869240, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
+  - {fileID: 3663770855688936717, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
+  - {fileID: -1444460858095362738, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
+  - {fileID: 4253588671899480465, guid: fa0ce8d8c2d401a44acd3993ea5ac67b, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

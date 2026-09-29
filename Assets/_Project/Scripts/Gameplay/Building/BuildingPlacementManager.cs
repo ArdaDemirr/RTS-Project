@@ -15,6 +15,7 @@ namespace Emberfront.Gameplay
         public Key hotkey = Key.B;
         public int woodCost = 150;
         public Vector2Int size = new Vector2Int(5, 5);
+        public string category = "Main";
     }
 
     /// <summary>
@@ -27,6 +28,10 @@ namespace Emberfront.Gameplay
     {
         public static BuildingPlacementManager Instance { get; private set; }
 
+        private static readonly string[] Categories = new string[] { "Main (AoE)", "KayKit", "Village", "Fantasy RTS" };
+        private static readonly string[] CategoryKeys = new string[] { "Main", "KayKit", "Village", "Fantasy" };
+        private int _selectedCategoryIndex = 0;
+
         [Header("Building Catalog")]
         [SerializeField] private List<BuildingPlacementEntry> availableBuildings = new List<BuildingPlacementEntry>();
 
@@ -36,12 +41,19 @@ namespace Emberfront.Gameplay
         [SerializeField] private bool snapToGrid = true;
         [SerializeField] private float gridSize = 1f;
 
+        [Header("Placement Orientation")]
+        [Tooltip("Fixed world Y rotation angle for placed buildings (Age of Empires isometric 3/4 angle, front angled right)")]
+        [SerializeField] private float fixedPlacementYAngle = -45.0f;
+
         [Header("Ghost Visuals")]
         [SerializeField] private Color validColor = new Color(0.2f, 1f, 0.3f, 0.6f);
         [SerializeField] private Color invalidColor = new Color(1f, 0.2f, 0.2f, 0.7f);
 
         [Header("Debug UI")]
         [SerializeField] private bool showDebugUI = true;
+
+        public float FixedPlacementYAngle => fixedPlacementYAngle;
+        public Quaternion PlacementRotation => Quaternion.Euler(0f, fixedPlacementYAngle, 0f);
 
         private BuildingPlacementEntry _activeEntry;
         private GameObject _ghostInstance;
@@ -157,6 +169,16 @@ namespace Emberfront.Gameplay
                 return;
             }
 
+            // Sync active tab to entry's category
+            for (int i = 0; i < CategoryKeys.Length; i++)
+            {
+                if (string.Equals(entry.category, CategoryKeys[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    _selectedCategoryIndex = i;
+                    break;
+                }
+            }
+
             CancelPlacement();
 
             _activeEntry = entry;
@@ -181,7 +203,7 @@ namespace Emberfront.Gameplay
 
         private void CreateGhost(GameObject sourcePrefab)
         {
-            _ghostInstance = Instantiate(sourcePrefab);
+            _ghostInstance = Instantiate(sourcePrefab, _currentPlacementPosition, PlacementRotation);
             _ghostInstance.name = "Ghost_" + sourcePrefab.name;
 
             var componentsToDisable = _ghostInstance.GetComponentsInChildren<MonoBehaviour>();
@@ -275,6 +297,7 @@ namespace Emberfront.Gameplay
                 }
 
                 _ghostInstance.transform.position = _currentPlacementPosition;
+                _ghostInstance.transform.rotation = PlacementRotation;
                 _ghostInstance.SetActive(true);
 
                 _isCurrentPositionValid = CheckPlacementValidity(_currentPlacementPosition, _activeEntry.size);
@@ -298,7 +321,7 @@ namespace Emberfront.Gameplay
             Vector3 halfExtents = new Vector3(size.x * 0.42f, 1.5f, size.y * 0.42f);
             Vector3 center = position + Vector3.up * 1.5f;
 
-            Collider[] hits = Physics.OverlapBox(center, halfExtents, Quaternion.identity, obstacleLayerMask, QueryTriggerInteraction.Ignore);
+            Collider[] hits = Physics.OverlapBox(center, halfExtents, PlacementRotation, obstacleLayerMask, QueryTriggerInteraction.Ignore);
             return hits.Length == 0;
         }
 
@@ -328,13 +351,19 @@ namespace Emberfront.Gameplay
         {
             if (!showDebugUI) return false;
 
-            int cols = 3;
+            string currentCategoryKey = CategoryKeys[_selectedCategoryIndex];
+            var filtered = availableBuildings.FindAll(b => 
+                string.Equals(b.category, currentCategoryKey, StringComparison.OrdinalIgnoreCase) ||
+                (currentCategoryKey == "Main" && string.IsNullOrEmpty(b.category)));
+
+            int cols = 4;
             int buttonWidth = 115;
             int margin = 8;
             int startX = 15;
-            int rows = Mathf.CeilToInt((float)availableBuildings.Count / cols);
+            int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
             int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
-            int boxHeight = (rows * (32 + 5)) + 35;
+            int toolbarHeight = 28;
+            int boxHeight = (rows * (32 + 5)) + 40 + toolbarHeight;
             float maxScreenY = boxHeight + 125;
             float maxScreenX = startX + boxWidth + 10;
 
@@ -346,12 +375,15 @@ namespace Emberfront.Gameplay
         {
             if (_activeEntry == null || _activeEntry.prefab == null) return;
 
-            GameObject spawned = Instantiate(_activeEntry.prefab, _currentPlacementPosition, Quaternion.identity);
+            GameObject spawned = Instantiate(_activeEntry.prefab, _currentPlacementPosition, PlacementRotation);
             Building buildingComp = spawned.GetComponent<Building>();
 
             if (buildingComp != null)
             {
-                buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, 700, _activeEntry.size);
+                int hp = _activeEntry.prefab.GetComponent<Building>() != null 
+                    ? _activeEntry.prefab.GetComponent<Building>().MaxHp 
+                    : 700;
+                buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, hp, _activeEntry.size);
             }
 
             OnBuildingPlaced?.Invoke(buildingComp);
@@ -390,28 +422,38 @@ namespace Emberfront.Gameplay
         {
             if (!showDebugUI) return;
 
-            // 2-row x 3-column Grid Command Card (Bottom-Left with 95px buffer from bottom edge)
-            int cols = 3;
+            string currentCategoryKey = CategoryKeys[_selectedCategoryIndex];
+            var filtered = availableBuildings.FindAll(b => 
+                string.Equals(b.category, currentCategoryKey, StringComparison.OrdinalIgnoreCase) ||
+                (currentCategoryKey == "Main" && string.IsNullOrEmpty(b.category)));
+
+            int cols = 4;
             int buttonWidth = 115;
             int buttonHeight = 32;
             int margin = 8;
             int startX = 15;
-            int rows = Mathf.CeilToInt((float)availableBuildings.Count / cols);
+            int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
             int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
-            int boxHeight = (rows * (buttonHeight + 5)) + 35;
+            int toolbarHeight = 28;
+            int boxHeight = (rows * (buttonHeight + 5)) + 40 + toolbarHeight;
             int startY = Screen.height - boxHeight - 95;
 
             GUI.Box(new Rect(startX - margin, startY - 20, boxWidth, boxHeight), "Insaat Menusu (Build)");
 
-            for (int i = 0; i < availableBuildings.Count; i++)
+            // Category Tab Toolbar
+            _selectedCategoryIndex = GUI.Toolbar(new Rect(startX, startY + 5, boxWidth - margin * 2, toolbarHeight), _selectedCategoryIndex, Categories);
+
+            // Buildings grid for selected category
+            int buttonsStartY = startY + 5 + toolbarHeight + 8;
+            for (int i = 0; i < filtered.Count; i++)
             {
                 int r = i / cols;
                 int c = i % cols;
                 float x = startX + c * (buttonWidth + 5);
-                float y = startY + r * (buttonHeight + 5);
+                float y = buttonsStartY + r * (buttonHeight + 5);
 
-                var b = availableBuildings[i];
-                string label = $"{b.displayName} [{b.hotkey}]";
+                var b = filtered[i];
+                string label = b.hotkey != Key.None ? $"{b.displayName} [{b.hotkey}]" : b.displayName;
                 bool isSelected = IsPlacing && _activeEntry != null && _activeEntry.buildingId == b.buildingId;
 
                 GUI.backgroundColor = isSelected ? Color.cyan : Color.white;

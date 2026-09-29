@@ -17,6 +17,9 @@ namespace Emberfront.Gameplay
         [Tooltip("Zemindeki donen halka mesh'ini tasiyan cocuk obje")]
         [SerializeField] private Transform ringTransform;
 
+        [Tooltip("Binalar icin zemin dikdortgen secim cercevesi (AoE stili)")]
+        [SerializeField] private Transform boxOutlineTransform;
+
         [Header("Ground Ring Rotation")]
         [SerializeField] private float ringRotationSpeed = 30.0f; // degrees / second
 
@@ -45,11 +48,10 @@ namespace Emberfront.Gameplay
 
         private void Awake()
         {
-            if (beamTransform == null || ringTransform == null)
-            {
-                BuildIndicatorHierarchy();
-            }
+            var building = GetComponentInParent<Building>();
+            bool isBuilding = building != null;
 
+            EnsureHierarchyBuilt(isBuilding);
             AlignToUnitFeet();
             SetVisible(false);
         }
@@ -58,7 +60,7 @@ namespace Emberfront.Gameplay
         {
             if (!_isSelected) return;
 
-            // Rotate ground ring continuously
+            // Rotate ground ring continuously for units only
             if (ringTransform != null)
             {
                 ringTransform.Rotate(Vector3.up, ringRotationSpeed * Time.deltaTime, Space.World);
@@ -74,13 +76,40 @@ namespace Emberfront.Gameplay
             if (_isSelected == selected) return;
             _isSelected = selected;
 
+            var building = GetComponentInParent<Building>();
+            bool isBuilding = building != null;
+
+            EnsureHierarchyBuilt(isBuilding);
+
             if (selected)
             {
-                // Re-align on select in case unit model or position initialized after Awake
                 AlignToUnitFeet();
             }
 
             SetVisible(selected);
+        }
+
+        private void EnsureHierarchyBuilt(bool isBuilding)
+        {
+            if (beamTransform == null)
+            {
+                BuildBeamHierarchy(isBuilding);
+            }
+
+            if (isBuilding)
+            {
+                if (boxOutlineTransform == null)
+                {
+                    BuildBuildingBoxHierarchy();
+                }
+            }
+            else
+            {
+                if (ringTransform == null)
+                {
+                    BuildRingHierarchy();
+                }
+            }
         }
 
         // ──────────────────────────────────────────────────────────────────────
@@ -89,25 +118,53 @@ namespace Emberfront.Gameplay
 
         private void SetVisible(bool visible)
         {
-            if (beamTransform != null)
-                beamTransform.gameObject.SetActive(visible);
+            var building = GetComponentInParent<Building>();
+            bool isBuilding = building != null;
 
-            if (ringTransform != null)
-                ringTransform.gameObject.SetActive(visible);
+            if (beamTransform != null) beamTransform.gameObject.SetActive(visible);
+
+            if (isBuilding)
+            {
+                if (ringTransform != null) ringTransform.gameObject.SetActive(false);
+                if (boxOutlineTransform != null) boxOutlineTransform.gameObject.SetActive(visible);
+            }
+            else
+            {
+                if (ringTransform != null) ringTransform.gameObject.SetActive(visible);
+                if (boxOutlineTransform != null) boxOutlineTransform.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>
-        /// Detects the bottom of the unit (feet / ground level) and positions
-        /// the ground ring right at the feet and aligns the beam from ground up.
+        /// Detects the bottom of the unit/building (feet / ground level) and positions
+        /// the ground indicator right at the base.
         /// </summary>
         public void AlignToUnitFeet()
         {
             float feetLocalY = DetectFeetLocalY();
 
+            Transform unitRoot = GetComponentInParent<Selectable>()?.transform
+                              ?? (transform.parent != null ? transform.parent : transform);
+            var col = unitRoot.GetComponentInChildren<BoxCollider>();
+            Vector3 center = col != null ? col.center : Vector3.zero;
+
+            var building = GetComponentInParent<Building>();
+            bool isBuilding = building != null;
+
             if (ringTransform != null)
             {
                 // 2cm above the feet plane to avoid z-fighting with the ground terrain
                 ringTransform.localPosition = new Vector3(0f, feetLocalY + 0.02f, 0f);
+            }
+
+            if (boxOutlineTransform != null)
+            {
+                boxOutlineTransform.localPosition = new Vector3(center.x, feetLocalY + 0.02f, center.z);
+            }
+
+            if (beamTransform != null && isBuilding)
+            {
+                beamTransform.localPosition = new Vector3(center.x, 0f, center.z);
             }
         }
 
@@ -143,6 +200,7 @@ namespace Emberfront.Gameplay
             {
                 if (beamTransform != null && r.transform == beamTransform) continue;
                 if (ringTransform != null && r.transform == ringTransform) continue;
+                if (boxOutlineTransform != null && r.transform == boxOutlineTransform) continue;
                 if (r.bounds.min.y < minWorldY) minWorldY = r.bounds.min.y;
             }
             if (minWorldY != float.MaxValue)
@@ -158,21 +216,15 @@ namespace Emberfront.Gameplay
         // Indicator Construction
         // ──────────────────────────────────────────────────────────────────────
 
-        private void BuildIndicatorHierarchy()
+        private void BuildBeamHierarchy(bool isBuilding)
         {
             float feetLocalY = DetectFeetLocalY();
 
-            // ── Material resolution ────────────────────────────────────────────
             Material beamMat = null;
-            Material ringMat = null;
-
 #if UNITY_EDITOR
             beamMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
                 "Assets/_Project/Art/Materials/M_SelectionBeam_Civ.mat");
-            ringMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/_Project/Art/Materials/M_SelectionGroundRing.mat");
 #endif
-
             if (beamMat == null)
             {
                 Shader sh = Shader.Find("Custom/SelectionBeam")
@@ -187,6 +239,38 @@ namespace Emberfront.Gameplay
                 beamMat.SetFloat("_Intensity",        1.0f);
             }
 
+            Transform unitRoot = GetComponentInParent<Selectable>()?.transform
+                              ?? (transform.parent != null ? transform.parent : transform);
+            var col = unitRoot.GetComponentInChildren<BoxCollider>();
+            Vector3 center = col != null ? col.center : Vector3.zero;
+            float width = col != null ? Mathf.Max(col.size.x, col.size.z) : 4f;
+
+            float bottomR = isBuilding ? Mathf.Max(width * 0.72f, 2.8f) : beamBottomRadius;
+            float topR = isBuilding ? Mathf.Max(bottomR * 0.85f, 2.2f) : beamTopRadius;
+
+            var go = new GameObject("Beam");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = isBuilding ? new Vector3(center.x, 0f, center.z) : Vector3.zero;
+
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.material = beamMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            mf.sharedMesh = GenerateBeamMesh(bottomR, topR, feetLocalY, feetLocalY + beamHeight, 32);
+            beamTransform = go.transform;
+        }
+
+        private void BuildRingHierarchy()
+        {
+            float feetLocalY = DetectFeetLocalY();
+
+            Material ringMat = null;
+#if UNITY_EDITOR
+            ringMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_Project/Art/Materials/M_SelectionGroundRing.mat");
+#endif
             if (ringMat == null)
             {
                 Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
@@ -200,47 +284,19 @@ namespace Emberfront.Gameplay
                 ringMat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.25f, 0.95f));
             }
 
-            // ── Build Beam GameObject ──────────────────────────────────────────
-            if (beamTransform == null)
-            {
-                var go = new GameObject("Beam");
-                go.transform.SetParent(transform, false);
-                go.transform.localPosition = Vector3.zero;
+            var go = new GameObject("Ring");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, feetLocalY + 0.02f, 0f);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
-                var mf = go.AddComponent<MeshFilter>();
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.material = beamMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.material = ringMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
 
-                // Beam starts from feetLocalY and extends beamHeight up into the sky
-                mf.sharedMesh = GenerateBeamMesh(
-                    beamBottomRadius, beamTopRadius,
-                    feetLocalY, feetLocalY + beamHeight, 32);
-
-                beamTransform = go.transform;
-            }
-
-            // ── Build Ground Ring GameObject ───────────────────────────────────
-            if (ringTransform == null)
-            {
-                var go = new GameObject("Ring");
-                go.transform.SetParent(transform, false);
-
-                // Position right at unit's feet (2cm above ground to avoid z-fighting)
-                go.transform.localPosition = new Vector3(0f, feetLocalY + 0.02f, 0f);
-                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-                var mf = go.AddComponent<MeshFilter>();
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.material = ringMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-
-                // Sleek border: inner=0.75, outer=1.10 -> thickness 0.35m
-                mf.sharedMesh = GenerateThinRingMesh(ringInnerRadius, ringOuterRadius, 64);
-                ringTransform = go.transform;
-            }
+            mf.sharedMesh = GenerateThinRingMesh(ringInnerRadius, ringOuterRadius, 64);
+            ringTransform = go.transform;
         }
 
         // ──────────────────────────────────────────────────────────────────────
@@ -344,6 +400,107 @@ namespace Emberfront.Gameplay
             mesh.uv        = uvs;
             mesh.triangles = tris;
             mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private void BuildBuildingBoxHierarchy()
+        {
+            float feetLocalY = DetectFeetLocalY();
+            Transform unitRoot = GetComponentInParent<Selectable>()?.transform
+                              ?? (transform.parent != null ? transform.parent : transform);
+            var col = unitRoot.GetComponentInChildren<BoxCollider>();
+            var building = unitRoot.GetComponentInChildren<Building>();
+
+            float width = (col != null ? col.size.x : (building != null ? building.SizeInTiles.x : 4f)) + 0.35f;
+            float length = (col != null ? col.size.z : (building != null ? building.SizeInTiles.y : 4f)) + 0.35f;
+            Vector3 center = col != null ? col.center : Vector3.zero;
+
+            var go = new GameObject("BuildingBoxOutline");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(center.x, feetLocalY + 0.02f, center.z);
+            go.transform.localRotation = Quaternion.identity;
+
+            var mf = go.AddComponent<MeshFilter>();
+            var mr = go.AddComponent<MeshRenderer>();
+
+            Material ringMat = null;
+#if UNITY_EDITOR
+            ringMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_Project/Art/Materials/M_SelectionGroundRing.mat");
+#endif
+            if (ringMat != null)
+            {
+                mr.material = ringMat;
+            }
+            else
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                         ?? Shader.Find("Universal Render Pipeline/Unlit")
+                         ?? Shader.Find("Sprites/Default");
+                var mat = new Material(sh);
+                mat.SetFloat("_Surface", 1);
+                mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                mat.SetInt("_ZWrite", 0);
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 30;
+                mat.color = new Color(1f, 0.85f, 0.25f, 0.95f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.25f, 0.95f));
+                mr.material = mat;
+            }
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            mf.sharedMesh = GenerateRectangularBorderMesh(width, length, 0.08f);
+            boxOutlineTransform = go.transform;
+        }
+
+        private static Mesh GenerateRectangularBorderMesh(float width, float length, float thickness)
+        {
+            var mesh = new Mesh { name = "AoEBuildingSelectionBoxMesh" };
+
+            float halfX = width * 0.5f;
+            float halfZ = length * 0.5f;
+            float inHalfX = Mathf.Max(0.01f, halfX - thickness);
+            float inHalfZ = Mathf.Max(0.01f, halfZ - thickness);
+
+            var verts = new Vector3[8];
+            // Outer 4 corners
+            verts[0] = new Vector3(-halfX, 0f, -halfZ);
+            verts[1] = new Vector3( halfX, 0f, -halfZ);
+            verts[2] = new Vector3( halfX, 0f,  halfZ);
+            verts[3] = new Vector3(-halfX, 0f,  halfZ);
+            // Inner 4 corners
+            verts[4] = new Vector3(-inHalfX, 0f, -inHalfZ);
+            verts[5] = new Vector3( inHalfX, 0f, -inHalfZ);
+            verts[6] = new Vector3( inHalfX, 0f,  inHalfZ);
+            verts[7] = new Vector3(-inHalfX, 0f,  inHalfZ);
+
+            var uvs = new Vector2[8];
+            for (int i = 0; i < 8; i++) uvs[i] = new Vector2(verts[i].x, verts[i].z);
+
+            var tris = new int[48];
+            int t = 0;
+
+            void AddBorderQuad(int o1, int o2, int i2, int i1)
+            {
+                // Top
+                tris[t++] = o1; tris[t++] = o2; tris[t++] = i2;
+                tris[t++] = o1; tris[t++] = i2; tris[t++] = i1;
+                // Bottom
+                tris[t++] = i1; tris[t++] = i2; tris[t++] = o2;
+                tris[t++] = i1; tris[t++] = o2; tris[t++] = o1;
+            }
+
+            AddBorderQuad(0, 1, 5, 4); // South (-Z)
+            AddBorderQuad(1, 2, 6, 5); // East (+X)
+            AddBorderQuad(2, 3, 7, 6); // North (+Z)
+            AddBorderQuad(3, 0, 4, 7); // West (-X)
+
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
             return mesh;
         }
     }
