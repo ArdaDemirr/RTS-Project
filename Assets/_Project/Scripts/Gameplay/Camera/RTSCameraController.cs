@@ -5,22 +5,29 @@ namespace Emberfront.Gameplay
 {
     /// <summary>
     /// Classic RTS camera controller (Age of Empires / Civilization style).
-    /// Attach directly to the Main Camera GameObject.
+    /// Designed for a Camera Rig pattern:
+    /// - Attach directly to the "Camera Rig" parent GameObject (sits on ground plane).
+    /// - Child "Main Camera" is offset upwards and backwards, tilted down towards the Rig.
+    /// - Also backward-compatible when attached directly to a standalone Camera.
     ///
     /// Controls:
-    /// - Panning: Arrow keys (and WASD) moving parallel to the horizontal terrain plane.
+    /// - Panning: Arrow keys & WASD moving parallel to the horizontal ground plane (oriented to current camera yaw).
+    /// - Stepped Rotation: Keys 1 and 3 (or Numpad 1 and 3) rotate the Rig by configurable degree steps (e.g. 15° or 30°).
     /// - Edge Scrolling: Move mouse cursor to screen borders or beyond to pan (supports offscreen edges).
     /// - Corner Scrolling: Generous corner activation zones for responsive diagonal panning.
-    /// - Zooming: Mouse scroll wheel moving along the camera's view angle, capped between Min and Max height.
+    /// - Zooming: Mouse scroll wheel moving the camera along its view axis, clamped between Min and Max height.
     /// - Fast Pan: Hold Shift to pan faster.
     /// </summary>
-    [RequireComponent(typeof(Camera))]
     [DisallowMultipleComponent]
     public class RTSCameraController : MonoBehaviour
     {
+        [Header("Camera Reference")]
+        [Tooltip("Child camera component. If null, automatically resolves via GetComponentInChildren, GetComponent, or Camera.main.")]
+        [SerializeField] private Camera targetCamera;
+
         [Header("Pan Settings (Keyboard & Edge)")]
         [Tooltip("Horizontal pan speed across the terrain (units/second)")]
-        [SerializeField] private float panSpeed = 22.0f;
+        [SerializeField] private float panSpeed = 40.0f;
 
         [Tooltip("Speed multiplier applied when holding Left or Right Shift")]
         [SerializeField] private float fastPanMultiplier = 2.0f;
@@ -28,7 +35,17 @@ namespace Emberfront.Gameplay
         [Tooltip("Enable WASD keys in addition to Arrow keys")]
         [SerializeField] private bool enableKeyboardPan = true;
 
-        [Header("Edge Scrolling (Age of Empires Style)")]
+        [Header("Rotation Settings (1 & 3 Keys)")]
+        [Tooltip("Enable stepped rotation using keyboard keys 1 and 3")]
+        [SerializeField] private bool enableKeyboardRotation = true;
+
+        [Tooltip("Rotation angle per step in degrees (e.g. 15 or 30)")]
+        [SerializeField] private float rotationStepAngle = 30.0f;
+
+        [Tooltip("Speed of smooth rotation interpolation. Set high (e.g. 40+) for snappy rotation, or 0 for instant.")]
+        [SerializeField] private float rotationSmoothingSpeed = 10.0f;
+
+        [Header("Edge Scrolling")]
         [Tooltip("Enable panning by moving mouse to screen borders")]
         [SerializeField] private bool enableEdgeScrolling = true;
 
@@ -51,10 +68,10 @@ namespace Emberfront.Gameplay
         [SerializeField] private float zoomSpeed = 4.0f;
 
         [Tooltip("Minimum camera height above ground (maximum zoom-in)")]
-        [SerializeField] private float minHeight = 6.0f;
+        [SerializeField] private float minHeight = 10.0f;
 
         [Tooltip("Maximum camera height above ground (maximum zoom-out)")]
-        [SerializeField] private float maxHeight = 40.0f;
+        [SerializeField] private float maxHeight = 30.0f;
 
         [Header("Movement Smoothing")]
         [Tooltip("Smoothing responsiveness. Higher = snappier, lower = smoother. Set to 0 to disable.")]
@@ -66,39 +83,101 @@ namespace Emberfront.Gameplay
         [SerializeField] private Vector2 minMapBounds = new Vector2(-20f, -20f);
         [SerializeField] private Vector2 maxMapBounds = new Vector2(150f, 150f);
 
+        // Internal state
         private Vector3 _targetPosition;
+        private float _targetRotationY;
+        private bool _isRotationInitialized;
+        private Vector3 _targetCameraLocalPos;
 
+        // Public properties
+        public Camera TargetCamera
+        {
+            get
+            {
+                if (targetCamera == null) ResolveTargetCamera();
+                return targetCamera;
+            }
+        }
+
+        public bool IsRigMode
+        {
+            get
+            {
+                if (targetCamera == null) ResolveTargetCamera();
+                return targetCamera != null && targetCamera.transform != transform;
+            }
+        }
         public float MinHeight => minHeight;
         public float MaxHeight => maxHeight;
         public float PanSpeed => panSpeed;
+        public float RotationStepAngle => rotationStepAngle;
+        public float RotationSmoothingSpeed => rotationSmoothingSpeed;
         public float EdgeTolerance => edgeTolerance;
         public float CornerTolerance => cornerTolerance;
         public bool AllowOffscreenEdgeScroll => allowOffscreenEdgeScroll;
         public Vector3 TargetPosition => _targetPosition;
+        public float TargetRotationY
+        {
+            get
+            {
+                if (!_isRotationInitialized)
+                {
+                    _targetRotationY = transform.eulerAngles.y;
+                    _isRotationInitialized = true;
+                }
+                return _targetRotationY;
+            }
+        }
+        public Vector3 TargetCameraLocalPos => _targetCameraLocalPos;
 
         private void Awake()
         {
-            _targetPosition = transform.position;
+            ResolveTargetCamera();
 
-            // Ensure initial height is within clamped zoom range
+            _targetPosition = transform.position;
+            _targetRotationY = transform.eulerAngles.y;
+            _isRotationInitialized = true;
+
+            if (IsRigMode)
+            {
+                _targetCameraLocalPos = targetCamera.transform.localPosition;
+            }
+
             ClampTargetHeight();
         }
 
         private void OnEnable()
         {
-            if (_targetPosition == Vector3.zero)
+            ResolveTargetCamera();
+
+            if (_targetPosition == Vector3.zero && transform.position != Vector3.zero)
             {
                 _targetPosition = transform.position;
+            }
+
+            if (IsRigMode && _targetCameraLocalPos == Vector3.zero && targetCamera.transform.localPosition != Vector3.zero)
+            {
+                _targetCameraLocalPos = targetCamera.transform.localPosition;
+            }
+        }
+
+        private void ResolveTargetCamera()
+        {
+            if (targetCamera != null) return;
+
+            targetCamera = GetComponentInChildren<Camera>();
+            if (targetCamera == null)
+            {
+                targetCamera = GetComponent<Camera>();
+            }
+            if (targetCamera == null)
+            {
+                targetCamera = Camera.main;
             }
         }
 
         private void Update()
         {
-            if (_targetPosition == Vector3.zero)
-            {
-                _targetPosition = transform.position;
-            }
-
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
 
@@ -115,24 +194,40 @@ namespace Emberfront.Gameplay
                 panInput += ReadEdgeScroll(mouse);
             }
 
-            // Clamp combined input vector to unit length so diagonal pan isn't faster
             if (panInput.sqrMagnitude > 1f)
             {
                 panInput.Normalize();
             }
 
-            // 2. Check fast pan modifier (Shift)
+            // 2. Fast pan modifier (Shift)
             bool isFastPan = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
             float currentPanSpeed = panSpeed * (isFastPan ? fastPanMultiplier : 1.0f);
 
-            // 3. Move along the horizontal XZ plane (independent of camera pitch angle)
+            // 3. Move along the horizontal XZ plane oriented to the Rig's current heading
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             Vector3 right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
 
             Vector3 panDelta = (forward * panInput.y + right * panInput.x) * (currentPanSpeed * Time.deltaTime);
             _targetPosition += panDelta;
 
-            // 4. Handle Zooming (Scroll wheel)
+            // 4. Stepped rotation (1 and 3 keys)
+            if (enableKeyboardRotation && keyboard != null)
+            {
+                ReadRotationInput(keyboard);
+            }
+
+            // Apply rotation smoothing
+            if (rotationSmoothingSpeed > 0f)
+            {
+                Quaternion targetRot = Quaternion.Euler(0f, _targetRotationY, 0f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotationSmoothingSpeed);
+            }
+            else
+            {
+                transform.rotation = Quaternion.Euler(0f, _targetRotationY, 0f);
+            }
+
+            // 5. Handle Zooming (Scroll wheel)
             if (mouse != null)
             {
                 float scrollRaw = mouse.scroll.ReadValue().y;
@@ -143,14 +238,14 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            // 5. Clamp to map boundaries if enabled
+            // 6. Clamp to map boundaries if enabled
             if (clampToMapBounds)
             {
                 _targetPosition.x = Mathf.Clamp(_targetPosition.x, minMapBounds.x, maxMapBounds.x);
                 _targetPosition.z = Mathf.Clamp(_targetPosition.z, minMapBounds.y, maxMapBounds.y);
             }
 
-            // 6. Apply position with optional smooth interpolation
+            // 7. Apply position smoothing (Rig position)
             if (smoothingSpeed > 0f)
             {
                 transform.position = Vector3.Lerp(transform.position, _targetPosition, Time.deltaTime * smoothingSpeed);
@@ -159,19 +254,36 @@ namespace Emberfront.Gameplay
             {
                 transform.position = _targetPosition;
             }
+
+            // 8. Apply camera local position smoothing (Zoom in Rig mode)
+            if (IsRigMode)
+            {
+                if (smoothingSpeed > 0f)
+                {
+                    targetCamera.transform.localPosition = Vector3.Lerp(
+                        targetCamera.transform.localPosition,
+                        _targetCameraLocalPos,
+                        Time.deltaTime * smoothingSpeed
+                    );
+                }
+                else
+                {
+                    targetCamera.transform.localPosition = _targetCameraLocalPos;
+                }
+            }
         }
 
         private Vector2 ReadKeyboardPan(Keyboard keyboard)
         {
             Vector2 input = Vector2.zero;
 
-            // Arrow keys (primary request)
+            // Arrow keys
             if (keyboard.upArrowKey.isPressed) input.y += 1f;
             if (keyboard.downArrowKey.isPressed) input.y -= 1f;
             if (keyboard.leftArrowKey.isPressed) input.x -= 1f;
             if (keyboard.rightArrowKey.isPressed) input.x += 1f;
 
-            // WASD keys (secondary convenience)
+            // WASD keys
             if (keyboard.wKey.isPressed) input.y += 1f;
             if (keyboard.sKey.isPressed) input.y -= 1f;
             if (keyboard.aKey.isPressed) input.x -= 1f;
@@ -180,15 +292,42 @@ namespace Emberfront.Gameplay
             return input;
         }
 
+        private void ReadRotationInput(Keyboard keyboard)
+        {
+            // 1 Key (Digit 1 or Numpad 1) -> Rotate Left (counter-clockwise)
+            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
+            {
+                RotateStep(-1f);
+            }
+
+            // 3 Key (Digit 3 or Numpad 3) -> Rotate Right (clockwise)
+            if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
+            {
+                RotateStep(1f);
+            }
+        }
+
+        /// <summary>
+        /// Manually triggers a stepped rotation (e.g. from UI buttons or scripts).
+        /// direction < 0 rotates left, direction > 0 rotates right.
+        /// </summary>
+        public void RotateStep(float direction)
+        {
+            if (!_isRotationInitialized)
+            {
+                _targetRotationY = transform.eulerAngles.y;
+                _isRotationInitialized = true;
+            }
+            _targetRotationY += Mathf.Sign(direction) * rotationStepAngle;
+        }
+
         public Vector2 ReadEdgeScrollForPosition(Vector2 mousePos, int screenW, int screenH)
         {
-            // If window focus is required and Unity isn't focused, don't scroll
             if (requireFocusForEdgeScroll && !Application.isFocused)
             {
                 return Vector2.zero;
             }
 
-            // If offscreen scrolling is disabled, require mouse inside the window
             if (!allowOffscreenEdgeScroll)
             {
                 bool isInsideWindow = mousePos.x >= 0 && mousePos.x <= screenW &&
@@ -198,19 +337,17 @@ namespace Emberfront.Gameplay
 
             Vector2 input = Vector2.zero;
 
-            // Determine straight edge proximity (including negative numbers and beyond screen borders)
             bool isLeftEdge   = mousePos.x <= edgeTolerance;
             bool isRightEdge  = mousePos.x >= screenW - edgeTolerance;
             bool isBottomEdge = mousePos.y <= edgeTolerance;
             bool isTopEdge    = mousePos.y >= screenH - edgeTolerance;
 
-            // Determine generous corner zones for diagonal scrolling
             bool isLeftCorner   = mousePos.x <= cornerTolerance;
             bool isRightCorner  = mousePos.x >= screenW - cornerTolerance;
             bool isBottomCorner = mousePos.y <= cornerTolerance;
             bool isTopCorner    = mousePos.y >= screenH - cornerTolerance;
 
-            // 1. Check corners first (diagonal scrolling)
+            // 1. Diagonal corner scrolling
             if (isLeftCorner && isTopCorner)
             {
                 input.x -= 1f;
@@ -251,67 +388,127 @@ namespace Emberfront.Gameplay
 
         private void ApplyZoom(float scrollDir)
         {
-            // Moving along view direction:
-            // scrollDir > 0 (wheel forward) -> Zoom IN (towards ground, +forward)
-            // scrollDir < 0 (wheel backward) -> Zoom OUT (away from ground, -forward)
-            Vector3 zoomDelta = transform.forward * (scrollDir * zoomSpeed);
-            Vector3 candidatePos = _targetPosition + zoomDelta;
-
-            // Check if forward vector has a vertical component
-            if (Mathf.Abs(transform.forward.y) > 0.001f)
+            if (IsRigMode)
             {
-                // Clamp candidate height between minHeight and maxHeight
-                if (candidatePos.y < minHeight)
+                // In Rig mode: move child camera along its local forward direction
+                Vector3 localForward = targetCamera.transform.localRotation * Vector3.forward;
+                Vector3 zoomDelta = localForward * (scrollDir * zoomSpeed);
+                Vector3 candidateLocalPos = _targetCameraLocalPos + zoomDelta;
+
+                if (Mathf.Abs(localForward.y) > 0.001f)
                 {
-                    // Correct position along forward vector so Y sits exactly at minHeight
-                    float correction = (minHeight - candidatePos.y) / transform.forward.y;
-                    candidatePos += transform.forward * correction;
+                    if (candidateLocalPos.y < minHeight)
+                    {
+                        float correction = (minHeight - candidateLocalPos.y) / localForward.y;
+                        candidateLocalPos += localForward * correction;
+                    }
+                    else if (candidateLocalPos.y > maxHeight)
+                    {
+                        float correction = (maxHeight - candidateLocalPos.y) / localForward.y;
+                        candidateLocalPos += localForward * correction;
+                    }
                 }
-                else if (candidatePos.y > maxHeight)
+                else
                 {
-                    // Correct position along forward vector so Y sits exactly at maxHeight
-                    float correction = (maxHeight - candidatePos.y) / transform.forward.y;
-                    candidatePos += transform.forward * correction;
+                    candidateLocalPos.y = Mathf.Clamp(candidateLocalPos.y, minHeight, maxHeight);
                 }
+
+                _targetCameraLocalPos = candidateLocalPos;
             }
             else
             {
-                // Orthographic or flat pitch fallback: clamp Y directly
-                candidatePos.y = Mathf.Clamp(candidatePos.y, minHeight, maxHeight);
-            }
+                // Standalone mode: move entire transform along forward
+                Vector3 zoomDelta = transform.forward * (scrollDir * zoomSpeed);
+                Vector3 candidatePos = _targetPosition + zoomDelta;
 
-            _targetPosition = candidatePos;
+                if (Mathf.Abs(transform.forward.y) > 0.001f)
+                {
+                    if (candidatePos.y < minHeight)
+                    {
+                        float correction = (minHeight - candidatePos.y) / transform.forward.y;
+                        candidatePos += transform.forward * correction;
+                    }
+                    else if (candidatePos.y > maxHeight)
+                    {
+                        float correction = (maxHeight - candidatePos.y) / transform.forward.y;
+                        candidatePos += transform.forward * correction;
+                    }
+                }
+                else
+                {
+                    candidatePos.y = Mathf.Clamp(candidatePos.y, minHeight, maxHeight);
+                }
+
+                _targetPosition = candidatePos;
+            }
         }
 
         private void ClampTargetHeight()
         {
-            if (Mathf.Abs(transform.forward.y) > 0.001f)
+            if (IsRigMode)
             {
-                if (_targetPosition.y < minHeight)
+                Vector3 localForward = targetCamera.transform.localRotation * Vector3.forward;
+                if (Mathf.Abs(localForward.y) > 0.001f)
                 {
-                    float correction = (minHeight - _targetPosition.y) / transform.forward.y;
-                    _targetPosition += transform.forward * correction;
+                    if (_targetCameraLocalPos.y < minHeight)
+                    {
+                        float correction = (minHeight - _targetCameraLocalPos.y) / localForward.y;
+                        _targetCameraLocalPos += localForward * correction;
+                    }
+                    else if (_targetCameraLocalPos.y > maxHeight)
+                    {
+                        float correction = (maxHeight - _targetCameraLocalPos.y) / localForward.y;
+                        _targetCameraLocalPos += localForward * correction;
+                    }
                 }
-                else if (_targetPosition.y > maxHeight)
+                else
                 {
-                    float correction = (maxHeight - _targetPosition.y) / transform.forward.y;
-                    _targetPosition += transform.forward * correction;
+                    _targetCameraLocalPos.y = Mathf.Clamp(_targetCameraLocalPos.y, minHeight, maxHeight);
                 }
+
+                targetCamera.transform.localPosition = _targetCameraLocalPos;
             }
             else
             {
-                _targetPosition.y = Mathf.Clamp(_targetPosition.y, minHeight, maxHeight);
+                if (Mathf.Abs(transform.forward.y) > 0.001f)
+                {
+                    if (_targetPosition.y < minHeight)
+                    {
+                        float correction = (minHeight - _targetPosition.y) / transform.forward.y;
+                        _targetPosition += transform.forward * correction;
+                    }
+                    else if (_targetPosition.y > maxHeight)
+                    {
+                        float correction = (maxHeight - _targetPosition.y) / transform.forward.y;
+                        _targetPosition += transform.forward * correction;
+                    }
+                }
+                else
+                {
+                    _targetPosition.y = Mathf.Clamp(_targetPosition.y, minHeight, maxHeight);
+                }
+
+                transform.position = _targetPosition;
             }
-            transform.position = _targetPosition;
         }
 
         /// <summary>
-        /// Programmatically sets camera position and syncs target position immediately.
+        /// Programmatically sets camera / rig position and syncs target position immediately.
         /// </summary>
         public void SetPositionInstant(Vector3 position)
         {
             _targetPosition = position;
             ClampTargetHeight();
+        }
+
+        /// <summary>
+        /// Programmatically sets target rotation Y angle immediately.
+        /// </summary>
+        public void SetRotationInstant(float yAngle)
+        {
+            _targetRotationY = yAngle;
+            _isRotationInitialized = true;
+            transform.rotation = Quaternion.Euler(0f, _targetRotationY, 0f);
         }
     }
 }

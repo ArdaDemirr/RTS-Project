@@ -245,7 +245,6 @@ GameObject:
   - component: {fileID: 330585545}
   - component: {fileID: 330585544}
   - component: {fileID: 330585547}
-  - component: {fileID: 330585548}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -320,12 +319,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.38268343, y: 0, z: 0, w: 0.92387956}
-  m_LocalPosition: {x: 64, y: 20, z: 0}
+  m_LocalRotation: {x: 0.38268343, y: -0, z: -0, w: 0.92387956}
+  m_LocalPosition: {x: 0, y: 20, z: -20}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1162296831}
   m_LocalEulerAnglesHint: {x: 45, y: 0, z: 0}
 --- !u!114 &330585547
 MonoBehaviour:
@@ -371,33 +370,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &330585548
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 330585543}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e218c450533eca44e8363a3f358dc9f3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RTSCameraController
-  panSpeed: 30
-  fastPanMultiplier: 2
-  enableKeyboardPan: 1
-  enableEdgeScrolling: 1
-  edgeTolerance: 30
-  cornerTolerance: 90
-  allowOffscreenEdgeScroll: 1
-  requireFocusForEdgeScroll: 0
-  zoomSpeed: 4
-  minHeight: 6
-  maxHeight: 40
-  smoothingSpeed: 14
-  clampToMapBounds: 0
-  minMapBounds: {x: -20, y: -20}
-  maxMapBounds: {x: 150, y: 150}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -666,6 +638,70 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1162296830
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1162296831}
+  - component: {fileID: 1162296832}
+  m_Layer: 0
+  m_Name: Camera Rig
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1162296831
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1162296830}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 64, y: 0, z: 20}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 330585546}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1162296832
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1162296830}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e218c450533eca44e8363a3f358dc9f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RTSCameraController
+  targetCamera: {fileID: 330585545}
+  panSpeed: 40
+  fastPanMultiplier: 2
+  enableKeyboardPan: 1
+  enableKeyboardRotation: 1
+  rotationStepAngle: 30
+  rotationSmoothingSpeed: 8
+  enableEdgeScrolling: 1
+  edgeTolerance: 30
+  cornerTolerance: 90
+  allowOffscreenEdgeScroll: 1
+  requireFocusForEdgeScroll: 0
+  zoomSpeed: 4
+  minHeight: 10
+  maxHeight: 30
+  smoothingSpeed: 14
+  clampToMapBounds: 0
+  minMapBounds: {x: -20, y: -20}
+  maxMapBounds: {x: 150, y: 150}
 --- !u!1001 &1352838812
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -967,13 +1003,13 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 330585546}
+  - {fileID: 1162296831}
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 1604122509}
   - {fileID: 1693551001}
+  - {fileID: 1049525664}
   - {fileID: 283090986}
   - {fileID: 1591528127}
   - {fileID: 1352838812}
   - {fileID: 269581027}
-  - {fileID: 1049525664}
