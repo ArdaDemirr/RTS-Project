@@ -109,5 +109,43 @@ namespace Emberfront.Tests.EditMode
             Vector2 brInput = _controller.ReadEdgeScrollForPosition(bottomRight, screenW, screenH);
             Assert.AreEqual(new Vector2(1f, -1f), brInput, "Bottom-Right corner should produce diagonal (1, -1)");
         }
+
+        [Test]
+        public void CameraController_RigMode_DetectsChildCamera_AndRotatesCorrectly()
+        {
+            var rigGo = new GameObject("TestCameraRig");
+            var childCamGo = new GameObject("ChildCamera");
+            childCamGo.transform.SetParent(rigGo.transform);
+            childCamGo.transform.localPosition = new Vector3(0f, 20f, -20f);
+            childCamGo.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
+            var childCam = childCamGo.AddComponent<Camera>();
+
+            var rigController = rigGo.AddComponent<RTSCameraController>();
+
+            try
+            {
+                Assert.IsTrue(rigController.IsRigMode, "Rig controller should detect child camera as Rig mode");
+                Assert.AreEqual(childCam, rigController.TargetCamera, "TargetCamera should resolve to child camera");
+
+                // Test rotation steps
+                float initialRotation = rigController.TargetRotationY;
+                rigController.RotateStep(1f); // Rotate right (+30 deg)
+                Assert.AreEqual(initialRotation + rigController.RotationStepAngle, rigController.TargetRotationY,
+                    "RotateStep(1) should increment target rotation by RotationStepAngle");
+
+                rigController.RotateStep(-1f); // Rotate left (-30 deg)
+                Assert.AreEqual(initialRotation, rigController.TargetRotationY,
+                    "RotateStep(-1) should decrement target rotation back to initial");
+
+                // Test instant rotation
+                rigController.SetRotationInstant(90f);
+                Assert.AreEqual(90f, rigController.TargetRotationY);
+                Assert.AreEqual(90f, rigGo.transform.eulerAngles.y, 0.01f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigGo);
+            }
+        }
     }
 }
