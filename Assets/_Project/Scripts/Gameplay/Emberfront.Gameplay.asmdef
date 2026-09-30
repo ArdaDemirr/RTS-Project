@@ -5,7 +5,8 @@
         "Emberfront.Core",
         "Emberfront.Data",
         "Unity.AI.Navigation",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
