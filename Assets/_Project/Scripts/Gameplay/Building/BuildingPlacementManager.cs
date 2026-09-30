@@ -384,6 +384,24 @@ namespace Emberfront.Gameplay
                     ? _activeEntry.prefab.GetComponent<Building>().MaxHp 
                     : 700;
                 buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, hp, _activeEntry.size);
+
+                // Start building construction process
+                var site = buildingComp.StartConstruction();
+
+                // If player had worker units selected, auto-assign them to build the new structure
+                if (SelectionManager.Instance != null && site != null)
+                {
+                    foreach (var sel in SelectionManager.Instance.SelectedUnits)
+                    {
+                        if (sel == null) continue;
+                        var unit = sel.GetComponent<Unit>();
+                        if (unit != null && unit.Role == UnitRole.Worker)
+                        {
+                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
+                            builder.CommandBuild(site);
+                        }
+                    }
+                }
             }
 
             OnBuildingPlaced?.Invoke(buildingComp);

@@ -225,9 +225,59 @@ namespace Emberfront.Gameplay
             Vector2 mousePos = mouse.position.ReadValue();
             Ray ray = _mainCam.ScreenPointToRay(mousePos);
 
+            // 1. Check if clicked an under-construction building
+            if (Physics.Raycast(ray, out RaycastHit objectHit, 1000f))
+            {
+                var site = objectHit.collider.GetComponentInParent<ConstructionSite>();
+                if (site != null && !site.IsComplete)
+                {
+                    bool anyWorkerAssigned = false;
+                    for (int i = 0; i < _selectedUnits.Count; i++)
+                    {
+                        var sel = _selectedUnits[i];
+                        if (sel == null) continue;
+
+                        var unit = sel.GetComponent<Unit>();
+                        if (unit != null && unit.Role == UnitRole.Worker)
+                        {
+                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
+                            builder.CommandBuild(site);
+                            anyWorkerAssigned = true;
+                        }
+                        else if (sel.Movement != null)
+                        {
+                            Vector3 dest = site.GetClosestBuildPosition(sel.transform.position);
+                            sel.Movement.MoveTo(dest);
+                        }
+                    }
+
+                    if (anyWorkerAssigned)
+                    {
+                        // Golden construction order marker
+                        GroundMarker.Spawn(site.transform.position, new Color(1.0f, 0.78f, 0.15f, 0.95f));
+                        return;
+                    }
+                }
+            }
+
+            // 2. Otherwise, ground movement
             if (Physics.Raycast(ray, out RaycastHit hit, 1000f, groundLayerMask))
             {
                 Vector3 targetPos = hit.point;
+
+                // Cancel building task for any selected workers ordered to move
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    var sel = _selectedUnits[i];
+                    if (sel != null)
+                    {
+                        var builder = sel.GetComponent<WorkerBuilder>();
+                        if (builder != null)
+                        {
+                            builder.CancelTask();
+                        }
+                    }
+                }
 
                 // Spawn tactical feedback ground marker
                 GroundMarker.Spawn(targetPos, movePingColor);

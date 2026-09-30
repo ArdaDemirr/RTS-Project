@@ -1,0 +1,179 @@
+using System;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Emberfront.Gameplay
+{
+    public enum UnitRole
+    {
+        Worker,
+        Melee,
+        Ranged,
+        Mage,
+        Cavalry,
+        Beast
+    }
+
+    /// <summary>
+    /// Represents a dynamic unit entity in the RTS world (Soldiers, Workers, Animals, Skeletons).
+    /// Handles unit stats (HP, Attack, Speed), selection integration, and death lifecycle.
+    /// Strictly Core/Gameplay separation (zero Fusion dependency).
+    /// </summary>
+    [SelectionBase]
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(NavMeshAgent))]
+    [RequireComponent(typeof(UnitMovement))]
+    [RequireComponent(typeof(Selectable))]
+    public class Unit : MonoBehaviour
+    {
+        [Header("Unit Definition")]
+        [Tooltip("Matches id in GameData/units.json (e.g., 'knight', 'peasant', 'wolf')")]
+        [SerializeField] private string unitId = "knight";
+        [SerializeField] private string unitName = "Knight";
+        [SerializeField] private UnitRole role = UnitRole.Melee;
+
+        [Header("Stats")]
+        [SerializeField] private int maxHp = 100;
+        [SerializeField] private int currentHp = 100;
+        [SerializeField] private int attackDamage = 10;
+        [SerializeField] private float attackRange = 1.5f;
+        [SerializeField] private float attackCooldown = 1.2f;
+        [SerializeField] private float moveSpeed = 4.5f;
+
+        [Header("Components")]
+        [SerializeField] private Selectable selectable;
+        [SerializeField] private UnitMovement movement;
+        [SerializeField] private UnitAnimator unitAnimator;
+        [SerializeField] private NavMeshAgent agent;
+        [SerializeField] private Collider unitCollider;
+
+        public string UnitId => unitId;
+        public string UnitName => unitName;
+        public UnitRole Role => role;
+        public int MaxHp => maxHp;
+        public int CurrentHp => currentHp;
+        public int AttackDamage => attackDamage;
+        public float AttackRange => attackRange;
+        public float AttackCooldown => attackCooldown;
+        public float MoveSpeed => moveSpeed;
+
+        public Selectable Selectable => selectable;
+        public UnitMovement Movement => movement;
+        public UnitAnimator Animator => unitAnimator;
+        public NavMeshAgent Agent => agent;
+        public Collider Collider => unitCollider;
+        public bool IsDead => currentHp <= 0;
+
+        public event Action<Unit> OnUnitDestroyed;
+        public event Action<int, int> OnHpChanged;
+
+        private void Awake()
+        {
+            if (selectable == null) selectable = GetComponent<Selectable>();
+            if (movement == null) movement = GetComponent<UnitMovement>();
+            if (unitAnimator == null) unitAnimator = GetComponent<UnitAnimator>();
+            if (agent == null) agent = GetComponent<NavMeshAgent>();
+            if (unitCollider == null) unitCollider = GetComponent<Collider>();
+
+            if (agent != null)
+            {
+                agent.speed = moveSpeed;
+            }
+
+            if (role == UnitRole.Worker && GetComponent<WorkerBuilder>() == null)
+            {
+                gameObject.AddComponent<WorkerBuilder>();
+            }
+        }
+
+        private void Start()
+        {
+            int unitLayer = LayerMask.NameToLayer("Unit");
+            if (unitLayer != -1 && gameObject.layer != unitLayer)
+            {
+                gameObject.layer = unitLayer;
+                foreach (Transform child in transform)
+                {
+                    child.gameObject.layer = unitLayer;
+                }
+            }
+        }
+
+        public void Initialize(string id, string name, UnitRole unitRole, int hp, int damage, float speed)
+        {
+            unitId = id;
+            unitName = name;
+            role = unitRole;
+            maxHp = hp;
+            currentHp = hp;
+            attackDamage = damage;
+            moveSpeed = speed;
+
+            if (agent != null)
+            {
+                agent.speed = moveSpeed;
+            }
+
+            if (role == UnitRole.Worker && GetComponent<WorkerBuilder>() == null)
+            {
+                gameObject.AddComponent<WorkerBuilder>();
+            }
+        }
+
+        public void TakeDamage(int damage)
+        {
+            if (IsDead) return;
+
+            currentHp = Mathf.Max(0, currentHp - damage);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            if (unitAnimator != null)
+            {
+                if (currentHp > 0)
+                {
+                    unitAnimator.PlayHit();
+                }
+                else
+                {
+                    Die();
+                }
+            }
+            else if (currentHp <= 0)
+            {
+                Die();
+            }
+        }
+
+        public void Heal(int amount)
+        {
+            if (IsDead) return;
+            currentHp = Mathf.Min(maxHp, currentHp + amount);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
+
+        private void Die()
+        {
+            var builder = GetComponent<WorkerBuilder>();
+            if (builder != null)
+            {
+                builder.CancelTask();
+            }
+
+            if (movement != null) movement.Stop();
+            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
+            if (unitCollider != null) unitCollider.enabled = false;
+            if (unitAnimator != null) unitAnimator.PlayDeath();
+
+            OnUnitDestroyed?.Invoke(this);
+
+            // Deselect immediately
+            if (selectable != null && selectable.IsSelected)
+            {
+                selectable.Deselect();
+            }
+
+            // Destroy body after delay
+            Destroy(gameObject, 3.5f);
+        }
+    }
+}

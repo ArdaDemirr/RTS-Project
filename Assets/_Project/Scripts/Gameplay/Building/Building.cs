@@ -109,6 +109,30 @@ namespace Emberfront.Gameplay
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 
+        public ConstructionSite Site => GetComponent<ConstructionSite>();
+
+        public void SetCurrentHp(int hp)
+        {
+            currentHp = Mathf.Clamp(hp, 0, maxHp);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            if (currentHp <= 0)
+            {
+                Die();
+            }
+        }
+
+        public ConstructionSite StartConstruction(float customBuildTime = -1f)
+        {
+            var site = GetComponent<ConstructionSite>();
+            if (site == null)
+            {
+                site = gameObject.AddComponent<ConstructionSite>();
+            }
+            site.Initialize(this, customBuildTime);
+            return site;
+        }
+
         public void SetConstructionProgress(float progress)
         {
             constructionProgress = Mathf.Clamp01(progress);
@@ -117,7 +141,7 @@ namespace Emberfront.Gameplay
 
             if (obstacle != null)
             {
-                obstacle.enabled = isConstructed;
+                obstacle.enabled = true;
             }
         }
 

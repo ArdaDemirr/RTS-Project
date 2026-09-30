@@ -28,15 +28,39 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void Start()
+        {
+            EnsureOnNavMesh();
+        }
+
+        private void EnsureOnNavMesh()
+        {
+            if (_agent != null && !_agent.isOnNavMesh)
+            {
+                if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5.0f, NavMesh.AllAreas))
+                {
+                    _agent.Warp(hit.position);
+                }
+            }
+        }
+
         /// <summary>
         /// Commands this unit to move to a target world coordinate on the NavMesh.
         /// </summary>
         public void MoveTo(Vector3 destination)
         {
-            if (_agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh) return;
+            if (_agent == null || !_agent.isActiveAndEnabled) return;
 
-            _agent.isStopped = false;
-            _agent.SetDestination(destination);
+            if (!_agent.isOnNavMesh)
+            {
+                EnsureOnNavMesh();
+            }
+
+            if (_agent.isOnNavMesh)
+            {
+                _agent.isStopped = false;
+                _agent.SetDestination(destination);
+            }
         }
 
         /// <summary>
