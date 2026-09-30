@@ -49,6 +49,7 @@ namespace Emberfront.Data
         public static IReadOnlyCollection<UnitDef> Units => _units.Values;
         public static IReadOnlyCollection<BuildingDef> Buildings => _buildings.Values;
         public static IReadOnlyCollection<TechDef> Techs => _techs.Values;
+        public static IReadOnlyCollection<ResourceNodeTypeDef> Nodes => _nodes.Values;
         public static bool IsLoaded => _isLoaded;
 
         public static void LoadAll()
@@ -243,6 +244,19 @@ namespace Emberfront.Data
         {
             if (!_isLoaded) LoadAll();
             return _techs.TryGetValue(id, out def);
+        }
+
+        public static ResourceNodeTypeDef Node(string id)
+        {
+            if (!_isLoaded) LoadAll();
+            if (_nodes.TryGetValue(id, out var def)) return def;
+            throw new KeyNotFoundException($"ResourceNodeTypeDef with id '{id}' not found.");
+        }
+
+        public static bool TryGetResourceNode(string id, out ResourceNodeTypeDef def)
+        {
+            if (!_isLoaded) LoadAll();
+            return _nodes.TryGetValue(id, out def);
         }
 
         public static float Multiplier(string attackerUnitId, ArmorClass targetClass)

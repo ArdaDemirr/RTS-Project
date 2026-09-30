@@ -717,17 +717,18 @@ MonoBehaviour:
   unitId: shibainu
   unitName: Loyal Shiba
   role: 5
+  owner: 0
   maxHp: 60
   currentHp: 60
   attackDamage: 9
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 6
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 2737748299156946571}
+  movement: {fileID: 4330275507304285298}
+  unitAnimator: {fileID: 2113157100473322248}
+  agent: {fileID: 2301985752501010860}
+  unitCollider: {fileID: 547909320524552063}
 --- !u!1 &2036049185115850951
 GameObject:
   m_ObjectHideFlags: 0

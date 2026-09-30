@@ -83,7 +83,7 @@ Animator:
   m_GameObject: {fileID: 929914208716008895}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 0b2224a1a774cc049a861941434b6012, type: 2}
+  m_Controller: {fileID: 9100000, guid: 4de114fb21dff194e92ac97a36e146b2, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -585,6 +585,7 @@ GameObject:
   - component: {fileID: 298997671669188126}
   - component: {fileID: 5597433841937661865}
   - component: {fileID: 5142779757378040901}
+  - component: {fileID: 8762796705583725235}
   m_Layer: 7
   m_Name: P_Unit_RogueHooded
   m_TagString: Untagged
@@ -627,10 +628,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.32
-  m_Height: 1.75
+  m_Radius: 0.35
+  m_Height: 1.8
   m_Direction: 1
-  m_Center: {x: 0, y: 0.875, z: 0}
+  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!195 &6720029994486454287
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -640,7 +641,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 3004607235828498698}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 0.32
+  m_Radius: 0.35
   m_Speed: 5.5
   m_Acceleration: 14
   avoidancePriority: 50
@@ -649,7 +650,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.75
+  m_Height: 1.8
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 1
@@ -710,17 +711,18 @@ MonoBehaviour:
   unitId: rogue_hooded
   unitName: Rogue (Hooded)
   role: 0
+  owner: 0
   maxHp: 110
   currentHp: 110
   attackDamage: 20
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 5.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 298997671669188126}
+  movement: {fileID: 8289947579136683704}
+  unitAnimator: {fileID: 8844489687205403258}
+  agent: {fileID: 6720029994486454287}
+  unitCollider: {fileID: 1067353228250492816}
 --- !u!114 &5142779757378040901
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -735,6 +737,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.WorkerBuilder
   buildRange: 2.4
   hammerEffectInterval: 1.2
+--- !u!114 &8762796705583725235
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3004607235828498698}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3aa037af17c4a4cbc9a9385616f3bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Gatherer
+  maxCarryCapacity: 15
+  harvestRange: 2.4
+  depositRange: 3.5
+  state: 0
+  carriedType: 0
+  carriedAmount: 0
 --- !u!1 &3232565068605170771
 GameObject:
   m_ObjectHideFlags: 0

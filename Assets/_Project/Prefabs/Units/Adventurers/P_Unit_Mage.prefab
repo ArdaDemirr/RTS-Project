@@ -542,17 +542,18 @@ MonoBehaviour:
   unitId: mage
   unitName: Mage
   role: 3
+  owner: 0
   maxHp: 80
   currentHp: 80
   attackDamage: 24
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.2
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 9144474400120023479}
+  movement: {fileID: 1758878045844930137}
+  unitAnimator: {fileID: 7054876599778496405}
+  agent: {fileID: 7210272112973922888}
+  unitCollider: {fileID: 6297891926296765332}
 --- !u!1 &2698673792443283803
 GameObject:
   m_ObjectHideFlags: 0

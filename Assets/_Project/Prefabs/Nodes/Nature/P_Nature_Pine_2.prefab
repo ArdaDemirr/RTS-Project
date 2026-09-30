@@ -103,6 +103,7 @@ GameObject:
   - component: {fileID: 2144590937028620478}
   - component: {fileID: 8469625760552238624}
   - component: {fileID: 5980878301441346302}
+  - component: {fileID: 8763915157664425772}
   m_Layer: 9
   m_Name: P_Nature_Pine_2
   m_TagString: Untagged
@@ -177,3 +178,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Selectable
   indicator: {fileID: 0}
   visualOffset: {x: 0, y: 0, z: 0}
+--- !u!114 &8763915157664425772
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6333452828034754831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 123ec2a27e0e6b141814f68f4a28c0fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ResourceNode
+  nodeDefId: tree
+  resourceType: 0
+  maxAmount: 100
+  currentAmount: 100
+  gatherRate: 1
+  isInfinite: 0
+  harvestRadius: 2
+  obstacle: {fileID: 0}
+  nodeCollider: {fileID: 0}

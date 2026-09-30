@@ -1001,17 +1001,18 @@ MonoBehaviour:
   unitId: wolf
   unitName: Dire Wolf
   role: 5
+  owner: 0
   maxHp: 90
   currentHp: 90
   attackDamage: 15
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 6.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 394234819199364220}
+  movement: {fileID: 4805414160441135345}
+  unitAnimator: {fileID: 9092310722290769284}
+  agent: {fileID: 7267870072538405382}
+  unitCollider: {fileID: 2766325403273514670}
 --- !u!1 &3154796630521468189
 GameObject:
   m_ObjectHideFlags: 0

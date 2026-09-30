@@ -1109,17 +1109,18 @@ MonoBehaviour:
   unitId: skeleton_warrior
   unitName: Skeleton Warrior
   role: 1
+  owner: 0
   maxHp: 90
   currentHp: 90
   attackDamage: 12
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 5382414681638143322}
+  movement: {fileID: 7354132973636441656}
+  unitAnimator: {fileID: 5938174273949910807}
+  agent: {fileID: 6577969205463846261}
+  unitCollider: {fileID: 1693168224536189393}
 --- !u!1 &5452290730518041340
 GameObject:
   m_ObjectHideFlags: 0

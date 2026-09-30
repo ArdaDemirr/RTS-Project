@@ -2127,17 +2127,18 @@ MonoBehaviour:
   unitId: bull
   unitName: War Bull
   role: 5
+  owner: 0
   maxHp: 250
   currentHp: 250
   attackDamage: 22
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 4355322881995049812}
+  movement: {fileID: 1600121512223427364}
+  unitAnimator: {fileID: 4645052283821079578}
+  agent: {fileID: 7757116746551943460}
+  unitCollider: {fileID: 7039428930876258626}
 --- !u!1 &9211359976765954210
 GameObject:
   m_ObjectHideFlags: 0

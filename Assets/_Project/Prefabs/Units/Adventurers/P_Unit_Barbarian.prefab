@@ -591,17 +591,18 @@ MonoBehaviour:
   unitId: barbarian
   unitName: Barbarian
   role: 1
+  owner: 0
   maxHp: 160
   currentHp: 160
   attackDamage: 18
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 467068207855119877}
+  movement: {fileID: 1426799106159164728}
+  unitAnimator: {fileID: 2662450858114698588}
+  agent: {fileID: 4533807048732726002}
+  unitCollider: {fileID: 4832765416256677294}
 --- !u!1 &2609405741311872761
 GameObject:
   m_ObjectHideFlags: 0

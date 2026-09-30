@@ -118,11 +118,20 @@ namespace Emberfront.Core
     }
 
     [Serializable]
+    public class StartEntityDef
+    {
+        public string def;
+        public int count;
+    }
+
+    [Serializable]
     public class MatchConfigDef
     {
         public int max_population = 50;
         public int queue_max_items = 5;
         public CostDef start_resources = new CostDef { food = 200, wood = 200, gold = 100 };
+        public StartEntityDef[] start_units = Array.Empty<StartEntityDef>();
+        public StartEntityDef[] start_buildings = Array.Empty<StartEntityDef>();
         public bool surrender_enabled = true;
         public int disconnect_grace_seconds = 20;
     }

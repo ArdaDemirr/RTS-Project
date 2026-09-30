@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -37,6 +38,7 @@ namespace Emberfront.Gameplay
         private Camera _mainCam;
         private Vector2 _dragStartMousePos;
         private bool _isDragging;
+        private bool _isClickBlockedByUI;
         private Texture2D _whiteTexture;
 
         public IReadOnlyList<Selectable> SelectedUnits => _selectedUnits;
@@ -87,6 +89,47 @@ namespace Emberfront.Gameplay
             }
 
             CreateWhiteTexture();
+            ProductionUI.EnsureExists();
+        }
+
+        /// <summary>
+        /// Checks whether the given mouse screen position falls over any active UI element
+        /// (uGUI EventSystem, ProductionUI, BuildingPlacementManager, or ResourceHUD).
+        /// </summary>
+        public static bool IsPointerOverUI(Vector2 mouseScreenPos)
+        {
+            // 1. Check uGUI EventSystem
+            if (UnityEngine.EventSystems.EventSystem.current != null &&
+                UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
+            {
+                return true;
+            }
+
+            // 2. Check IMGUI Y (IMGUI (0,0) is top-left, Input System (0,0) is bottom-left)
+            Vector2 guiMousePos = new Vector2(mouseScreenPos.x, Screen.height - mouseScreenPos.y);
+
+            // Check ProductionUI
+            if (ProductionUI.Instance != null && ProductionUI.Instance.IsVisible &&
+                ProductionUI.Instance.PanelRect.Contains(guiMousePos))
+            {
+                return true;
+            }
+
+            // Check BuildingPlacementManager
+            if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsMenuVisible &&
+                BuildingPlacementManager.Instance.MenuRect.Contains(guiMousePos))
+            {
+                return true;
+            }
+
+            // Check ResourceHUD
+            if (ResourceHUD.Instance != null && ResourceHUD.Instance.ShowOnGuiBar &&
+                ResourceHUD.Instance.BarRect.Contains(guiMousePos))
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private void Update()
@@ -117,11 +160,26 @@ namespace Emberfront.Gameplay
         {
             Vector2 mousePos = mouse.position.ReadValue();
 
-            // 1. Mouse Button Down -> Start tracking drag
+            // 1. Mouse Button Down -> Start tracking drag unless over UI
             if (mouse.leftButton.wasPressedThisFrame)
             {
+                if (IsPointerOverUI(mousePos))
+                {
+                    _isClickBlockedByUI = true;
+                    return;
+                }
+                _isClickBlockedByUI = false;
                 _dragStartMousePos = mousePos;
                 _isDragging = false;
+            }
+
+            if (_isClickBlockedByUI)
+            {
+                if (mouse.leftButton.wasReleasedThisFrame)
+                {
+                    _isClickBlockedByUI = false;
+                }
+                return;
             }
 
             // 2. Mouse Held -> Check drag threshold
@@ -223,7 +281,36 @@ namespace Emberfront.Gameplay
             if (_selectedUnits.Count == 0) return;
 
             Vector2 mousePos = mouse.position.ReadValue();
+            if (IsPointerOverUI(mousePos)) return;
+
             Ray ray = _mainCam.ScreenPointToRay(mousePos);
+
+            // 0. Check if a single building is selected and set its Rally Point
+            if (_selectedUnits.Count == 1)
+            {
+                var building = _selectedUnits[0].GetComponent<Building>();
+                var rally = building != null ? building.GetComponent<RallyPoint>() : null;
+                if (rally != null)
+                {
+                    if (Physics.Raycast(ray, out RaycastHit rHit, 1000f))
+                    {
+                        var nodeTarget = rHit.collider.GetComponentInParent<ResourceNode>();
+                        if (nodeTarget != null)
+                        {
+                            rally.SetRallyNode(nodeTarget);
+                            GroundMarker.Spawn(nodeTarget.transform.position, Color.yellow);
+                            return;
+                        }
+                    }
+
+                    if (Physics.Raycast(ray, out RaycastHit gHit, 1000f, groundLayerMask))
+                    {
+                        rally.SetRallyPoint(gHit.point);
+                        GroundMarker.Spawn(gHit.point, Color.yellow);
+                        return;
+                    }
+                }
+            }
 
             // 1. Check if clicked an under-construction building
             if (Physics.Raycast(ray, out RaycastHit objectHit, 1000f))
@@ -258,6 +345,35 @@ namespace Emberfront.Gameplay
                         return;
                     }
                 }
+
+                // 1b. Check if clicked a resource node
+                var node = objectHit.collider.GetComponentInParent<ResourceNode>();
+                if (node != null && !node.IsDepleted)
+                {
+                    bool anyWorkerAssigned = false;
+                    for (int i = 0; i < _selectedUnits.Count; i++)
+                    {
+                        var sel = _selectedUnits[i];
+                        if (sel == null) continue;
+
+                        var unit = sel.GetComponent<Unit>();
+                        if (unit != null && unit.Role == UnitRole.Worker)
+                        {
+                            var gatherer = unit.GetComponent<Gatherer>() ?? unit.gameObject.AddComponent<Gatherer>();
+                            gatherer.CommandGather(node);
+                            anyWorkerAssigned = true;
+                        }
+                    }
+
+                    if (anyWorkerAssigned)
+                    {
+                        Color nodeColor = node.ResourceType == ResourceType.Wood ? new Color(0.25f, 0.9f, 0.35f, 0.95f) :
+                                          node.ResourceType == ResourceType.Food ? new Color(1.0f, 0.85f, 0.2f, 0.95f) :
+                                          new Color(1.0f, 0.65f, 0.1f, 0.95f);
+                        GroundMarker.Spawn(node.transform.position, nodeColor);
+                        return;
+                    }
+                }
             }
 
             // 2. Otherwise, ground movement
@@ -265,7 +381,7 @@ namespace Emberfront.Gameplay
             {
                 Vector3 targetPos = hit.point;
 
-                // Cancel building task for any selected workers ordered to move
+                // Cancel building and gathering tasks for any selected workers ordered to move
                 for (int i = 0; i < _selectedUnits.Count; i++)
                 {
                     var sel = _selectedUnits[i];
@@ -275,6 +391,12 @@ namespace Emberfront.Gameplay
                         if (builder != null)
                         {
                             builder.CancelTask();
+                        }
+
+                        var gatherer = sel.GetComponent<Gatherer>();
+                        if (gatherer != null)
+                        {
+                            gatherer.CancelGathering();
                         }
                     }
                 }

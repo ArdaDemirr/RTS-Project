@@ -1787,17 +1787,18 @@ MonoBehaviour:
   unitId: horse_white
   unitName: Royal Steed
   role: 4
+  owner: 0
   maxHp: 220
   currentHp: 220
   attackDamage: 10
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 8.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 1010846627612550209}
+  movement: {fileID: 4112505828386168106}
+  unitAnimator: {fileID: 400668342774058250}
+  agent: {fileID: 5253475507415890908}
+  unitCollider: {fileID: 6824393372437373975}
 --- !u!1 &6459352474851536412
 GameObject:
   m_ObjectHideFlags: 0

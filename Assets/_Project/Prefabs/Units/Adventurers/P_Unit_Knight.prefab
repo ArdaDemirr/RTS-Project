@@ -1470,17 +1470,18 @@ MonoBehaviour:
   unitId: knight
   unitName: Knight
   role: 1
+  owner: 0
   maxHp: 200
   currentHp: 200
   attackDamage: 15
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 1595314773000407580}
+  movement: {fileID: 3673205424161209776}
+  unitAnimator: {fileID: 8376934186184909030}
+  agent: {fileID: 2720141078269358581}
+  unitCollider: {fileID: 5426138574694079500}
 --- !u!1 &8315773275466990116
 GameObject:
   m_ObjectHideFlags: 0

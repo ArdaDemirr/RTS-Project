@@ -1428,7 +1428,7 @@ Animator:
   m_GameObject: {fileID: 4536477829359982567}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 0b2224a1a774cc049a861941434b6012, type: 2}
+  m_Controller: {fileID: 9100000, guid: 54c3bbecb1381934bb0ef6ad4b6f3c7c, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -1831,17 +1831,18 @@ MonoBehaviour:
   unitId: skeleton_rogue
   unitName: Skeleton Rogue
   role: 1
+  owner: 0
   maxHp: 85
   currentHp: 85
   attackDamage: 16
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 7194528310517319024}
+  movement: {fileID: 8713311661869814179}
+  unitAnimator: {fileID: 5033802685399333513}
+  agent: {fileID: 556958690262571599}
+  unitCollider: {fileID: 8298894587255474396}
 --- !u!1 &7336461117346454140
 GameObject:
   m_ObjectHideFlags: 0

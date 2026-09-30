@@ -1500,17 +1500,18 @@ MonoBehaviour:
   unitId: skeleton_minion
   unitName: Skeleton Minion
   role: 1
+  owner: 0
   maxHp: 60
   currentHp: 60
   attackDamage: 8
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.2
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 2694215559595722826}
+  movement: {fileID: 6441587830343779926}
+  unitAnimator: {fileID: 5684964481290422104}
+  agent: {fileID: 3893680457398737708}
+  unitCollider: {fileID: 4503176207417114794}
 --- !u!1 &6874292965024371451
 GameObject:
   m_ObjectHideFlags: 0

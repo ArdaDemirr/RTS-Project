@@ -619,17 +619,18 @@ MonoBehaviour:
   unitId: fox
   unitName: Red Fox
   role: 5
+  owner: 0
   maxHp: 45
   currentHp: 45
   attackDamage: 6
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 6
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 950889229791741756}
+  movement: {fileID: 1560050391008775401}
+  unitAnimator: {fileID: 2469134718050642609}
+  agent: {fileID: 9182520081716774309}
+  unitCollider: {fileID: 39700777323130619}
 --- !u!1 &1915716605412853593
 GameObject:
   m_ObjectHideFlags: 0

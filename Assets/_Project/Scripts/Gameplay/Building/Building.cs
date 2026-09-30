@@ -51,6 +51,27 @@ namespace Emberfront.Gameplay
             if (selectable == null) selectable = GetComponent<Selectable>();
 
             ConfigureObstacle();
+
+            string bId = buildingId?.ToLowerInvariant();
+            if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp")
+            {
+                if (GetComponent<DropoffPoint>() == null)
+                {
+                    gameObject.AddComponent<DropoffPoint>();
+                }
+            }
+
+            if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
+            {
+                if (GetComponent<ProductionQueue>() == null)
+                {
+                    gameObject.AddComponent<ProductionQueue>();
+                }
+                if (GetComponent<RallyPoint>() == null)
+                {
+                    gameObject.AddComponent<RallyPoint>();
+                }
+            }
         }
 
         private void Start()
@@ -86,6 +107,18 @@ namespace Emberfront.Gameplay
             maxHp = hp;
             currentHp = hp;
             sizeInTiles = size;
+
+            string bId = buildingId?.ToLowerInvariant();
+            if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
+            {
+                var queue = GetComponent<ProductionQueue>() ?? gameObject.AddComponent<ProductionQueue>();
+                queue.ConfigureTrainableUnits();
+
+                if (GetComponent<RallyPoint>() == null)
+                {
+                    gameObject.AddComponent<RallyPoint>();
+                }
+            }
         }
 
         public void TakeDamage(int damage)

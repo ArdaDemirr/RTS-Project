@@ -2197,17 +2197,18 @@ MonoBehaviour:
   unitId: horse
   unitName: Horse
   role: 4
+  owner: 0
   maxHp: 180
   currentHp: 180
   attackDamage: 8
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 8
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 2215656312161537448}
+  movement: {fileID: 7153789894945594113}
+  unitAnimator: {fileID: 5097422906431995392}
+  agent: {fileID: 2027326524022041667}
+  unitCollider: {fileID: 2071764581669419417}
 --- !u!1 &7911468008775869896
 GameObject:
   m_ObjectHideFlags: 0
