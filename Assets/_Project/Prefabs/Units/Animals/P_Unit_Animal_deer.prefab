@@ -281,7 +281,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.45, y: 0.45, z: 0.45}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1632579883918480802}
@@ -1811,6 +1811,7 @@ GameObject:
   - component: {fileID: 2231871049362379816}
   - component: {fileID: 6979532040697650348}
   - component: {fileID: 2811634150957491905}
+  - component: {fileID: 7386617122418430215}
   m_Layer: 7
   m_Name: P_Unit_Animal_deer
   m_TagString: Untagged
@@ -1853,10 +1854,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.45
-  m_Height: 1.4
+  m_Radius: 0.65
+  m_Height: 1.85
   m_Direction: 1
-  m_Center: {x: 0, y: 0.7, z: 0}
+  m_Center: {x: 0, y: 0.925, z: 0}
 --- !u!195 &3321095225009969665
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -1866,7 +1867,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 7785512176489151272}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 0.45
+  m_Radius: 0.65
   m_Speed: 7
   m_Acceleration: 14
   avoidancePriority: 50
@@ -1875,7 +1876,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.4
+  m_Height: 1.85
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 1
@@ -1935,10 +1936,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Unit
   unitId: deer
   unitName: Forest Deer
-  role: 5
+  role: 6
   owner: 0
-  maxHp: 65
-  currentHp: 65
+  maxHp: 40
+  currentHp: 40
   attackDamage: 4
   attackRange: 1.5
   attackCooldown: 1.2
@@ -1948,6 +1949,25 @@ MonoBehaviour:
   unitAnimator: {fileID: 2231871049362379816}
   agent: {fileID: 3321095225009969665}
   unitCollider: {fileID: 5372660248070584632}
+--- !u!114 &7386617122418430215
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7785512176489151272}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c01c43c75700a147876370d7555f4a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
+  isHuntable: 1
+  meatAmount: 140
+  wanderRadius: 6
+  wanderSpeed: 2
+  fleeSpeed: 6
+  fleeDistance: 12
+  currentState: 0
 --- !u!1 &7809415369235788405
 GameObject:
   m_ObjectHideFlags: 0

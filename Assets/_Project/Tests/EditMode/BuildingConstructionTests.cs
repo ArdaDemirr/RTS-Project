@@ -177,5 +177,42 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(WorkerBuildState.Idle, builder.State, "Worker state must reset to Idle.");
             Assert.AreEqual(0, site.AssignedWorkerCount);
         }
+
+        [Test]
+        public void Building_Demolish_SetsHpToZeroAndDestroys()
+        {
+            var building = CreateTestBuilding("watch_tower", "Watch Tower", 500);
+            Assert.AreEqual(500, building.CurrentHp);
+
+            building.Demolish();
+
+            Assert.AreEqual(0, building.CurrentHp, "Demolishing building must reduce HP to 0 immediately.");
+            Assert.IsTrue(building.IsDead, "Demolished building must be marked dead.");
+        }
+
+        [Test]
+        public void WorkerBuilder_CommandRepair_AssignsTargetAndRestoresHp()
+        {
+            var building = CreateTestBuilding("barracks", "Barracks", 700);
+            building.TakeDamage(300); // 400 / 700 HP
+            Assert.AreEqual(400, building.CurrentHp);
+
+            var worker = CreateTestWorker("peasant", "Worker");
+            var builder = worker.GetComponent<WorkerBuilder>();
+
+            builder.CommandRepair(building);
+
+            Assert.AreEqual(building, builder.TargetBuilding);
+            Assert.AreEqual(WorkerBuildState.Approaching, builder.State);
+
+            // Repair building
+            building.Repair(200);
+            Assert.AreEqual(600, building.CurrentHp);
+
+            // Cancel task resets worker
+            builder.CancelTask();
+            Assert.IsNull(builder.TargetBuilding);
+            Assert.AreEqual(WorkerBuildState.Idle, builder.State);
+        }
     }
 }

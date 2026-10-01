@@ -34,6 +34,9 @@ namespace Emberfront.Gameplay
         [SerializeField] private float harvestRadius = 2.0f;
         [SerializeField] private NavMeshObstacle obstacle;
         [SerializeField] private Collider nodeCollider;
+        [SerializeField] private int maxWorkers = 10;
+
+        private readonly List<Gatherer> _activeWorkers = new List<Gatherer>();
 
         public string NodeDefId => nodeDefId;
         public ResourceType ResourceType => resourceType;
@@ -42,6 +45,8 @@ namespace Emberfront.Gameplay
         public float GatherRate => gatherRate;
         public bool IsInfinite => isInfinite;
         public bool IsDepleted => !isInfinite && currentAmount <= 0;
+        public int MaxWorkers => maxWorkers;
+        public int ActiveWorkerCount => _activeWorkers.Count;
 
         public event Action<ResourceNode, int> OnAmountChanged;
         public event Action<ResourceNode> OnDepleted;
@@ -173,6 +178,57 @@ namespace Emberfront.Gameplay
             return gathered;
         }
 
+        public bool RegisterWorker(Gatherer worker)
+        {
+            if (worker == null) return false;
+            _activeWorkers.RemoveAll(w => w == null);
+            if (!_activeWorkers.Contains(worker))
+            {
+                _activeWorkers.Add(worker);
+            }
+            return true;
+        }
+
+        public void UnregisterWorker(Gatherer worker)
+        {
+            if (worker != null)
+            {
+                _activeWorkers.Remove(worker);
+            }
+            _activeWorkers.RemoveAll(w => w == null);
+        }
+
+        /// <summary>
+        /// Calculates a distinct, non-overlapping perimeter harvest slot for the given worker.
+        /// Distributes up to 10 workers evenly around the 360-degree perimeter of the node.
+        /// </summary>
+        public Vector3 GetHarvestSlotPosition(Gatherer worker)
+        {
+            RegisterWorker(worker);
+            int slot = _activeWorkers.IndexOf(worker);
+            if (slot < 0) slot = 0;
+
+            int totalSlots = Mathf.Max(maxWorkers, _activeWorkers.Count);
+            float angle = (slot * (360f / totalSlots)) * Mathf.Deg2Rad;
+            Vector3 offsetDir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+
+            Vector3 center = transform.position;
+            float offsetDist = harvestRadius;
+            if (nodeCollider != null)
+            {
+                Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + offsetDir * 15f);
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.85f;
+            }
+
+            Vector3 candidatePos = center + offsetDir * offsetDist;
+            if (NavMesh.SamplePosition(candidatePos, out NavMeshHit hit, 3.5f, NavMesh.AllAreas))
+            {
+                return hit.position;
+            }
+
+            return candidatePos;
+        }
+
         /// <summary>
         /// Calculates the best interaction point on the perimeter of this node for a worker at workerPos.
         /// </summary>
@@ -194,13 +250,13 @@ namespace Emberfront.Gameplay
             float offsetDist = harvestRadius;
             if (nodeCollider != null)
             {
-                Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + dir * 10f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.8f;
+                Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + dir * 15f);
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.85f;
             }
 
             Vector3 candidatePos = center + dir * offsetDist;
 
-            if (NavMesh.SamplePosition(candidatePos, out NavMeshHit hit, 3.0f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(candidatePos, out NavMeshHit hit, 3.5f, NavMesh.AllAreas))
             {
                 return hit.position;
             }
@@ -236,14 +292,66 @@ namespace Emberfront.Gameplay
             ));
 
             // Sinking/collapsing animation or destroy
-            if (Application.isPlaying)
+            if (!Application.isPlaying)
             {
+                DestroyImmediate(gameObject);
+                return;
+            }
+
+            if (resourceType == ResourceType.Wood)
+            {
+                StartCoroutine(TreeFallAndDespawnRoutine());
+            }
+            else if (resourceType == ResourceType.Gold)
+            {
+                RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.6f, new Color(1f, 0.85f, 0.2f), 1.3f);
                 Destroy(gameObject, 0.2f);
             }
             else
             {
-                DestroyImmediate(gameObject);
+                RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.5f, new Color(0.6f, 0.6f, 0.6f), 1.1f);
+                Destroy(gameObject, 0.2f);
             }
+        }
+
+        private System.Collections.IEnumerator TreeFallAndDespawnRoutine()
+        {
+            // Pick a random fall direction
+            float randomAngle = UnityEngine.Random.Range(0f, 360f);
+            Vector3 fallAxis = Quaternion.Euler(0, randomAngle, 0) * Vector3.right;
+            Quaternion startRot = transform.rotation;
+
+            // Fall over duration: ~1.4 seconds with gravity acceleration
+            float fallDuration = 1.4f;
+            float elapsed = 0f;
+
+            while (elapsed < fallDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / fallDuration);
+                // Ease In curve (accelerating fall due to gravity)
+                float angle = Mathf.Lerp(0f, 85f, t * t);
+                transform.rotation = Quaternion.AngleAxis(angle, fallAxis) * startRot;
+                yield return null;
+            }
+
+            // Rest on ground for 2.5 seconds
+            yield return new WaitForSeconds(2.5f);
+
+            // Sink into the ground
+            float sinkDuration = 1.8f;
+            elapsed = 0f;
+            Vector3 startPos = transform.position;
+
+            while (elapsed < sinkDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / sinkDuration);
+                transform.position = startPos - Vector3.up * (t * 2.5f);
+                yield return null;
+            }
+
+            Destroy(gameObject);
         }
 
         /// <summary>

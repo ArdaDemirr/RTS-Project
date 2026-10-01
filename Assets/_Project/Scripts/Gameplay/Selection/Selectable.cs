@@ -15,10 +15,29 @@ namespace Emberfront.Gameplay
         [SerializeField] private Vector3 visualOffset = Vector3.zero;
 
         private UnitMovement _movement;
+        private Collider _cachedCollider;
+        private bool _colliderCached = false;
 
         public bool IsSelected { get; private set; }
         public UnitMovement Movement => _movement;
         public SelectionIndicator Indicator => indicator;
+
+        public Collider GetCollider()
+        {
+            if (!_colliderCached)
+            {
+                _cachedCollider = GetComponentInChildren<Collider>();
+                _colliderCached = true;
+            }
+            return _cachedCollider;
+        }
+
+        public Bounds GetBounds()
+        {
+            var col = GetCollider();
+            if (col != null) return col.bounds;
+            return new Bounds(transform.position + Vector3.up * 0.9f, new Vector3(1.2f, 1.8f, 1.2f));
+        }
 
         public event Action<bool> OnSelectionChanged;
 

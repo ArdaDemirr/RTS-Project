@@ -592,6 +592,7 @@ GameObject:
   - component: {fileID: 2113157100473322248}
   - component: {fileID: 2737748299156946571}
   - component: {fileID: 2445799125129355429}
+  - component: {fileID: -6811604349520255244}
   m_Layer: 7
   m_Name: P_Unit_Animal_shibainu
   m_TagString: Untagged
@@ -634,10 +635,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.28
-  m_Height: 0.65
+  m_Radius: 0.45
+  m_Height: 1.2
   m_Direction: 1
-  m_Center: {x: 0, y: 0.325, z: 0}
+  m_Center: {x: 0, y: 0.6, z: 0}
 --- !u!195 &2301985752501010860
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -647,7 +648,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 1880876808901157375}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 0.28
+  m_Radius: 0.45
   m_Speed: 6
   m_Acceleration: 14
   avoidancePriority: 50
@@ -656,7 +657,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 0.65
+  m_Height: 1.2
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 1
@@ -716,10 +717,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Unit
   unitId: shibainu
   unitName: Loyal Shiba
-  role: 5
+  role: 6
   owner: 0
-  maxHp: 60
-  currentHp: 60
+  maxHp: 35
+  currentHp: 35
   attackDamage: 9
   attackRange: 1.5
   attackCooldown: 1.2
@@ -729,6 +730,25 @@ MonoBehaviour:
   unitAnimator: {fileID: 2113157100473322248}
   agent: {fileID: 2301985752501010860}
   unitCollider: {fileID: 547909320524552063}
+--- !u!114 &-6811604349520255244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1880876808901157375}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c01c43c75700a147876370d7555f4a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
+  isHuntable: 0
+  meatAmount: 0
+  wanderRadius: 6
+  wanderSpeed: 2
+  fleeSpeed: 6
+  fleeDistance: 12
+  currentState: 0
 --- !u!1 &2036049185115850951
 GameObject:
   m_ObjectHideFlags: 0
@@ -1856,7 +1876,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.38, y: 0.38, z: 0.38}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8680992988628248062}

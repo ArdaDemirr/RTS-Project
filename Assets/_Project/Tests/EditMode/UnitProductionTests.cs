@@ -66,20 +66,37 @@ namespace Emberfront.Tests.EditMode
             var queue = tc.GetComponent<ProductionQueue>();
 
             // Give plenty of food
-            _player.ResetForTest(new ResourceBag(1000, 1000, 1000), initialPop: 0, initialCap: 50);
+            _player.ResetForTest(new ResourceBag(2000, 2000, 2000), initialPop: 0, initialCap: 100);
 
-            for (int i = 0; i < ProductionQueue.MaxQueueItems; i++)
+            // First 5 workers stack into the 1st slot (Age of Empires style: x5 max per slot)
+            for (int i = 0; i < ProductionQueue.MaxStackPerSlot; i++)
             {
                 bool success = queue.Enqueue("worker");
-                Assert.IsTrue(success, $"Queue item {i + 1} should succeed.");
+                Assert.IsTrue(success, $"Queue worker {i + 1} should succeed.");
             }
 
-            Assert.AreEqual(ProductionQueue.MaxQueueItems, queue.QueueCount);
+            Assert.AreEqual(1, queue.QueueCount, "First 5 workers should stack into slot 1.");
+            Assert.AreEqual(5, queue.TotalQueuedUnits, "Total queued units should be 5.");
+            Assert.AreEqual(5, queue.Queue[0].Count, "Slot 0 count should be 5.");
 
-            // 6th attempt must be rejected
+            // 6th worker should advance to slot 2
             bool sixth = queue.Enqueue("worker");
-            Assert.IsFalse(sixth, "6th item must be rejected as queue capacity is 5.");
-            Assert.AreEqual(ProductionQueue.MaxQueueItems, queue.QueueCount);
+            Assert.IsTrue(sixth, "6th worker should open a 2nd slot.");
+            Assert.AreEqual(2, queue.QueueCount, "Queue count should now be 2 slots.");
+            Assert.AreEqual(6, queue.TotalQueuedUnits, "Total queued units should be 6.");
+
+            // Fill all remaining slots up to capacity (5 slots * 5 units = 25 units total)
+            for (int i = 6; i < ProductionQueue.MaxQueueItems * ProductionQueue.MaxStackPerSlot; i++)
+            {
+                queue.Enqueue("worker");
+            }
+
+            Assert.AreEqual(ProductionQueue.MaxQueueItems, queue.QueueCount, "Max queue slots should be 5.");
+            Assert.AreEqual(ProductionQueue.MaxQueueItems * ProductionQueue.MaxStackPerSlot, queue.TotalQueuedUnits, "All 5 slots should hold 25 total units.");
+
+            // 26th attempt must be rejected because all slots are maxed
+            bool overMax = queue.Enqueue("worker");
+            Assert.IsFalse(overMax, "Attempting to exceed full capacity (5 slots x 5 items) must be rejected.");
         }
 
         [Test]

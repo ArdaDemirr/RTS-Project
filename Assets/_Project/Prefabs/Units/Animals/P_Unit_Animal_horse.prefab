@@ -1051,7 +1051,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.45, y: 0.45, z: 0.45}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8275931122053842478}
@@ -2072,6 +2072,7 @@ GameObject:
   - component: {fileID: 5097422906431995392}
   - component: {fileID: 2215656312161537448}
   - component: {fileID: 7913650210360765492}
+  - component: {fileID: -3590419961683214167}
   m_Layer: 7
   m_Name: P_Unit_Animal_horse
   m_TagString: Untagged
@@ -2114,7 +2115,7 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.7
+  m_Radius: 0.65
   m_Height: 1.85
   m_Direction: 1
   m_Center: {x: 0, y: 0.925, z: 0}
@@ -2127,7 +2128,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 7862686587529812016}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 0.7
+  m_Radius: 0.65
   m_Speed: 8
   m_Acceleration: 14
   avoidancePriority: 50
@@ -2196,10 +2197,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Unit
   unitId: horse
   unitName: Horse
-  role: 4
+  role: 6
   owner: 0
-  maxHp: 180
-  currentHp: 180
+  maxHp: 90
+  currentHp: 90
   attackDamage: 8
   attackRange: 1.5
   attackCooldown: 1.2
@@ -2209,6 +2210,25 @@ MonoBehaviour:
   unitAnimator: {fileID: 5097422906431995392}
   agent: {fileID: 2027326524022041667}
   unitCollider: {fileID: 2071764581669419417}
+--- !u!114 &-3590419961683214167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7862686587529812016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c01c43c75700a147876370d7555f4a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
+  isHuntable: 0
+  meatAmount: 0
+  wanderRadius: 6
+  wanderSpeed: 2
+  fleeSpeed: 6
+  fleeDistance: 12
+  currentState: 0
 --- !u!1 &7911468008775869896
 GameObject:
   m_ObjectHideFlags: 0

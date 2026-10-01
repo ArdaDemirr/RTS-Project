@@ -36,6 +36,7 @@ namespace Emberfront.Gameplay
         public int MaxHp => maxHp;
         public int CurrentHp => currentHp;
         public bool IsConstructed => isConstructed;
+        public bool IsDead => currentHp <= 0;
         public float ConstructionProgress => constructionProgress;
         public Selectable Selectable => selectable;
         public NavMeshObstacle Obstacle => obstacle;
@@ -71,6 +72,11 @@ namespace Emberfront.Gameplay
                 {
                     gameObject.AddComponent<RallyPoint>();
                 }
+            }
+
+            if (GetComponent<BuildingDamageFX>() == null)
+            {
+                gameObject.AddComponent<BuildingDamageFX>();
             }
         }
 
@@ -142,6 +148,17 @@ namespace Emberfront.Gameplay
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 
+        /// <summary>
+        /// Immediately reduces building HP to 0 and triggers destruction/collapse.
+        /// </summary>
+        public void Demolish()
+        {
+            if (currentHp <= 0) return;
+            currentHp = 0;
+            OnHpChanged?.Invoke(0, maxHp);
+            Die();
+        }
+
         public ConstructionSite Site => GetComponent<ConstructionSite>();
 
         public void SetCurrentHp(int hp)
@@ -187,7 +204,18 @@ namespace Emberfront.Gameplay
                 obstacle.enabled = false;
             }
 
-            Destroy(gameObject, 0.1f);
+            if (boxCollider != null)
+            {
+                boxCollider.enabled = false;
+            }
+
+            if (GetComponent<BuildingDamageFX>() == null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(gameObject, 0.1f);
+                }
+            }
         }
 
         private void OnDrawGizmosSelected()

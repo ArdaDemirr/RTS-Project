@@ -60,6 +60,8 @@ namespace Emberfront.Gameplay
             CacheVisualHierarchy();
         }
 
+        private float _baseHeightOffset = 0f;
+
         private void CacheVisualHierarchy()
         {
             var visual = transform.Find("Visual");
@@ -68,6 +70,19 @@ namespace Emberfront.Gameplay
                 _visualRoot = visual;
                 _originalVisualScale = visual.localScale;
                 _originalVisualPos = visual.localPosition;
+
+                var renderers = visual.GetComponentsInChildren<Renderer>();
+                if (renderers != null && renderers.Length > 0)
+                {
+                    Bounds b = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                    _baseHeightOffset = Mathf.Max(0f, visual.position.y - b.min.y);
+                }
+
+                if (_baseHeightOffset <= 0.05f && _boxCollider != null)
+                {
+                    _baseHeightOffset = _boxCollider.size.y * 0.5f;
+                }
             }
         }
 
@@ -219,12 +234,14 @@ namespace Emberfront.Gameplay
         {
             if (_visualRoot == null) return;
 
-            // Smooth vertical scale from 0.15f (foundation) to 1.0f (full height)
-            float scaleY = Mathf.Lerp(_originalVisualScale.y * 0.15f, _originalVisualScale.y, progress);
+            // Grow vertical scale cleanly from foundation level (0.02f) to 1.0f (full height)
+            float factor = Mathf.Clamp(progress, 0.02f, 1.0f);
+            float scaleY = _originalVisualScale.y * factor;
             _visualRoot.localScale = new Vector3(_originalVisualScale.x, scaleY, _originalVisualScale.z);
 
-            // Keep base aligned to ground (y = 0)
-            _visualRoot.localPosition = _originalVisualPos;
+            // Anchor the base strictly to the ground level so the building visibly grows upward from the soil
+            float yOffset = (1.0f - factor) * _baseHeightOffset;
+            _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y - yOffset, _originalVisualPos.z);
         }
 
         /// <summary>
