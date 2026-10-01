@@ -210,7 +210,7 @@ namespace Emberfront.Editor
             AssetDatabase.Refresh();
 
             // 2. Generate KayKit Adventurers (6)
-            GenerateAdventurers(unitLayer, meleeController, rangedController, mageController);
+            GenerateAdventurers(unitLayer, meleeController, rangedController, mageController, workerController);
 
             // 3. Generate Skeletons (4)
             GenerateSkeletons(unitLayer, skeletonController, mageController);
@@ -230,7 +230,7 @@ namespace Emberfront.Editor
         // ──────────────────────────────────────────────────────────────────────
         // 1. Adventurers Generator
         // ──────────────────────────────────────────────────────────────────────
-        private static void GenerateAdventurers(int unitLayer, RuntimeAnimatorController melee, RuntimeAnimatorController ranged, RuntimeAnimatorController mage)
+        private static void GenerateAdventurers(int unitLayer, RuntimeAnimatorController melee, RuntimeAnimatorController ranged, RuntimeAnimatorController mage, RuntimeAnimatorController worker = null)
         {
             string baseFbx = "Assets/ThirdParty/KayKit_Adventurers_2.0_FREE/Characters/fbx";
 
@@ -279,13 +279,13 @@ namespace Emberfront.Editor
                 colliderRadius: 0.32f, colliderHeight: 1.75f
             );
 
-            // Rogue Hooded (Builder / Assassin)
+            // Rogue Hooded (Builder / Worker)
             CreateUnitPrefab(
                 "rogue_hooded", "Rogue (Hooded)", UnitRole.Worker,
                 $"{baseFbx}/Rogue_Hooded.fbx",
                 $"{AdventurersFolder}/P_Unit_RogueHooded.prefab",
-                melee, unitLayer, hp: 110, attackDamage: 20, speed: 5.5f, scaleFactor: 1.0f,
-                colliderRadius: 0.32f, colliderHeight: 1.75f
+                worker ?? melee, unitLayer, hp: 110, attackDamage: 20, speed: 5.5f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
             );
         }
 
@@ -330,42 +330,113 @@ namespace Emberfront.Editor
         }
 
         // ──────────────────────────────────────────────────────────────────────
-        // 3. Modular Peasants & Rangers Generator
+        // 3. Workers & Peasants Generator (KayKit Textured & Animated)
         // ──────────────────────────────────────────────────────────────────────
-        private static void GeneratePeasantsAndRangers(int unitLayer, RuntimeAnimatorController workerCtrl, RuntimeAnimatorController rangedCtrl)
+        [MenuItem("Tools/Emberfront/Generate Worker Prefab", priority = 15)]
+        public static void GenerateWorkerPrefabOnly()
         {
-            string baseFbx = "Assets/ThirdParty/Modular Character Outfits - Fantasy[Standard]/Exports/FBX (Unity)/Outfits";
+            EnsureFolder(UnitsFolder);
+            EnsureFolder(PeasantsFolder);
+            EnsureFolder(ControllersFolder);
 
+            int unitLayer = LayerMask.NameToLayer("Unit");
+            if (unitLayer == -1) unitLayer = 7;
+
+            var workerController = BuildHumanoidController(
+                $"{ControllersFolder}/AC_Unit_Peasant_Worker.controller",
+                idlePattern: "Idle_A",
+                walkPattern: "Walking_A",
+                runPattern: "Running_A",
+                attackFbx: CombatMeleeAnimsPath,
+                attackPattern: "Melee_1H_Attack_Chop",
+                workPattern: "Hammering"
+            );
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            string kaykitFbx = "Assets/ThirdParty/KayKit_Adventurers_2.0_FREE/Characters/fbx";
+
+            // 1. Dedicated Worker Prefab
+            CreateUnitPrefab(
+                "worker", "Worker", UnitRole.Worker,
+                $"{kaykitFbx}/Rogue_Hooded.fbx",
+                $"{UnitsFolder}/P_Unit_Worker.prefab",
+                workerController, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
+            );
+
+            // 2. Peasant Male
             CreateUnitPrefab(
                 "peasant_male", "Worker (Male)", UnitRole.Worker,
-                $"{baseFbx}/Male_Peasant.fbx",
+                $"{kaykitFbx}/Rogue_Hooded.fbx",
                 $"{PeasantsFolder}/P_Unit_PeasantMale.prefab",
-                workerCtrl, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
-                colliderRadius: 0.35f, colliderHeight: 1.78f
+                workerController, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
             );
 
+            // 3. Peasant Female
             CreateUnitPrefab(
                 "peasant_female", "Worker (Female)", UnitRole.Worker,
-                $"{baseFbx}/Female_Peasant.fbx",
+                $"{kaykitFbx}/Rogue.fbx",
+                $"{PeasantsFolder}/P_Unit_PeasantFemale.prefab",
+                workerController, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
+            );
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[RTSUnitPrefabBuilder] Successfully created and refreshed textured KayKit Worker/Peasant prefabs!");
+        }
+
+        private static void GeneratePeasantsAndRangers(int unitLayer, RuntimeAnimatorController workerCtrl, RuntimeAnimatorController rangedCtrl)
+        {
+            string kaykitFbx = "Assets/ThirdParty/KayKit_Adventurers_2.0_FREE/Characters/fbx";
+
+            // Dedicated Worker Prefab
+            CreateUnitPrefab(
+                "worker", "Worker", UnitRole.Worker,
+                $"{kaykitFbx}/Rogue_Hooded.fbx",
+                $"{UnitsFolder}/P_Unit_Worker.prefab",
+                workerCtrl, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
+            );
+
+            // Peasant Male
+            CreateUnitPrefab(
+                "peasant_male", "Worker (Male)", UnitRole.Worker,
+                $"{kaykitFbx}/Rogue_Hooded.fbx",
+                $"{PeasantsFolder}/P_Unit_PeasantMale.prefab",
+                workerCtrl, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
+                colliderRadius: 0.35f, colliderHeight: 1.8f
+            );
+
+            // Peasant Female
+            CreateUnitPrefab(
+                "peasant_female", "Worker (Female)", UnitRole.Worker,
+                $"{kaykitFbx}/Rogue.fbx",
                 $"{PeasantsFolder}/P_Unit_PeasantFemale.prefab",
                 workerCtrl, unitLayer, hp: 80, attackDamage: 6, speed: 4.2f, scaleFactor: 1.0f,
-                colliderRadius: 0.32f, colliderHeight: 1.70f
+                colliderRadius: 0.35f, colliderHeight: 1.8f
             );
 
+            // Ranger Male
             CreateUnitPrefab(
                 "ranger_male", "City Guard (Male)", UnitRole.Ranged,
-                $"{baseFbx}/Male_Ranger.fbx",
+                $"{kaykitFbx}/Ranger.fbx",
                 $"{PeasantsFolder}/P_Unit_RangerMale.prefab",
                 rangedCtrl, unitLayer, hp: 120, attackDamage: 12, speed: 4.6f, scaleFactor: 1.0f,
-                colliderRadius: 0.38f, colliderHeight: 1.82f
+                colliderRadius: 0.35f, colliderHeight: 1.8f
             );
 
+            // Ranger Female
             CreateUnitPrefab(
                 "ranger_female", "City Guard (Female)", UnitRole.Ranged,
-                $"{baseFbx}/Female_Ranger.fbx",
+                $"{kaykitFbx}/Ranger.fbx",
                 $"{PeasantsFolder}/P_Unit_RangerFemale.prefab",
                 rangedCtrl, unitLayer, hp: 120, attackDamage: 12, speed: 4.6f, scaleFactor: 1.0f,
-                colliderRadius: 0.35f, colliderHeight: 1.75f
+                colliderRadius: 0.35f, colliderHeight: 1.8f
             );
         }
 
@@ -522,8 +593,34 @@ namespace Emberfront.Editor
             var selectable = rootGo.AddComponent<Selectable>();
 
             // 8. Unit
-            var unitComp = rootGo.AddComponent<Unit>();
+            var unitComp = rootGo.GetComponent<Unit>() ?? rootGo.AddComponent<Unit>();
             unitComp.Initialize(unitId, unitName, role, hp, attackDamage, speed);
+
+            // 9. Worker Components (WorkerBuilder & Gatherer)
+            if (role == UnitRole.Worker)
+            {
+                if (rootGo.GetComponent<WorkerBuilder>() == null)
+                {
+                    rootGo.AddComponent<WorkerBuilder>();
+                }
+                if (rootGo.GetComponent<Gatherer>() == null)
+                {
+                    rootGo.AddComponent<Gatherer>();
+                }
+            }
+
+            var soUnit = new SerializedObject(unitComp);
+            var propSel = soUnit.FindProperty("selectable");
+            if (propSel != null) propSel.objectReferenceValue = selectable;
+            var propMov = soUnit.FindProperty("movement");
+            if (propMov != null) propMov.objectReferenceValue = movement;
+            var propUnitAnim = soUnit.FindProperty("unitAnimator");
+            if (propUnitAnim != null) propUnitAnim.objectReferenceValue = unitAnim;
+            var propAgent = soUnit.FindProperty("agent");
+            if (propAgent != null) propAgent.objectReferenceValue = agent;
+            var propCol = soUnit.FindProperty("unitCollider");
+            if (propCol != null) propCol.objectReferenceValue = col;
+            soUnit.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(rootGo, targetPrefabPath);
             Object.DestroyImmediate(rootGo);
@@ -543,20 +640,32 @@ namespace Emberfront.Editor
             string attackPattern,
             string workPattern)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-            if (existing != null)
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+            if (controller == null)
             {
-                AssetDatabase.DeleteAsset(controllerPath);
+                controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
             }
-
-            var controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+            else
+            {
+                while (controller.parameters.Length > 0)
+                {
+                    controller.RemoveParameter(0);
+                }
+                while (controller.layers.Length > 0)
+                {
+                    controller.RemoveLayer(0);
+                }
+                controller.AddLayer("Base Layer");
+            }
 
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
             controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("IsWalking", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("Die", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("Work", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Gathering", AnimatorControllerParameterType.Bool);
 
             var rootSm = controller.layers[0].stateMachine;
 
@@ -663,11 +772,21 @@ namespace Emberfront.Editor
             toWalk.duration = 0.15f;
             toWalk.AddCondition(AnimatorConditionMode.If, 0, "IsMoving");
 
+            var toWalkWalking = idleState.AddTransition(walkState);
+            toWalkWalking.hasExitTime = false;
+            toWalkWalking.duration = 0.15f;
+            toWalkWalking.AddCondition(AnimatorConditionMode.If, 0, "IsWalking");
+
             // Walk -> Idle
             var toIdle = walkState.AddTransition(idleState);
             toIdle.hasExitTime = false;
             toIdle.duration = 0.15f;
             toIdle.AddCondition(AnimatorConditionMode.IfNot, 0, "IsMoving");
+
+            var toIdleWalking = walkState.AddTransition(idleState);
+            toIdleWalking.hasExitTime = false;
+            toIdleWalking.duration = 0.15f;
+            toIdleWalking.AddCondition(AnimatorConditionMode.IfNot, 0, "IsWalking");
 
             // Walk -> Run
             var toRun = walkState.AddTransition(runState);
@@ -686,6 +805,11 @@ namespace Emberfront.Editor
             toIdleFromRun.hasExitTime = false;
             toIdleFromRun.duration = 0.15f;
             toIdleFromRun.AddCondition(AnimatorConditionMode.IfNot, 0, "IsMoving");
+
+            var toIdleFromRunWalking = runState.AddTransition(idleState);
+            toIdleFromRunWalking.hasExitTime = false;
+            toIdleFromRunWalking.duration = 0.15f;
+            toIdleFromRunWalking.AddCondition(AnimatorConditionMode.IfNot, 0, "IsWalking");
 
             // Attack
             if (attackClip != null)
@@ -710,15 +834,44 @@ namespace Emberfront.Editor
                 var workState = sm.AddState("Work");
                 workState.motion = workClip;
 
+                // Idle -> Work
                 var idleToWork = idleState.AddTransition(workState);
                 idleToWork.hasExitTime = false;
-                idleToWork.duration = 0.2f;
+                idleToWork.duration = 0.15f;
                 idleToWork.AddCondition(AnimatorConditionMode.If, 0, "Work");
 
+                var idleToWorkGath = idleState.AddTransition(workState);
+                idleToWorkGath.hasExitTime = false;
+                idleToWorkGath.duration = 0.15f;
+                idleToWorkGath.AddCondition(AnimatorConditionMode.If, 0, "Gathering");
+
+                // Walk -> Work
+                var walkToWork = walkState.AddTransition(workState);
+                walkToWork.hasExitTime = false;
+                walkToWork.duration = 0.15f;
+                walkToWork.AddCondition(AnimatorConditionMode.If, 0, "Work");
+
+                var walkToWorkGath = walkState.AddTransition(workState);
+                walkToWorkGath.hasExitTime = false;
+                walkToWorkGath.duration = 0.15f;
+                walkToWorkGath.AddCondition(AnimatorConditionMode.If, 0, "Gathering");
+
+                // Work -> Idle
                 var workToIdle = workState.AddTransition(idleState);
                 workToIdle.hasExitTime = false;
-                workToIdle.duration = 0.2f;
+                workToIdle.duration = 0.15f;
                 workToIdle.AddCondition(AnimatorConditionMode.IfNot, 0, "Work");
+
+                // Work -> Walk
+                var workToWalk = workState.AddTransition(walkState);
+                workToWalk.hasExitTime = false;
+                workToWalk.duration = 0.15f;
+                workToWalk.AddCondition(AnimatorConditionMode.If, 0, "IsMoving");
+
+                var workToWalkWalking = workState.AddTransition(walkState);
+                workToWalkWalking.hasExitTime = false;
+                workToWalkWalking.duration = 0.15f;
+                workToWalkWalking.AddCondition(AnimatorConditionMode.If, 0, "IsWalking");
             }
 
             // Hit Reaction

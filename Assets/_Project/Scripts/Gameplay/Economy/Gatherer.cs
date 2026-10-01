@@ -1,0 +1,383 @@
+using Emberfront.Core;
+using Emberfront.Data;
+using UnityEngine;
+
+namespace Emberfront.Gameplay
+{
+    public enum GatherState
+    {
+        Idle,
+        MovingToNode,
+        Harvesting,
+        MovingToDropoff,
+        Depositing
+    }
+
+    /// <summary>
+    /// Worker component handling RTS resource gathering lifecycle:
+    /// MoveToNode -> Gather (animation + tick) -> MoveToDropoff -> Deposit -> Repeat.
+    /// Supports automatic node fallback when a node depletes.
+    /// Strictly Core/Gameplay separated (no Fusion).
+    /// </summary>
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(Unit))]
+    public class Gatherer : MonoBehaviour
+    {
+        [Header("Tuning")]
+        [SerializeField] private int maxCarryCapacity = 15;
+        [SerializeField] private float harvestRange = 2.4f;
+        [SerializeField] private float depositRange = 3.5f;
+
+        [Header("Runtime State")]
+        [SerializeField] private GatherState state = GatherState.Idle;
+        [SerializeField] private ResourceType carriedType = ResourceType.Wood;
+        [SerializeField] private int carriedAmount = 0;
+
+        private Unit _unit;
+        private UnitMovement _movement;
+        private UnitAnimator _animator;
+        private WorkerBuilder _workerBuilder;
+
+        private ResourceNode _targetNode;
+        private DropoffPoint _targetDropoff;
+        private ResourceType _lastGatheredType = ResourceType.Wood;
+        private float _gatherProgressAcc = 0f;
+        private float _repathTimer = 0f;
+        private PlayerSlot _owner = PlayerSlot.P1;
+
+        public GatherState State => state;
+        public ResourceType CarriedType => carriedType;
+        public int CarriedAmount => carriedAmount;
+        public int MaxCarryCapacity => maxCarryCapacity;
+        public ResourceNode TargetNode => _targetNode;
+        public bool IsCarrying => carriedAmount > 0;
+
+        private void Awake()
+        {
+            _unit = GetComponent<Unit>();
+            _movement = GetComponent<UnitMovement>();
+            _animator = GetComponent<UnitAnimator>();
+            _workerBuilder = GetComponent<WorkerBuilder>();
+
+            InitializeFromConfig();
+        }
+
+        private void InitializeFromConfig()
+        {
+            try
+            {
+                if (GameDatabase.Config?.economy != null)
+                {
+                    maxCarryCapacity = GameDatabase.Config.economy.base_carry_capacity;
+                }
+            }
+            catch
+            {
+                maxCarryCapacity = 15;
+            }
+        }
+
+        private void Update()
+        {
+            switch (state)
+            {
+                case GatherState.MovingToNode:
+                    HandleMovingToNode();
+                    break;
+
+                case GatherState.Harvesting:
+                    HandleHarvesting();
+                    break;
+
+                case GatherState.MovingToDropoff:
+                    HandleMovingToDropoff();
+                    break;
+            }
+        }
+
+        public void SetOwner(PlayerSlot slot)
+        {
+            _owner = slot;
+        }
+
+        public void CommandGather(ResourceNode node)
+        {
+            if (node == null || node.IsDepleted) return;
+
+            // Cancel any building construction order
+            if (_workerBuilder != null && _workerBuilder.State != WorkerBuildState.Idle)
+            {
+                _workerBuilder.CancelTask();
+            }
+
+            _targetNode = node;
+            _lastGatheredType = node.ResourceType;
+
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+            }
+
+            Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+            if (_movement != null)
+            {
+                _movement.MoveTo(dest);
+            }
+
+            state = GatherState.MovingToNode;
+            _repathTimer = 0f;
+            _gatherProgressAcc = 0f;
+        }
+
+        private void HandleMovingToNode()
+        {
+            if (_targetNode == null || _targetNode.IsDepleted)
+            {
+                HandleNodeLost();
+                return;
+            }
+
+            float dist = Vector3.Distance(transform.position, _targetNode.transform.position);
+            if (dist <= harvestRange + 0.8f)
+            {
+                // Arrived at resource node
+                if (_movement != null)
+                {
+                    _movement.Stop();
+                }
+
+                FaceTarget(_targetNode.transform.position);
+
+                if (_animator != null)
+                {
+                    _animator.SetWorking(true);
+                }
+
+                state = GatherState.Harvesting;
+                _gatherProgressAcc = 0f;
+            }
+            else
+            {
+                _repathTimer += Time.deltaTime;
+                if (_repathTimer >= 1.5f)
+                {
+                    _repathTimer = 0f;
+                    Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+                    if (_movement != null)
+                    {
+                        _movement.MoveTo(dest);
+                    }
+                }
+            }
+        }
+
+        private void HandleHarvesting()
+        {
+            if (_targetNode == null || _targetNode.IsDepleted)
+            {
+                if (_animator != null)
+                {
+                    _animator.SetWorking(false);
+                }
+
+                if (carriedAmount > 0)
+                {
+                    HeadToDropoff();
+                }
+                else
+                {
+                    HandleNodeLost();
+                }
+                return;
+            }
+
+            FaceTarget(_targetNode.transform.position);
+
+            // Tick gather progress
+            _gatherProgressAcc += _targetNode.GatherRate * Time.deltaTime;
+            if (_gatherProgressAcc >= 1.0f)
+            {
+                int ticks = Mathf.FloorToInt(_gatherProgressAcc);
+                int spaceLeft = maxCarryCapacity - carriedAmount;
+                int toHarvest = Mathf.Min(ticks, spaceLeft);
+
+                if (toHarvest > 0)
+                {
+                    int gathered = _targetNode.Harvest(toHarvest);
+                    carriedAmount += gathered;
+                    carriedType = _targetNode.ResourceType;
+                    _lastGatheredType = carriedType;
+                    _gatherProgressAcc -= toHarvest;
+                }
+
+                if (carriedAmount >= maxCarryCapacity)
+                {
+                    // Full inventory!
+                    if (_animator != null)
+                    {
+                        _animator.SetWorking(false);
+                    }
+                    HeadToDropoff();
+                }
+            }
+        }
+
+        private void HeadToDropoff()
+        {
+            _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, _owner);
+            if (_targetDropoff == null)
+            {
+                // No dropoff found in world; stand idle
+                state = GatherState.Idle;
+                return;
+            }
+
+            Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position);
+            if (_movement != null)
+            {
+                _movement.MoveTo(dropoffPos);
+            }
+
+            state = GatherState.MovingToDropoff;
+            _repathTimer = 0f;
+        }
+
+        private void HandleMovingToDropoff()
+        {
+            if (_targetDropoff == null || !_targetDropoff.Accepts(carriedType))
+            {
+                _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, _owner);
+                if (_targetDropoff == null)
+                {
+                    state = GatherState.Idle;
+                    return;
+                }
+            }
+
+            float dist = Vector3.Distance(transform.position, _targetDropoff.transform.position);
+            if (dist <= depositRange + 1.2f)
+            {
+                // Deposit resources
+                DepositResources();
+            }
+            else
+            {
+                _repathTimer += Time.deltaTime;
+                if (_repathTimer >= 1.5f)
+                {
+                    _repathTimer = 0f;
+                    Vector3 dest = _targetDropoff.GetClosestDropoffPosition(transform.position);
+                    if (_movement != null)
+                    {
+                        _movement.MoveTo(dest);
+                    }
+                }
+            }
+        }
+
+        private void DepositResources()
+        {
+            if (carriedAmount > 0)
+            {
+                var player = PlayerState.Get(_owner);
+                if (player != null)
+                {
+                    player.AddResource(carriedType, carriedAmount);
+                }
+
+                carriedAmount = 0;
+            }
+
+            // After depositing, return to node or find nearby node
+            if (_targetNode != null && !_targetNode.IsDepleted)
+            {
+                Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+                if (_movement != null)
+                {
+                    _movement.MoveTo(dest);
+                }
+                state = GatherState.MovingToNode;
+                _repathTimer = 0f;
+            }
+            else
+            {
+                // Node was depleted while delivering; search for closest same type
+                var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType);
+                if (nextNode != null)
+                {
+                    CommandGather(nextNode);
+                }
+                else
+                {
+                    state = GatherState.Idle;
+                }
+            }
+        }
+
+        private void HandleNodeLost()
+        {
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+            }
+
+            if (carriedAmount > 0)
+            {
+                HeadToDropoff();
+                return;
+            }
+
+            var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode);
+            if (nextNode != null)
+            {
+                CommandGather(nextNode);
+            }
+            else
+            {
+                _targetNode = null;
+                state = GatherState.Idle;
+            }
+        }
+
+        private void FaceTarget(Vector3 worldTarget)
+        {
+            Vector3 toTarget = worldTarget - transform.position;
+            toTarget.y = 0f;
+
+            if (toTarget.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 10f);
+            }
+        }
+
+        public void CancelGathering()
+        {
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+            }
+
+            _targetNode = null;
+            _targetDropoff = null;
+            state = GatherState.Idle;
+        }
+
+        public void SetCarriedResourcesForTest(ResourceType type, int amount)
+        {
+            carriedType = type;
+            carriedAmount = Mathf.Clamp(amount, 0, maxCarryCapacity);
+            _lastGatheredType = type;
+        }
+
+        private void OnDisable()
+        {
+            CancelGathering();
+        }
+
+        private void OnDestroy()
+        {
+            CancelGathering();
+        }
+    }
+}

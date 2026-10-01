@@ -168,6 +168,13 @@ namespace Emberfront.Gameplay
         {
             if (site == null || site.IsComplete) return;
 
+            // Cancel any active gathering
+            var gatherer = GetComponent<Gatherer>();
+            if (gatherer != null && gatherer.State != GatherState.Idle)
+            {
+                gatherer.CancelGathering();
+            }
+
             // If already building this site, ignore duplicate command
             if (_targetSite == site && _state != WorkerBuildState.Idle) return;
 

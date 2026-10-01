@@ -1936,17 +1936,18 @@ MonoBehaviour:
   unitId: deer
   unitName: Forest Deer
   role: 5
+  owner: 0
   maxHp: 65
   currentHp: 65
   attackDamage: 4
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 7
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 6979532040697650348}
+  movement: {fileID: 7601513523973387880}
+  unitAnimator: {fileID: 2231871049362379816}
+  agent: {fileID: 3321095225009969665}
+  unitCollider: {fileID: 5372660248070584632}
 --- !u!1 &7809415369235788405
 GameObject:
   m_ObjectHideFlags: 0

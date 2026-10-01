@@ -1219,17 +1219,18 @@ MonoBehaviour:
   unitId: cow
   unitName: Cow
   role: 5
+  owner: 0
   maxHp: 140
   currentHp: 140
   attackDamage: 4
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 3.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 8451681912738515082}
+  movement: {fileID: 5139573499014472442}
+  unitAnimator: {fileID: 8920208648516649366}
+  agent: {fileID: 617627412277256185}
+  unitCollider: {fileID: 8901812378767615464}
 --- !u!1 &4230329362844687524
 GameObject:
   m_ObjectHideFlags: 0

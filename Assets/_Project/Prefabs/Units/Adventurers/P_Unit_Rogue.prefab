@@ -1156,17 +1156,18 @@ MonoBehaviour:
   unitId: rogue
   unitName: Rogue
   role: 1
+  owner: 0
   maxHp: 110
   currentHp: 110
   attackDamage: 20
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 5.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 1257856110318654492}
+  movement: {fileID: 8724358807043128760}
+  unitAnimator: {fileID: 6844870707025225371}
+  agent: {fileID: 2299195694211022197}
+  unitCollider: {fileID: 8532696295311028129}
 --- !u!1 &7431171572801227821
 GameObject:
   m_ObjectHideFlags: 0

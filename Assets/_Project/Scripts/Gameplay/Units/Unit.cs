@@ -1,4 +1,6 @@
 using System;
+using Emberfront.Core;
+using Emberfront.Data;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -31,6 +33,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private string unitId = "knight";
         [SerializeField] private string unitName = "Knight";
         [SerializeField] private UnitRole role = UnitRole.Melee;
+        [SerializeField] private PlayerSlot owner = PlayerSlot.P1;
 
         [Header("Stats")]
         [SerializeField] private int maxHp = 100;
@@ -50,6 +53,8 @@ namespace Emberfront.Gameplay
         public string UnitId => unitId;
         public string UnitName => unitName;
         public UnitRole Role => role;
+        public PlayerSlot Owner => owner;
+        public void SetOwner(PlayerSlot newOwner) => owner = newOwner;
         public int MaxHp => maxHp;
         public int CurrentHp => currentHp;
         public int AttackDamage => attackDamage;
@@ -80,9 +85,10 @@ namespace Emberfront.Gameplay
                 agent.speed = moveSpeed;
             }
 
-            if (role == UnitRole.Worker && GetComponent<WorkerBuilder>() == null)
+            if (role == UnitRole.Worker)
             {
-                gameObject.AddComponent<WorkerBuilder>();
+                if (GetComponent<WorkerBuilder>() == null) gameObject.AddComponent<WorkerBuilder>();
+                if (GetComponent<Gatherer>() == null) gameObject.AddComponent<Gatherer>();
             }
         }
 
@@ -99,7 +105,7 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public void Initialize(string id, string name, UnitRole unitRole, int hp, int damage, float speed)
+        public void Initialize(string id, string name, UnitRole unitRole, int hp, int damage, float speed, PlayerSlot unitOwner = PlayerSlot.P1)
         {
             unitId = id;
             unitName = name;
@@ -108,15 +114,17 @@ namespace Emberfront.Gameplay
             currentHp = hp;
             attackDamage = damage;
             moveSpeed = speed;
+            owner = unitOwner;
 
             if (agent != null)
             {
                 agent.speed = moveSpeed;
             }
 
-            if (role == UnitRole.Worker && GetComponent<WorkerBuilder>() == null)
+            if (role == UnitRole.Worker)
             {
-                gameObject.AddComponent<WorkerBuilder>();
+                if (GetComponent<WorkerBuilder>() == null) gameObject.AddComponent<WorkerBuilder>();
+                if (GetComponent<Gatherer>() == null) gameObject.AddComponent<Gatherer>();
             }
         }
 
@@ -159,12 +167,25 @@ namespace Emberfront.Gameplay
                 builder.CancelTask();
             }
 
+            var gatherer = GetComponent<Gatherer>();
+            if (gatherer != null)
+            {
+                gatherer.CancelGathering();
+            }
+
             if (movement != null) movement.Stop();
             if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
             if (unitCollider != null) unitCollider.enabled = false;
             if (unitAnimator != null) unitAnimator.PlayDeath();
 
             OnUnitDestroyed?.Invoke(this);
+
+            var player = PlayerState.Get(owner);
+            if (player != null)
+            {
+                int popCost = GameDatabase.TryGetUnit(unitId, out var uDef) ? uDef.pop : 1;
+                player.AddPopulation(-popCost);
+            }
 
             // Deselect immediately
             if (selectable != null && selectable.IsSelected)

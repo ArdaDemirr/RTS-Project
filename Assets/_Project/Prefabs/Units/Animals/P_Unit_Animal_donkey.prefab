@@ -1573,17 +1573,18 @@ MonoBehaviour:
   unitId: donkey
   unitName: Pack Donkey
   role: 5
+  owner: 0
   maxHp: 120
   currentHp: 120
   attackDamage: 6
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 1414732557405875896}
+  movement: {fileID: 7953013488017769818}
+  unitAnimator: {fileID: 503656572889173718}
+  agent: {fileID: 5550006207182384906}
+  unitCollider: {fileID: 625113835113805960}
 --- !u!1 &6612305313081140041
 GameObject:
   m_ObjectHideFlags: 0

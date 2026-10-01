@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 4873872850179854232}
   - component: {fileID: 761954502507341691}
   - component: {fileID: 1748234296242552203}
+  - component: {fileID: 5084162856696519681}
   m_Layer: 9
   m_Name: P_Res_IronNuggets
   m_TagString: Untagged
@@ -86,6 +87,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Selectable
   indicator: {fileID: 0}
   visualOffset: {x: 0, y: 0, z: 0}
+--- !u!114 &5084162856696519681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3519009612135238085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 123ec2a27e0e6b141814f68f4a28c0fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ResourceNode
+  nodeDefId: gold_mine
+  resourceType: 2
+  maxAmount: 800
+  currentAmount: 800
+  gatherRate: 0.7
+  isInfinite: 0
+  harvestRadius: 2
+  obstacle: {fileID: 0}
+  nodeCollider: {fileID: 0}
 --- !u!1 &7006481449119365346
 GameObject:
   m_ObjectHideFlags: 0

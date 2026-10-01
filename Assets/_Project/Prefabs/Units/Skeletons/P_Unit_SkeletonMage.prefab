@@ -140,17 +140,18 @@ MonoBehaviour:
   unitId: skeleton_mage
   unitName: Skeleton Mage
   role: 3
+  owner: 0
   maxHp: 70
   currentHp: 70
   attackDamage: 20
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 3.8
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 4327342903095305343}
+  movement: {fileID: 6823061724825589999}
+  unitAnimator: {fileID: 8927306974122736296}
+  agent: {fileID: 5820868308091196146}
+  unitCollider: {fileID: 3599635720633933828}
 --- !u!1 &494329327969572639
 GameObject:
   m_ObjectHideFlags: 0

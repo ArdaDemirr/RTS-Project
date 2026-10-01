@@ -2132,17 +2132,18 @@ MonoBehaviour:
   unitId: husky
   unitName: Scout Dog
   role: 5
+  owner: 0
   maxHp: 75
   currentHp: 75
   attackDamage: 10
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 6.2
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 1696526888158886052}
+  movement: {fileID: 4163644841156406145}
+  unitAnimator: {fileID: 8315193586859386988}
+  agent: {fileID: 2819425611917630225}
+  unitCollider: {fileID: 5166008255833920182}
 --- !u!1 &7611893543424927001
 GameObject:
   m_ObjectHideFlags: 0

@@ -51,6 +51,10 @@ namespace Emberfront.Gameplay
 
         [Header("Debug UI")]
         [SerializeField] private bool showDebugUI = true;
+        [SerializeField] private bool isMenuCollapsed = false;
+
+        public bool IsMenuVisible { get; private set; }
+        public Rect MenuRect { get; private set; }
 
         public float FixedPlacementYAngle => fixedPlacementYAngle;
         public Quaternion PlacementRotation => Quaternion.Euler(0f, fixedPlacementYAngle, 0f);
@@ -438,7 +442,41 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
-            if (!showDebugUI) return;
+            if (!showDebugUI)
+            {
+                IsMenuVisible = false;
+                return;
+            }
+
+            // If a building is selected and we are not currently placing, yield the bottom area to ProductionUI
+            var selection = SelectionManager.Instance;
+            bool isBuildingSelected = selection != null && selection.SelectedCount == 1 &&
+                                      selection.SelectedUnits[0] != null &&
+                                      selection.SelectedUnits[0].GetComponent<Building>() != null;
+
+            if (isBuildingSelected && !IsPlacing)
+            {
+                IsMenuVisible = false;
+                return;
+            }
+
+            // If collapsed by player, show a neat compact toggle bar
+            if (isMenuCollapsed && !IsPlacing)
+            {
+                float miniW = 180f;
+                float miniH = 26f;
+                float miniX = 14f;
+                float miniY = Screen.height - miniH - 12f;
+                Rect miniRect = new Rect(miniX, miniY, miniW, miniH);
+                MenuRect = miniRect;
+                IsMenuVisible = true;
+
+                if (GUI.Button(miniRect, "▲ 🔨 Insaat Menusu"))
+                {
+                    isMenuCollapsed = false;
+                }
+                return;
+            }
 
             string currentCategoryKey = CategoryKeys[_selectedCategoryIndex];
             var filtered = availableBuildings.FindAll(b => 
@@ -456,7 +494,17 @@ namespace Emberfront.Gameplay
             int boxHeight = (rows * (buttonHeight + 5)) + 40 + toolbarHeight;
             int startY = Screen.height - boxHeight - 95;
 
-            GUI.Box(new Rect(startX - margin, startY - 20, boxWidth, boxHeight), "Insaat Menusu (Build)");
+            Rect fullRect = new Rect(startX - margin, startY - 20, boxWidth, boxHeight);
+            MenuRect = fullRect;
+            IsMenuVisible = true;
+
+            GUI.Box(fullRect, "Insaat Menusu (Build)");
+
+            // Collapse Button in top right of header
+            if (GUI.Button(new Rect(startX + boxWidth - margin - 28, startY - 18, 24, 16), "▼"))
+            {
+                isMenuCollapsed = true;
+            }
 
             // Category Tab Toolbar
             _selectedCategoryIndex = GUI.Toolbar(new Rect(startX, startY + 5, boxWidth - margin * 2, toolbarHeight), _selectedCategoryIndex, Categories);
@@ -495,6 +543,11 @@ namespace Emberfront.Gameplay
                 GUI.Label(new Rect(startX + boxWidth + 15, startY + 15, 380, 30), statusText);
                 GUI.color = Color.white;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
     }
 }

@@ -1,0 +1,177 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using Emberfront.Core;
+using Emberfront.Gameplay;
+
+namespace Emberfront.Tests.EditMode
+{
+    [TestFixture]
+    public class ResourceGatheringTests
+    {
+        private List<GameObject> _spawnedObjects;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _spawnedObjects = new List<GameObject>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var go in _spawnedObjects)
+            {
+                if (go != null) Object.DestroyImmediate(go);
+            }
+            _spawnedObjects.Clear();
+        }
+
+        private ResourceNode CreateTestNode(string defId, ResourceType type, int amount, float rate, Vector3 pos)
+        {
+            var go = new GameObject($"TestNode_{defId}");
+            go.transform.position = pos;
+            var node = go.AddComponent<ResourceNode>();
+            node.Initialize(defId, type, amount, rate, infinite: false);
+            _spawnedObjects.Add(go);
+            return node;
+        }
+
+        private DropoffPoint CreateTestDropoff(string buildingId, Vector3 pos, PlayerSlot owner = PlayerSlot.P1)
+        {
+            var go = new GameObject($"TestDropoff_{buildingId}");
+            go.transform.position = pos;
+            var building = go.AddComponent<Building>();
+            building.Initialize(buildingId, buildingId, 1500, new Vector2Int(6, 6));
+            building.SetConstructionProgress(1.0f); // fully constructed
+            var dropoff = go.AddComponent<DropoffPoint>();
+            dropoff.Configure(owner, wood: true, food: true, gold: true);
+            _spawnedObjects.Add(go);
+            return dropoff;
+        }
+
+        private Unit CreateTestWorker(Vector3 pos)
+        {
+            var go = new GameObject("TestWorker");
+            go.transform.position = pos;
+            go.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            go.AddComponent<UnitMovement>();
+            go.AddComponent<UnitAnimator>();
+            go.AddComponent<Selectable>();
+            var unit = go.AddComponent<Unit>();
+            unit.Initialize("worker", "Worker", UnitRole.Worker, hp: 40, damage: 3, speed: 3.0f);
+            _spawnedObjects.Add(go);
+            return unit;
+        }
+
+        [Test]
+        public void ResourceNode_InitializesAndHarvestsCorrectly()
+        {
+            var node = CreateTestNode("tree", ResourceType.Wood, 100, 1.0f, Vector3.zero);
+
+            Assert.AreEqual(100, node.CurrentAmount);
+            Assert.AreEqual(ResourceType.Wood, node.ResourceType);
+            Assert.IsFalse(node.IsDepleted);
+
+            int gathered = node.Harvest(15);
+            Assert.AreEqual(15, gathered);
+            Assert.AreEqual(85, node.CurrentAmount);
+        }
+
+        [Test]
+        public void ResourceNode_DepletesWhenExhausted()
+        {
+            var node = CreateTestNode("berry_bush", ResourceType.Food, 20, 1.1f, Vector3.zero);
+
+            int gathered = node.Harvest(25);
+            Assert.AreEqual(20, gathered, "Should only harvest what was remaining.");
+            Assert.AreEqual(0, node.CurrentAmount);
+            Assert.IsTrue(node.IsDepleted, "Node should be marked depleted.");
+        }
+
+        [Test]
+        public void PlayerState_ResourceTransactionsWork()
+        {
+            var go = new GameObject("TestPlayerState");
+            var state = go.AddComponent<PlayerState>();
+            _spawnedObjects.Add(go);
+
+            state.ResetForTest(new ResourceBag(200, 200, 100));
+
+            Assert.IsTrue(state.CanAfford(new ResourceBag(100, 50, 20)));
+            Assert.IsFalse(state.CanAfford(new ResourceBag(300, 10, 0)));
+
+            bool spent = state.TrySpendResources(new ResourceBag(50, 100, 25));
+            Assert.IsTrue(spent);
+            Assert.AreEqual(150, state.Resources.Wood);
+            Assert.AreEqual(100, state.Resources.Food);
+            Assert.AreEqual(75, state.Resources.Gold);
+
+            state.AddResource(ResourceType.Wood, 15);
+            Assert.AreEqual(165, state.Resources.Wood);
+        }
+
+        [Test]
+        public void PlayerState_PopulationAndCapClamp()
+        {
+            var go = new GameObject("TestPlayerState");
+            var state = go.AddComponent<PlayerState>();
+            _spawnedObjects.Add(go);
+
+            state.ResetForTest(new ResourceBag(200, 200, 100), initialPop: 0, initialCap: 10);
+
+            state.AddPopulation(4);
+            Assert.AreEqual(4, state.Population);
+
+            state.AddPopCap(5); // +5 from House
+            Assert.AreEqual(15, state.PopCap);
+
+            // Cannot exceed max population (50)
+            state.AddPopCap(100);
+            Assert.AreEqual(50, state.PopCap);
+        }
+
+        [Test]
+        public void DropoffLocator_FindsClosestMatchingDropoff()
+        {
+            var tcNear = CreateTestDropoff("town_center", new Vector3(5, 0, 0), PlayerSlot.P1);
+            var tcFar = CreateTestDropoff("town_center", new Vector3(50, 0, 0), PlayerSlot.P1);
+
+            var workerPos = new Vector3(2, 0, 0);
+            var closest = DropoffLocator.FindClosest(workerPos, ResourceType.Wood, PlayerSlot.P1);
+
+            Assert.IsNotNull(closest);
+            Assert.AreEqual(tcNear, closest);
+        }
+
+        [Test]
+        public void ResourceNode_FindClosest_FindsSameTypeNearby()
+        {
+            var tree1 = CreateTestNode("tree", ResourceType.Wood, 100, 1.0f, new Vector3(10, 0, 0));
+            var tree2 = CreateTestNode("tree", ResourceType.Wood, 100, 1.0f, new Vector3(20, 0, 0));
+            var gold1 = CreateTestNode("gold_mine", ResourceType.Gold, 800, 0.7f, new Vector3(5, 0, 0));
+
+            var origin = Vector3.zero;
+
+            // Nearest Wood should be tree1 (at 10m), not gold1 (at 5m)
+            var closestTree = ResourceNode.FindClosest(origin, ResourceType.Wood);
+            Assert.AreEqual(tree1, closestTree);
+
+            // Nearest Gold should be gold1
+            var closestGold = ResourceNode.FindClosest(origin, ResourceType.Gold);
+            Assert.AreEqual(gold1, closestGold);
+        }
+
+        [Test]
+        public void Gatherer_CarriedResources_LimitsToCapacity()
+        {
+            var worker = CreateTestWorker(Vector3.zero);
+            var gatherer = worker.GetComponent<Gatherer>();
+            Assert.IsNotNull(gatherer, "Worker must have Gatherer component attached.");
+
+            gatherer.SetCarriedResourcesForTest(ResourceType.Food, 100);
+            Assert.AreEqual(gatherer.MaxCarryCapacity, gatherer.CarriedAmount, "Carried amount should be clamped to max capacity.");
+            Assert.IsTrue(gatherer.IsCarrying);
+        }
+    }
+}

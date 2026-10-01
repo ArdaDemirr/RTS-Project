@@ -1264,17 +1264,18 @@ MonoBehaviour:
   unitId: stag
   unitName: Great Horned Stag
   role: 5
+  owner: 0
   maxHp: 130
   currentHp: 130
   attackDamage: 14
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 7.2
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 6001127435840869062}
+  movement: {fileID: 879754465186883074}
+  unitAnimator: {fileID: 2727455703361779270}
+  agent: {fileID: 178046170273629873}
+  unitCollider: {fileID: 755846017461128940}
 --- !u!1 &5659706610018179571
 GameObject:
   m_ObjectHideFlags: 0

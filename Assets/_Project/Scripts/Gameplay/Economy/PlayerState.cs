@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Data;
+using UnityEngine;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// Tracks a player's RTS economy, resources, population, researched technologies, and entity views.
+    /// Implements IPlayerStateView to bridge Gameplay data with Core rules and AI evaluation.
+    /// </summary>
+    public class PlayerState : MonoBehaviour, IPlayerStateView
+    {
+        private static readonly Dictionary<PlayerSlot, PlayerState> _instances = new Dictionary<PlayerSlot, PlayerState>();
+
+        public static PlayerState Local
+        {
+            get
+            {
+                if (_instances.TryGetValue(PlayerSlot.P1, out var local)) return local;
+                return EnsureLocalInstance();
+            }
+        }
+
+        public static PlayerState Get(PlayerSlot slot)
+        {
+            if (_instances.TryGetValue(slot, out var state)) return state;
+            if (slot == PlayerSlot.P1) return EnsureLocalInstance();
+            return null;
+        }
+
+        private static PlayerState EnsureLocalInstance()
+        {
+            var go = new GameObject("PlayerState_P1");
+            var state = go.AddComponent<PlayerState>();
+            state.slot = PlayerSlot.P1;
+            _instances[PlayerSlot.P1] = state;
+            return state;
+        }
+
+        [Header("Identity")]
+        [SerializeField] private PlayerSlot slot = PlayerSlot.P1;
+
+        [Header("Economy")]
+        [SerializeField] private ResourceBag resources = new ResourceBag(200, 200, 100);
+
+        [Header("Population")]
+        [SerializeField] private int population = 0;
+        [SerializeField] private int popCap = 10;
+        [SerializeField] private int maxPopulation = 50;
+
+        [Header("Progression")]
+        [SerializeField] private int age = 1;
+
+        private readonly HashSet<string> _researchedTechs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _completedBuildings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<IEntityView> _units = new List<IEntityView>();
+        private readonly List<IEntityView> _buildings = new List<IEntityView>();
+
+        public PlayerSlot Slot => slot;
+        public ResourceBag Resources => resources;
+        public int Population => population;
+        public int PopCap => popCap;
+        public int MaxPopulation => maxPopulation;
+        public int Age => age;
+
+        public IReadOnlyList<IEntityView> Units => _units;
+        public IReadOnlyList<IEntityView> Buildings => _buildings;
+
+        public static event Action<PlayerSlot, ResourceBag> OnResourcesChanged;
+        public static event Action<PlayerSlot, int, int> OnPopulationChanged;
+
+        private void Awake()
+        {
+            _instances[slot] = this;
+            InitializeDefaults();
+        }
+
+        private void OnEnable()
+        {
+            _instances[slot] = this;
+        }
+
+        private void Start()
+        {
+            RecalculatePopulation();
+        }
+
+        private void OnDestroy()
+        {
+            if (_instances.TryGetValue(slot, out var s) && s == this)
+            {
+                _instances.Remove(slot);
+            }
+        }
+
+        public void InitializeDefaults()
+        {
+            try
+            {
+                if (GameDatabase.Config?.match != null)
+                {
+                    var start = GameDatabase.Config.match.start_resources;
+                    if (start != null)
+                    {
+                        resources = new ResourceBag(start.wood, start.food, start.gold);
+                    }
+                    maxPopulation = GameDatabase.Config.match.max_population;
+
+                    if (GameDatabase.Config.match.start_units != null)
+                    {
+                        int startPop = 0;
+                        foreach (var su in GameDatabase.Config.match.start_units)
+                        {
+                            int cost = GameDatabase.TryGetUnit(su.def, out var uDef) ? uDef.pop : 1;
+                            startPop += cost * su.count;
+                        }
+                        population = startPop;
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback to defaults if GameDatabase not loaded in isolated tests
+                resources = new ResourceBag(200, 200, 100);
+                maxPopulation = 50;
+            }
+
+            popCap = Mathf.Min(10, maxPopulation);
+            age = 1;
+            _researchedTechs.Clear();
+            _completedBuildings.Clear();
+            _completedBuildings.Add("town_center"); // Starter building
+        }
+
+        /// <summary>
+        /// Scans active scene units and buildings to accurately set current population and population cap.
+        /// </summary>
+        public void RecalculatePopulation()
+        {
+            var allUnits = FindObjectsByType<Unit>();
+            int totalPop = 0;
+            for (int i = 0; i < allUnits.Length; i++)
+            {
+                var u = allUnits[i];
+                if (u != null && u.gameObject.activeInHierarchy && !u.IsDead)
+                {
+                    if (u.transform.root.name.Contains("Showcase")) continue;
+
+                    if (u.Owner == slot)
+                    {
+                        int popCost = 1;
+                        if (GameDatabase.TryGetUnit(u.UnitId, out var uDef))
+                        {
+                            popCost = uDef.pop;
+                        }
+                        totalPop += popCost;
+                    }
+                }
+            }
+
+            // Fallback to start_units in config if scene has no active units yet
+            if (totalPop == 0 && GameDatabase.Config?.match?.start_units != null)
+            {
+                foreach (var su in GameDatabase.Config.match.start_units)
+                {
+                    int cost = GameDatabase.TryGetUnit(su.def, out var uDef) ? uDef.pop : 1;
+                    totalPop += cost * su.count;
+                }
+            }
+
+            // Calculate PopCap based on constructed buildings (Town Center: 10, House: 5)
+            int calculatedCap = 0;
+            var allBuildings = FindObjectsByType<Building>();
+            for (int i = 0; i < allBuildings.Length; i++)
+            {
+                var b = allBuildings[i];
+                if (b != null && b.IsConstructed)
+                {
+                    if (GameDatabase.TryGetBuilding(b.BuildingId, out var bDef))
+                    {
+                        calculatedCap += bDef.pop_bonus;
+                    }
+                }
+            }
+
+            if (calculatedCap > 0)
+            {
+                popCap = Mathf.Clamp(calculatedCap, 0, maxPopulation);
+            }
+            else
+            {
+                popCap = Mathf.Min(10, maxPopulation);
+            }
+
+            population = totalPop;
+            OnPopulationChanged?.Invoke(slot, population, popCap);
+        }
+
+        public bool CanAfford(ResourceBag cost)
+        {
+            return resources.Covers(cost);
+        }
+
+        public bool TrySpendResources(ResourceBag cost)
+        {
+            if (!CanAfford(cost)) return false;
+
+            resources -= cost;
+            OnResourcesChanged?.Invoke(slot, resources);
+            return true;
+        }
+
+        public void AddResources(ResourceBag amount)
+        {
+            resources += amount;
+            OnResourcesChanged?.Invoke(slot, resources);
+        }
+
+        public void AddResource(ResourceType type, int amount)
+        {
+            if (amount <= 0) return;
+
+            switch (type)
+            {
+                case ResourceType.Wood:
+                    resources.Wood += amount;
+                    break;
+                case ResourceType.Food:
+                    resources.Food += amount;
+                    break;
+                case ResourceType.Gold:
+                    resources.Gold += amount;
+                    break;
+            }
+
+            OnResourcesChanged?.Invoke(slot, resources);
+        }
+
+        public void SetPopulation(int newPop, int newCap)
+        {
+            population = Mathf.Max(0, newPop);
+            popCap = Mathf.Clamp(newCap, 0, maxPopulation);
+            OnPopulationChanged?.Invoke(slot, population, popCap);
+        }
+
+        public void AddPopulation(int delta)
+        {
+            population = Mathf.Max(0, population + delta);
+            OnPopulationChanged?.Invoke(slot, population, popCap);
+        }
+
+        public void AddPopCap(int delta)
+        {
+            popCap = Mathf.Clamp(popCap + delta, 0, maxPopulation);
+            OnPopulationChanged?.Invoke(slot, population, popCap);
+        }
+
+        public void SetAge(int newAge)
+        {
+            age = Mathf.Max(1, newAge);
+        }
+
+        public bool HasTech(string techId)
+        {
+            if (string.IsNullOrEmpty(techId)) return false;
+            return _researchedTechs.Contains(techId);
+        }
+
+        public void AddTech(string techId)
+        {
+            if (!string.IsNullOrEmpty(techId))
+            {
+                _researchedTechs.Add(techId);
+            }
+        }
+
+        public bool HasRequiredBuilding(string buildingDefId)
+        {
+            if (string.IsNullOrEmpty(buildingDefId)) return true;
+            return _completedBuildings.Contains(buildingDefId);
+        }
+
+        public void RegisterBuildingCompleted(string buildingDefId)
+        {
+            if (!string.IsNullOrEmpty(buildingDefId))
+            {
+                _completedBuildings.Add(buildingDefId);
+            }
+        }
+
+        public void RegisterBuildingDestroyed(string buildingDefId)
+        {
+            // Note: If multiple buildings of same type exist, keep until last is destroyed
+            // Simplified for single instance tracking
+        }
+
+        public void RegisterEntityView(IEntityView entity)
+        {
+            if (entity == null) return;
+            if (entity.Kind == EntityKind.Unit && !_units.Contains(entity))
+            {
+                _units.Add(entity);
+            }
+            else if (entity.Kind == EntityKind.Building && !_buildings.Contains(entity))
+            {
+                _buildings.Add(entity);
+            }
+        }
+
+        public void UnregisterEntityView(IEntityView entity)
+        {
+            if (entity == null) return;
+            _units.Remove(entity);
+            _buildings.Remove(entity);
+        }
+
+        /// <summary>
+        /// Resets state (useful in test suites).
+        /// </summary>
+        public void ResetForTest(ResourceBag initialResources, int initialPop = 0, int initialCap = 10)
+        {
+            _instances[slot] = this;
+            resources = initialResources;
+            population = initialPop;
+            popCap = initialCap;
+            age = 1;
+            _researchedTechs.Clear();
+            _completedBuildings.Clear();
+            _completedBuildings.Add("town_center");
+        }
+    }
+}

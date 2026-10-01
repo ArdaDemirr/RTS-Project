@@ -1182,17 +1182,18 @@ MonoBehaviour:
   unitId: ranger
   unitName: Ranger
   role: 2
+  owner: 0
   maxHp: 100
   currentHp: 100
   attackDamage: 14
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 4.8
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 5010848798267179761}
+  movement: {fileID: 3408820534664966908}
+  unitAnimator: {fileID: 2065166464232388770}
+  agent: {fileID: 5255532470015086188}
+  unitCollider: {fileID: 72711873448475288}
 --- !u!1 &4606248466445924590
 GameObject:
   m_ObjectHideFlags: 0

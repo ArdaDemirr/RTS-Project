@@ -2053,17 +2053,18 @@ MonoBehaviour:
   unitId: alpaca
   unitName: Alpaca
   role: 5
+  owner: 0
   maxHp: 85
   currentHp: 85
   attackDamage: 5
   attackRange: 1.5
   attackCooldown: 1.2
   moveSpeed: 5
-  selectable: {fileID: 0}
-  movement: {fileID: 0}
-  unitAnimator: {fileID: 0}
-  agent: {fileID: 0}
-  unitCollider: {fileID: 0}
+  selectable: {fileID: 6733588278316182201}
+  movement: {fileID: 3905836696881670514}
+  unitAnimator: {fileID: 5368714960238817326}
+  agent: {fileID: 1688632319661596247}
+  unitCollider: {fileID: 1164441049133523317}
 --- !u!1 &8701770012165019506
 GameObject:
   m_ObjectHideFlags: 0

@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using Emberfront.Core;
 using Emberfront.Gameplay;
 
 namespace Emberfront.Editor
@@ -632,6 +633,21 @@ namespace Emberfront.Editor
             obstacle.size = boxCol.size;
             obstacle.carving = true;
             obstacle.carveOnlyStationary = false;
+            var resourceComp = rootGo.AddComponent<ResourceNode>();
+            ResourceType rType = ResourceType.Wood;
+            string lowerId = nodeId.ToLowerInvariant();
+            if (lowerId.Contains("gold") || lowerId.Contains("mine") || lowerId.Contains("coin") || lowerId.Contains("iron"))
+            {
+                rType = ResourceType.Gold;
+            }
+            else if (lowerId.Contains("bush") || lowerId.Contains("berry") || lowerId.Contains("food") || lowerId.Contains("mushroom") || lowerId.Contains("crop"))
+            {
+                rType = ResourceType.Food;
+            }
+
+            int defaultAmount = rType == ResourceType.Wood ? 100 : rType == ResourceType.Food ? 200 : 800;
+            float defaultRate = rType == ResourceType.Wood ? 1.0f : rType == ResourceType.Food ? 1.1f : 0.7f;
+            resourceComp.Initialize(nodeId, rType, defaultAmount, defaultRate, false);
 
             rootGo.AddComponent<Selectable>();
 
