@@ -1,0 +1,337 @@
+using System.Collections;
+using Emberfront.Core;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Emberfront.Gameplay
+{
+    public enum AnimalState
+    {
+        Idle,
+        Wandering,
+        Fleeing,
+        DeadCarcass
+    }
+
+    /// <summary>
+    /// AI controller for neutral wildlife (Cows, Bulls, Deer, Stags, Alpacas, Horses, etc.).
+    /// Implements natural wandering with staggered intervals (preventing frame hitches),
+    /// threat reaction / fleeing when attacked, and realistic death (anim or tilt onto terrain)
+    /// into a harvestable meat carcass that cleanly despawns when empty.
+    /// Strictly separated from Fusion networking.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(Unit))]
+    public class AnimalAI : MonoBehaviour
+    {
+        private static int _nextInstanceIndex = 0;
+
+        [Header("Animal Properties")]
+        [Tooltip("If true, turns into a harvestable meat carcass on death (Cows, Bulls, Deer, Stags, Alpacas).")]
+        [SerializeField] private bool isHuntable = true;
+        [SerializeField] private int meatAmount = 150;
+        [SerializeField] private float wanderRadius = 6.0f;
+        [SerializeField] private float wanderSpeed = 1.8f;
+        [SerializeField] private float fleeSpeed = 5.5f;
+        [SerializeField] private float fleeDistance = 12.0f;
+
+        [Header("State")]
+        [SerializeField] private AnimalState currentState = AnimalState.Idle;
+
+        private Unit _unit;
+        private NavMeshAgent _agent;
+        private UnitMovement _movement;
+        private UnitAnimator _animator;
+
+        private float _stateTimer;
+        private Vector3 _fleeDirection;
+        private bool _isCarcass;
+        private int _instanceIndex;
+
+        public bool IsHuntable => isHuntable;
+        public int MeatAmount => meatAmount;
+        public bool IsCarcass => _isCarcass;
+        public AnimalState CurrentState => currentState;
+
+        private void Awake()
+        {
+            _instanceIndex = _nextInstanceIndex++;
+            _unit = GetComponent<Unit>();
+            _agent = GetComponent<NavMeshAgent>();
+            _movement = GetComponent<UnitMovement>();
+            _animator = GetComponent<UnitAnimator>();
+
+            // Neutral animals belong to no player slot
+            if (_unit != null)
+            {
+                _unit.SetOwner(PlayerSlot.None);
+                _unit.OnDamaged += HandleDamaged;
+                _unit.OnUnitDestroyed += HandleDeath;
+            }
+        }
+
+        private void Start()
+        {
+            // Stagger initial idle time across animals so they never all wander simultaneously
+            float initialStagger = (_instanceIndex % 6) * 1.5f;
+            EnterIdleState(Random.Range(2.5f, 6.0f) + initialStagger);
+        }
+
+        private void OnDestroy()
+        {
+            if (_unit != null)
+            {
+                _unit.OnDamaged -= HandleDamaged;
+                _unit.OnUnitDestroyed -= HandleDeath;
+            }
+        }
+
+        private void Update()
+        {
+            if (_isCarcass || _unit == null || _unit.IsDead) return;
+
+            switch (currentState)
+            {
+                case AnimalState.Idle:
+                    UpdateIdle();
+                    break;
+                case AnimalState.Wandering:
+                    UpdateWandering();
+                    break;
+                case AnimalState.Fleeing:
+                    UpdateFleeing();
+                    break;
+            }
+        }
+
+        private void UpdateIdle()
+        {
+            _stateTimer -= Time.deltaTime;
+            // Time-slice wandering check across frames to eliminate frame drops
+            if (_stateTimer <= 0f && (Time.frameCount + _instanceIndex) % 4 == 0)
+            {
+                TryStartWandering();
+            }
+        }
+
+        private void UpdateWandering()
+        {
+            _stateTimer -= Time.deltaTime;
+            if (_stateTimer <= 0f || (_agent != null && _agent.hasPath && !_agent.pathPending && _agent.remainingDistance <= 0.4f))
+            {
+                EnterIdleState(Random.Range(4.0f, 10.0f));
+            }
+        }
+
+        private void UpdateFleeing()
+        {
+            _stateTimer -= Time.deltaTime;
+            if (_stateTimer <= 0f)
+            {
+                // Calm down after fleeing
+                EnterIdleState(Random.Range(3.0f, 7.0f));
+            }
+        }
+
+        private void EnterIdleState(float duration)
+        {
+            currentState = AnimalState.Idle;
+            _stateTimer = duration;
+
+            if (_movement != null)
+            {
+                _movement.Stop();
+            }
+        }
+
+        private void TryStartWandering()
+        {
+            Vector3 randomDirection = Random.insideUnitSphere * wanderRadius;
+            randomDirection += transform.position;
+            randomDirection.y = transform.position.y;
+
+            if (NavMesh.SamplePosition(randomDirection, out NavMeshHit hit, wanderRadius, NavMesh.AllAreas))
+            {
+                currentState = AnimalState.Wandering;
+                _stateTimer = Random.Range(4.0f, 9.0f);
+
+                if (_agent != null)
+                {
+                    _agent.speed = wanderSpeed;
+                }
+
+                if (_movement != null)
+                {
+                    _movement.MoveTo(hit.position);
+                }
+            }
+            else
+            {
+                // Failed NavMesh sample, wait comfortably before trying again
+                EnterIdleState(Random.Range(3.0f, 7.0f));
+            }
+        }
+
+        public void HandleDamaged(int damage, Unit attacker)
+        {
+            if (_isCarcass || _unit == null || _unit.IsDead) return;
+
+            // Flee away from attacker or random opposite direction
+            Vector3 threatPos = attacker != null ? attacker.transform.position : transform.position - transform.forward;
+            Vector3 fleeDir = (transform.position - threatPos);
+            fleeDir.y = 0f;
+
+            if (fleeDir.sqrMagnitude < 0.1f)
+            {
+                fleeDir = Random.insideUnitSphere;
+                fleeDir.y = 0f;
+            }
+
+            fleeDir.Normalize();
+            _fleeDirection = fleeDir;
+
+            Vector3 fleeTarget = transform.position + _fleeDirection * fleeDistance;
+            if (NavMesh.SamplePosition(fleeTarget, out NavMeshHit hit, fleeDistance, NavMesh.AllAreas))
+            {
+                fleeTarget = hit.position;
+            }
+
+            currentState = AnimalState.Fleeing;
+            _stateTimer = 4.5f;
+
+            if (_agent != null)
+            {
+                _agent.speed = fleeSpeed;
+            }
+
+            if (_movement != null)
+            {
+                _movement.MoveTo(fleeTarget);
+            }
+        }
+
+        private void HandleDeath(Unit unit)
+        {
+            if (!isHuntable) return;
+
+            _isCarcass = true;
+            currentState = AnimalState.DeadCarcass;
+
+            // Stop movement and disable agent
+            if (_movement != null) _movement.Stop();
+            if (_agent != null) _agent.enabled = false;
+
+            // Play death animation if available, or smoothly tilt onto terrain
+            bool playedAnim = TryPlayDeathAnimation();
+            if (!playedAnim)
+            {
+                StartCoroutine(TiltToSideCarcassRoutine());
+            }
+
+            // Convert into a harvestable meat ResourceNode
+            var node = gameObject.GetComponent<ResourceNode>() ?? gameObject.AddComponent<ResourceNode>();
+            node.Initialize("food_carcass", ResourceType.Food, meatAmount, 1.2f, false);
+
+            // Subscribe to node depletion so the carcass despawns once all meat is collected
+            node.OnDepleted += HandleCarcassDepleted;
+
+            // Ensure collider is active for worker interaction
+            var col = GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = true;
+            }
+            else
+            {
+                var sphere = gameObject.AddComponent<SphereCollider>();
+                sphere.radius = 1.2f;
+                sphere.center = new Vector3(0, 0.4f, 0);
+            }
+
+            // Update layer to ResourceNode for gathering interaction
+            int resLayer = LayerMask.NameToLayer("ResourceNode");
+            if (resLayer == -1) resLayer = LayerMask.NameToLayer("Resource");
+            if (resLayer != -1)
+            {
+                gameObject.layer = resLayer;
+                foreach (Transform child in transform) child.gameObject.layer = resLayer;
+            }
+        }
+
+        private bool TryPlayDeathAnimation()
+        {
+            var anim = GetComponentInChildren<Animator>();
+            if (anim != null && anim.runtimeAnimatorController != null)
+            {
+                foreach (var p in anim.parameters)
+                {
+                    if (p.name == "Die" || p.name == "Death" || p.name == "Dead")
+                    {
+                        if (p.type == AnimatorControllerParameterType.Trigger)
+                        {
+                            anim.SetTrigger(p.name);
+                            return true;
+                        }
+                        if (p.type == AnimatorControllerParameterType.Bool)
+                        {
+                            anim.SetBool(p.name, true);
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        private IEnumerator TiltToSideCarcassRoutine()
+        {
+            Transform visual = transform.Find("Visual") ?? transform.GetChild(0);
+            if (visual == null) visual = transform;
+
+            Quaternion startRot = visual.localRotation;
+            Vector3 startPos = visual.localPosition;
+
+            // Tilt 85 degrees sideways onto the terrain
+            Quaternion targetRot = startRot * Quaternion.Euler(0, 0, 85f);
+            Vector3 targetPos = startPos - Vector3.up * 0.25f;
+
+            float duration = 0.6f;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                visual.localRotation = Quaternion.Slerp(startRot, targetRot, t);
+                visual.localPosition = Vector3.Lerp(startPos, targetPos, t);
+                yield return null;
+            }
+        }
+
+        private void HandleCarcassDepleted(ResourceNode node)
+        {
+            StartCoroutine(CarcassDespawnRoutine());
+        }
+
+        private IEnumerator CarcassDespawnRoutine()
+        {
+            // Allow 1.5 seconds for final harvest animation
+            yield return new WaitForSeconds(1.5f);
+
+            // Sink into ground
+            float duration = 2.0f;
+            float elapsed = 0f;
+            Vector3 startPos = transform.position;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                transform.position = startPos - Vector3.up * (t * 1.5f);
+                yield return null;
+            }
+
+            Destroy(gameObject);
+        }
+    }
+}

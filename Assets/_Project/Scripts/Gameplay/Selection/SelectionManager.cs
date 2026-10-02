@@ -6,6 +6,16 @@ using UnityEngine.InputSystem;
 
 namespace Emberfront.Gameplay
 {
+    public enum MilitaryFormation
+    {
+        Line,          // Tek bir düz çizgi
+        Box,           // İçi dolu dikdörtgen
+        Circle,        // Komple bir daire
+        HollowSquare,  // İçi boş bir kare
+        Flank,         // Kanat
+        Staggered      // Dağınık
+    }
+
     /// <summary>
     /// Central manager for RTS unit selection and group movement orders.
     /// Handles single-click, Shift multi-selection, Age of Empires style drag box,
@@ -26,14 +36,30 @@ namespace Emberfront.Gameplay
         [SerializeField] private Color boxFillColor = new Color(0.2f, 0.75f, 1.0f, 0.16f);
         [SerializeField] private Color boxBorderColor = new Color(0.35f, 0.88f, 1.0f, 0.95f);
         [SerializeField] private float boxBorderThickness = 1.5f;
-        [SerializeField] private float dragThreshold = 8f; // pixels to distinguish click vs drag
+        [SerializeField] private float dragThreshold = 12f; // pixels to distinguish click vs drag
 
         [Header("Movement & Formation")]
         [SerializeField] private float unitFormationSpacing = 1.3f;
         [SerializeField] private Color movePingColor = new Color(0.25f, 1.0f, 0.55f, 0.9f);
+        [SerializeField] private MilitaryFormation currentFormation = MilitaryFormation.Line;
+
+        public MilitaryFormation CurrentFormation
+        {
+            get => currentFormation;
+            set
+            {
+                currentFormation = value;
+                ApplyCurrentFormationToSelectedUnits();
+            }
+        }
 
         private static readonly List<Selectable> _allSelectables = new List<Selectable>();
         private readonly List<Selectable> _selectedUnits = new List<Selectable>();
+
+        private float _lastClickTime = -1f;
+        private Selectable _lastClickedSelectable = null;
+        private Vector3 _lastMoveTargetPos = Vector3.zero;
+        private bool _hasActiveMoveTarget = false;
 
         private Camera _mainCam;
         private Vector2 _dragStartMousePos;
@@ -41,8 +67,51 @@ namespace Emberfront.Gameplay
         private bool _isClickBlockedByUI;
         private Texture2D _whiteTexture;
 
+        private Rect _entityCardRect;
+        private bool _isEntityCardVisible;
+        private Rect _formationMenuRect;
+        private bool _isFormationMenuVisible;
+
         public IReadOnlyList<Selectable> SelectedUnits => _selectedUnits;
         public int SelectedCount => _selectedUnits.Count;
+        public Selectable PrimarySelected => _selectedUnits.Count > 0 ? _selectedUnits[0] : null;
+
+        public bool HasWorkerSelected
+        {
+            get
+            {
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    if (_selectedUnits[i] == null) continue;
+                    var u = _selectedUnits[i].GetComponent<Unit>();
+                    if (u != null && u.Role == UnitRole.Worker && u.Owner == PlayerSlot.P1) return true;
+                }
+                return false;
+            }
+        }
+
+        public bool HasMilitarySelected
+        {
+            get
+            {
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    if (_selectedUnits[i] == null) continue;
+                    var u = _selectedUnits[i].GetComponent<Unit>();
+                    if (u != null && u.Role != UnitRole.Worker && u.Role != UnitRole.Animal && u.Owner == PlayerSlot.P1) return true;
+                }
+                return false;
+            }
+        }
+
+        public bool HasBuildingSelected
+        {
+            get
+            {
+                if (_selectedUnits.Count != 1 || _selectedUnits[0] == null) return false;
+                return _selectedUnits[0].GetComponent<Building>() != null;
+            }
+        }
 
         public static void Register(Selectable selectable)
         {
@@ -129,6 +198,18 @@ namespace Emberfront.Gameplay
                 return true;
             }
 
+            // Check Selection Entity Card
+            if (Instance != null && Instance._isEntityCardVisible && Instance._entityCardRect.Contains(guiMousePos))
+            {
+                return true;
+            }
+
+            // Check Formation Menu
+            if (Instance != null && Instance._isFormationMenuVisible && Instance._formationMenuRect.Contains(guiMousePos))
+            {
+                return true;
+            }
+
             return false;
         }
 
@@ -151,6 +232,36 @@ namespace Emberfront.Gameplay
 
             var keyboard = Keyboard.current;
             bool isShiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+
+            // Hotkeys for Tactical Military Formations (1-6 or Z/X/C/V/B/N)
+            if (keyboard != null)
+            {
+                if (keyboard.digit1Key.wasPressedThisFrame || keyboard.zKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.Line;
+                else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.Box;
+                else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.Circle;
+                else if (keyboard.digit4Key.wasPressedThisFrame || keyboard.vKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.HollowSquare;
+                else if (keyboard.digit5Key.wasPressedThisFrame || keyboard.bKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.Flank;
+                else if (keyboard.digit6Key.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame)
+                    CurrentFormation = MilitaryFormation.Staggered;
+
+                // Hotkey to Demolish selected building (Delete key)
+                if (keyboard.deleteKey.wasPressedThisFrame)
+                {
+                    for (int i = _selectedUnits.Count - 1; i >= 0; i--)
+                    {
+                        var bld = _selectedUnits[i]?.GetComponent<Building>();
+                        if (bld != null)
+                        {
+                            bld.Demolish();
+                        }
+                    }
+                }
+            }
 
             HandleLeftClickAndDrag(mouse, isShiftHeld);
             HandleRightClickMovement(mouse);
@@ -209,39 +320,150 @@ namespace Emberfront.Gameplay
         private void ApplySingleClickSelection(Vector2 mouseScreenPos, bool isShiftHeld)
         {
             Ray ray = _mainCam.ScreenPointToRay(mouseScreenPos);
+            Selectable chosenSelectable = null;
 
-            // Raycast against all colliders
-            if (Physics.Raycast(ray, out RaycastHit hit, 1000f))
+            // 1. Multi-Raycast against all colliders
+            var hits = Physics.RaycastAll(ray, 1000f);
+            if (hits != null && hits.Length > 0)
             {
-                var selectable = hit.collider.GetComponentInParent<Selectable>();
-                if (selectable != null)
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                for (int i = 0; i < hits.Length; i++)
                 {
-                    if (isShiftHeld)
+                    var sel = hits[i].collider.GetComponentInParent<Selectable>();
+                    if (sel != null && sel.gameObject.activeInHierarchy)
                     {
-                        // Toggle individual unit
-                        if (selectable.IsSelected)
-                        {
-                            DeselectUnit(selectable);
-                        }
-                        else
-                        {
-                            SelectUnit(selectable);
-                        }
+                        chosenSelectable = sel;
+                        break;
                     }
-                    else
-                    {
-                        // Select single unit, deselect others
-                        DeselectAll();
-                        SelectUnit(selectable);
-                    }
-                    return;
                 }
             }
+
+            // 2. SphereCast fallback (0.45m radius) to easily pick heads, torsos, roofs
+            if (chosenSelectable == null)
+            {
+                var sphereHits = Physics.SphereCastAll(ray, 0.45f, 1000f);
+                if (sphereHits != null && sphereHits.Length > 0)
+                {
+                    System.Array.Sort(sphereHits, (a, b) => a.distance.CompareTo(b.distance));
+                    for (int i = 0; i < sphereHits.Length; i++)
+                    {
+                        var sel = sphereHits[i].collider.GetComponentInParent<Selectable>();
+                        if (sel != null && sel.gameObject.activeInHierarchy)
+                        {
+                            chosenSelectable = sel;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 3. Screen-space projected bounding box fallback
+            if (chosenSelectable == null)
+            {
+                float closestCamDist = float.MaxValue;
+                for (int i = 0; i < _allSelectables.Count; i++)
+                {
+                    var sel = _allSelectables[i];
+                    if (sel == null || !sel.gameObject.activeInHierarchy) continue;
+
+                    Bounds b = sel.GetBounds();
+
+                    Vector3 sp = _mainCam.WorldToScreenPoint(b.center);
+                    if (sp.z > 0f)
+                    {
+                        Vector3 spTop = _mainCam.WorldToScreenPoint(b.center + Vector3.up * b.extents.y);
+                        Vector3 spBot = _mainCam.WorldToScreenPoint(b.center - Vector3.up * b.extents.y);
+                        float h = Mathf.Max(24f, Mathf.Abs(spTop.y - spBot.y) + 14f);
+                        float w = Mathf.Max(24f, h * 0.75f + 14f);
+                        Rect selRect = new Rect(sp.x - w * 0.5f, sp.y - h * 0.5f, w, h);
+
+                        if (selRect.Contains(mouseScreenPos) && sp.z < closestCamDist)
+                        {
+                            closestCamDist = sp.z;
+                            chosenSelectable = sel;
+                        }
+                    }
+                }
+            }
+
+            if (chosenSelectable != null)
+            {
+                // Double Click Detection: Age of Empires style mass selection for same unit type
+                float now = Time.time;
+                bool isDoubleClick = (chosenSelectable == _lastClickedSelectable) && (now - _lastClickTime <= 0.35f);
+                _lastClickTime = now;
+                _lastClickedSelectable = chosenSelectable;
+
+                if (isDoubleClick)
+                {
+                    ApplyDoubleClickSameTypeSelection(chosenSelectable);
+                    return;
+                }
+
+                if (isShiftHeld)
+                {
+                    if (chosenSelectable.IsSelected) DeselectUnit(chosenSelectable);
+                    else SelectUnit(chosenSelectable);
+                }
+                else
+                {
+                    DeselectAll();
+                    SelectUnit(chosenSelectable);
+                }
+                return;
+            }
+
+            // Clicked empty ground / air
+            _lastClickedSelectable = null;
 
             // Clicked empty ground / air
             if (!isShiftHeld)
             {
                 DeselectAll();
+            }
+        }
+
+        private void ApplyDoubleClickSameTypeSelection(Selectable target)
+        {
+            if (target == null) return;
+            var targetUnit = target.GetComponent<Unit>();
+            if (targetUnit == null) return; // Buildings/Resources are single select
+
+            DeselectAll();
+            SelectUnit(target);
+
+            string targetDefId = targetUnit.UnitId?.ToLowerInvariant();
+            UnitRole targetRole = targetUnit.Role;
+            PlayerSlot targetOwner = targetUnit.Owner;
+            Vector3 center = target.transform.position;
+            float maxRadiusSq = 35f * 35f;
+
+            for (int i = 0; i < _allSelectables.Count; i++)
+            {
+                var sel = _allSelectables[i];
+                if (sel == null || sel == target || !sel.gameObject.activeInHierarchy) continue;
+
+                var u = sel.GetComponent<Unit>();
+                if (u == null || u.Owner != targetOwner || u.IsDead) continue;
+
+                bool isSameType = false;
+                if (!string.IsNullOrEmpty(targetDefId) && !string.IsNullOrEmpty(u.UnitId))
+                {
+                    isSameType = (u.UnitId.ToLowerInvariant() == targetDefId);
+                }
+                else
+                {
+                    isSameType = (u.Role == targetRole);
+                }
+
+                if (isSameType)
+                {
+                    float distSq = (sel.transform.position - center).sqrMagnitude;
+                    if (distSq <= maxRadiusSq)
+                    {
+                        SelectUnit(sel);
+                    }
+                }
             }
         }
 
@@ -255,10 +477,17 @@ namespace Emberfront.Gameplay
                 var unit = _allSelectables[i];
                 if (unit == null || !unit.gameObject.activeInHierarchy) continue;
 
-                Vector3 screenPoint = _mainCam.WorldToScreenPoint(unit.transform.position);
+                // Age of Empires convention: Box select excludes neutral animals / beasts
+                var unitComp = unit.GetComponent<Unit>();
+                if (unitComp != null)
+                {
+                    if (unitComp.Owner == PlayerSlot.None || unitComp.Role == UnitRole.Beast)
+                    {
+                        continue;
+                    }
+                }
 
-                // Make sure unit is in front of camera
-                if (screenPoint.z > 0f && screenRect.Contains(screenPoint))
+                if (IsSelectableInScreenRect(unit, screenRect))
                 {
                     unitsInBox.Add(unit);
                 }
@@ -275,6 +504,73 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private bool IsSelectableInScreenRect(Selectable selectable, Rect screenRect)
+        {
+            if (selectable == null || !selectable.gameObject.activeInHierarchy) return false;
+
+            var col = selectable.GetCollider();
+            if (col != null)
+            {
+                Bounds combinedBounds = selectable.GetBounds();
+                Vector3 center = combinedBounds.center;
+                Vector3 extents = combinedBounds.extents;
+
+                Vector3[] testPoints = new Vector3[10]
+                {
+                    center,
+                    center + new Vector3(0, extents.y, 0), // Head / Roof
+                    center - new Vector3(0, extents.y, 0), // Feet / Ground
+                    center + new Vector3(extents.x, extents.y, extents.z),
+                    center + new Vector3(extents.x, extents.y, -extents.z),
+                    center + new Vector3(-extents.x, extents.y, extents.z),
+                    center + new Vector3(-extents.x, extents.y, -extents.z),
+                    center + new Vector3(extents.x, -extents.y, extents.z),
+                    center + new Vector3(-extents.x, -extents.y, extents.z),
+                    center + new Vector3(-extents.x, -extents.y, -extents.z)
+                };
+
+                float minX = float.MaxValue, maxX = float.MinValue;
+                float minY = float.MaxValue, maxY = float.MinValue;
+                bool anyInFront = false;
+
+                for (int i = 0; i < testPoints.Length; i++)
+                {
+                    Vector3 sp = _mainCam.WorldToScreenPoint(testPoints[i]);
+                    if (sp.z > 0f)
+                    {
+                        anyInFront = true;
+                        if (screenRect.Contains(sp)) return true;
+
+                        minX = Mathf.Min(minX, sp.x);
+                        maxX = Mathf.Max(maxX, sp.x);
+                        minY = Mathf.Min(minY, sp.y);
+                        maxY = Mathf.Max(maxY, sp.y);
+                    }
+                }
+
+                if (anyInFront)
+                {
+                    Rect objectScreenRect = new Rect(minX, minY, Mathf.Max(1f, maxX - minX), Mathf.Max(1f, maxY - minY));
+                    if (screenRect.Overlaps(objectScreenRect))
+                    {
+                        return true;
+                    }
+                }
+            }
+            else
+            {
+                Vector3 feet = selectable.transform.position;
+                Vector3 head = feet + Vector3.up * 1.8f;
+                Vector3 spFeet = _mainCam.WorldToScreenPoint(feet);
+                Vector3 spHead = _mainCam.WorldToScreenPoint(head);
+
+                if (spFeet.z > 0f && screenRect.Contains(spFeet)) return true;
+                if (spHead.z > 0f && screenRect.Contains(spHead)) return true;
+            }
+
+            return false;
+        }
+
         private void HandleRightClickMovement(Mouse mouse)
         {
             if (!mouse.rightButton.wasPressedThisFrame) return;
@@ -282,6 +578,30 @@ namespace Emberfront.Gameplay
 
             Vector2 mousePos = mouse.position.ReadValue();
             if (IsPointerOverUI(mousePos)) return;
+
+            // Separate controllable player units vs non-controllable (e.g. neutral animals)
+            var controllableUnits = new List<Selectable>();
+            for (int i = 0; i < _selectedUnits.Count; i++)
+            {
+                var sel = _selectedUnits[i];
+                if (sel == null) continue;
+
+                var u = sel.GetComponent<Unit>();
+                if (u != null)
+                {
+                    if (u.Owner == PlayerSlot.None || u.Role == UnitRole.Beast)
+                    {
+                        continue; // Neutral animals cannot receive player move orders
+                    }
+                }
+                controllableUnits.Add(sel);
+            }
+
+            if (controllableUnits.Count == 0 && _selectedUnits.Count > 0)
+            {
+                // Only neutral units selected; ignore order
+                return;
+            }
 
             Ray ray = _mainCam.ScreenPointToRay(mousePos);
 
@@ -319,9 +639,9 @@ namespace Emberfront.Gameplay
                 if (site != null && !site.IsComplete)
                 {
                     bool anyWorkerAssigned = false;
-                    for (int i = 0; i < _selectedUnits.Count; i++)
+                    for (int i = 0; i < controllableUnits.Count; i++)
                     {
-                        var sel = _selectedUnits[i];
+                        var sel = controllableUnits[i];
                         if (sel == null) continue;
 
                         var unit = sel.GetComponent<Unit>();
@@ -346,14 +666,41 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1b. Check if clicked a resource node
+                // 1b. Check if clicked a damaged constructed building to repair it
+                var damagedBuilding = objectHit.collider.GetComponentInParent<Building>();
+                if (damagedBuilding != null && damagedBuilding.IsConstructed && damagedBuilding.CurrentHp < damagedBuilding.MaxHp && damagedBuilding.CurrentHp > 0)
+                {
+                    bool anyWorkerAssigned = false;
+                    for (int i = 0; i < controllableUnits.Count; i++)
+                    {
+                        var sel = controllableUnits[i];
+                        if (sel == null) continue;
+
+                        var unit = sel.GetComponent<Unit>();
+                        if (unit != null && unit.Role == UnitRole.Worker)
+                        {
+                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
+                            builder.CommandRepair(damagedBuilding);
+                            anyWorkerAssigned = true;
+                        }
+                    }
+
+                    if (anyWorkerAssigned)
+                    {
+                        // Cyan/blue repair order marker
+                        GroundMarker.Spawn(damagedBuilding.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                        return;
+                    }
+                }
+
+                // 1c. Check if clicked a resource node
                 var node = objectHit.collider.GetComponentInParent<ResourceNode>();
                 if (node != null && !node.IsDepleted)
                 {
                     bool anyWorkerAssigned = false;
-                    for (int i = 0; i < _selectedUnits.Count; i++)
+                    for (int i = 0; i < controllableUnits.Count; i++)
                     {
-                        var sel = _selectedUnits[i];
+                        var sel = controllableUnits[i];
                         if (sel == null) continue;
 
                         var unit = sel.GetComponent<Unit>();
@@ -374,6 +721,42 @@ namespace Emberfront.Gameplay
                         return;
                     }
                 }
+
+                // 1c. Check if clicked an attackable/huntable target (neutral animal or enemy unit)
+                var targetUnit = objectHit.collider.GetComponentInParent<Unit>();
+                if (targetUnit == null)
+                {
+                    if (Physics.SphereCast(ray, 0.45f, out RaycastHit hitUnit, 1000f, unitLayerMask))
+                    {
+                        targetUnit = hitUnit.collider.GetComponentInParent<Unit>();
+                    }
+                }
+
+                if (targetUnit != null && !targetUnit.IsDead && 
+                    (targetUnit.Owner == PlayerSlot.None || targetUnit.Owner != PlayerSlot.P1 || 
+                     targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
+                {
+                    bool anyAttackerAssigned = false;
+                    for (int i = 0; i < controllableUnits.Count; i++)
+                    {
+                        var sel = controllableUnits[i];
+                        if (sel == null) continue;
+
+                        var attackerUnit = sel.GetComponent<Unit>();
+                        if (attackerUnit != null && attackerUnit != targetUnit)
+                        {
+                            var combat = sel.GetComponent<UnitCombat>() ?? sel.gameObject.AddComponent<UnitCombat>();
+                            combat.CommandAttack(targetUnit);
+                            anyAttackerAssigned = true;
+                        }
+                    }
+
+                    if (anyAttackerAssigned)
+                    {
+                        GroundMarker.Spawn(targetUnit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f));
+                        return;
+                    }
+                }
             }
 
             // 2. Otherwise, ground movement
@@ -381,72 +764,260 @@ namespace Emberfront.Gameplay
             {
                 Vector3 targetPos = hit.point;
 
-                // Cancel building and gathering tasks for any selected workers ordered to move
-                for (int i = 0; i < _selectedUnits.Count; i++)
+                // Cancel building, gathering, and combat tasks for any selected workers ordered to move
+                for (int i = 0; i < controllableUnits.Count; i++)
                 {
-                    var sel = _selectedUnits[i];
+                    var sel = controllableUnits[i];
                     if (sel != null)
                     {
                         var builder = sel.GetComponent<WorkerBuilder>();
-                        if (builder != null)
-                        {
-                            builder.CancelTask();
-                        }
+                        if (builder != null) builder.CancelTask();
 
                         var gatherer = sel.GetComponent<Gatherer>();
-                        if (gatherer != null)
-                        {
-                            gatherer.CancelGathering();
-                        }
+                        if (gatherer != null) gatherer.CancelGathering();
+
+                        var combat = sel.GetComponent<UnitCombat>();
+                        if (combat != null) combat.CancelAttack();
                     }
                 }
+
+                _lastMoveTargetPos = targetPos;
+                _hasActiveMoveTarget = true;
 
                 // Spawn tactical feedback ground marker
                 GroundMarker.Spawn(targetPos, movePingColor);
 
-                // Move units in formation
-                int count = _selectedUnits.Count;
-                for (int i = 0; i < count; i++)
-                {
-                    var unit = _selectedUnits[i];
-                    if (unit == null || unit.Movement == null) continue;
-
-                    Vector3 destination = CalculateFormationOffset(i, count, targetPos, unitFormationSpacing);
-
-                    // Ensure target is on valid NavMesh
-                    if (NavMesh.SamplePosition(destination, out NavMeshHit navHit, 3.0f, NavMesh.AllAreas))
-                    {
-                        destination = navHit.position;
-                    }
-
-                    unit.Movement.MoveTo(destination);
-                }
+                DispatchFormationMove(controllableUnits, targetPos);
             }
         }
 
-        private Vector3 CalculateFormationOffset(int index, int total, Vector3 center, float spacing)
+        private List<Selectable> GetControllableSelectedUnits()
         {
-            if (total <= 1) return center;
-
-            // Neat concentric circle / grid formation
-            if (total <= 6)
+            var list = new List<Selectable>();
+            for (int i = 0; i < _selectedUnits.Count; i++)
             {
-                // Ring around center
-                float angle = (index * 360f / total) * Mathf.Deg2Rad;
-                float r = spacing * 0.9f;
-                return center + new Vector3(Mathf.Cos(angle) * r, 0, Mathf.Sin(angle) * r);
+                var sel = _selectedUnits[i];
+                if (sel == null) continue;
+                var u = sel.GetComponent<Unit>();
+                if (u != null && u.Owner == PlayerSlot.P1 && u.Role != UnitRole.Animal && !u.IsDead)
+                {
+                    list.Add(sel);
+                }
+            }
+            return list;
+        }
+
+        public void ApplyCurrentFormationToSelectedUnits()
+        {
+            var controllable = GetControllableSelectedUnits();
+            if (controllable.Count <= 1) return;
+
+            bool isAnyMoving = false;
+            for (int i = 0; i < controllable.Count; i++)
+            {
+                if (controllable[i].Movement != null && controllable[i].Movement.IsMoving)
+                {
+                    isAnyMoving = true;
+                    break;
+                }
+            }
+
+            if (isAnyMoving && _hasActiveMoveTarget)
+            {
+                // Dynamic rearrangement on the move
+                DispatchFormationMove(controllable, _lastMoveTargetPos);
             }
             else
             {
-                // 2-row / rank grid
-                int columns = Mathf.CeilToInt(Mathf.Sqrt(total));
-                int row = index / columns;
-                int col = index % columns;
+                // Immediate rearrangement in place
+                Vector3 center = Vector3.zero;
+                for (int i = 0; i < controllable.Count; i++)
+                {
+                    center += controllable[i].transform.position;
+                }
+                center /= controllable.Count;
 
-                float xOffset = (col - (columns - 1) * 0.5f) * spacing;
-                float zOffset = (row - (total / columns) * 0.5f) * spacing;
+                Vector3 forward = (PrimarySelected != null) ? PrimarySelected.transform.forward : Vector3.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+                else forward.Normalize();
 
-                return center + new Vector3(xOffset, 0, zOffset);
+                DispatchFormationMove(controllable, center, forward);
+            }
+        }
+
+        private void DispatchFormationMove(List<Selectable> units, Vector3 targetPos, Vector3? overrideForward = null)
+        {
+            int count = units.Count;
+            if (count == 0) return;
+
+            Vector3 groupCenter = Vector3.zero;
+            for (int i = 0; i < count; i++)
+            {
+                if (units[i] != null) groupCenter += units[i].transform.position;
+            }
+            groupCenter /= count;
+
+            Vector3 forward;
+            if (overrideForward.HasValue)
+            {
+                forward = overrideForward.Value;
+            }
+            else
+            {
+                forward = targetPos - groupCenter;
+                forward.y = 0f;
+                if (forward.sqrMagnitude < 0.04f) forward = (PrimarySelected != null ? PrimarySelected.transform.forward : Vector3.forward);
+                else forward.Normalize();
+            }
+
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+
+            // 1. Calculate all formation target slots
+            List<Vector3> formationSlots = new List<Vector3>(count);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 slot = CalculateFormationOffset(i, count, targetPos, forward, right, unitFormationSpacing);
+                if (NavMesh.SamplePosition(slot, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas))
+                {
+                    slot = navHit.position;
+                }
+                formationSlots.Add(slot);
+            }
+
+            // 2. Assign each unit to closest slot
+            List<Selectable> unassigned = new List<Selectable>(units);
+            while (unassigned.Count > 0 && formationSlots.Count > 0)
+            {
+                float minDistanceSq = float.MaxValue;
+                int bestUnitIndex = 0;
+                int bestSlotIndex = 0;
+
+                for (int u = 0; u < unassigned.Count; u++)
+                {
+                    Vector3 unitPos = unassigned[u].transform.position;
+                    for (int s = 0; s < formationSlots.Count; s++)
+                    {
+                        float distSq = (unitPos - formationSlots[s]).sqrMagnitude;
+                        if (distSq < minDistanceSq)
+                        {
+                            minDistanceSq = distSq;
+                            bestUnitIndex = u;
+                            bestSlotIndex = s;
+                        }
+                    }
+                }
+
+                var assignedUnit = unassigned[bestUnitIndex];
+                Vector3 targetSlot = formationSlots[bestSlotIndex];
+
+                if (assignedUnit != null && assignedUnit.Movement != null)
+                {
+                    assignedUnit.Movement.MoveTo(targetSlot);
+                }
+
+                unassigned.RemoveAt(bestUnitIndex);
+                formationSlots.RemoveAt(bestSlotIndex);
+            }
+        }
+
+        private Vector3 CalculateFormationOffset(int index, int total, Vector3 center, Vector3 forward, Vector3 right, float spacing)
+        {
+            if (total <= 1) return center;
+
+            switch (currentFormation)
+            {
+                case MilitaryFormation.Line:
+                {
+                    // Tek bir düz çizgi: Single horizontal line perpendicular to facing
+                    float colOffset = (index - (total - 1) * 0.5f) * spacing;
+                    return center + (right * colOffset);
+                }
+
+                case MilitaryFormation.Box:
+                {
+                    // İçi dolu dikdörtgen (Solid rectangle / ranks)
+                    int columns = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(total * 1.5f)));
+                    int rows = Mathf.CeilToInt((float)total / columns);
+                    int r = index / columns;
+                    int c = index % columns;
+                    float xOffset = (c - (columns - 1) * 0.5f) * spacing;
+                    float zOffset = (r - (rows - 1) * 0.5f) * spacing;
+                    return center + (right * xOffset) - (forward * zOffset);
+                }
+
+                case MilitaryFormation.Circle:
+                {
+                    // Komple bir daire (Full circular ring with wide, spacious interior)
+                    float effectiveSpacing = spacing * 1.45f;
+                    float minRadius = spacing * 2.2f;
+                    float radius = Mathf.Max(minRadius, (total * effectiveSpacing) / (2f * Mathf.PI));
+                    float angle = (index * 360f / total) * Mathf.Deg2Rad;
+                    return center + (right * (Mathf.Sin(angle) * radius)) + (forward * (Mathf.Cos(angle) * radius));
+                }
+
+                case MilitaryFormation.HollowSquare:
+                {
+                    // İçi boş bir kare (Hollow square perimeter with wide, open interior)
+                    if (total <= 4)
+                    {
+                        float halfS = spacing * 1.6f;
+                        Vector3[] cSlots = new Vector3[] {
+                            center - right * halfS + forward * halfS,
+                            center + right * halfS + forward * halfS,
+                            center + right * halfS - forward * halfS,
+                            center - right * halfS - forward * halfS
+                        };
+                        return cSlots[index % 4];
+                    }
+
+                    int perSide = Mathf.CeilToInt((total + 4) / 4f);
+                    float effectiveSpacing = spacing * 1.45f;
+                    float minHalf = spacing * 1.8f;
+                    float sideLen = Mathf.Max(minHalf * 2f, (perSide - 1) * effectiveSpacing);
+                    float half = sideLen * 0.5f;
+
+                    int side = index / (perSide - 1);
+                    int posOnSide = index % (perSide - 1);
+                    float frac = (float)posOnSide / Mathf.Max(1, perSide - 1);
+
+                    switch (side % 4)
+                    {
+                        case 0: return center + forward * half + right * Mathf.Lerp(-half, half, frac); // North
+                        case 1: return center + right * half - forward * Mathf.Lerp(-half, half, frac); // East
+                        case 2: return center - forward * half - right * Mathf.Lerp(-half, half, frac); // South
+                        case 3: return center - right * half + forward * Mathf.Lerp(-half, half, frac); // West
+                        default: return center;
+                    }
+                }
+
+                case MilitaryFormation.Flank:
+                {
+                    // Kanat: Two wings on left and right with open center corridor
+                    bool isLeftWing = (index % 2 == 0);
+                    int rank = index / 2;
+                    float flankGap = spacing * 2.4f;
+                    float sideSign = isLeftWing ? -1f : 1f;
+                    int col = rank % 2;
+                    int row = rank / 2;
+                    float sideDist = flankGap + col * (spacing * 1.0f);
+                    return center + (right * (sideSign * sideDist)) - (forward * (row * spacing));
+                }
+
+                case MilitaryFormation.Staggered:
+                {
+                    // Dağınık / Seyrek dama tahtası (Dispersed)
+                    int columns = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(total) * 1.3f));
+                    int r = index / columns;
+                    int c = index % columns;
+                    float stagger = (r % 2 == 1) ? (spacing * 0.75f) : 0f;
+                    float x = (c - (columns - 1) * 0.5f) * (spacing * 1.6f) + stagger;
+                    float z = r * (spacing * 1.5f);
+                    return center + (right * x) - (forward * z);
+                }
+
+                default:
+                    return center;
             }
         }
 
@@ -481,15 +1052,326 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
-            if (!_isDragging) return;
+            if (_isDragging)
+            {
+                Rect guiRect = GetGuiRect(_dragStartMousePos, Mouse.current.position.ReadValue());
+                DrawBox(guiRect, boxFillColor);
+                DrawBorder(guiRect, boxBorderColor, boxBorderThickness);
+            }
 
-            Rect guiRect = GetGuiRect(_dragStartMousePos, Mouse.current.position.ReadValue());
+            _isFormationMenuVisible = false;
+            _isEntityCardVisible = false;
 
-            // 1. Draw translucent box fill
-            DrawBox(guiRect, boxFillColor);
+            float startX = 15f;
+            float boxHeight = 195f;
+            float startY = Screen.height - boxHeight - 20f;
+            float commandPanelWidth = 0f;
 
-            // 2. Draw crisp bounding border
-            DrawBorder(guiRect, boxBorderColor, boxBorderThickness);
+            // 1. Formation Command Panel (visible ONLY when military soldier units are selected)
+            if (HasMilitarySelected)
+            {
+                float formW = 320f;
+                _formationMenuRect = new Rect(startX, startY, formW, boxHeight);
+                _isFormationMenuVisible = true;
+                commandPanelWidth = formW;
+                DrawFormationCommandPanel(_formationMenuRect);
+            }
+            else if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsMenuVisible)
+            {
+                commandPanelWidth = BuildingPlacementManager.Instance.MenuRect.width;
+            }
+            else if (ProductionUI.Instance != null && ProductionUI.Instance.IsVisible)
+            {
+                commandPanelWidth = ProductionUI.Instance.PanelRect.width;
+            }
+            else if (PrimarySelected != null && PrimarySelected.GetComponent<Building>() != null)
+            {
+                var b = PrimarySelected.GetComponent<Building>();
+                if (b != null && b.GetComponent<ProductionQueue>() != null && b.IsConstructed)
+                {
+                    commandPanelWidth = 360f;
+                }
+            }
+
+            // 2. Selected Entity Details Card (positioned immediately to the right of the command panel)
+            if (_selectedUnits.Count > 0)
+            {
+                float cardX = commandPanelWidth > 0 ? (startX + commandPanelWidth + 14f) : startX;
+                float cardW = 340f;
+                _entityCardRect = new Rect(cardX, startY, cardW, boxHeight);
+                _isEntityCardVisible = true;
+                DrawSelectedEntityCard(_entityCardRect);
+            }
+        }
+
+        private void DrawFormationCommandPanel(Rect rect)
+        {
+            GUI.Box(rect, "Askeri Formasyonlar & Komut");
+
+            int cols = 2;
+            float btnW = 142f;
+            float btnH = 26f;
+            float topY = rect.y + 24f;
+            float leftX = rect.x + 12f;
+
+            var formations = new (MilitaryFormation form, string label)[]
+            {
+                (MilitaryFormation.Line, "Line (Çizgi) [1]"),
+                (MilitaryFormation.Box, "Box (Dolu Kare) [2]"),
+                (MilitaryFormation.Circle, "Circle (Daire) [3]"),
+                (MilitaryFormation.HollowSquare, "Hollow (Boş Kare) [4]"),
+                (MilitaryFormation.Flank, "Flank (Kanat) [5]"),
+                (MilitaryFormation.Staggered, "Staggered (Dağınık) [6]")
+            };
+
+            for (int i = 0; i < formations.Length; i++)
+            {
+                int r = i / cols;
+                int c = i % cols;
+                float x = leftX + c * (btnW + 8);
+                float y = topY + r * (btnH + 4);
+
+                bool isActive = currentFormation == formations[i].form;
+                GUI.backgroundColor = isActive ? Color.cyan : Color.white;
+
+                if (GUI.Button(new Rect(x, y, btnW, btnH), formations[i].label))
+                {
+                    CurrentFormation = formations[i].form;
+                }
+            }
+
+            // Dur (Stop) command button below formation grid
+            float stopY = topY + 3 * (btnH + 4);
+            float stopW = btnW * 2 + 8;
+            GUI.backgroundColor = new Color(1f, 0.45f, 0.45f);
+            if (GUI.Button(new Rect(leftX, stopY, stopW, btnH), "Dur (Stop) [S]"))
+            {
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    var u = _selectedUnits[i];
+                    if (u != null && u.Movement != null) u.Movement.Stop();
+                }
+            }
+            GUI.backgroundColor = Color.white;
+
+            var footerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true
+            };
+            footerStyle.normal.textColor = new Color(1f, 0.85f, 0.2f);
+            GUI.Label(new Rect(rect.x + 8, rect.yMax - 22, rect.width - 16, 18), $"Aktif: {currentFormation}  (Kısayol: 1-6 / Z-N)", footerStyle);
+        }
+
+        private void DrawSelectedEntityCard(Rect rect)
+        {
+            var primary = PrimarySelected;
+            if (primary == null) return;
+
+            GUI.Box(rect, "Birim / Nesne Detaylari");
+
+            float contentX = rect.x + 12f;
+            float contentY = rect.y + 24f;
+            float contentW = rect.width - 24f;
+
+            var titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                richText = true
+            };
+            titleStyle.normal.textColor = new Color(1f, 0.88f, 0.3f);
+
+            var labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                richText = true
+            };
+            labelStyle.normal.textColor = Color.white;
+
+            var unit = primary.GetComponent<Unit>();
+            var building = primary.GetComponent<Building>();
+            var node = primary.GetComponent<ResourceNode>();
+            var animalAi = primary.GetComponent<AnimalAI>();
+
+            if (unit != null)
+            {
+                string unitTitle = !string.IsNullOrEmpty(unit.UnitName) ? unit.UnitName : unit.gameObject.name;
+                string roleText = unit.Role switch
+                {
+                    UnitRole.Worker => "İşçi (Worker)",
+                    UnitRole.Melee => "Piyade (Melee)",
+                    UnitRole.Ranged => "Okçu (Ranged)",
+                    UnitRole.Cavalry => "Süvari (Cavalry)",
+                    UnitRole.Animal => "Doğal Hayvan (Wildlife)",
+                    _ => unit.Role.ToString()
+                };
+
+                string ownerTag = unit.Owner == PlayerSlot.P1 ? "<color=#55ff55>Oyuncu 1</color>" : 
+                                  unit.Owner == PlayerSlot.None ? "<color=#aaaaaa>Doğal (Neutral)</color>" : "<color=#ff5555>Düşman</color>";
+
+                GUI.Label(new Rect(contentX, contentY, contentW, 20), $"<b>{unitTitle}</b>  •  {ownerTag}", titleStyle);
+                contentY += 20;
+
+                GUI.Label(new Rect(contentX, contentY, contentW, 18), $"Sınıf: <color=#aaddff>{roleText}</color>", labelStyle);
+                contentY += 20;
+
+                // HP Bar
+                DrawHealthBar(contentX, contentY, contentW, 14, unit.CurrentHp, unit.MaxHp);
+                contentY += 20;
+
+                if (unit.Role == UnitRole.Worker)
+                {
+                    var gatherer = unit.GetComponent<Gatherer>();
+                    var builder = unit.GetComponent<WorkerBuilder>();
+
+                    if (gatherer != null && gatherer.IsCarrying)
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                            $"🎒 Taşınan: <color=#ffdd44>{gatherer.CarriedAmount}/{gatherer.MaxCarryCapacity} {gatherer.CarriedType}</color>", labelStyle);
+                        contentY += 18;
+                    }
+
+                    if (gatherer != null && (gatherer.State == GatherState.Harvesting || gatherer.State == GatherState.MovingToNode))
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), $"⛏ Durum: <color=#88ff88>Kaynak Topluyor</color>", labelStyle);
+                        contentY += 18;
+                    }
+                    else if (builder != null && builder.IsActivelyBuilding)
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), $"🔨 Durum: <color=#ffdd44>İnşa Ediyor</color>", labelStyle);
+                        contentY += 18;
+                    }
+                    else if (builder != null && builder.IsActivelyRepairing)
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), $"🔧 Durum: <color=#55ddff>Binayı Tamir Ediyor</color>", labelStyle);
+                        contentY += 18;
+                    }
+                    else
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), $"💤 Durum: <color=#cccccc>Boşta (Idle)</color>", labelStyle);
+                        contentY += 18;
+                    }
+
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"⚡ Hız: {unit.MoveSpeed:F1}  |  ⚔ Avcılık: {unit.AttackDamage}", labelStyle);
+                }
+                else if (unit.Role == UnitRole.Animal || animalAi != null)
+                {
+                    int meat = animalAi != null ? animalAi.MeatAmount : 150;
+                    string stateStr = (animalAi != null && animalAi.IsCarcass) ? "<color=#ff5555>Karkas (Et Toplanabilir)</color>" :
+                                      (animalAi != null ? animalAi.CurrentState.ToString() : "Canlı");
+
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"🥩 Avlanabilir Et: <color=#ffaa55>{meat}</color>", labelStyle);
+                    contentY += 18;
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"🐾 Durum: {stateStr}", labelStyle);
+                    contentY += 18;
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"⚡ Hız: {unit.MoveSpeed:F1}", labelStyle);
+                }
+                else
+                {
+                    // Military Unit Stats
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"⚔ Saldırı: <color=#ff6666>{unit.AttackDamage}</color>   🎯 Menzil: <color=#66ccff>{unit.AttackRange:F1}m</color>", labelStyle);
+                    contentY += 18;
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"⚡ Hareket Hızı: {unit.MoveSpeed:F1}   🛡 Zırh: 1", labelStyle);
+                    contentY += 18;
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"📐 Formasyon: <color=#ffdd44>{currentFormation}</color>", labelStyle);
+                }
+            }
+            else if (building != null)
+            {
+                GUI.Label(new Rect(contentX, contentY, contentW, 20), $"<b>{building.BuildingName}</b>", titleStyle);
+                contentY += 20;
+
+                DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
+                contentY += 22;
+
+                if (!building.IsConstructed)
+                {
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"🔨 İnşa Durumu: <color=#ffdd44>%{Mathf.RoundToInt(building.ConstructionProgress * 100)}</color>", labelStyle);
+                    contentY += 18;
+                }
+                else
+                {
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"✓ Tamamlandı (%100)", labelStyle);
+                    contentY += 18;
+                }
+
+                var queue = building.GetComponent<ProductionQueue>();
+                if (queue != null)
+                {
+                    if (queue.IsTraining)
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                            $"⏳ Eğitim: <color=#55ff55>{queue.CurrentItem.UnitName}</color> (%{Mathf.RoundToInt(queue.CurrentProgress * 100)})", labelStyle);
+                        contentY += 18;
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                            $"📋 Sırada: <color=#ffdd44>{queue.TotalQueuedUnits}</color> birim", labelStyle);
+                    }
+                    else
+                    {
+                        GUI.Label(new Rect(contentX, contentY, contentW, 18), "💤 Üretim Kuyruğu Boş", labelStyle);
+                    }
+                }
+
+                // Demolish Button for Building
+                GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f, 0.95f);
+                if (GUI.Button(new Rect(contentX, rect.yMax - 30f, contentW, 22f), "💥 Binayı Yık (Demolish) [Del]"))
+                {
+                    building.Demolish();
+                }
+                GUI.backgroundColor = Color.white;
+            }
+            else if (node != null)
+            {
+                GUI.Label(new Rect(contentX, contentY, contentW, 20), $"<b>{node.ResourceType} Kaynağı</b>", titleStyle);
+                contentY += 22;
+
+                GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                    $"Kalan Miktar: <color=#ffdd44>{node.CurrentAmount} / {node.MaxAmount}</color>", labelStyle);
+                contentY += 18;
+
+                GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                    $"Çalışan İşçiler: <color=#88ff88>{node.ActiveWorkerCount} / {node.MaxWorkers}</color>", labelStyle);
+            }
+
+            // Multi-selection count indicator
+            if (_selectedUnits.Count > 1)
+            {
+                GUI.Label(new Rect(rect.x + 12, rect.yMax - 22, rect.width - 24, 18), 
+                    $"<color=#aaaaaa>Seçili Toplam Birim: {_selectedUnits.Count}</color>", labelStyle);
+            }
+        }
+
+        private void DrawHealthBar(float x, float y, float width, float height, int currentHp, int maxHp)
+        {
+            float fillPct = maxHp > 0 ? Mathf.Clamp01((float)currentHp / maxHp) : 0f;
+
+            // Background
+            DrawBox(new Rect(x, y, width, height), new Color(0.12f, 0.12f, 0.12f, 0.95f));
+
+            // Fill
+            Color barColor = fillPct > 0.5f ? new Color(0.2f, 0.85f, 0.25f) :
+                             fillPct > 0.25f ? new Color(0.95f, 0.8f, 0.15f) :
+                             new Color(0.9f, 0.2f, 0.2f);
+
+            DrawBox(new Rect(x + 1, y + 1, (width - 2) * fillPct, height - 2), barColor);
+            DrawBorder(new Rect(x, y, width, height), new Color(0.35f, 0.35f, 0.35f), 1f);
+
+            // Label
+            var hpStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 10,
+                fontStyle = FontStyle.Bold
+            };
+            hpStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y - 1, width, height), $"❤ {currentHp} / {maxHp}", hpStyle);
         }
 
         private void CreateWhiteTexture()

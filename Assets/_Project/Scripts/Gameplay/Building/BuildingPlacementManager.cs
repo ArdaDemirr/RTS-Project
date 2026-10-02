@@ -28,9 +28,10 @@ namespace Emberfront.Gameplay
     {
         public static BuildingPlacementManager Instance { get; private set; }
 
-        private static readonly string[] Categories = new string[] { "Main (AoE)", "KayKit", "Village", "Fantasy RTS" };
-        private static readonly string[] CategoryKeys = new string[] { "Main", "KayKit", "Village", "Fantasy" };
+        private static readonly string[] Categories = new string[] { "Main (AoE)", "KayKit", "Village", "Fantasy RTS", "Nature" };
+        private static readonly string[] CategoryKeys = new string[] { "Main", "KayKit", "Village", "Fantasy", "Nature" };
         private int _selectedCategoryIndex = 0;
+        private Vector2 _scrollPosition = Vector2.zero;
 
         [Header("Building Catalog")]
         [SerializeField] private List<BuildingPlacementEntry> availableBuildings = new List<BuildingPlacementEntry>();
@@ -365,9 +366,11 @@ namespace Emberfront.Gameplay
             int margin = 8;
             int startX = 15;
             int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
+            int visibleRows = Mathf.Min(rows, 4);
             int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
             int toolbarHeight = 28;
-            int boxHeight = (rows * (32 + 5)) + 40 + toolbarHeight;
+            int viewHeight = visibleRows * (32 + 5) + 6;
+            int boxHeight = viewHeight + 40 + toolbarHeight;
             float maxScreenY = boxHeight + 125;
             float maxScreenX = startX + boxWidth + 10;
 
@@ -448,12 +451,17 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // If a building is selected and we are not currently placing, yield the bottom area to ProductionUI
+            // Building menu is strictly visible only when a worker unit is selected, or when actively placing
             var selection = SelectionManager.Instance;
-            bool isBuildingSelected = selection != null && selection.SelectedCount == 1 &&
-                                      selection.SelectedUnits[0] != null &&
-                                      selection.SelectedUnits[0].GetComponent<Building>() != null;
+            bool hasWorker = selection != null && selection.HasWorkerSelected;
+            if (!hasWorker && !IsPlacing)
+            {
+                IsMenuVisible = false;
+                return;
+            }
 
+            // If a building is selected and we are not currently placing, yield the area to building production
+            bool isBuildingSelected = selection != null && selection.HasBuildingSelected;
             if (isBuildingSelected && !IsPlacing)
             {
                 IsMenuVisible = false;
@@ -489,10 +497,12 @@ namespace Emberfront.Gameplay
             int margin = 8;
             int startX = 15;
             int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
+            int visibleRows = Mathf.Min(rows, 4);
             int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
             int toolbarHeight = 28;
-            int boxHeight = (rows * (buttonHeight + 5)) + 40 + toolbarHeight;
-            int startY = Screen.height - boxHeight - 95;
+            int viewHeight = visibleRows * (buttonHeight + 5) + 6;
+            int boxHeight = viewHeight + 40 + toolbarHeight;
+            int startY = Screen.height - boxHeight - 20;
 
             Rect fullRect = new Rect(startX - margin, startY - 20, boxWidth, boxHeight);
             MenuRect = fullRect;
@@ -507,16 +517,26 @@ namespace Emberfront.Gameplay
             }
 
             // Category Tab Toolbar
+            int prevCat = _selectedCategoryIndex;
             _selectedCategoryIndex = GUI.Toolbar(new Rect(startX, startY + 5, boxWidth - margin * 2, toolbarHeight), _selectedCategoryIndex, Categories);
+            if (_selectedCategoryIndex != prevCat)
+            {
+                _scrollPosition = Vector2.zero;
+            }
 
-            // Buildings grid for selected category
-            int buttonsStartY = startY + 5 + toolbarHeight + 8;
+            // Buildings grid for selected category (scrollable if rows > 4)
+            int scrollAreaWidth = boxWidth - margin * 2;
+            Rect viewRect = new Rect(startX, startY + 5 + toolbarHeight + 6, scrollAreaWidth, viewHeight);
+            float totalContentHeight = rows * (buttonHeight + 5) + 4;
+            Rect contentRect = new Rect(0, 0, scrollAreaWidth - (rows > visibleRows ? 18 : 0), totalContentHeight);
+
+            _scrollPosition = GUI.BeginScrollView(viewRect, _scrollPosition, contentRect);
             for (int i = 0; i < filtered.Count; i++)
             {
                 int r = i / cols;
                 int c = i % cols;
-                float x = startX + c * (buttonWidth + 5);
-                float y = buttonsStartY + r * (buttonHeight + 5);
+                float x = c * (buttonWidth + 5);
+                float y = r * (buttonHeight + 5);
 
                 var b = filtered[i];
                 string label = b.hotkey != Key.None ? $"{b.displayName} [{b.hotkey}]" : b.displayName;
@@ -530,6 +550,7 @@ namespace Emberfront.Gameplay
                     else StartPlacement(b.buildingId);
                 }
             }
+            GUI.EndScrollView();
 
             GUI.backgroundColor = Color.white;
 

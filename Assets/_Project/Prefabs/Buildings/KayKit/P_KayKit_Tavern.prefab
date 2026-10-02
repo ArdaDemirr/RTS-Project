@@ -56,8 +56,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.9293203, y: 3.4916248, z: 3.3307939}
-  m_Center: {x: 0, y: 1.7458124, z: 0}
+  m_Size: {x: 4.921258, y: 5.8659296, z: 5.5957336}
+  m_Center: {x: 0.015495211, y: 2.9329596, z: -0.061468795}
 --- !u!208 &1768587073445074991
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -68,11 +68,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.4646602, y: 1.7458124, z: 1.6653969}
+  m_Extents: {x: 2.460629, y: 2.9329648, z: 2.7978668}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 0
-  m_Center: {x: 0, y: 1.7458124, z: 0}
+  m_Center: {x: 0.015495211, y: 2.9329596, z: -0.061468795}
   m_TimeToStationary: 0.5
 --- !u!114 &617563762631824961
 MonoBehaviour:
@@ -191,7 +191,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.02278708, y: 0.000007390976, z: 0.09039529}
-  m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
+  m_LocalScale: {x: 4.2, y: 4.2, z: 4.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8467071037253126477}

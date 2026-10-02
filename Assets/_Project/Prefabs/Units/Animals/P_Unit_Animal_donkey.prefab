@@ -1404,7 +1404,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.42, y: 0.42, z: 0.42}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5673464464588823921}
@@ -1448,6 +1448,7 @@ GameObject:
   - component: {fileID: 503656572889173718}
   - component: {fileID: 1414732557405875896}
   - component: {fileID: 2057567751138271374}
+  - component: {fileID: 845309162823212822}
   m_Layer: 7
   m_Name: P_Unit_Animal_donkey
   m_TagString: Untagged
@@ -1490,10 +1491,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 1.3
+  m_Radius: 0.65
+  m_Height: 1.5
   m_Direction: 1
-  m_Center: {x: 0, y: 0.65, z: 0}
+  m_Center: {x: 0, y: 0.75, z: 0}
 --- !u!195 &5550006207182384906
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -1503,7 +1504,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 6480701166335086404}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 0.5
+  m_Radius: 0.65
   m_Speed: 4.5
   m_Acceleration: 14
   avoidancePriority: 50
@@ -1512,7 +1513,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.3
+  m_Height: 1.5
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 1
@@ -1572,10 +1573,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Unit
   unitId: donkey
   unitName: Pack Donkey
-  role: 5
+  role: 6
   owner: 0
-  maxHp: 120
-  currentHp: 120
+  maxHp: 70
+  currentHp: 70
   attackDamage: 6
   attackRange: 1.5
   attackCooldown: 1.2
@@ -1585,6 +1586,25 @@ MonoBehaviour:
   unitAnimator: {fileID: 503656572889173718}
   agent: {fileID: 5550006207182384906}
   unitCollider: {fileID: 625113835113805960}
+--- !u!114 &845309162823212822
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6480701166335086404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c01c43c75700a147876370d7555f4a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
+  isHuntable: 0
+  meatAmount: 0
+  wanderRadius: 6
+  wanderSpeed: 2
+  fleeSpeed: 6
+  fleeDistance: 12
+  currentState: 0
 --- !u!1 &6612305313081140041
 GameObject:
   m_ObjectHideFlags: 0

@@ -110,6 +110,11 @@ namespace Emberfront.Gameplay
                 _workerBuilder.CancelTask();
             }
 
+            if (_targetNode != null)
+            {
+                _targetNode.UnregisterWorker(this);
+            }
+
             _targetNode = node;
             _lastGatheredType = node.ResourceType;
 
@@ -118,7 +123,7 @@ namespace Emberfront.Gameplay
                 _animator.SetWorking(false);
             }
 
-            Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+            Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
             if (_movement != null)
             {
                 _movement.MoveTo(dest);
@@ -137,10 +142,24 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            float dist = Vector3.Distance(transform.position, _targetNode.transform.position);
-            if (dist <= harvestRange + 0.8f)
+            Collider col = _targetNode.GetComponent<Collider>();
+            float surfaceDist = col != null 
+                ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
+                : Vector3.Distance(transform.position, _targetNode.transform.position);
+
+            bool arrived = surfaceDist <= harvestRange + 0.6f;
+            if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
-                // Arrived at resource node
+                var agent = _movement.Agent;
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f && surfaceDist <= harvestRange + 2.0f)
+                {
+                    arrived = true;
+                }
+            }
+
+            if (arrived)
+            {
+                // Arrived at resource node perimeter slot
                 if (_movement != null)
                 {
                     _movement.Stop();
@@ -162,7 +181,7 @@ namespace Emberfront.Gameplay
                 if (_repathTimer >= 1.5f)
                 {
                     _repathTimer = 0f;
-                    Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+                    Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
                     if (_movement != null)
                     {
                         _movement.MoveTo(dest);
@@ -254,8 +273,23 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            float dist = Vector3.Distance(transform.position, _targetDropoff.transform.position);
-            if (dist <= depositRange + 1.2f)
+            Collider col = _targetDropoff.GetComponent<Collider>();
+            float surfaceDist = col != null 
+                ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
+                : Vector3.Distance(transform.position, _targetDropoff.transform.position);
+
+            // Arrived at dropoff building perimeter (e.g. Town Center boundary)
+            bool arrived = surfaceDist <= depositRange + 0.8f;
+            if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
+            {
+                var agent = _movement.Agent;
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= depositRange + 2.5f)
+                {
+                    arrived = true;
+                }
+            }
+
+            if (arrived)
             {
                 // Deposit resources
                 DepositResources();
@@ -291,7 +325,7 @@ namespace Emberfront.Gameplay
             // After depositing, return to node or find nearby node
             if (_targetNode != null && !_targetNode.IsDepleted)
             {
-                Vector3 dest = _targetNode.GetClosestHarvestPosition(transform.position);
+                Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
                 if (_movement != null)
                 {
                     _movement.MoveTo(dest);
@@ -334,7 +368,11 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                _targetNode = null;
+                if (_targetNode != null)
+                {
+                    _targetNode.UnregisterWorker(this);
+                    _targetNode = null;
+                }
                 state = GatherState.Idle;
             }
         }
@@ -358,7 +396,12 @@ namespace Emberfront.Gameplay
                 _animator.SetWorking(false);
             }
 
-            _targetNode = null;
+            if (_targetNode != null)
+            {
+                _targetNode.UnregisterWorker(this);
+                _targetNode = null;
+            }
+
             _targetDropoff = null;
             state = GatherState.Idle;
         }

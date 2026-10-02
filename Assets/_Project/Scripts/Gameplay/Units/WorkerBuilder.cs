@@ -6,16 +6,21 @@ namespace Emberfront.Gameplay
     {
         Idle,
         Approaching,
-        Building
+        Building,
+        Repairing
     }
 
     /// <summary>
-    /// Handles RTS worker construction behavior.
+    /// Handles RTS worker construction and building repair behavior.
     /// When assigned to an under-construction building:
     /// 1. Navigates to the building's perimeter.
     /// 2. Stops, faces the building, and triggers the Work animation (UnitAnimator.SetWorking(true)).
     /// 3. Contributes progress per second to the ConstructionSite.
     /// 4. Ceases hammering and returns to Idle when the building completes or when a new command is issued.
+    /// When assigned to a damaged constructed building:
+    /// 1. Navigates to the building perimeter.
+    /// 2. Continuously restores building HP with hammer animation and spark VFX.
+    /// 3. Automatically returns to Idle when building reaches 100% max HP.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Unit))]
@@ -28,18 +33,25 @@ namespace Emberfront.Gameplay
         [Tooltip("Seconds between hammer spark VFX")]
         [SerializeField] private float hammerEffectInterval = 1.2f;
 
+        [Tooltip("HP repaired per second when fixing damaged buildings")]
+        [SerializeField] private int repairHpPerSecond = 25;
+
         private Unit _unit;
         private UnitMovement _movement;
         private UnitAnimator _animator;
 
         private ConstructionSite _targetSite;
+        private Building _targetBuilding;
         private WorkerBuildState _state = WorkerBuildState.Idle;
         private float _hammerTimer = 0f;
         private float _repathTimer = 0f;
+        private float _repairAcc = 0f;
 
         public WorkerBuildState State => _state;
         public ConstructionSite TargetSite => _targetSite;
+        public Building TargetBuilding => _targetBuilding;
         public bool IsActivelyBuilding => _state == WorkerBuildState.Building && _targetSite != null && !_targetSite.IsComplete;
+        public bool IsActivelyRepairing => _state == WorkerBuildState.Repairing && _targetBuilding != null && _targetBuilding.CurrentHp < _targetBuilding.MaxHp;
 
         private void Awake()
         {
@@ -50,6 +62,12 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
+            if (_targetBuilding != null)
+            {
+                HandleRepairLifecycle();
+                return;
+            }
+
             if (_targetSite == null)
             {
                 if (_state != WorkerBuildState.Idle)
@@ -203,7 +221,139 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Cancels current construction order (e.g. ordered to move, attack, or died).
+        /// Commands this worker to repair a damaged constructed building.
+        /// </summary>
+        public void CommandRepair(Building building)
+        {
+            if (building == null || building.CurrentHp >= building.MaxHp || building.CurrentHp <= 0) return;
+
+            // Cancel any active gathering
+            var gatherer = GetComponent<Gatherer>();
+            if (gatherer != null && gatherer.State != GatherState.Idle)
+            {
+                gatherer.CancelGathering();
+            }
+
+            // Unassign from previous construction site if any
+            if (_targetSite != null)
+            {
+                _targetSite.UnassignWorker(this);
+                _targetSite = null;
+            }
+
+            _targetBuilding = building;
+            _state = WorkerBuildState.Approaching;
+            _repairAcc = 0f;
+            _repathTimer = 0f;
+
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+            }
+
+            var col = building.GetComponent<Collider>();
+            Vector3 dest = col != null ? col.ClosestPoint(transform.position) : building.transform.position;
+            if (_movement != null)
+            {
+                _movement.MoveTo(dest);
+            }
+        }
+
+        private void HandleRepairLifecycle()
+        {
+            if (_targetBuilding == null || _targetBuilding.gameObject == null || _targetBuilding.CurrentHp <= 0)
+            {
+                CancelTask();
+                return;
+            }
+
+            // If fully repaired, job is done!
+            if (_targetBuilding.CurrentHp >= _targetBuilding.MaxHp)
+            {
+                OnRepairCompleted();
+                return;
+            }
+
+            var col = _targetBuilding.GetComponent<Collider>();
+            Vector3 center = _targetBuilding.transform.position;
+            float dist = col != null 
+                ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
+                : Vector3.Distance(transform.position, center);
+
+            if (dist <= buildRange + 0.6f)
+            {
+                if (_state != WorkerBuildState.Repairing)
+                {
+                    if (_movement != null) _movement.Stop();
+                    FaceBuilding(center);
+                    if (_animator != null) _animator.SetWorking(true);
+                    _state = WorkerBuildState.Repairing;
+                    _hammerTimer = 0.3f;
+                }
+
+                FaceBuilding(center);
+
+                // Add HP over time
+                _repairAcc += repairHpPerSecond * Time.deltaTime;
+                if (_repairAcc >= 1f)
+                {
+                    int hpToAdd = Mathf.FloorToInt(_repairAcc);
+                    _targetBuilding.Repair(hpToAdd);
+                    _repairAcc -= hpToAdd;
+                }
+
+                // Periodic sparks VFX
+                _hammerTimer -= Time.deltaTime;
+                if (_hammerTimer <= 0f)
+                {
+                    _hammerTimer = hammerEffectInterval;
+                    Vector3 sparkPos = transform.position + transform.forward * 0.8f + Vector3.up * 0.4f;
+                    ConstructionVFX.SpawnHammerSparks(sparkPos);
+                }
+            }
+            else
+            {
+                // Moving towards damaged building
+                if (_state != WorkerBuildState.Approaching)
+                {
+                    _state = WorkerBuildState.Approaching;
+                    if (_animator != null) _animator.SetWorking(false);
+                }
+
+                _repathTimer += Time.deltaTime;
+                if (_repathTimer >= 1.2f)
+                {
+                    _repathTimer = 0f;
+                    Vector3 dest = col != null ? col.ClosestPoint(transform.position) : center;
+                    if (_movement != null) _movement.MoveTo(dest);
+                }
+            }
+        }
+
+        private void FaceBuilding(Vector3 center)
+        {
+            Vector3 dir = center - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 10f);
+            }
+        }
+
+        private void OnRepairCompleted()
+        {
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+            }
+            _targetBuilding = null;
+            _repairAcc = 0f;
+            _state = WorkerBuildState.Idle;
+        }
+
+        /// <summary>
+        /// Cancels current construction or repair order (e.g. ordered to move, attack, or died).
         /// </summary>
         public void CancelTask()
         {
@@ -212,6 +362,9 @@ namespace Emberfront.Gameplay
                 _targetSite.UnassignWorker(this);
                 _targetSite = null;
             }
+
+            _targetBuilding = null;
+            _repairAcc = 0f;
 
             if (_animator != null)
             {

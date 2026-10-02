@@ -642,6 +642,59 @@ Transform:
   - {fileID: 1311184292}
   m_Father: {fileID: 1894746984}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &183353774
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 183353776}
+  - component: {fileID: 183353775}
+  m_Layer: 0
+  m_Name: PlayerState_P1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &183353775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 183353774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ffbd80bd2a99764ab879d0fa6ae3dc6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.PlayerState
+  slot: 0
+  resources:
+    Wood: 200
+    Food: 200
+    Gold: 100
+  population: 0
+  popCap: 10
+  maxPopulation: 50
+  age: 1
+--- !u!4 &183353776
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 183353774}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &193778481
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3685,6 +3738,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2120005692}
     m_Modifications:
+    - target: {fileID: 5372660248070584632, guid: cf2d9ac7f8f112f4ebfc13bd70c5e566, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6441810739905995127, guid: cf2d9ac7f8f112f4ebfc13bd70c5e566, type: 3}
       propertyPath: m_LocalPosition.x
       value: 57.5
@@ -4319,6 +4376,76 @@ MonoBehaviour:
     woodCost: 50
     size: {x: 3, y: 3}
     category: Fantasy
+  - buildingId: uf_tc_age2
+    displayName: TC Age 2
+    prefab: {fileID: 147054761715977750, guid: 8c620f61248d8ad449eddf8324a0e36b, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 6, y: 6}
+    category: Fantasy
+  - buildingId: uf_barracks_age2
+    displayName: Barracks Age 2
+    prefab: {fileID: 2845507589954526778, guid: 69e0e8703547e094c8630b1cfe8d82bc, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 5, y: 5}
+    category: Fantasy
+  - buildingId: uf_archery_age2
+    displayName: Archery Age 2
+    prefab: {fileID: 236819353239548120, guid: 24d81bd3dc68eda4887743f503606c5a, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 5, y: 5}
+    category: Fantasy
+  - buildingId: uf_market_age2
+    displayName: Market Age 2
+    prefab: {fileID: 9024516925992046084, guid: 7c7ecae0952ae0c41acfbfb34b718a9f, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 4, y: 4}
+    category: Fantasy
+  - buildingId: uf_tower_age2
+    displayName: Tower Age 2
+    prefab: {fileID: 8375089465232505653, guid: 969eb1363d38bcc448f81168126a00c8, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 3, y: 3}
+    category: Fantasy
+  - buildingId: uf_storage_age2
+    displayName: Storage Age 2
+    prefab: {fileID: 4590882876000433794, guid: d6bdb26eef4dd724d99df58a982c3756, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 4, y: 4}
+    category: Fantasy
+  - buildingId: nat_tree_birch1
+    displayName: Birch 1
+    prefab: {fileID: 6576281094407400344, guid: ee7964bfce6d38043aa5e9d703da27da, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 2, y: 2}
+    category: Nature
+  - buildingId: nat_tree_birch2
+    displayName: Birch 2
+    prefab: {fileID: 4523101477358088165, guid: d35971d5a4e887c4eb7edebe5a4a260a, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 2, y: 2}
+    category: Nature
+  - buildingId: nat_tree_dead
+    displayName: Dead Tree
+    prefab: {fileID: 2186183665990618724, guid: d4a97e6691278cf4193bed319f5016fc, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 2, y: 2}
+    category: Nature
+  - buildingId: nat_flower_bush
+    displayName: Flower Bush
+    prefab: {fileID: 3578766615383723808, guid: e534b373521ed294d86c8a1065184070, type: 3}
+    hotkey: 0
+    woodCost: 50
+    size: {x: 2, y: 2}
+    category: Nature
   groundLayerMask:
     serializedVersion: 2
     m_Bits: 64
@@ -6645,6 +6772,7 @@ MonoBehaviour:
   dragThreshold: 8
   unitFormationSpacing: 1.3
   movePingColor: {r: 0.25, g: 1, b: 0.55, a: 0.9}
+  currentFormation: 0
 --- !u!4 &1693551001
 Transform:
   m_ObjectHideFlags: 0
@@ -8130,3 +8258,4 @@ SceneRoots:
   - {fileID: 1167764307}
   - {fileID: 83959671}
   - {fileID: 1440299901}
+  - {fileID: 183353776}

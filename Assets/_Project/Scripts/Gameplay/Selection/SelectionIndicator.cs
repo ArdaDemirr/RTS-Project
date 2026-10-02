@@ -20,6 +20,9 @@ namespace Emberfront.Gameplay
         [Tooltip("Binalar icin zemin dikdortgen secim cercevesi (AoE stili)")]
         [SerializeField] private Transform boxOutlineTransform;
 
+        [Tooltip("Kafasinda/cati uzerinde gorunen minik Age of Empires can bari")]
+        [SerializeField] private Transform healthBarTransform;
+
         [Header("Ground Ring Rotation")]
         [SerializeField] private float ringRotationSpeed = 30.0f; // degrees / second
 
@@ -41,6 +44,12 @@ namespace Emberfront.Gameplay
         [SerializeField] private float ringOuterRadius = 1.10f;
 
         private bool _isSelected;
+        private Transform _hpFillTransform;
+        private Material _hpFillMaterial;
+        private Camera _mainCam;
+        private Unit _cachedUnit;
+        private Building _cachedBuilding;
+        private float? _cachedFeetLocalY = null;
 
         // ──────────────────────────────────────────────────────────────────────
         // Lifecycle
@@ -48,8 +57,9 @@ namespace Emberfront.Gameplay
 
         private void Awake()
         {
-            var building = GetComponentInParent<Building>();
-            bool isBuilding = building != null;
+            _cachedBuilding = GetComponentInParent<Building>();
+            _cachedUnit = GetComponentInParent<Unit>();
+            bool isBuilding = _cachedBuilding != null;
 
             EnsureHierarchyBuilt(isBuilding);
             AlignToUnitFeet();
@@ -64,6 +74,12 @@ namespace Emberfront.Gameplay
             if (ringTransform != null)
             {
                 ringTransform.Rotate(Vector3.up, ringRotationSpeed * Time.deltaTime, Space.World);
+            }
+
+            // Update Billboard Overhead Health Bar
+            if (healthBarTransform != null && healthBarTransform.gameObject.activeSelf)
+            {
+                UpdateOverheadHealthBar();
             }
         }
 
@@ -110,6 +126,11 @@ namespace Emberfront.Gameplay
                     BuildRingHierarchy();
                 }
             }
+
+            if (healthBarTransform == null)
+            {
+                BuildHealthBarHierarchy(isBuilding);
+            }
         }
 
         // ──────────────────────────────────────────────────────────────────────
@@ -122,6 +143,7 @@ namespace Emberfront.Gameplay
             bool isBuilding = building != null;
 
             if (beamTransform != null) beamTransform.gameObject.SetActive(visible);
+            if (healthBarTransform != null) healthBarTransform.gameObject.SetActive(visible);
 
             if (isBuilding)
             {
@@ -174,6 +196,11 @@ namespace Emberfront.Gameplay
         /// </summary>
         private float DetectFeetLocalY()
         {
+            if (_cachedFeetLocalY.HasValue)
+            {
+                return _cachedFeetLocalY.Value;
+            }
+
             Transform unitRoot = GetComponentInParent<Selectable>()?.transform
                               ?? (transform.parent != null ? transform.parent : transform);
 
@@ -182,7 +209,9 @@ namespace Emberfront.Gameplay
             if (col != null)
             {
                 float worldBottomY = col.bounds.min.y;
-                return transform.InverseTransformPoint(new Vector3(transform.position.x, worldBottomY, transform.position.z)).y;
+                float result = transform.InverseTransformPoint(new Vector3(transform.position.x, worldBottomY, transform.position.z)).y;
+                _cachedFeetLocalY = result;
+                return result;
             }
 
             // 2. Try NavMeshAgent (baseOffset defines feet relative to pivot)
@@ -190,7 +219,9 @@ namespace Emberfront.Gameplay
             if (agent != null)
             {
                 float worldBottomY = unitRoot.position.y - agent.baseOffset;
-                return transform.InverseTransformPoint(new Vector3(transform.position.x, worldBottomY, transform.position.z)).y;
+                float result = transform.InverseTransformPoint(new Vector3(transform.position.x, worldBottomY, transform.position.z)).y;
+                _cachedFeetLocalY = result;
+                return result;
             }
 
             // 3. Try Renderer bounds (visual bottom)
@@ -205,10 +236,13 @@ namespace Emberfront.Gameplay
             }
             if (minWorldY != float.MaxValue)
             {
-                return transform.InverseTransformPoint(new Vector3(transform.position.x, minWorldY, transform.position.z)).y;
+                float result = transform.InverseTransformPoint(new Vector3(transform.position.x, minWorldY, transform.position.z)).y;
+                _cachedFeetLocalY = result;
+                return result;
             }
 
             // Fallback for standard 2m tall unit centered at local origin
+            _cachedFeetLocalY = -1.0f;
             return -1.0f;
         }
 
@@ -501,6 +535,133 @@ namespace Emberfront.Gameplay
             mesh.triangles = tris;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void BuildHealthBarHierarchy(bool isBuilding)
+        {
+            Transform unitRoot = GetComponentInParent<Selectable>()?.transform
+                              ?? (transform.parent != null ? transform.parent : transform);
+            var col = unitRoot.GetComponentInChildren<BoxCollider>();
+            var cap = unitRoot.GetComponentInChildren<CapsuleCollider>();
+
+            Vector3 center = col != null ? col.center : (cap != null ? cap.center : Vector3.zero);
+            float topY = isBuilding 
+                ? (col != null ? (col.center.y + col.size.y * 0.5f + 0.65f) : 5.0f)
+                : (cap != null ? (cap.center.y + cap.height * 0.5f + 0.45f) : 2.35f);
+
+            float barW = isBuilding ? Mathf.Clamp((col != null ? Mathf.Max(col.size.x, col.size.z) * 0.65f : 3.5f), 2.4f, 5.5f) : 1.05f;
+            float barH = isBuilding ? 0.24f : 0.12f;
+
+            var go = new GameObject("Overhead_HealthBar");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(center.x, topY, center.z);
+
+            // 1. Background Frame Quad
+            var bgGo = new GameObject("BG_Frame");
+            bgGo.transform.SetParent(go.transform, false);
+            bgGo.transform.localPosition = new Vector3(0, 0, 0.005f); // slightly behind fill
+
+            var bgMf = bgGo.AddComponent<MeshFilter>();
+            var bgMr = bgGo.AddComponent<MeshRenderer>();
+            bgMf.sharedMesh = GenerateCenteredQuadMesh(barW + 0.06f, barH + 0.06f);
+
+            var bgMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            bgMat.SetColor("_BaseColor", new Color(0.08f, 0.09f, 0.12f, 0.92f));
+            bgMat.color = new Color(0.08f, 0.09f, 0.12f, 0.92f);
+            bgMr.material = bgMat;
+            bgMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            bgMr.receiveShadows = false;
+
+            // 2. Health Fill Quad (left-anchored)
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(go.transform, false);
+            fillGo.transform.localPosition = new Vector3(-barW * 0.5f, 0, 0);
+
+            var fillMf = fillGo.AddComponent<MeshFilter>();
+            var fillMr = fillGo.AddComponent<MeshRenderer>();
+            fillMf.sharedMesh = GenerateLeftAnchoredQuadMesh(barW, barH);
+
+            _hpFillMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            _hpFillMaterial.SetColor("_BaseColor", new Color(0.2f, 0.88f, 0.25f, 0.95f));
+            _hpFillMaterial.color = new Color(0.2f, 0.88f, 0.25f, 0.95f);
+            fillMr.material = _hpFillMaterial;
+            fillMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            fillMr.receiveShadows = false;
+
+            _hpFillTransform = fillGo.transform;
+            healthBarTransform = go.transform;
+        }
+
+        private void UpdateOverheadHealthBar()
+        {
+            if (_mainCam == null) _mainCam = Camera.main;
+            if (_mainCam != null && healthBarTransform != null)
+            {
+                // Face the camera directly
+                healthBarTransform.rotation = _mainCam.transform.rotation;
+            }
+
+            float currentHp = 1f;
+            float maxHp = 1f;
+
+            if (_cachedUnit != null)
+            {
+                currentHp = _cachedUnit.CurrentHp;
+                maxHp = _cachedUnit.MaxHp;
+            }
+            else if (_cachedBuilding != null)
+            {
+                currentHp = _cachedBuilding.CurrentHp;
+                maxHp = _cachedBuilding.MaxHp;
+            }
+
+            float ratio = maxHp > 0 ? Mathf.Clamp01(currentHp / maxHp) : 0f;
+            if (_hpFillTransform != null)
+            {
+                _hpFillTransform.localScale = new Vector3(ratio, 1f, 1f);
+            }
+
+            if (_hpFillMaterial != null)
+            {
+                Color c = ratio > 0.5f ? new Color(0.22f, 0.88f, 0.25f, 0.95f) :
+                          ratio > 0.25f ? new Color(1.0f, 0.76f, 0.12f, 0.95f) :
+                          new Color(0.95f, 0.22f, 0.18f, 0.95f);
+                if (_hpFillMaterial.HasProperty("_BaseColor")) _hpFillMaterial.SetColor("_BaseColor", c);
+                _hpFillMaterial.color = c;
+            }
+        }
+
+        private static Mesh GenerateCenteredQuadMesh(float width, float height)
+        {
+            var mesh = new Mesh { name = "CenteredQuadMesh" };
+            float hx = width * 0.5f;
+            float hy = height * 0.5f;
+            mesh.vertices = new Vector3[] {
+                new Vector3(-hx, -hy, 0),
+                new Vector3( hx, -hy, 0),
+                new Vector3( hx,  hy, 0),
+                new Vector3(-hx,  hy, 0)
+            };
+            mesh.uv = new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            mesh.triangles = new int[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private static Mesh GenerateLeftAnchoredQuadMesh(float width, float height)
+        {
+            var mesh = new Mesh { name = "LeftAnchoredQuadMesh" };
+            float hy = height * 0.5f;
+            mesh.vertices = new Vector3[] {
+                new Vector3(0, -hy, 0),
+                new Vector3(width, -hy, 0),
+                new Vector3(width,  hy, 0),
+                new Vector3(0,  hy, 0)
+            };
+            mesh.uv = new Vector2[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            mesh.triangles = new int[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateNormals();
             return mesh;
         }
     }

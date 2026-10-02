@@ -81,7 +81,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.0066121817, y: 0.0087583065, z: -0.33835793}
-  m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
+  m_LocalScale: {x: 4.2, y: 4.2, z: 4.2}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6739098937852530633}
@@ -291,8 +291,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3.4174178, y: 4.269564, z: 2.973082}
-  m_Center: {x: 0.00000011920929, y: 2.134782, z: 0}
+  m_Size: {x: 5.7412615, y: 7.172867, z: 4.9947777}
+  m_Center: {x: 0.004496336, y: 3.580478, z: 0.23008347}
 --- !u!208 &73862023716744252
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -303,11 +303,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.7087089, y: 2.134782, z: 1.486541}
+  m_Extents: {x: 2.8706307, y: 3.5864334, z: 2.4973888}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 0
-  m_Center: {x: 0.00000011920929, y: 2.134782, z: 0}
+  m_Center: {x: 0.004496336, y: 3.580478, z: 0.23008347}
   m_TimeToStationary: 0.5
 --- !u!114 &189722216351091253
 MonoBehaviour:

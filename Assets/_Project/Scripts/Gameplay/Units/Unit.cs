@@ -13,7 +13,8 @@ namespace Emberfront.Gameplay
         Ranged,
         Mage,
         Cavalry,
-        Beast
+        Beast,
+        Animal
     }
 
     /// <summary>
@@ -71,6 +72,8 @@ namespace Emberfront.Gameplay
 
         public event Action<Unit> OnUnitDestroyed;
         public event Action<int, int> OnHpChanged;
+        public event Action<int, Unit> OnDamaged;
+        public event Action<Unit> OnKilledBy;
 
         private void Awake()
         {
@@ -126,14 +129,25 @@ namespace Emberfront.Gameplay
                 if (GetComponent<WorkerBuilder>() == null) gameObject.AddComponent<WorkerBuilder>();
                 if (GetComponent<Gatherer>() == null) gameObject.AddComponent<Gatherer>();
             }
+
+            if (role != UnitRole.Animal)
+            {
+                if (GetComponent<UnitCombat>() == null) gameObject.AddComponent<UnitCombat>();
+            }
         }
 
         public void TakeDamage(int damage)
+        {
+            TakeDamage(damage, null);
+        }
+
+        public void TakeDamage(int damage, Unit attacker)
         {
             if (IsDead) return;
 
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
+            OnDamaged?.Invoke(damage, attacker);
 
             if (unitAnimator != null)
             {
@@ -143,12 +157,12 @@ namespace Emberfront.Gameplay
                 }
                 else
                 {
-                    Die();
+                    Die(attacker);
                 }
             }
             else if (currentHp <= 0)
             {
-                Die();
+                Die(attacker);
             }
         }
 
@@ -159,7 +173,7 @@ namespace Emberfront.Gameplay
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 
-        private void Die()
+        private void Die(Unit killer = null)
         {
             var builder = GetComponent<WorkerBuilder>();
             if (builder != null)
@@ -179,6 +193,10 @@ namespace Emberfront.Gameplay
             if (unitAnimator != null) unitAnimator.PlayDeath();
 
             OnUnitDestroyed?.Invoke(this);
+            if (killer != null)
+            {
+                OnKilledBy?.Invoke(killer);
+            }
 
             var player = PlayerState.Get(owner);
             if (player != null)
@@ -193,8 +211,12 @@ namespace Emberfront.Gameplay
                 selectable.Deselect();
             }
 
-            // Destroy body after delay
-            Destroy(gameObject, 3.5f);
+            // Destroy body after delay unless converted into a carcass by AnimalAI
+            var animalAi = GetComponent<AnimalAI>();
+            if (animalAi == null || !animalAi.IsHuntable)
+            {
+                Destroy(gameObject, 3.5f);
+            }
         }
     }
 }

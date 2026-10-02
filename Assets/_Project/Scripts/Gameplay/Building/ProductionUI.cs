@@ -101,7 +101,15 @@ namespace Emberfront.Gameplay
 
             // Header
             string headerText = $"{building.BuildingName} - Production  <size=11><color=#88cc88>(HP: {building.CurrentHp}/{building.MaxHp})</color></size>";
-            GUI.Label(new Rect(panelX + 12f, panelY + 8f, panelW - 24f, 22f), headerText, _headerStyle);
+            GUI.Label(new Rect(panelX + 12f, panelY + 8f, panelW - 90f, 22f), headerText, _headerStyle);
+
+            // Demolish button
+            GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f, 0.95f);
+            if (GUI.Button(new Rect(panelX + panelW - 74f, panelY + 6f, 62f, 22f), "💥 Yık"))
+            {
+                building.Demolish();
+            }
+            GUI.backgroundColor = Color.white;
 
             // Trainable Units Buttons
             var trainable = queue.TrainableUnits;
@@ -148,6 +156,7 @@ namespace Emberfront.Gameplay
                 if (i < queue.QueueCount)
                 {
                     var item = queue.Queue[i];
+                    string countStr = item.Count > 1 ? $" <color=#ffdd44>x{item.Count}</color>" : "";
 
                     // Progress bar for the first (currently training) item
                     if (i == 0)
@@ -157,7 +166,7 @@ namespace Emberfront.Gameplay
                         DrawBox(progRect, progressBarColor);
 
                         int remainSec = Mathf.CeilToInt(item.RemainingTime);
-                        string itemLabel = $"{item.UnitName}\n<size=9>{remainSec}s (x)</size>";
+                        string itemLabel = $"{item.UnitName}{countStr}\n<size=9>{remainSec}s (x)</size>";
                         if (GUI.Button(slotRect, itemLabel, _queueStyle))
                         {
                             queue.Cancel(i);
@@ -165,7 +174,7 @@ namespace Emberfront.Gameplay
                     }
                     else
                     {
-                        string itemLabel = $"{item.UnitName}\n<size=9>(x)</size>";
+                        string itemLabel = $"{item.UnitName}{countStr}\n<size=9>(x)</size>";
                         if (GUI.Button(slotRect, itemLabel, _queueStyle))
                         {
                             queue.Cancel(i);

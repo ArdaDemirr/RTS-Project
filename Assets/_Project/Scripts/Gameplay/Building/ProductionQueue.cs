@@ -16,10 +16,11 @@ namespace Emberfront.Gameplay
         public float RemainingTime;
         public ResourceBag Cost;
         public int Pop;
+        public int Count;
 
         public float Progress => TotalTime > 0 ? Mathf.Clamp01(1f - (RemainingTime / TotalTime)) : 1f;
 
-        public ProductionQueueItem(UnitDef def)
+        public ProductionQueueItem(UnitDef def, int count = 1)
         {
             UnitDefId = def.id;
             UnitName = def.name;
@@ -27,6 +28,7 @@ namespace Emberfront.Gameplay
             RemainingTime = TotalTime;
             Cost = def.CostBag;
             Pop = def.pop;
+            Count = count;
         }
     }
 
@@ -34,12 +36,14 @@ namespace Emberfront.Gameplay
     /// Handles RTS unit training queue for production buildings (Town Center, Barracks, Stables, etc.).
     /// Strictly adheres to Core GameRules (resources deducted immediately on enqueue, refunded 100% on cancel).
     /// Dispatches trained units to the building's RallyPoint.
+    /// Supports Age of Empires style stacking: up to 5 units per slot before opening the next slot.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Building))]
     public class ProductionQueue : MonoBehaviour
     {
-        public const int MaxQueueItems = 5;
+        public const int MaxQueueItems = 5; // Maximum slot count displayed in UI
+        public const int MaxStackPerSlot = 5; // Age of Empires style: x5 max units per slot
 
         [Header("Settings")]
         [SerializeField] private PlayerSlot owner = PlayerSlot.P1;
@@ -65,7 +69,20 @@ namespace Emberfront.Gameplay
                 int total = 0;
                 for (int i = 0; i < _queue.Count; i++)
                 {
-                    total += _queue[i].Pop;
+                    total += _queue[i].Pop * _queue[i].Count;
+                }
+                return total;
+            }
+        }
+
+        public int TotalQueuedUnits
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < _queue.Count; i++)
+                {
+                    total += _queue[i].Count;
                 }
                 return total;
             }
@@ -137,9 +154,14 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (_queue.Count >= MaxQueueItems)
+            // Can stack into the last item if it matches and is under MaxStackPerSlot
+            bool canStackInLastSlot = _queue.Count > 0 &&
+                                      _queue[_queue.Count - 1].UnitDefId == unitDefId &&
+                                      _queue[_queue.Count - 1].Count < MaxStackPerSlot;
+
+            if (!canStackInLastSlot && _queue.Count >= MaxQueueItems)
             {
-                reason = "Queue is full (max 5).";
+                reason = $"Queue is full (max {MaxQueueItems} slots).";
                 return false;
             }
 
@@ -193,7 +215,20 @@ namespace Emberfront.Gameplay
             // Deduct resources immediately
             if (!player.TrySpendResources(uDef.CostBag)) return false;
 
-            var item = new ProductionQueueItem(uDef);
+            // Stack into the last slot if unit matches and count < MaxStackPerSlot
+            if (_queue.Count > 0)
+            {
+                var lastItem = _queue[_queue.Count - 1];
+                if (lastItem.UnitDefId == unitDefId && lastItem.Count < MaxStackPerSlot)
+                {
+                    lastItem.Count++;
+                    OnQueueChanged?.Invoke();
+                    return true;
+                }
+            }
+
+            // Otherwise, open a new slot
+            var item = new ProductionQueueItem(uDef, 1);
             _queue.Add(item);
 
             OnQueueChanged?.Invoke();
@@ -205,13 +240,18 @@ namespace Emberfront.Gameplay
             if (index < 0 || index >= _queue.Count) return false;
 
             var item = _queue[index];
-            _queue.RemoveAt(index);
 
-            // 100% refund
+            // 100% refund for 1 unit
             var player = PlayerState.Get(owner);
             if (player != null)
             {
                 player.AddResources(item.Cost);
+            }
+
+            item.Count--;
+            if (item.Count <= 0)
+            {
+                _queue.RemoveAt(index);
             }
 
             OnQueueChanged?.Invoke();
@@ -223,15 +263,25 @@ namespace Emberfront.Gameplay
             if (_queue.Count == 0) return;
 
             var item = _queue[0];
-            _queue.RemoveAt(0);
+            int countToSpawn = Mathf.Max(1, item.Count);
 
-            SpawnTrainedUnit(item.UnitDefId);
+            for (int i = 0; i < countToSpawn; i++)
+            {
+                Vector3 lateralOffset = (countToSpawn > 1)
+                    ? transform.right * ((i - (countToSpawn - 1) * 0.5f) * 1.15f)
+                    : Vector3.zero;
+                SpawnTrainedUnit(item.UnitDefId, lateralOffset);
+            }
+
+            // Entire slot completed, all units emerge simultaneously
+            _queue.RemoveAt(0);
             OnQueueChanged?.Invoke();
         }
 
-        private void SpawnTrainedUnit(string unitDefId)
+        private void SpawnTrainedUnit(string unitDefId, Vector3 offset = default)
         {
-            Vector3 spawnPos = _rallyPoint != null ? _rallyPoint.GetDefaultSpawnPosition() : transform.position + transform.forward * 4f;
+            Vector3 baseSpawn = _rallyPoint != null ? _rallyPoint.GetDefaultSpawnPosition() : transform.position + transform.forward * 4f;
+            Vector3 spawnPos = baseSpawn + offset;
 
             if (NavMesh.SamplePosition(spawnPos, out NavMeshHit hit, 4.0f, NavMesh.AllAreas))
             {
