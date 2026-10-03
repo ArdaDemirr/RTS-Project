@@ -1320,17 +1320,26 @@ namespace Emberfront.Gameplay
                 GUI.Label(new Rect(contentX, contentY, contentW, 20), $"<b>{building.BuildingName}</b>", titleStyle);
                 contentY += 20;
 
-                DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
-                contentY += 22;
-
                 if (!building.IsConstructed)
                 {
+                    float prog = building.ConstructionProgress;
+                    int pct = Mathf.RoundToInt(prog * 100f);
+                    DrawProgressBar(contentX, contentY, contentW, 14, prog, new Color(1.0f, 0.78f, 0.15f), $"🔨 İnşa Ediliyor: %{pct} ({building.CurrentHp}/{building.MaxHp} HP)");
+                    contentY += 22;
+
                     GUI.Label(new Rect(contentX, contentY, contentW, 18), 
-                        $"🔨 İnşa Durumu: <color=#ffdd44>%{Mathf.RoundToInt(building.ConstructionProgress * 100)}</color>", labelStyle);
+                        $"🔨 Durum: <color=#ffdd44>%{pct} (Yapım Aşamasında)</color>", labelStyle);
+                    contentY += 18;
+
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"💡 <color=#ffff77>İşçi seçip binaya sağ tıklayarak inşa edin</color>", labelStyle);
                     contentY += 18;
                 }
                 else
                 {
+                    DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
+                    contentY += 22;
+
                     GUI.Label(new Rect(contentX, contentY, contentW, 18), $"✓ Tamamlandı (%100)", labelStyle);
                     contentY += 18;
                 }
@@ -1405,6 +1414,28 @@ namespace Emberfront.Gameplay
             };
             hpStyle.normal.textColor = Color.white;
             GUI.Label(new Rect(x, y - 1, width, height), $"❤ {currentHp} / {maxHp}", hpStyle);
+        }
+
+        private void DrawProgressBar(float x, float y, float width, float height, float progress, Color barColor, string text)
+        {
+            float fillPct = Mathf.Clamp01(progress);
+
+            // Background
+            DrawBox(new Rect(x, y, width, height), new Color(0.12f, 0.12f, 0.12f, 0.95f));
+
+            // Fill
+            DrawBox(new Rect(x + 1, y + 1, (width - 2) * fillPct, height - 2), barColor);
+            DrawBorder(new Rect(x, y, width, height), new Color(0.35f, 0.35f, 0.35f), 1f);
+
+            // Label
+            var pStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 10,
+                fontStyle = FontStyle.Bold
+            };
+            pStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y - 1, width, height), text, pStyle);
         }
 
         private void CreateWhiteTexture()

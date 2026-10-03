@@ -123,88 +123,101 @@ namespace Emberfront.Editor
         [MenuItem("Tools/Emberfront/Ensure Building Components on Prefabs", priority = 23)]
         public static void EnsureAllBuildingPrefabsConfigured()
         {
-            string tcPath = "Assets/_Project/Prefabs/Buildings/P_Building_TownCenter.prefab";
-            if (File.Exists(tcPath))
+            // Town Center
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/P_Building_TownCenter.prefab", 
+                "town_center", "Town Center", 1500, new Vector2Int(6, 6), new[] { "worker" }, isTownCenter: true);
+
+            // Barracks
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/P_Building_Barracks.prefab", 
+                "barracks", "Barracks", 700, new Vector2Int(5, 5), new[] { "spearman", "swordsman" });
+
+            // Archery Range
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/P_Building_ArcheryRange.prefab", 
+                "archery_range", "Archery Range", 600, new Vector2Int(5, 5), new[] { "archer" });
+
+            // Stable
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/P_Building_Stable.prefab", 
+                "stable", "Stable", 650, new Vector2Int(5, 5), new[] { "cavalry", "knight" });
+
+            // KayKit Barracks
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/KayKit/P_KayKit_Barracks.prefab", 
+                "kaykit_barracks", "KayKit Barracks", 700, new Vector2Int(5, 5), new[] { "spearman", "swordsman" });
+
+            // KayKit Archery Range
+            ConfigureProductionBuilding("Assets/_Project/Prefabs/Buildings/KayKit/P_KayKit_ArcheryRange.prefab", 
+                "kaykit_archery", "KayKit Archery Range", 600, new Vector2Int(5, 5), new[] { "archer" });
+        }
+
+        private static void ConfigureProductionBuilding(string prefabPath, string buildingId, string buildingName, int hp, Vector2Int size, string[] trainable, bool isTownCenter = false)
+        {
+            if (!File.Exists(prefabPath)) return;
+            var contents = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (contents == null) return;
+
+            bool modified = false;
+
+            if (contents.GetComponent<Selectable>() == null)
             {
-                var contents = PrefabUtility.LoadPrefabContents(tcPath);
-                if (contents != null)
-                {
-                    bool modified = false;
-
-                    var box = contents.GetComponent<BoxCollider>();
-                    if (box == null) { box = contents.AddComponent<BoxCollider>(); modified = true; }
-                    if (box.size.y < 3.0f || box.size.x < 6.0f)
-                    {
-                        box.center = new Vector3(0f, 1.75f, 0f);
-                        box.size = new Vector3(6.5f, 3.5f, 6.5f);
-                        modified = true;
-                    }
-
-                    var obstacle = contents.GetComponent<NavMeshObstacle>();
-                    if (obstacle == null) { obstacle = contents.AddComponent<NavMeshObstacle>(); modified = true; }
-                    obstacle.shape = NavMeshObstacleShape.Box;
-                    obstacle.center = box.center;
-                    obstacle.size = box.size;
-                    obstacle.carving = true;
-                    obstacle.carveOnlyStationary = false;
-
-                    if (contents.GetComponent<Selectable>() == null)
-                    {
-                        contents.AddComponent<Selectable>();
-                        modified = true;
-                    }
-
-                    var building = contents.GetComponent<Building>();
-                    if (building == null)
-                    {
-                        building = contents.AddComponent<Building>();
-                        modified = true;
-                    }
-                    building.Initialize("town_center", "Town Center", 1500, new Vector2Int(6, 6));
-
-                    var dropoff = contents.GetComponent<DropoffPoint>();
-                    if (dropoff == null)
-                    {
-                        dropoff = contents.AddComponent<DropoffPoint>();
-                        modified = true;
-                    }
-                    dropoff.Configure(PlayerSlot.P1, wood: true, food: true, gold: true, distance: 4.5f);
-
-                    var queue = contents.GetComponent<ProductionQueue>();
-                    if (queue == null)
-                    {
-                        queue = contents.AddComponent<ProductionQueue>();
-                        modified = true;
-                    }
-                    queue.SetOwner(PlayerSlot.P1);
-
-                    var soQueue = new SerializedObject(queue);
-                    var propTrainable = soQueue.FindProperty("trainableUnits");
-                    if (propTrainable != null && (propTrainable.arraySize == 0 || propTrainable.GetArrayElementAtIndex(0).stringValue != "worker"))
-                    {
-                        propTrainable.ClearArray();
-                        propTrainable.InsertArrayElementAtIndex(0);
-                        propTrainable.GetArrayElementAtIndex(0).stringValue = "worker";
-                        soQueue.ApplyModifiedPropertiesWithoutUndo();
-                        modified = true;
-                    }
-
-                    var rally = contents.GetComponent<RallyPoint>();
-                    if (rally == null)
-                    {
-                        contents.AddComponent<RallyPoint>();
-                        modified = true;
-                    }
-
-                    if (modified)
-                    {
-                        PrefabUtility.SaveAsPrefabAsset(contents, tcPath);
-                        Debug.Log("[AttachResourceNodesToPrefabs] Successfully updated P_Building_TownCenter.prefab with BoxCollider, Building, ProductionQueue, DropoffPoint, and RallyPoint");
-                    }
-
-                    PrefabUtility.UnloadPrefabContents(contents);
-                }
+                contents.AddComponent<Selectable>();
+                modified = true;
             }
+
+            var building = contents.GetComponent<Building>();
+            if (building == null)
+            {
+                building = contents.AddComponent<Building>();
+                modified = true;
+            }
+            building.Initialize(buildingId, buildingName, hp, size);
+            building.SetOwner(PlayerSlot.P1);
+
+            if (isTownCenter)
+            {
+                var dropoff = contents.GetComponent<DropoffPoint>();
+                if (dropoff == null)
+                {
+                    dropoff = contents.AddComponent<DropoffPoint>();
+                    modified = true;
+                }
+                dropoff.Configure(PlayerSlot.P1, wood: true, food: true, gold: true, distance: 4.5f);
+            }
+
+            var queue = contents.GetComponent<ProductionQueue>();
+            if (queue == null)
+            {
+                queue = contents.AddComponent<ProductionQueue>();
+                modified = true;
+            }
+            queue.SetOwner(PlayerSlot.P1);
+
+            var soQueue = new SerializedObject(queue);
+            var propTrainable = soQueue.FindProperty("trainableUnits");
+            if (propTrainable != null)
+            {
+                propTrainable.ClearArray();
+                for (int i = 0; i < trainable.Length; i++)
+                {
+                    propTrainable.InsertArrayElementAtIndex(i);
+                    propTrainable.GetArrayElementAtIndex(i).stringValue = trainable[i];
+                }
+                soQueue.ApplyModifiedPropertiesWithoutUndo();
+                modified = true;
+            }
+
+            var rally = contents.GetComponent<RallyPoint>();
+            if (rally == null)
+            {
+                contents.AddComponent<RallyPoint>();
+                modified = true;
+            }
+
+            if (modified)
+            {
+                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+                Debug.Log($"[AttachResourceNodesToPrefabs] Successfully updated {Path.GetFileName(prefabPath)} with ProductionQueue and RallyPoint");
+            }
+
+            PrefabUtility.UnloadPrefabContents(contents);
         }
 
         [MenuItem("Tools/Emberfront/Spawn Economy Test Setup in Current Scene", priority = 24)]

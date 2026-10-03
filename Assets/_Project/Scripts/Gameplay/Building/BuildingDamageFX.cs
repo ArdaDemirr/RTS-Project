@@ -34,6 +34,15 @@ namespace Emberfront.Gameplay
 
             _building.OnHpChanged += HandleHpChanged;
             _building.OnBuildingDestroyed += HandleBuildingDestroyed;
+            _building.OnConstructionProgressChanged += HandleConstructionProgress;
+        }
+
+        private void Start()
+        {
+            if (_building != null && (!_building.IsConstructed || _building.ConstructionProgress < 1.0f))
+            {
+                ExtinguishAllFires();
+            }
         }
 
         private void OnDestroy()
@@ -42,7 +51,23 @@ namespace Emberfront.Gameplay
             {
                 _building.OnHpChanged -= HandleHpChanged;
                 _building.OnBuildingDestroyed -= HandleBuildingDestroyed;
+                _building.OnConstructionProgressChanged -= HandleConstructionProgress;
             }
+        }
+
+        private void HandleConstructionProgress(float progress)
+        {
+            if (progress < 1.0f)
+            {
+                ExtinguishAllFires();
+            }
+        }
+
+        public void ExtinguishAllFires()
+        {
+            DisableFire(_roofFire);
+            DisableFire(_bodyFire);
+            DisableFire(_baseFire);
         }
 
         private void HandleHpChanged(int currentHp, int maxHp)
@@ -50,11 +75,9 @@ namespace Emberfront.Gameplay
             if (_isCollapsing || maxHp <= 0) return;
 
             // Never show damage fire while building is under construction!
-            if (_building != null && !_building.IsConstructed)
+            if (_building != null && (!_building.IsConstructed || _building.ConstructionProgress < 1.0f))
             {
-                DisableFire(_roofFire);
-                DisableFire(_bodyFire);
-                DisableFire(_baseFire);
+                ExtinguishAllFires();
                 return;
             }
 

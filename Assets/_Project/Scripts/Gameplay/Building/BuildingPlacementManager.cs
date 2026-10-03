@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -390,12 +391,14 @@ namespace Emberfront.Gameplay
                 int hp = _activeEntry.prefab.GetComponent<Building>() != null 
                     ? _activeEntry.prefab.GetComponent<Building>().MaxHp 
                     : 700;
+                buildingComp.SetOwner(PlayerSlot.P1);
                 buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, hp, _activeEntry.size);
 
                 // Start building construction process
                 var site = buildingComp.StartConstruction();
 
                 // If player had worker units selected, auto-assign them to build the new structure
+                bool workerAssigned = false;
                 if (SelectionManager.Instance != null && site != null)
                 {
                     foreach (var sel in SelectionManager.Instance.SelectedUnits)
@@ -406,7 +409,36 @@ namespace Emberfront.Gameplay
                         {
                             var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
                             builder.CommandBuild(site);
+                            workerAssigned = true;
                         }
+                    }
+                }
+
+                // If no selected worker was tasked, auto-task the nearest available player worker
+                if (!workerAssigned && site != null)
+                {
+                    var allUnits = UnityEngine.Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
+                    Unit closestWorker = null;
+                    float closestDistSqr = 50f * 50f;
+
+                    for (int i = 0; i < allUnits.Length; i++)
+                    {
+                        var u = allUnits[i];
+                        if (u != null && u.Role == UnitRole.Worker && u.Owner == PlayerSlot.P1 && !u.IsDead)
+                        {
+                            float dSqr = (u.transform.position - spawned.transform.position).sqrMagnitude;
+                            if (dSqr < closestDistSqr)
+                            {
+                                closestDistSqr = dSqr;
+                                closestWorker = u;
+                            }
+                        }
+                    }
+
+                    if (closestWorker != null)
+                    {
+                        var builder = closestWorker.GetComponent<WorkerBuilder>() ?? closestWorker.gameObject.AddComponent<WorkerBuilder>();
+                        builder.CommandBuild(site);
                     }
                 }
             }

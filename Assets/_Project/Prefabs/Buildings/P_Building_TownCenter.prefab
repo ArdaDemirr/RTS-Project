@@ -198,6 +198,8 @@ MonoBehaviour:
   buildingId: town_center
   buildingName: Town Center
   sizeInTiles: {x: 6, y: 6}
+  owner: 0
+  armor: 2
   maxHp: 1500
   currentHp: 1500
   isConstructed: 1
@@ -299,6 +301,7 @@ MonoBehaviour:
   beamTransform: {fileID: 0}
   ringTransform: {fileID: 0}
   boxOutlineTransform: {fileID: 0}
+  healthBarTransform: {fileID: 0}
   ringRotationSpeed: 30
   beamHeight: 25
   beamBottomRadius: 1.1

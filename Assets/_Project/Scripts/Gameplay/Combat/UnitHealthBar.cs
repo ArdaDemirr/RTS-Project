@@ -57,6 +57,7 @@ namespace Emberfront.Gameplay
                 heightOffset = 0.6f;
                 _building.OnHpChanged += HandleHpChanged;
                 _building.OnBuildingDestroyed += HandleBuildingDestroyed;
+                _building.OnConstructionProgressChanged += HandleConstructionProgress;
             }
 
             BuildHealthBarUI();
@@ -81,6 +82,7 @@ namespace Emberfront.Gameplay
             {
                 _building.OnHpChanged -= HandleHpChanged;
                 _building.OnBuildingDestroyed -= HandleBuildingDestroyed;
+                _building.OnConstructionProgressChanged -= HandleConstructionProgress;
             }
 
             if (_canvasGo != null)
@@ -209,9 +211,21 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void HandleConstructionProgress(float progress)
+        {
+            UpdateVisibility();
+        }
+
         private void UpdateVisibility()
         {
             if (_canvasGo == null) return;
+
+            // Never show floating health bar while building is under construction (ConstructionUI handles progress)
+            if (_building != null && (!_building.IsConstructed || _building.ConstructionProgress < 1.0f))
+            {
+                if (_canvasGo.activeSelf) _canvasGo.SetActive(false);
+                return;
+            }
 
             bool isDead = (_unit != null && _unit.IsDead) || (_building != null && _building.IsDead);
             if (isDead)

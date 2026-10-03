@@ -47,6 +47,7 @@ MonoBehaviour:
   beamTransform: {fileID: 0}
   ringTransform: {fileID: 0}
   boxOutlineTransform: {fileID: 0}
+  healthBarTransform: {fileID: 0}
   ringRotationSpeed: 30
   beamHeight: 25
   beamBottomRadius: 1.1
@@ -163,6 +164,8 @@ GameObject:
   - component: {fileID: 4015103295469829040}
   - component: {fileID: 2392940930705771061}
   - component: {fileID: 7847393828755184139}
+  - component: {fileID: 8310438024174849335}
+  - component: {fileID: 1233687466191107894}
   m_Layer: 8
   m_Name: P_Building_Barracks
   m_TagString: Untagged
@@ -253,6 +256,8 @@ MonoBehaviour:
   buildingId: barracks
   buildingName: Barracks
   sizeInTiles: {x: 5, y: 5}
+  owner: 0
+  armor: 2
   maxHp: 700
   currentHp: 700
   isConstructed: 1
@@ -260,3 +265,34 @@ MonoBehaviour:
   obstacle: {fileID: 0}
   selectable: {fileID: 0}
   boxCollider: {fileID: 0}
+--- !u!114 &8310438024174849335
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8223594655089594493}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7305dfafbaf44f418de813789ee097c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ProductionQueue
+  owner: 0
+  trainableUnits:
+  - spearman
+  - swordsman
+--- !u!114 &1233687466191107894
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8223594655089594493}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d78ca1725a67364bb82e01faed76619, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RallyPoint
+  rallyPosition: {x: 0, y: 0, z: 0}
+  targetResourceNode: {fileID: 0}
+  hasCustomRally: 0
