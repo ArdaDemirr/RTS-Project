@@ -341,5 +341,87 @@ namespace Emberfront.Editor
 
             Debug.Log("[AttachResourceNodesToPrefabs] Successfully spawned Economy Test Setup (Town Center, 4 Workers, Trees, Bush, Gold Mine, Resource HUD, and Production UI)!");
         }
+
+        [MenuItem("Tools/Emberfront/Spawn Combat Battle Arena in Current Scene", priority = 25)]
+        public static void SpawnCombatBattleArena()
+        {
+            var existing = GameObject.Find("Combat_Battle_Arena");
+            if (existing != null)
+            {
+                Undo.DestroyObjectImmediate(existing);
+            }
+
+            var root = new GameObject("Combat_Battle_Arena");
+            Undo.RegisterCreatedObjectUndo(root, "Spawn Combat Battle Arena");
+
+            Vector3 center = new Vector3(45f, 0f, 40f);
+            if (Terrain.activeTerrain != null)
+            {
+                center.y = Terrain.activeTerrain.SampleHeight(center);
+            }
+
+            // 1. Player Army (P1) - West side
+            string advPath = "Assets/_Project/Prefabs/Units/Adventurers";
+            var knightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{advPath}/P_Unit_Knight.prefab");
+            var barbPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{advPath}/P_Unit_Barbarian.prefab");
+            var rangerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{advPath}/P_Unit_Ranger.prefab");
+            var magePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{advPath}/P_Unit_Mage.prefab");
+
+            SpawnUnitAt(knightPrefab, root.transform, center + new Vector3(-8f, 0f, 2f), PlayerSlot.P1, "knight", "Knight", UnitRole.Melee, 180, 15, 4.0f, 1.8f);
+            SpawnUnitAt(barbPrefab, root.transform, center + new Vector3(-8f, 0f, -2f), PlayerSlot.P1, "barbarian", "Barbarian", UnitRole.Melee, 160, 18, 4.5f, 1.8f);
+            SpawnUnitAt(rangerPrefab, root.transform, center + new Vector3(-12f, 0f, 3f), PlayerSlot.P1, "archer", "Ranger (Archer)", UnitRole.Ranged, 80, 14, 4.8f, 9.0f);
+            SpawnUnitAt(rangerPrefab, root.transform, center + new Vector3(-12f, 0f, -3f), PlayerSlot.P1, "archer", "Ranger (Archer)", UnitRole.Ranged, 80, 14, 4.8f, 9.0f);
+            SpawnUnitAt(magePrefab, root.transform, center + new Vector3(-15f, 0f, 0f), PlayerSlot.P1, "mage", "Mage (Fireball)", UnitRole.Mage, 75, 24, 4.2f, 8.5f);
+
+            // 2. Enemy Army (P2) - East side
+            string skelPath = "Assets/_Project/Prefabs/Units/Skeletons";
+            var skelWarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{skelPath}/P_Unit_SkeletonWarrior.prefab");
+            var skelMagePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{skelPath}/P_Unit_SkeletonMage.prefab");
+            var skelRogPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{skelPath}/P_Unit_SkeletonRogue.prefab");
+            var wolfPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Units/Animals/P_Unit_Animal_wolf.prefab");
+
+            SpawnUnitAt(skelWarPrefab, root.transform, center + new Vector3(8f, 0f, 3f), PlayerSlot.P2, "skeleton_warrior", "Skeleton Warrior", UnitRole.Melee, 120, 12, 3.8f, 1.8f);
+            SpawnUnitAt(skelWarPrefab, root.transform, center + new Vector3(8f, 0f, -3f), PlayerSlot.P2, "skeleton_warrior", "Skeleton Warrior", UnitRole.Melee, 120, 12, 3.8f, 1.8f);
+            SpawnUnitAt(skelRogPrefab, root.transform, center + new Vector3(9f, 0f, 0f), PlayerSlot.P2, "skeleton_rogue", "Skeleton Rogue", UnitRole.Melee, 90, 16, 5.0f, 1.6f);
+            SpawnUnitAt(skelMagePrefab, root.transform, center + new Vector3(13f, 0f, 1.5f), PlayerSlot.P2, "skeleton_mage", "Skeleton Mage", UnitRole.Mage, 70, 22, 4.0f, 8.0f);
+            SpawnUnitAt(wolfPrefab, root.transform, center + new Vector3(6f, 0f, -6f), PlayerSlot.None, "wolf", "Dire Wolf", UnitRole.Beast, 85, 14, 5.2f, 1.5f);
+
+            // 3. Enemy Outpost / Barracks (Targetable Building)
+            var barracksPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Buildings/P_Building_Barracks.prefab");
+            if (barracksPrefab != null)
+            {
+                var enemyBldg = (GameObject)PrefabUtility.InstantiatePrefab(barracksPrefab, root.transform);
+                Vector3 bldgPos = center + new Vector3(18f, 0f, -2f);
+                if (Terrain.activeTerrain != null) bldgPos.y = Terrain.activeTerrain.SampleHeight(bldgPos);
+                enemyBldg.transform.position = bldgPos;
+                enemyBldg.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
+
+                var building = enemyBldg.GetComponent<Building>() ?? enemyBldg.AddComponent<Building>();
+                building.Initialize("barracks", "Enemy Barracks", 800, new Vector2Int(5, 5));
+                building.SetOwner(PlayerSlot.P2);
+            }
+
+            Debug.Log("[AttachResourceNodesToPrefabs] Successfully spawned Combat Battle Arena with Player Squad (Knights, Archers, Mage) vs Enemy Skeletons, Wolves, and Outpost!");
+        }
+
+        private static void SpawnUnitAt(GameObject prefab, Transform parent, Vector3 targetPos, PlayerSlot owner, string id, string name, UnitRole role, int hp, int damage, float speed, float range)
+        {
+            if (prefab == null) return;
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 5.0f, NavMesh.AllAreas))
+            {
+                targetPos = hit.position;
+            }
+            go.transform.position = targetPos;
+            go.transform.rotation = owner == PlayerSlot.P1 ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.Euler(0f, -90f, 0f);
+
+            var unit = go.GetComponent<Unit>() ?? go.AddComponent<Unit>();
+            unit.Initialize(id, name, role, hp, damage, speed, owner, range: range, cooldown: 1.2f, unitArmor: role == UnitRole.Melee ? 2 : 0);
+
+            var combat = go.GetComponent<UnitCombat>() ?? go.AddComponent<UnitCombat>();
+            var healthBar = go.GetComponent<UnitHealthBar>() ?? go.AddComponent<UnitHealthBar>();
+        }
     }
 }
+

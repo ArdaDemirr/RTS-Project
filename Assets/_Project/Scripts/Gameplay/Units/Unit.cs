@@ -42,6 +42,8 @@ namespace Emberfront.Gameplay
         [SerializeField] private int attackDamage = 10;
         [SerializeField] private float attackRange = 1.5f;
         [SerializeField] private float attackCooldown = 1.2f;
+        [SerializeField] private int armor = 0;
+        [SerializeField] private ArmorClass armorClass = ArmorClass.Infantry;
         [SerializeField] private float moveSpeed = 4.5f;
 
         [Header("Components")]
@@ -61,6 +63,8 @@ namespace Emberfront.Gameplay
         public int AttackDamage => attackDamage;
         public float AttackRange => attackRange;
         public float AttackCooldown => attackCooldown;
+        public int Armor => armor;
+        public ArmorClass ArmorClass => armorClass;
         public float MoveSpeed => moveSpeed;
 
         public Selectable Selectable => selectable;
@@ -93,6 +97,16 @@ namespace Emberfront.Gameplay
                 if (GetComponent<WorkerBuilder>() == null) gameObject.AddComponent<WorkerBuilder>();
                 if (GetComponent<Gatherer>() == null) gameObject.AddComponent<Gatherer>();
             }
+
+            if (role != UnitRole.Animal && GetComponent<UnitCombat>() == null)
+            {
+                gameObject.AddComponent<UnitCombat>();
+            }
+
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
+            }
         }
 
         private void Start()
@@ -106,9 +120,49 @@ namespace Emberfront.Gameplay
                     child.gameObject.layer = unitLayer;
                 }
             }
+
+            SyncWithGameData();
         }
 
-        public void Initialize(string id, string name, UnitRole unitRole, int hp, int damage, float speed, PlayerSlot unitOwner = PlayerSlot.P1)
+        public void SyncWithGameData()
+        {
+            if (GameDatabase.TryGetUnit(unitId, out var def))
+            {
+                maxHp = def.hp;
+                currentHp = Mathf.Clamp(currentHp, 1, maxHp);
+                attackDamage = def.damage;
+                attackRange = def.range;
+                attackCooldown = def.attack_interval;
+                armor = def.armor;
+                moveSpeed = def.speed;
+                if (agent != null) agent.speed = moveSpeed;
+
+                if (System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac))
+                {
+                    armorClass = ac;
+                }
+            }
+            else
+            {
+                if (role == UnitRole.Worker) armorClass = ArmorClass.Worker;
+                else if (role == UnitRole.Ranged || role == UnitRole.Mage) armorClass = ArmorClass.Ranged;
+                else if (role == UnitRole.Cavalry) armorClass = ArmorClass.Cavalry;
+                else armorClass = ArmorClass.Infantry;
+            }
+        }
+
+        public void Initialize(
+            string id,
+            string name,
+            UnitRole unitRole,
+            int hp,
+            int damage,
+            float speed,
+            PlayerSlot unitOwner = PlayerSlot.P1,
+            float range = -1f,
+            float cooldown = -1f,
+            int unitArmor = -1,
+            ArmorClass? aClass = null)
         {
             unitId = id;
             unitName = name;
@@ -118,6 +172,11 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+
+            if (range > 0f) attackRange = range;
+            if (cooldown > 0f) attackCooldown = cooldown;
+            if (unitArmor >= 0) armor = unitArmor;
+            if (aClass.HasValue) armorClass = aClass.Value;
 
             if (agent != null)
             {
@@ -133,6 +192,11 @@ namespace Emberfront.Gameplay
             if (role != UnitRole.Animal)
             {
                 if (GetComponent<UnitCombat>() == null) gameObject.AddComponent<UnitCombat>();
+            }
+
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
             }
         }
 
@@ -215,7 +279,10 @@ namespace Emberfront.Gameplay
             var animalAi = GetComponent<AnimalAI>();
             if (animalAi == null || !animalAi.IsHuntable)
             {
-                Destroy(gameObject, 3.5f);
+                if (Application.isPlaying)
+                {
+                    Destroy(gameObject, 3.5f);
+                }
             }
         }
     }

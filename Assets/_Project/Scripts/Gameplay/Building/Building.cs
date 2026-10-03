@@ -1,4 +1,5 @@
 using System;
+using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -18,6 +19,8 @@ namespace Emberfront.Gameplay
         [SerializeField] private string buildingId = "barracks";
         [SerializeField] private string buildingName = "Barracks";
         [SerializeField] private Vector2Int sizeInTiles = new Vector2Int(5, 5);
+        [SerializeField] private PlayerSlot owner = PlayerSlot.P1;
+        [SerializeField] private int armor = 2;
 
         [Header("Health & Construction")]
         [SerializeField] private int maxHp = 700;
@@ -33,6 +36,9 @@ namespace Emberfront.Gameplay
         public string BuildingId => buildingId;
         public string BuildingName => buildingName;
         public Vector2Int SizeInTiles => sizeInTiles;
+        public PlayerSlot Owner => owner;
+        public void SetOwner(PlayerSlot newOwner) => owner = newOwner;
+        public int Armor => armor;
         public int MaxHp => maxHp;
         public int CurrentHp => currentHp;
         public bool IsConstructed => isConstructed;
@@ -52,6 +58,11 @@ namespace Emberfront.Gameplay
             if (selectable == null) selectable = GetComponent<Selectable>();
 
             ConfigureObstacle();
+
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
+            }
 
             string bId = buildingId?.ToLowerInvariant();
             if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp")

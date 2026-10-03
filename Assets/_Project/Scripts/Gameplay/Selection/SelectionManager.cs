@@ -113,6 +113,8 @@ namespace Emberfront.Gameplay
             }
         }
 
+        public static IReadOnlyList<Selectable> AllSelectables => _allSelectables;
+
         public static void Register(Selectable selectable)
         {
             if (selectable != null && !_allSelectables.Contains(selectable))
@@ -666,30 +668,61 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1b. Check if clicked a damaged constructed building to repair it
-                var damagedBuilding = objectHit.collider.GetComponentInParent<Building>();
-                if (damagedBuilding != null && damagedBuilding.IsConstructed && damagedBuilding.CurrentHp < damagedBuilding.MaxHp && damagedBuilding.CurrentHp > 0)
+                // 1b. Check if clicked a building (friendly repair vs enemy attack)
+                var buildingHit = objectHit.collider.GetComponentInParent<Building>();
+                if (buildingHit != null && !buildingHit.IsDead)
                 {
-                    bool anyWorkerAssigned = false;
-                    for (int i = 0; i < controllableUnits.Count; i++)
+                    // If Friendly Building: check for repair
+                    if (buildingHit.Owner == PlayerSlot.P1)
                     {
-                        var sel = controllableUnits[i];
-                        if (sel == null) continue;
-
-                        var unit = sel.GetComponent<Unit>();
-                        if (unit != null && unit.Role == UnitRole.Worker)
+                        if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
                         {
-                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
-                            builder.CommandRepair(damagedBuilding);
-                            anyWorkerAssigned = true;
+                            bool anyWorkerAssigned = false;
+                            for (int i = 0; i < controllableUnits.Count; i++)
+                            {
+                                var sel = controllableUnits[i];
+                                if (sel == null) continue;
+
+                                var unit = sel.GetComponent<Unit>();
+                                if (unit != null && unit.Role == UnitRole.Worker)
+                                {
+                                    var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
+                                    builder.CommandRepair(buildingHit);
+                                    anyWorkerAssigned = true;
+                                }
+                            }
+
+                            if (anyWorkerAssigned)
+                            {
+                                // Cyan/blue repair order marker
+                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                return;
+                            }
                         }
                     }
-
-                    if (anyWorkerAssigned)
+                    else // Enemy Building: Order all selected combat units to attack it!
                     {
-                        // Cyan/blue repair order marker
-                        GroundMarker.Spawn(damagedBuilding.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
-                        return;
+                        bool anyAttackerAssigned = false;
+                        for (int i = 0; i < controllableUnits.Count; i++)
+                        {
+                            var sel = controllableUnits[i];
+                            if (sel == null) continue;
+
+                            var attackerUnit = sel.GetComponent<Unit>();
+                            if (attackerUnit != null)
+                            {
+                                var combat = sel.GetComponent<UnitCombat>() ?? sel.gameObject.AddComponent<UnitCombat>();
+                                combat.CommandAttack(buildingHit);
+                                anyAttackerAssigned = true;
+                            }
+                        }
+
+                        if (anyAttackerAssigned)
+                        {
+                            // Red attack order marker
+                            GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f));
+                            return;
+                        }
                     }
                 }
 
