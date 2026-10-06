@@ -9,7 +9,6 @@ namespace Emberfront.Gameplay
     /// Strictly separated from Fusion networking.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(Building))]
     public class BuildingDamageFX : MonoBehaviour
     {
         private Building _building;
@@ -32,9 +31,12 @@ namespace Emberfront.Gameplay
             _boxCollider = GetComponent<BoxCollider>();
             _visualRoot = transform.Find("Visual");
 
-            _building.OnHpChanged += HandleHpChanged;
-            _building.OnBuildingDestroyed += HandleBuildingDestroyed;
-            _building.OnConstructionProgressChanged += HandleConstructionProgress;
+            if (_building != null)
+            {
+                _building.OnHpChanged += HandleHpChanged;
+                _building.OnBuildingDestroyed += HandleBuildingDestroyed;
+                _building.OnConstructionProgressChanged += HandleConstructionProgress;
+            }
         }
 
         private void Start()
@@ -153,57 +155,112 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private const string DestroyedPrefabPath = "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_destroyed.prefab";
+
         private void HandleBuildingDestroyed(Building bldg)
         {
             if (_isCollapsing) return;
             _isCollapsing = true;
 
-            // Turn off local fires
+            // Turn off local damage fires
             DisableFire(_roofFire);
             DisableFire(_bodyFire);
             DisableFire(_baseFire);
 
-            // Spawn ground burning ruin effect on the terrain where the building stood
-            Vector2 size = bldg.SizeInTiles;
-            RTSVfxUtility.SpawnBurningRuin(transform.position, size, 5.5f);
-
-            // Start smooth sink/shrink collapse coroutine
-            StartCoroutine(CollapseRoutine());
-        }
-
-        private IEnumerator CollapseRoutine()
-        {
-            // Immediate collider and obstacle disable so units can freely walk through the rubble
+            // Immediate collider and obstacle disable so units can freely walk through the ruins
             var cols = GetComponentsInChildren<Collider>();
             foreach (var col in cols) col.enabled = false;
 
             var obs = GetComponent<UnityEngine.AI.NavMeshObstacle>();
             if (obs != null) obs.enabled = false;
 
-            float duration = 2.2f;
+            // Hide intact building visual
+            if (_visualRoot != null)
+            {
+                _visualRoot.gameObject.SetActive(false);
+            }
+
+            // Spawn ground burning ruin effect on the terrain where the building stood
+            Vector2 size = bldg.SizeInTiles;
+            RTSVfxUtility.SpawnBurningRuin(transform.position, size, 5.5f);
+
+            // Start ruined debris and collapse coroutine
+            StartCoroutine(CollapseRoutine(bldg));
+        }
+
+        private IEnumerator CollapseRoutine(Building bldg)
+        {
+            GameObject ruinsInstance = null;
+            GameObject destroyedPrefab = null;
+
+#if UNITY_EDITOR
+            destroyedPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(DestroyedPrefabPath);
+#endif
+            if (destroyedPrefab == null)
+            {
+                destroyedPrefab = Resources.Load<GameObject>("building_destroyed");
+            }
+
+            float sc = 1.0f;
+            if (destroyedPrefab != null)
+            {
+                ruinsInstance = Instantiate(destroyedPrefab, transform.position, transform.rotation);
+                ruinsInstance.name = "Ruins_" + gameObject.name;
+
+                // Scale ruins to match building footprint
+                float footprintScale = Mathf.Max(bldg.SizeInTiles.x, bldg.SizeInTiles.y) / 4.0f;
+                sc = Mathf.Clamp(footprintScale, 0.75f, 2.2f);
+                ruinsInstance.transform.localScale = Vector3.one * sc;
+
+                // Strip any colliders or non-cosmetic components from cosmetic rubble
+                foreach (var fx in ruinsInstance.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
+                foreach (var hp in ruinsInstance.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
+                foreach (var ind in ruinsInstance.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
+                foreach (var sel in ruinsInstance.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
+                foreach (var b in ruinsInstance.GetComponentsInChildren<Building>()) SafeDestroy(b);
+                foreach (var o in ruinsInstance.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(o);
+                foreach (var c in ruinsInstance.GetComponentsInChildren<Collider>()) SafeDestroy(c);
+
+                // Attach additional fire & smoke effect on top of the rubble
+                RTSVfxUtility.CreateFireSmokeEffect(ruinsInstance.transform, new Vector3(0f, 0.5f, 0f), 1.4f * sc);
+            }
+
+            // Keep burning ruins visible for 4.0 seconds
+            yield return new WaitForSeconds(4.0f);
+
+            // Sink and dissolve rubble into the ground over 1.5 seconds
+            float sinkDuration = 1.5f;
             float elapsed = 0f;
+            Vector3 startPos = ruinsInstance != null ? ruinsInstance.transform.position : transform.position;
 
-            Vector3 startPos = _visualRoot != null ? _visualRoot.localPosition : Vector3.zero;
-            Vector3 startScale = _visualRoot != null ? _visualRoot.localScale : Vector3.one;
-
-            while (elapsed < duration)
+            while (elapsed < sinkDuration)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
+                float t = Mathf.Clamp01(elapsed / sinkDuration);
 
-                if (_visualRoot != null)
+                if (ruinsInstance != null)
                 {
-                    // Shrink downwards into the ground
-                    float currentYScale = Mathf.Lerp(startScale.y, 0.01f, t);
-                    _visualRoot.localScale = new Vector3(startScale.x, currentYScale, startScale.z);
-                    _visualRoot.localPosition = new Vector3(startPos.x, startPos.y - t * 2.0f, startPos.z);
+                    ruinsInstance.transform.position = startPos - new Vector3(0f, t * 1.8f, 0f);
+                    ruinsInstance.transform.localScale = Vector3.one * (sc * Mathf.Lerp(1f, 0.1f, t));
                 }
 
                 yield return null;
             }
 
-            // Building is completely gone
+            if (ruinsInstance != null)
+            {
+                SafeDestroy(ruinsInstance);
+            }
+
+            // Building is completely removed from game
             Destroy(gameObject);
+        }
+
+        private static void SafeDestroy(UnityEngine.Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Destroy(obj);
+            else DestroyImmediate(obj);
         }
     }
 }

@@ -15,7 +15,6 @@ namespace Emberfront.Gameplay
     /// foundation level, manages World-Space progress UI, and triggers celebratory completion VFX.
     /// </summary>
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(Building))]
     public class ConstructionSite : MonoBehaviour
     {
         [Header("Construction Tuning")]
@@ -41,6 +40,17 @@ namespace Emberfront.Gameplay
         private ConstructionUI _ui;
         private GameObject _scaffoldInstance;
         private readonly List<WorkerBuilder> _assignedWorkers = new List<WorkerBuilder>();
+
+        private static readonly string[] StagePrefabPaths = new string[]
+        {
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_stage_1.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_stage_2.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_stage_3.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_stage_4.prefab"
+        };
+
+        private GameObject _currentStageInstance;
+        private int _currentStageIndex = -1;
 
         public Building Building => _building;
         public float BuildTime => buildTime;
@@ -123,14 +133,17 @@ namespace Emberfront.Gameplay
             int initialHp = Mathf.Max(1, Mathf.RoundToInt(_building.MaxHp * 0.1f));
             _building.SetCurrentHp(initialHp);
 
-            // Apply starting foundation visual (sunk into ground)
+            // Hide the fully constructed building visual while building is under construction
+            if (_visualRoot != null)
+            {
+                _visualRoot.gameObject.SetActive(false);
+            }
+
+            // Apply starting foundation visual (Stage 1)
             ApplyVisualProgress(0.0f);
 
             // Spawn or attach World-Space Construction UI
             SetupConstructionUI();
-
-            // Spawn scaffolding if available
-            SetupScaffolding();
         }
 
         private void SetupConstructionUI()
@@ -237,15 +250,59 @@ namespace Emberfront.Gameplay
 
         private void ApplyVisualProgress(float progress)
         {
-            if (_visualRoot == null) return;
+            if (isComplete) return;
 
-            float factor = Mathf.Clamp01(progress);
-            _visualRoot.localScale = _originalVisualScale; // Preserve true scale without sideways distortion
+            // Progressive construction stages: 0 (0-25%), 1 (25-50%), 2 (50-75%), 3 (75-100%)
+            int stage = Mathf.Clamp(Mathf.FloorToInt(progress * 4f), 0, 3);
+            if (stage != _currentStageIndex || _currentStageInstance == null)
+            {
+                SwitchStage(stage);
+            }
+        }
 
-            // Sunk depth: at progress 0, sunk by 92% of height so only foundation rim is visible.
-            // As progress increases towards 100%, smoothly raises up to original localPosition.
-            float sunkDepth = (1.0f - factor) * (_totalBuildingHeight * 0.92f);
-            _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y - sunkDepth, _originalVisualPos.z);
+        private void SwitchStage(int stage)
+        {
+            if (_currentStageInstance != null)
+            {
+                SafeDestroy(_currentStageInstance);
+                _currentStageInstance = null;
+            }
+
+            _currentStageIndex = stage;
+            string path = StagePrefabPaths[stage];
+            GameObject stagePrefab = null;
+#if UNITY_EDITOR
+            stagePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+#endif
+            if (stagePrefab == null)
+            {
+                stagePrefab = Resources.Load<GameObject>($"building_stage_{stage + 1}");
+            }
+
+            if (stagePrefab != null)
+            {
+                _currentStageInstance = Instantiate(stagePrefab, transform);
+                _currentStageInstance.name = $"StageVisual_{stage + 1}";
+                _currentStageInstance.transform.localPosition = Vector3.zero;
+                _currentStageInstance.transform.localRotation = Quaternion.identity;
+
+                // Scale stage model to match building footprint
+                float footprintScale = Mathf.Max(_building.SizeInTiles.x, _building.SizeInTiles.y) / 4.0f;
+                float sc = Mathf.Clamp(footprintScale, 0.75f, 2.2f);
+                _currentStageInstance.transform.localScale = Vector3.one * sc;
+
+                // Strip any colliders or non-cosmetic components from cosmetic stage
+                foreach (var fx in _currentStageInstance.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
+                foreach (var hp in _currentStageInstance.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
+                foreach (var ind in _currentStageInstance.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
+                foreach (var sel in _currentStageInstance.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
+                foreach (var b in _currentStageInstance.GetComponentsInChildren<Building>()) SafeDestroy(b);
+                foreach (var obs in _currentStageInstance.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(obs);
+                foreach (var c in _currentStageInstance.GetComponentsInChildren<Collider>()) SafeDestroy(c);
+
+                // Small puff of construction dust when advancing stage
+                RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.5f, new Color(0.75f, 0.7f, 0.6f, 0.8f), 1.5f);
+            }
         }
 
         /// <summary>
@@ -261,9 +318,17 @@ namespace Emberfront.Gameplay
             _building.SetConstructionProgress(1.0f);
             _building.SetCurrentHp(_building.MaxHp);
 
-            // Restore original visual scale
+            // Destroy active construction stage visual
+            if (_currentStageInstance != null)
+            {
+                SafeDestroy(_currentStageInstance);
+                _currentStageInstance = null;
+            }
+
+            // Restore and activate original completed visual
             if (_visualRoot != null)
             {
+                _visualRoot.gameObject.SetActive(true);
                 _visualRoot.localScale = _originalVisualScale;
                 _visualRoot.localPosition = _originalVisualPos;
             }
@@ -416,6 +481,12 @@ namespace Emberfront.Gameplay
                 }
             }
             _assignedWorkers.Clear();
+
+            if (_currentStageInstance != null)
+            {
+                SafeDestroy(_currentStageInstance);
+                _currentStageInstance = null;
+            }
         }
 
         private static void SafeDestroy(UnityEngine.Object obj)

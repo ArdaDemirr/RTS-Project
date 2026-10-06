@@ -420,55 +420,7 @@ namespace Emberfront.Editor
 
             var manager = managerGo.GetComponent<BuildingPlacementManager>() ?? managerGo.AddComponent<BuildingPlacementManager>();
 
-            // 1. Main (AoE) Buildings (12)
-            LinkBuilding(manager, "town_center", "Town Center", $"{BuildingsFolder}/P_Building_TownCenter.prefab", Key.T, 350, new Vector2Int(6, 6), "Main");
-            LinkBuilding(manager, "barracks", "Barracks", $"{BuildingsFolder}/P_Building_Barracks.prefab", Key.B, 150, new Vector2Int(5, 5), "Main");
-            LinkBuilding(manager, "archery_range", "Archery Range", $"{BuildingsFolder}/P_Building_ArcheryRange.prefab", Key.R, 175, new Vector2Int(5, 5), "Main");
-            LinkBuilding(manager, "stable", "Stable", $"{BuildingsFolder}/P_Building_Stable.prefab", Key.V, 175, new Vector2Int(5, 5), "Main");
-            LinkBuilding(manager, "house", "House", $"{BuildingsFolder}/P_Building_House.prefab", Key.H, 50, new Vector2Int(3, 3), "Main");
-            LinkBuilding(manager, "farm", "Farm", $"{BuildingsFolder}/P_Building_Farm.prefab", Key.F, 60, new Vector2Int(3, 3), "Main");
-            LinkBuilding(manager, "lumber_camp", "Lumber Camp", $"{BuildingsFolder}/P_Building_LumberCamp.prefab", Key.L, 60, new Vector2Int(3, 3), "Main");
-            LinkBuilding(manager, "mining_camp", "Mining Camp", $"{BuildingsFolder}/P_Building_MiningCamp.prefab", Key.M, 60, new Vector2Int(3, 3), "Main");
-            LinkBuilding(manager, "watch_tower", "Watch Tower", $"{BuildingsFolder}/P_Building_WatchTower.prefab", Key.P, 100, new Vector2Int(2, 2), "Main");
-            LinkBuilding(manager, "market", "Market", $"{BuildingsFolder}/P_Building_Market.prefab", Key.K, 150, new Vector2Int(4, 4), "Main");
-            LinkBuilding(manager, "blacksmith", "Blacksmith", $"{BuildingsFolder}/P_Building_Blacksmith.prefab", Key.N, 150, new Vector2Int(4, 4), "Main");
-            LinkBuilding(manager, "windmill", "Windmill", $"{BuildingsFolder}/P_Building_Windmill.prefab", Key.I, 100, new Vector2Int(3, 3), "Main");
-
-            // 2. KayKit Medieval Hexagon Buildings (17)
-            LinkBuilding(manager, "kaykit_castle", "KayKit Castle", $"{KayKitBuildingsFolder}/P_KayKit_Castle.prefab", Key.None, 400, new Vector2Int(6, 6), "KayKit");
-            LinkBuilding(manager, "kaykit_church", "KayKit Church", $"{KayKitBuildingsFolder}/P_KayKit_Church.prefab", Key.None, 200, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_tavern", "KayKit Tavern", $"{KayKitBuildingsFolder}/P_KayKit_Tavern.prefab", Key.None, 150, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_watermill", "KayKit Watermill", $"{KayKitBuildingsFolder}/P_KayKit_Watermill.prefab", Key.None, 120, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_well", "KayKit Well", $"{KayKitBuildingsFolder}/P_KayKit_Well.prefab", Key.None, 50, new Vector2Int(2, 2), "KayKit");
-            LinkBuilding(manager, "kaykit_tower_a", "KayKit Guard Tower", $"{KayKitBuildingsFolder}/P_KayKit_Tower_A.prefab", Key.None, 100, new Vector2Int(2, 2), "KayKit");
-            LinkBuilding(manager, "kaykit_tower_b", "KayKit Round Tower", $"{KayKitBuildingsFolder}/P_KayKit_Tower_B.prefab", Key.None, 100, new Vector2Int(2, 2), "KayKit");
-            LinkBuilding(manager, "kaykit_tower_catapult", "KayKit Catapult Tower", $"{KayKitBuildingsFolder}/P_KayKit_Tower_Catapult.prefab", Key.None, 150, new Vector2Int(2, 2), "KayKit");
-            LinkBuilding(manager, "kaykit_lumbermill", "KayKit Lumbermill", $"{KayKitBuildingsFolder}/P_KayKit_Lumbermill.prefab", Key.None, 100, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_mine", "KayKit Mine", $"{KayKitBuildingsFolder}/P_KayKit_Mine.prefab", Key.None, 100, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_archery", "KayKit Archery", $"{KayKitBuildingsFolder}/P_KayKit_ArcheryRange.prefab", Key.None, 150, new Vector2Int(5, 5), "KayKit");
-            LinkBuilding(manager, "kaykit_barracks", "KayKit Barracks", $"{KayKitBuildingsFolder}/P_KayKit_Barracks.prefab", Key.None, 150, new Vector2Int(5, 5), "KayKit");
-            LinkBuilding(manager, "kaykit_blacksmith", "KayKit Blacksmith", $"{KayKitBuildingsFolder}/P_KayKit_Blacksmith.prefab", Key.None, 150, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_house_a", "KayKit House A", $"{KayKitBuildingsFolder}/P_KayKit_House_A.prefab", Key.None, 50, new Vector2Int(3, 3), "KayKit");
-            LinkBuilding(manager, "kaykit_house_b", "KayKit House B", $"{KayKitBuildingsFolder}/P_KayKit_House_B.prefab", Key.None, 50, new Vector2Int(3, 3), "KayKit");
-            LinkBuilding(manager, "kaykit_windmill", "KayKit Windmill", $"{KayKitBuildingsFolder}/P_KayKit_Windmill.prefab", Key.None, 100, new Vector2Int(4, 4), "KayKit");
-            LinkBuilding(manager, "kaykit_market", "KayKit Market", $"{KayKitBuildingsFolder}/P_KayKit_Market.prefab", Key.None, 150, new Vector2Int(4, 4), "KayKit");
-
-            // 3. Medieval Village Pack Buildings (8)
-            LinkBuilding(manager, "mv_inn", "Village Inn", $"{MedievalVillageBuildingsFolder}/P_MV_Inn.prefab", Key.None, 250, new Vector2Int(5, 5), "Village");
-            LinkBuilding(manager, "mv_mill", "Village Mill", $"{MedievalVillageBuildingsFolder}/P_MV_Mill.prefab", Key.None, 120, new Vector2Int(4, 4), "Village");
-            LinkBuilding(manager, "mv_sawmill", "Village Sawmill", $"{MedievalVillageBuildingsFolder}/P_MV_Sawmill.prefab", Key.None, 120, new Vector2Int(4, 4), "Village");
-            LinkBuilding(manager, "mv_bell_tower", "Village Bell Tower", $"{MedievalVillageBuildingsFolder}/P_MV_BellTower.prefab", Key.None, 150, new Vector2Int(3, 3), "Village");
-            LinkBuilding(manager, "mv_house_1", "Village House 1", $"{MedievalVillageBuildingsFolder}/P_MV_House_1.prefab", Key.None, 60, new Vector2Int(3, 3), "Village");
-            LinkBuilding(manager, "mv_house_2", "Village House 2", $"{MedievalVillageBuildingsFolder}/P_MV_House_2.prefab", Key.None, 60, new Vector2Int(3, 3), "Village");
-            LinkBuilding(manager, "mv_house_3", "Village House 3", $"{MedievalVillageBuildingsFolder}/P_MV_House_3.prefab", Key.None, 60, new Vector2Int(3, 3), "Village");
-            LinkBuilding(manager, "mv_house_4", "Village House 4", $"{MedievalVillageBuildingsFolder}/P_MV_House_4.prefab", Key.None, 60, new Vector2Int(3, 3), "Village");
-
-            // 4. Ultimate Fantasy RTS Extra Buildings (5)
-            LinkBuilding(manager, "temple", "Temple", $"{BuildingsFolder}/P_Building_Temple.prefab", Key.None, 200, new Vector2Int(4, 4), "Fantasy");
-            LinkBuilding(manager, "dock", "Dock", $"{BuildingsFolder}/P_Building_Dock.prefab", Key.None, 150, new Vector2Int(4, 4), "Fantasy");
-            LinkBuilding(manager, "wonder", "Wonder", $"{BuildingsFolder}/P_Building_Wonder.prefab", Key.None, 500, new Vector2Int(6, 6), "Fantasy");
-            LinkBuilding(manager, "house_2", "House Var 2", $"{BuildingsFolder}/P_Building_House_2.prefab", Key.None, 50, new Vector2Int(3, 3), "Fantasy");
-            LinkBuilding(manager, "house_3", "House Var 3", $"{BuildingsFolder}/P_Building_House_3.prefab", Key.None, 50, new Vector2Int(3, 3), "Fantasy");
+            manager.SetupFinalBuildingCatalog();
 
             var so = new SerializedObject(manager);
             var groundProp = so.FindProperty("groundLayerMask");
