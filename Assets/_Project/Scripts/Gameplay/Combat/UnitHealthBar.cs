@@ -104,6 +104,10 @@ namespace Emberfront.Gameplay
             {
                 _fillRect = _fillImage.GetComponent<RectTransform>();
             }
+            if (_fillRect != null)
+            {
+                _fillRect.anchorMax = Vector2.one;
+            }
 
             if (_unit == null) _unit = GetComponent<Unit>();
             if (_building == null) _building = GetComponent<Building>();
@@ -313,10 +317,6 @@ namespace Emberfront.Gameplay
                     _fillImage.fillAmount = _targetFill;
                 }
             }
-            if (_fillRect != null && _fillImage != null)
-            {
-                _fillRect.anchorMax = new Vector2(_fillImage.fillAmount, 1f);
-            }
 
             UpdateFillColor();
         }
@@ -342,7 +342,7 @@ namespace Emberfront.Gameplay
             }
             if (_fillRect != null)
             {
-                _fillRect.anchorMax = new Vector2(_targetFill, 1f);
+                _fillRect.anchorMax = Vector2.one;
             }
 
             UpdateFillColor();
@@ -366,7 +366,7 @@ namespace Emberfront.Gameplay
             }
             if (_fillRect != null)
             {
-                _fillRect.anchorMax = new Vector2(_targetFill, 1f);
+                _fillRect.anchorMax = Vector2.one;
             }
 
             UpdateFillColor();

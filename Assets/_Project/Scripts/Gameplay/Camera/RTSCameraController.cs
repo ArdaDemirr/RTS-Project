@@ -32,8 +32,11 @@ namespace Emberfront.Gameplay
         [Tooltip("Speed multiplier applied when holding Left or Right Shift")]
         [SerializeField] private float fastPanMultiplier = 2.0f;
 
-        [Tooltip("Enable WASD keys in addition to Arrow keys")]
+        [Tooltip("Enable keyboard keys (Arrow keys) for panning")]
         [SerializeField] private bool enableKeyboardPan = true;
+
+        [Tooltip("Allow WASD keys for camera panning in addition to arrow keys (disabled by default so WASD can be used for RTS building/unit command hotkeys)")]
+        [SerializeField] private bool allowWasdPan = false;
 
         [Header("Rotation Settings (1 & 3 Keys)")]
         [Tooltip("Enable stepped rotation using keyboard keys 1 and 3")]
@@ -115,6 +118,7 @@ namespace Emberfront.Gameplay
         public float EdgeTolerance => edgeTolerance;
         public float CornerTolerance => cornerTolerance;
         public bool AllowOffscreenEdgeScroll => allowOffscreenEdgeScroll;
+        public bool AllowWasdPan { get => allowWasdPan; set => allowWasdPan = value; }
         public Vector3 TargetPosition => _targetPosition;
         public float TargetRotationY
         {
@@ -277,17 +281,20 @@ namespace Emberfront.Gameplay
         {
             Vector2 input = Vector2.zero;
 
-            // Arrow keys
+            // Arrow keys (standard RTS camera pan)
             if (keyboard.upArrowKey.isPressed) input.y += 1f;
             if (keyboard.downArrowKey.isPressed) input.y -= 1f;
             if (keyboard.leftArrowKey.isPressed) input.x -= 1f;
             if (keyboard.rightArrowKey.isPressed) input.x += 1f;
 
-            // WASD keys
-            if (keyboard.wKey.isPressed) input.y += 1f;
-            if (keyboard.sKey.isPressed) input.y -= 1f;
-            if (keyboard.aKey.isPressed) input.x -= 1f;
-            if (keyboard.dKey.isPressed) input.x += 1f;
+            // WASD keys (only when explicitly enabled, leaving W, A, S, D free for RTS hotkeys)
+            if (allowWasdPan)
+            {
+                if (keyboard.wKey.isPressed) input.y += 1f;
+                if (keyboard.sKey.isPressed) input.y -= 1f;
+                if (keyboard.aKey.isPressed) input.x -= 1f;
+                if (keyboard.dKey.isPressed) input.x += 1f;
+            }
 
             return input;
         }

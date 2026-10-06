@@ -158,7 +158,6 @@ Transform:
   - {fileID: 25608663}
   - {fileID: 539364242}
   - {fileID: 53172584}
-  - {fileID: 731987574}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &25608662
@@ -3623,126 +3622,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7302461489267089342, guid: 555e0830a44e8014ea693b75496712f0, type: 3}
   m_PrefabInstance: {fileID: 712740391}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &731987573
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 5057445}
-    m_Modifications:
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 63
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 38
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847393828755184139, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: maxHp
-      value: 800
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847393828755184139, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: owner
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847393828755184139, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: currentHp
-      value: 800
-      objectReference: {fileID: 0}
-    - target: {fileID: 7847393828755184139, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: buildingName
-      value: Enemy Barracks
-      objectReference: {fileID: 0}
-    - target: {fileID: 8223594655089594493, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      propertyPath: m_Name
-      value: P_Building_Barracks
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 8223594655089594493, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 731987577}
-    - targetCorrespondingSourceObject: {fileID: 8223594655089594493, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 731987576}
-  m_SourcePrefab: {fileID: 100100000, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
---- !u!4 &731987574 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6825420027546711342, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-  m_PrefabInstance: {fileID: 731987573}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &731987575 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 8223594655089594493, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-  m_PrefabInstance: {fileID: 731987573}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &731987576
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 731987575}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1d78ca1725a67364bb82e01faed76619, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RallyPoint
-  rallyPosition: {x: 0, y: 0, z: 0}
-  targetResourceNode: {fileID: 0}
-  hasCustomRally: 0
---- !u!114 &731987577
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 731987575}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b7305dfafbaf44f418de813789ee097c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ProductionQueue
-  owner: 0
-  trainableUnits:
-  - spearman
-  - swordsman
 --- !u!1 &738165632
 GameObject:
   m_ObjectHideFlags: 0
@@ -4143,68 +4022,6 @@ Transform:
   - {fileID: 1021553382}
   m_Father: {fileID: 1238757852}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &846299728
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 45
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7224806776019271430, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-      propertyPath: m_Name
-      value: P_Nature_Bush
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
---- !u!4 &846299729 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1354672772715051179, guid: 806776b22cccebf4e828f309f28233fc, type: 3}
-  m_PrefabInstance: {fileID: 846299728}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &858782381
 GameObject:
   m_ObjectHideFlags: 0
@@ -4382,68 +4199,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 97615569}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &933654254
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 66
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 32
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5276804256407757687, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-      propertyPath: m_Name
-      value: P_Node_GoldMine
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
---- !u!4 &933654255 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1438843914520537627, guid: 3263092683983744e9bc804fdc5918f8, type: 3}
-  m_PrefabInstance: {fileID: 933654254}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &960594649
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4889,370 +4644,156 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.BuildingPlacementManager
   availableBuildings:
-  - buildingId: barracks
-    displayName: Barracks
-    prefab: {fileID: 8223594655089594493, guid: a39940e2fc9e52646a1d1038c225bd7e, type: 3}
-    hotkey: 16
-    woodCost: 150
-    size: {x: 5, y: 5}
-    category: Main
   - buildingId: house
-    displayName: House
-    prefab: {fileID: 761376494824014458, guid: e4595c9fe2be99f46b49736ef9cf8ef8, type: 3}
-    hotkey: 22
+    displayName: Ev
+    prefab: {fileID: 8986485290469098472, guid: 6917c97226c84814cb6c3f9d7ed2c5d0, type: 3}
+    hotkey: 31
     woodCost: 50
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 3, y: 3}
-    category: Main
-  - buildingId: farm
-    displayName: Farm
-    prefab: {fileID: 4875365009949105075, guid: ad74a80c47edc22449c384e457dd8d0f, type: 3}
-    hotkey: 20
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Main
-  - buildingId: archery_range
-    displayName: Archery Range
-    prefab: {fileID: 2018908210458888834, guid: 898d2213d84c695458aec362919465f4, type: 3}
-    hotkey: 32
-    woodCost: 175
-    size: {x: 5, y: 5}
-    category: Main
-  - buildingId: town_center
-    displayName: Town Center
-    prefab: {fileID: 4182241958263934130, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-    hotkey: 34
-    woodCost: 350
-    size: {x: 6, y: 6}
-    category: Main
-  - buildingId: mining_camp
-    displayName: Mining Camp
-    prefab: {fileID: 4290857933651666456, guid: 40f18f78b28ea194ab014f7c394fc62a, type: 3}
-    hotkey: 27
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Main
-  - buildingId: stable
-    displayName: Stable
-    prefab: {fileID: 1744853697363026837, guid: 8b71badbb8ed7604890d6a0cf4b09b32, type: 3}
-    hotkey: 36
-    woodCost: 175
-    size: {x: 5, y: 5}
-    category: Main
-  - buildingId: lumber_camp
-    displayName: Lumber Camp
-    prefab: {fileID: 4180769967607010075, guid: 23154f6801d940d40a73de276a31ec45, type: 3}
-    hotkey: 26
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Main
-  - buildingId: watch_tower
-    displayName: Watch Tower
-    prefab: {fileID: 2291733587657889329, guid: 8f38df0ba1077a144ba140f01037c22b, type: 3}
-    hotkey: 30
-    woodCost: 100
-    size: {x: 2, y: 2}
-    category: Main
+    category: Economy
   - buildingId: market
-    displayName: Market
-    prefab: {fileID: 1560769609104301183, guid: 390bc0e764271d54c9192a74d59c0c46, type: 3}
-    hotkey: 25
-    woodCost: 150
+    displayName: Pazar
+    prefab: {fileID: 2679187062357874887, guid: 99684af71b918f74e8ea38124e83f1df, type: 3}
+    hotkey: 37
+    woodCost: 100
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: Main
-  - buildingId: blacksmith
-    displayName: Blacksmith
-    prefab: {fileID: 1671226936056638544, guid: 7b827acc927ee7d41aebe9129febd89e, type: 3}
-    hotkey: 28
-    woodCost: 150
+    category: Economy
+  - buildingId: minecamp
+    displayName: "Maden Kamp\u0131"
+    prefab: {fileID: 6040748511947623019, guid: 2e0841e08402c554992501e73b5345b9, type: 3}
+    hotkey: 19
+    woodCost: 100
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: Main
+    category: Economy
+  - buildingId: lumbermill
+    displayName: Kereste
+    prefab: {fileID: 7524143660967637669, guid: ffbbec6059fd5b743b8ba55f86ede6c5, type: 3}
+    hotkey: 32
+    woodCost: 100
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 4, y: 4}
+    category: Economy
   - buildingId: windmill
-    displayName: Windmill
-    prefab: {fileID: 718101337630141699, guid: 7dee845564063ec4ca4b231f41b1f833, type: 3}
-    hotkey: 23
+    displayName: "De\u011Firmen"
+    prefab: {fileID: 953612527167304181, guid: c25b68451d9e27044bf8a38af32c047d, type: 3}
+    hotkey: 15
     woodCost: 100
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 3, y: 3}
-    category: Main
-  - buildingId: kaykit_castle
-    displayName: KayKit Castle
-    prefab: {fileID: 282331709274557671, guid: caf0688d03224ce499eb72feee8aa183, type: 3}
-    hotkey: 0
-    woodCost: 400
-    size: {x: 6, y: 6}
-    category: KayKit
-  - buildingId: kaykit_church
-    displayName: KayKit Church
-    prefab: {fileID: 1910495072215292830, guid: 2d6fb403db550a648987bc2d9a549351, type: 3}
-    hotkey: 0
-    woodCost: 200
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_tavern
-    displayName: KayKit Tavern
-    prefab: {fileID: 4687592762549548110, guid: 49f6e3b704185f64b80d9330b6c48193, type: 3}
-    hotkey: 0
+    category: Economy
+  - buildingId: church
+    displayName: Kilise
+    prefab: {fileID: 3036804179586080520, guid: 7b59b861033adce45befe17bac1f78df, type: 3}
+    hotkey: 33
     woodCost: 150
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_watermill
-    displayName: KayKit Watermill
-    prefab: {fileID: 7236123471693351627, guid: af4619bfce73722429b160cf740f0d76, type: 3}
-    hotkey: 0
-    woodCost: 120
+    category: Economy
+  - buildingId: town_center
+    displayName: "\u015Eehir Mrkz"
+    prefab: {fileID: 2238967661147088813, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
+    hotkey: 18
+    woodCost: 350
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_well
-    displayName: KayKit Well
-    prefab: {fileID: 1850799777176926085, guid: 0a30383bb1af11245b35f910ddcd9e5a, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 2, y: 2}
-    category: KayKit
-  - buildingId: kaykit_tower_a
-    displayName: KayKit Guard Tower
-    prefab: {fileID: 8206458697209640177, guid: 5990a73f3e28efc4cb05a4d7b105cb33, type: 3}
-    hotkey: 0
-    woodCost: 100
-    size: {x: 2, y: 2}
-    category: KayKit
-  - buildingId: kaykit_tower_b
-    displayName: KayKit Round Tower
-    prefab: {fileID: 717831841614801081, guid: 424636d95e858524c94d5e5e6883701f, type: 3}
-    hotkey: 0
-    woodCost: 100
-    size: {x: 2, y: 2}
-    category: KayKit
-  - buildingId: kaykit_tower_catapult
-    displayName: KayKit Catapult Tower
-    prefab: {fileID: 615721615551235646, guid: 07d41cb79cef3654d8d1e2e525705725, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 2, y: 2}
-    category: KayKit
-  - buildingId: kaykit_lumbermill
-    displayName: KayKit Lumbermill
-    prefab: {fileID: 7265678226915884276, guid: 9e1d4d5980807914abac6e4abc5e49a6, type: 3}
-    hotkey: 0
-    woodCost: 100
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_mine
-    displayName: KayKit Mine
-    prefab: {fileID: 7622165964130455565, guid: 6b2910db570df2a46a36a4a8d9e92677, type: 3}
-    hotkey: 0
-    woodCost: 100
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_archery
-    displayName: KayKit Archery
-    prefab: {fileID: 7537566662171855330, guid: 696045f2127bd9045a4db77eae88a409, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 5, y: 5}
-    category: KayKit
-  - buildingId: kaykit_barracks
-    displayName: KayKit Barracks
-    prefab: {fileID: 4144642334018924789, guid: 277b16a9d5d4fd84189f5af98ff2cfc4, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 5, y: 5}
-    category: KayKit
-  - buildingId: kaykit_blacksmith
-    displayName: KayKit Blacksmith
-    prefab: {fileID: 8053212581901850209, guid: 15b2caa5051389a4cade8aa8fd17c09b, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_house_a
-    displayName: KayKit House A
-    prefab: {fileID: 5684419089095738537, guid: c0e168faa3548384cace71f9b2159e18, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 3, y: 3}
-    category: KayKit
-  - buildingId: kaykit_house_b
-    displayName: KayKit House B
-    prefab: {fileID: 9000217008747702882, guid: 51ec6b4e84c760b4c89399140c8d5f3e, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 3, y: 3}
-    category: KayKit
-  - buildingId: kaykit_windmill
-    displayName: KayKit Windmill
-    prefab: {fileID: 501985970930575035, guid: 25d41d377be27814891d483d7b80a22a, type: 3}
-    hotkey: 0
-    woodCost: 100
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: kaykit_market
-    displayName: KayKit Market
-    prefab: {fileID: 4531507378957656597, guid: 025da3a14950618409ee812cb875b1c5, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 4, y: 4}
-    category: KayKit
-  - buildingId: mv_inn
-    displayName: Village Inn
-    prefab: {fileID: 3603394307017711389, guid: 5672200fc23d92747b6de0f5a9a43a00, type: 3}
-    hotkey: 0
-    woodCost: 250
-    size: {x: 5, y: 5}
-    category: Village
-  - buildingId: mv_mill
-    displayName: Village Mill
-    prefab: {fileID: 8713619478395456740, guid: c92d500601bee984b9aa07f1921cea4d, type: 3}
-    hotkey: 0
-    woodCost: 120
-    size: {x: 4, y: 4}
-    category: Village
-  - buildingId: mv_sawmill
-    displayName: Village Sawmill
-    prefab: {fileID: 3327872060048714512, guid: 2e6b625f0e79cf749bfe03eec1506a2e, type: 3}
-    hotkey: 0
-    woodCost: 120
-    size: {x: 4, y: 4}
-    category: Village
-  - buildingId: mv_bell_tower
-    displayName: Village Bell Tower
-    prefab: {fileID: 2238967661147088813, guid: d662a96da61a95d4bb5f3595a83a8b39, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 3, y: 3}
-    category: Village
-  - buildingId: mv_house_1
-    displayName: Village House 1
-    prefab: {fileID: 6602863546116039950, guid: 561b09f929cfd3e47bae69d7c96cf307, type: 3}
-    hotkey: 0
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Village
-  - buildingId: mv_house_2
-    displayName: Village House 2
-    prefab: {fileID: 5248414290827459631, guid: b1fd1638e2711544db59226dec3ee46e, type: 3}
-    hotkey: 0
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Village
-  - buildingId: mv_house_3
-    displayName: Village House 3
-    prefab: {fileID: 8271045719484598178, guid: 81c855c0fb2d4984b8699408e58e1430, type: 3}
-    hotkey: 0
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Village
-  - buildingId: mv_house_4
-    displayName: Village House 4
-    prefab: {fileID: 6272183772165994783, guid: 02fb118403f8a8d42a42283f434908e6, type: 3}
-    hotkey: 0
-    woodCost: 60
-    size: {x: 3, y: 3}
-    category: Village
-  - buildingId: temple
-    displayName: Temple
-    prefab: {fileID: 154490208914555767, guid: 4b3dcf4c19850594f9896f4479c362b3, type: 3}
-    hotkey: 0
-    woodCost: 200
-    size: {x: 4, y: 4}
-    category: Fantasy
-  - buildingId: dock
-    displayName: Dock
-    prefab: {fileID: 8782362155727102702, guid: f3308840320dfc14e8c9b3d48997d321, type: 3}
-    hotkey: 0
-    woodCost: 150
-    size: {x: 4, y: 4}
-    category: Fantasy
+    category: Economy
   - buildingId: wonder
-    displayName: Wonder
-    prefab: {fileID: 1918508287245968345, guid: 27800dad6cfe3394eb58824309f6de5b, type: 3}
-    hotkey: 0
-    woodCost: 500
-    size: {x: 6, y: 6}
-    category: Fantasy
-  - buildingId: house_2
-    displayName: House Var 2
-    prefab: {fileID: 8266844763839071201, guid: 593fee3e15a724e468391200a3017490, type: 3}
-    hotkey: 0
+    displayName: Harika
+    prefab: {fileID: 7488370795878786845, guid: 4207cd260fbca3d40ba780eb31a9a3f3, type: 3}
+    hotkey: 20
+    woodCost: 1000
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 8, y: 8}
+    category: Economy
+  - buildingId: wall
+    displayName: Sur
+    prefab: {fileID: 5178348285891404982, guid: 88953cea28aa93d4e861e560da0ab293, type: 3}
+    hotkey: 40
+    woodCost: 10
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 6, y: 2}
+    category: Economy
+  - buildingId: walldoor
+    displayName: "Sur Kap\u0131s\u0131"
+    prefab: {fileID: 9089232545224782546, guid: 9e743426f29370441a366dfd2d541256, type: 3}
+    hotkey: 38
     woodCost: 50
-    size: {x: 3, y: 3}
-    category: Fantasy
-  - buildingId: house_3
-    displayName: House Var 3
-    prefab: {fileID: 7033393473921633639, guid: 1ab52391c102fe04a9d1516659123421, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 3, y: 3}
-    category: Fantasy
-  - buildingId: uf_tc_age2
-    displayName: TC Age 2
-    prefab: {fileID: 147054761715977750, guid: 8c620f61248d8ad449eddf8324a0e36b, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 6, y: 6}
-    category: Fantasy
-  - buildingId: uf_barracks_age2
-    displayName: Barracks Age 2
-    prefab: {fileID: 2845507589954526778, guid: 69e0e8703547e094c8630b1cfe8d82bc, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 5, y: 5}
-    category: Fantasy
-  - buildingId: uf_archery_age2
-    displayName: Archery Age 2
-    prefab: {fileID: 236819353239548120, guid: 24d81bd3dc68eda4887743f503606c5a, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 5, y: 5}
-    category: Fantasy
-  - buildingId: uf_market_age2
-    displayName: Market Age 2
-    prefab: {fileID: 9024516925992046084, guid: 7c7ecae0952ae0c41acfbfb34b718a9f, type: 3}
-    hotkey: 0
-    woodCost: 50
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 8, y: 3}
+    category: Economy
+  - buildingId: barracks
+    displayName: "K\u0131\u015Fla"
+    prefab: {fileID: 1106993808322153252, guid: b219df2b81d046343863528c9d1a8950, type: 3}
+    hotkey: 31
+    woodCost: 150
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: Fantasy
-  - buildingId: uf_tower_age2
-    displayName: Tower Age 2
-    prefab: {fileID: 8375089465232505653, guid: 969eb1363d38bcc448f81168126a00c8, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 3, y: 3}
-    category: Fantasy
-  - buildingId: uf_storage_age2
-    displayName: Storage Age 2
-    prefab: {fileID: 4590882876000433794, guid: d6bdb26eef4dd724d99df58a982c3756, type: 3}
-    hotkey: 0
-    woodCost: 50
+    category: Military
+  - buildingId: archery
+    displayName: "Ok\xE7u Alan\u0131"
+    prefab: {fileID: 3078864138403378235, guid: 6c60aa87d812dc94aa33ce39f272487d, type: 3}
+    hotkey: 37
+    woodCost: 150
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
     size: {x: 4, y: 4}
-    category: Fantasy
-  - buildingId: nat_tree_birch1
-    displayName: Birch 1
-    prefab: {fileID: 6576281094407400344, guid: ee7964bfce6d38043aa5e9d703da27da, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 2, y: 2}
-    category: Nature
-  - buildingId: nat_tree_birch2
-    displayName: Birch 2
-    prefab: {fileID: 4523101477358088165, guid: d35971d5a4e887c4eb7edebe5a4a260a, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 2, y: 2}
-    category: Nature
-  - buildingId: nat_tree_dead
-    displayName: Dead Tree
-    prefab: {fileID: 2186183665990618724, guid: d4a97e6691278cf4193bed319f5016fc, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 2, y: 2}
-    category: Nature
-  - buildingId: nat_flower_bush
-    displayName: Flower Bush
-    prefab: {fileID: 3578766615383723808, guid: e534b373521ed294d86c8a1065184070, type: 3}
-    hotkey: 0
-    woodCost: 50
-    size: {x: 2, y: 2}
-    category: Nature
+    category: Military
+  - buildingId: blacksmith
+    displayName: Demirci
+    prefab: {fileID: 8010266302833268745, guid: 05b85cc82b37330478ccf98bf4a99448, type: 3}
+    hotkey: 19
+    woodCost: 150
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 4, y: 4}
+    category: Military
+  - buildingId: watchtower
+    displayName: "G\xF6zetleme"
+    prefab: {fileID: 5556349811544430226, guid: c0cfc16fea0357c4fb340c9ce4962f9c, type: 3}
+    hotkey: 32
+    woodCost: 125
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 3, y: 3}
+    category: Military
+  - buildingId: castle
+    displayName: Kale
+    prefab: {fileID: 5859330308324304042, guid: a59c22e86d59c424cb1860094fb0a0e3, type: 3}
+    hotkey: 15
+    woodCost: 350
+    foodCost: 0
+    goldCost: 0
+    stoneCost: 0
+    size: {x: 6, y: 6}
+    category: Military
   groundLayerMask:
     serializedVersion: 2
     m_Bits: 64
@@ -5261,10 +4802,12 @@ MonoBehaviour:
     m_Bits: 896
   snapToGrid: 1
   gridSize: 1
+  deductResourcesOnPlace: 1
   fixedPlacementYAngle: -45
   validColor: {r: 0.2, g: 1, b: 0.3, a: 0.55}
   invalidColor: {r: 1, g: 0.2, b: 0.2, a: 0.65}
   showDebugUI: 1
+  onlyShowWhenWorkerSelected: 1
   isMenuCollapsed: 0
 --- !u!4 &1049525664
 Transform:
@@ -5281,68 +4824,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1079186832
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 30
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4182241958263934130, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-      propertyPath: m_Name
-      value: P_Building_TownCenter
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
---- !u!4 &1079186833 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1673889126367373507, guid: 79f21053377eb8949a6b04f63a48aee8, type: 3}
-  m_PrefabInstance: {fileID: 1079186832}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1096748933
 GameObject:
   m_ObjectHideFlags: 0
@@ -5378,68 +4859,6 @@ Transform:
   - {fileID: 36645261}
   m_Father: {fileID: 1368170481}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1126194269
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1730142405795034799, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_Name
-      value: P_Node_Tree
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 37
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 35
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
---- !u!4 &1126194270 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-  m_PrefabInstance: {fileID: 1126194269}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1131323719
 GameObject:
   m_ObjectHideFlags: 0
@@ -5520,6 +4939,7 @@ MonoBehaviour:
   panSpeed: 40
   fastPanMultiplier: 2
   enableKeyboardPan: 1
+  allowWasdPan: 0
   enableKeyboardRotation: 1
   rotationStepAngle: 30
   rotationSmoothingSpeed: 8
@@ -6072,68 +5492,6 @@ Transform:
   - {fileID: 1894746984}
   m_Father: {fileID: 1040123911}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1267504823
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1730142405795034799, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_Name
-      value: P_Node_Tree
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 32
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 27
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
---- !u!4 &1267504824 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-  m_PrefabInstance: {fileID: 1267504823}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1274354412
 GameObject:
   m_ObjectHideFlags: 0
@@ -6422,68 +5780,6 @@ MonoBehaviour:
   isAttacking: 0
   aggroRange: 10
   chaseLeashDistance: 22
---- !u!1001 &1339641910
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1730142405795034799, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_Name
-      value: P_Node_Tree
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 33
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 33
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
---- !u!4 &1339641911 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-  m_PrefabInstance: {fileID: 1339641910}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1352838812
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6847,17 +6143,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1079186833}
   - {fileID: 1255995902}
   - {fileID: 449637100}
   - {fileID: 529617360}
   - {fileID: 814170183}
-  - {fileID: 1904486560}
-  - {fileID: 1339641911}
-  - {fileID: 1267504824}
-  - {fileID: 1126194270}
-  - {fileID: 846299729}
-  - {fileID: 933654255}
   - {fileID: 675223711}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -8859,68 +8148,6 @@ Transform:
   - {fileID: 168002212}
   m_Father: {fileID: 1266915033}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1904486559
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1440299901}
-    m_Modifications:
-    - target: {fileID: 1730142405795034799, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_Name
-      value: P_Node_Tree
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 36
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 30
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
---- !u!4 &1904486560 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8517802297887677567, guid: 7ea31117036e71c45b6a3e677ee335f6, type: 3}
-  m_PrefabInstance: {fileID: 1904486559}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1944423807
 GameObject:
   m_ObjectHideFlags: 0

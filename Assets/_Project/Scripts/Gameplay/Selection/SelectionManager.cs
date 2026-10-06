@@ -113,6 +113,9 @@ namespace Emberfront.Gameplay
             }
         }
 
+        public Rect EntityCardRect => _entityCardRect;
+        public bool IsEntityCardVisible => _isEntityCardVisible;
+
         public static IReadOnlyList<Selectable> AllSelectables => _allSelectables;
 
         public static void Register(Selectable selectable)

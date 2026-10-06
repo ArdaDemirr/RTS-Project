@@ -4,19 +4,27 @@ using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace Emberfront.Gameplay
 {
     [Serializable]
     public class BuildingPlacementEntry
     {
-        public string buildingId = "barracks";
-        public string displayName = "Barracks";
+        public string buildingId = "house";
+        public string displayName = "Ev";
         public GameObject prefab;
-        public Key hotkey = Key.B;
-        public int woodCost = 150;
-        public Vector2Int size = new Vector2Int(5, 5);
+        public Key hotkey = Key.Q;
+        public int woodCost = 50;
+        public int foodCost = 0;
+        public int goldCost = 0;
+        public int stoneCost = 0;
+        public Vector2Int size = new Vector2Int(3, 3);
         public string category = "Main";
+
+        public ResourceBag CostBag => new ResourceBag(woodCost, foodCost, goldCost);
     }
 
     /// <summary>
@@ -24,17 +32,15 @@ namespace Emberfront.Gameplay
     /// and instantiating buildings in the world.
     /// Uses mathematical ground plane raycasting so hovering over existing buildings/roofs
     /// does not deflect the placement target point.
+    /// Provides an Age of Empires DE style 5x3 command grid (Q-W-E-R-T / A-S-D-F-G / Z-X-C-V-B).
     /// </summary>
     public class BuildingPlacementManager : MonoBehaviour
     {
         public static BuildingPlacementManager Instance { get; private set; }
 
-        private static readonly string[] Categories = new string[] { "Main (AoE)", "KayKit", "Village", "Fantasy RTS", "Nature" };
-        private static readonly string[] CategoryKeys = new string[] { "Main", "KayKit", "Village", "Fantasy", "Nature" };
-        private int _selectedCategoryIndex = 0;
-        private Vector2 _scrollPosition = Vector2.zero;
+        public const string FinalBuildingsFolder = "Assets/_Project/Prefabs/Final Prefabs/Buildings";
 
-        [Header("Building Catalog")]
+        [Header("Building Catalog (5x3 AoE Grid Layout)")]
         [SerializeField] private List<BuildingPlacementEntry> availableBuildings = new List<BuildingPlacementEntry>();
 
         [Header("Placement Settings")]
@@ -42,6 +48,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private LayerMask obstacleLayerMask;
         [SerializeField] private bool snapToGrid = true;
         [SerializeField] private float gridSize = 1f;
+        [SerializeField] private bool deductResourcesOnPlace = true;
 
         [Header("Placement Orientation")]
         [Tooltip("Fixed world Y rotation angle for placed buildings (Age of Empires isometric 3/4 angle, front angled right)")]
@@ -51,15 +58,19 @@ namespace Emberfront.Gameplay
         [SerializeField] private Color validColor = new Color(0.2f, 1f, 0.3f, 0.6f);
         [SerializeField] private Color invalidColor = new Color(1f, 0.2f, 0.2f, 0.7f);
 
-        [Header("Debug UI")]
+        [Header("UI Settings")]
         [SerializeField] private bool showDebugUI = true;
+        [SerializeField] private bool onlyShowWhenWorkerSelected = true;
         [SerializeField] private bool isMenuCollapsed = false;
+
+        private int _activeCategoryIndex = 0; // 0 = Economy, 1 = Military
 
         public bool IsMenuVisible { get; private set; }
         public Rect MenuRect { get; private set; }
 
         public float FixedPlacementYAngle => fixedPlacementYAngle;
-        public Quaternion PlacementRotation => Quaternion.Euler(0f, fixedPlacementYAngle, 0f);
+        public float CurrentYAngle => (fixedPlacementYAngle + _extraRotationAngle) % 360f;
+        public Quaternion PlacementRotation => Quaternion.Euler(0f, CurrentYAngle, 0f);
 
         private BuildingPlacementEntry _activeEntry;
         private GameObject _ghostInstance;
@@ -67,8 +78,21 @@ namespace Emberfront.Gameplay
         private readonly List<Material> _ghostMaterials = new List<Material>();
         private bool _isCurrentPositionValid;
         private Vector3 _currentPlacementPosition;
+        private float _extraRotationAngle = 0f;
         private Camera _mainCamera;
         private Plane _groundMathPlane;
+
+        // Custom GUI styles
+        private GUIStyle _boxStyle;
+        private GUIStyle _headerStyle;
+        private GUIStyle _collapseBtnStyle;
+        private GUIStyle _gridButtonStyle;
+        private GUIStyle _gridButtonSelectedStyle;
+        private GUIStyle _bannerBoxStyle;
+        private GUIStyle _bannerValidStyle;
+        private GUIStyle _bannerInvalidStyle;
+        private Texture2D _darkTex;
+        private Texture2D _bannerTex;
 
         public bool IsPlacing => _activeEntry != null && _ghostInstance != null;
         public IReadOnlyList<BuildingPlacementEntry> AvailableBuildings => availableBuildings;
@@ -107,6 +131,14 @@ namespace Emberfront.Gameplay
 
                 obstacleLayerMask = mask != 0 ? mask : ~0;
             }
+
+            // Auto-heal catalog if empty or has null entries in editor
+#if UNITY_EDITOR
+            if (availableBuildings == null || availableBuildings.Count == 0 || availableBuildings.Exists(b => b.prefab == null))
+            {
+                SetupFinalBuildingCatalog();
+            }
+#endif
         }
 
         private void Update()
@@ -140,15 +172,42 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            var selection = SelectionManager.Instance;
+            bool hasWorker = selection != null && selection.HasWorkerSelected;
+
+            // Only allow building hotkeys when worker is selected (or when already placing)
+            if (!IsPlacing && !hasWorker)
+            {
+                return;
+            }
+
+            // Tab key toggles between Economy and Military pages
+            if (keyboard.tabKey.wasPressedThisFrame)
+            {
+                _activeCategoryIndex = (_activeCategoryIndex == 0) ? 1 : 0;
+            }
+
+            string activeCat = _activeCategoryIndex == 0 ? "Economy" : "Military";
+
             for (int i = 0; i < availableBuildings.Count; i++)
             {
                 var entry = availableBuildings[i];
+                if (entry.category != activeCat) continue;
+
                 if (entry.hotkey != Key.None && keyboard[entry.hotkey].wasPressedThisFrame)
                 {
-                    StartPlacement(entry.buildingId);
+                    if (IsPlacing && _activeEntry != null && _activeEntry.buildingId == entry.buildingId)
+                    {
+                        CancelPlacement();
+                    }
+                    else
+                    {
+                        StartPlacement(entry.buildingId);
+                    }
                     break;
                 }
             }
+
         }
 
         public void RegisterBuilding(BuildingPlacementEntry entry)
@@ -175,19 +234,10 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // Sync active tab to entry's category
-            for (int i = 0; i < CategoryKeys.Length; i++)
-            {
-                if (string.Equals(entry.category, CategoryKeys[i], StringComparison.OrdinalIgnoreCase))
-                {
-                    _selectedCategoryIndex = i;
-                    break;
-                }
-            }
-
             CancelPlacement();
 
             _activeEntry = entry;
+            _extraRotationAngle = 0f;
             CreateGhost(entry.prefab);
         }
 
@@ -203,6 +253,7 @@ namespace Emberfront.Gameplay
             _ghostMaterials.Clear();
             _activeEntry = null;
             _isCurrentPositionValid = false;
+            _extraRotationAngle = 0f;
 
             OnPlacementCancelled?.Invoke();
         }
@@ -355,42 +406,36 @@ namespace Emberfront.Gameplay
 
         private bool IsPointerOverBuildMenu(Vector2 mouseScreenPos)
         {
-            if (!showDebugUI) return false;
-
-            string currentCategoryKey = CategoryKeys[_selectedCategoryIndex];
-            var filtered = availableBuildings.FindAll(b => 
-                string.Equals(b.category, currentCategoryKey, StringComparison.OrdinalIgnoreCase) ||
-                (currentCategoryKey == "Main" && string.IsNullOrEmpty(b.category)));
-
-            int cols = 4;
-            int buttonWidth = 115;
-            int margin = 8;
-            int startX = 15;
-            int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
-            int visibleRows = Mathf.Min(rows, 4);
-            int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
-            int toolbarHeight = 28;
-            int viewHeight = visibleRows * (32 + 5) + 6;
-            int boxHeight = viewHeight + 40 + toolbarHeight;
-            float maxScreenY = boxHeight + 125;
-            float maxScreenX = startX + boxWidth + 10;
-
-            return mouseScreenPos.x >= 0 && mouseScreenPos.x <= maxScreenX &&
-                   mouseScreenPos.y >= 0 && mouseScreenPos.y <= maxScreenY;
+            if (!showDebugUI || !IsMenuVisible) return false;
+            Vector2 guiPos = new Vector2(mouseScreenPos.x, Screen.height - mouseScreenPos.y);
+            Rect testRect = MenuRect;
+            if (IsPlacing)
+            {
+                testRect.yMin -= 32f;
+            }
+            return testRect.Contains(guiPos);
         }
 
         private void PlaceBuilding()
         {
             if (_activeEntry == null || _activeEntry.prefab == null) return;
 
+            // Resource affordability check & deduction
+            if (deductResourcesOnPlace && PlayerState.Local != null)
+            {
+                var cost = _activeEntry.CostBag;
+                if ((cost.Wood + cost.Food + cost.Gold) > 0 && PlayerState.Local.CanAfford(cost))
+                {
+                    PlayerState.Local.TrySpendResources(cost);
+                }
+            }
+
             GameObject spawned = Instantiate(_activeEntry.prefab, _currentPlacementPosition, PlacementRotation);
             Building buildingComp = spawned.GetComponent<Building>();
 
             if (buildingComp != null)
             {
-                int hp = _activeEntry.prefab.GetComponent<Building>() != null 
-                    ? _activeEntry.prefab.GetComponent<Building>().MaxHp 
-                    : 700;
+                int hp = buildingComp.MaxHp > 0 ? buildingComp.MaxHp : 500;
                 buildingComp.SetOwner(PlayerSlot.P1);
                 buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, hp, _activeEntry.size);
 
@@ -475,6 +520,72 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void InitStyles()
+        {
+            if (_boxStyle != null) return;
+
+            _darkTex = new Texture2D(1, 1);
+            _darkTex.SetPixel(0, 0, new Color(0.10f, 0.12f, 0.16f, 0.95f));
+            _darkTex.Apply();
+
+            _bannerTex = new Texture2D(1, 1);
+            _bannerTex.SetPixel(0, 0, new Color(0.06f, 0.08f, 0.11f, 0.95f));
+            _bannerTex.Apply();
+
+            _boxStyle = new GUIStyle(GUI.skin.box)
+            {
+                normal = { background = _darkTex }
+            };
+
+            _headerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                richText = true
+            };
+            _headerStyle.normal.textColor = new Color(0.95f, 0.85f, 0.45f);
+
+            _collapseBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+
+            _gridButtonStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 10,
+                richText = true,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _gridButtonStyle.normal.textColor = Color.white;
+
+            _bannerBoxStyle = new GUIStyle(GUI.skin.box)
+            {
+                normal = { background = _bannerTex }
+            };
+
+            _bannerValidStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true
+            };
+            _bannerValidStyle.normal.textColor = new Color(0.25f, 1.0f, 0.4f);
+
+            _bannerInvalidStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true
+            };
+            _bannerInvalidStyle.normal.textColor = new Color(1.0f, 0.35f, 0.35f);
+        }
+
         private void OnGUI()
         {
             if (!showDebugUI)
@@ -483,124 +594,188 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // Building menu is strictly visible only when a worker unit is selected, or when actively placing
             var selection = SelectionManager.Instance;
             bool hasWorker = selection != null && selection.HasWorkerSelected;
-            if (!hasWorker && !IsPlacing)
+
+            // Only show building menu when player has a worker selected (or while actively placing)
+            if (!IsPlacing && (!onlyShowWhenWorkerSelected ? false : !hasWorker))
             {
                 IsMenuVisible = false;
                 return;
             }
 
-            // If a building is selected and we are not currently placing, yield the area to building production
-            bool isBuildingSelected = selection != null && selection.HasBuildingSelected;
-            if (isBuildingSelected && !IsPlacing)
-            {
-                IsMenuVisible = false;
-                return;
-            }
+            InitStyles();
 
-            // If collapsed by player, show a neat compact toggle bar
+            const int cols = 4;
+            const int rows = 3;
+            const float btnW = 96f;
+            const float btnH = 46f;
+            const float spacing = 4f;
+            const float margin = 8f;
+            const float tabHeaderH = 26f;
+            const float headerH = 20f;
+
+            float boxW = cols * btnW + (cols - 1) * spacing + margin * 2; // ~412px
+            float boxH = tabHeaderH + headerH + rows * btnH + (rows - 1) * spacing + margin * 2; // ~210px
+
+            // Command grid sits at the bottom-left corner (startX = 15f), Info card is placed to its right
+            float startX = 15f;
+            float startY = Screen.height - boxH - 20f;
+
+            // If collapsed by player, show a compact toggle bar
             if (isMenuCollapsed && !IsPlacing)
             {
-                float miniW = 180f;
+                float miniW = 190f;
                 float miniH = 26f;
-                float miniX = 14f;
-                float miniY = Screen.height - miniH - 12f;
-                Rect miniRect = new Rect(miniX, miniY, miniW, miniH);
+                Rect miniRect = new Rect(startX, Screen.height - miniH - 20f, miniW, miniH);
                 MenuRect = miniRect;
                 IsMenuVisible = true;
 
-                if (GUI.Button(miniRect, "▲ 🔨 Insaat Menusu"))
+                if (GUI.Button(miniRect, "▲ 🔨 İnşaat Menüsü [Q-V]"))
                 {
                     isMenuCollapsed = false;
                 }
                 return;
             }
 
-            string currentCategoryKey = CategoryKeys[_selectedCategoryIndex];
-            var filtered = availableBuildings.FindAll(b => 
-                string.Equals(b.category, currentCategoryKey, StringComparison.OrdinalIgnoreCase) ||
-                (currentCategoryKey == "Main" && string.IsNullOrEmpty(b.category)));
-
-            int cols = 4;
-            int buttonWidth = 115;
-            int buttonHeight = 32;
-            int margin = 8;
-            int startX = 15;
-            int rows = Mathf.Max(1, Mathf.CeilToInt((float)filtered.Count / cols));
-            int visibleRows = Mathf.Min(rows, 4);
-            int boxWidth = (cols * (buttonWidth + 5)) + margin * 2;
-            int toolbarHeight = 28;
-            int viewHeight = visibleRows * (buttonHeight + 5) + 6;
-            int boxHeight = viewHeight + 40 + toolbarHeight;
-            int startY = Screen.height - boxHeight - 20;
-
-            Rect fullRect = new Rect(startX - margin, startY - 20, boxWidth, boxHeight);
+            Rect fullRect = new Rect(startX, startY, boxW, boxH);
             MenuRect = fullRect;
             IsMenuVisible = true;
 
-            GUI.Box(fullRect, "Insaat Menusu (Build)");
+            // Draw Background Box
+            GUI.Box(fullRect, GUIContent.none, _boxStyle);
 
-            // Collapse Button in top right of header
-            if (GUI.Button(new Rect(startX + boxWidth - margin - 28, startY - 18, 24, 16), "▼"))
+            // Tab Headers (Ekonomi vs Askeri)
+            float tabW = (boxW - margin * 2 - spacing) * 0.5f;
+            Rect tab1Rect = new Rect(startX + margin, startY + margin, tabW, tabHeaderH);
+            Rect tab2Rect = new Rect(tab1Rect.xMax + spacing, startY + margin, tabW, tabHeaderH);
+
+            GUI.backgroundColor = _activeCategoryIndex == 0 ? new Color(0.35f, 0.85f, 1f, 1f) : new Color(0.45f, 0.45f, 0.45f, 0.85f);
+            if (GUI.Button(tab1Rect, "🌾 Ekonomi [Tab]"))
+            {
+                _activeCategoryIndex = 0;
+            }
+
+            GUI.backgroundColor = _activeCategoryIndex == 1 ? new Color(1f, 0.45f, 0.45f, 1f) : new Color(0.45f, 0.45f, 0.45f, 0.85f);
+            if (GUI.Button(tab2Rect, "⚔️ Askeri [Tab]"))
+            {
+                _activeCategoryIndex = 1;
+            }
+            GUI.backgroundColor = Color.white;
+
+            // Header Title & Collapse Button
+            string catLabel = _activeCategoryIndex == 0 ? "🌾 <b>EKONOMİ & SİVİL (Q-V)</b>" : "⚔️ <b>ASKERİ & SAVUNMA (Q-V)</b>";
+            GUI.Label(new Rect(startX + margin, startY + margin + tabHeaderH + 2f, boxW - 50f, headerH), catLabel, _headerStyle);
+            if (GUI.Button(new Rect(startX + boxW - margin - 22f, startY + margin + tabHeaderH + 2f, 22f, 18f), "▼", _collapseBtnStyle))
             {
                 isMenuCollapsed = true;
             }
 
-            // Category Tab Toolbar
-            int prevCat = _selectedCategoryIndex;
-            _selectedCategoryIndex = GUI.Toolbar(new Rect(startX, startY + 5, boxWidth - margin * 2, toolbarHeight), _selectedCategoryIndex, Categories);
-            if (_selectedCategoryIndex != prevCat)
+            // Status Banner while placing
+            if (IsPlacing)
             {
-                _scrollPosition = Vector2.zero;
+                Rect bannerRect = new Rect(startX, startY - 26f, boxW, 22f);
+                string bannerText = _isCurrentPositionValid 
+                    ? "✓ [Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa" 
+                    : "✗ Geçersiz Konum (Engel var veya alan uygun değil)";
+                GUI.Box(bannerRect, GUIContent.none, _bannerBoxStyle);
+                GUI.Label(bannerRect, bannerText, _isCurrentPositionValid ? _bannerValidStyle : _bannerInvalidStyle);
             }
 
-            // Buildings grid for selected category (scrollable if rows > 4)
-            int scrollAreaWidth = boxWidth - margin * 2;
-            Rect viewRect = new Rect(startX, startY + 5 + toolbarHeight + 6, scrollAreaWidth, viewHeight);
-            float totalContentHeight = rows * (buttonHeight + 5) + 4;
-            Rect contentRect = new Rect(0, 0, scrollAreaWidth - (rows > visibleRows ? 18 : 0), totalContentHeight);
+            // Active Category Grid Buttons (4 cols x 3 rows)
+            string currentCat = _activeCategoryIndex == 0 ? "Economy" : "Military";
+            var activeBuildings = availableBuildings.FindAll(b => b.category == currentCat);
 
-            _scrollPosition = GUI.BeginScrollView(viewRect, _scrollPosition, contentRect);
-            for (int i = 0; i < filtered.Count; i++)
+            float gridStartY = startY + margin + tabHeaderH + headerH + 2f;
+            for (int i = 0; i < activeBuildings.Count && i < 12; i++)
             {
                 int r = i / cols;
                 int c = i % cols;
-                float x = c * (buttonWidth + 5);
-                float y = r * (buttonHeight + 5);
+                float bx = startX + margin + c * (btnW + spacing);
+                float by = gridStartY + r * (btnH + spacing);
+                Rect btnRect = new Rect(bx, by, btnW, btnH);
 
-                var b = filtered[i];
-                string label = b.hotkey != Key.None ? $"{b.displayName} [{b.hotkey}]" : b.displayName;
+                var b = activeBuildings[i];
                 bool isSelected = IsPlacing && _activeEntry != null && _activeEntry.buildingId == b.buildingId;
 
-                GUI.backgroundColor = isSelected ? Color.cyan : Color.white;
+                string hotkeyStr = b.hotkey != Key.None ? $"[{b.hotkey}]" : "";
+                string costText = b.woodCost > 0 ? $"{b.woodCost} Odun" : "0 Odun";
 
-                if (GUI.Button(new Rect(x, y, buttonWidth, buttonHeight), label))
+                string btnContent = $"<b>{hotkeyStr} {b.displayName}</b>\n<color=#ffdd44>{costText}</color>";
+
+                GUI.backgroundColor = isSelected ? new Color(0.2f, 0.95f, 1f, 1f) : Color.white;
+
+                if (GUI.Button(btnRect, btnContent, _gridButtonStyle))
                 {
                     if (isSelected) CancelPlacement();
                     else StartPlacement(b.buildingId);
                 }
             }
-            GUI.EndScrollView();
 
             GUI.backgroundColor = Color.white;
-
-            if (IsPlacing)
-            {
-                string statusText = _isCurrentPositionValid 
-                    ? "✓ Sol Tik: Yerlestir | Sag Tik: Iptal" 
-                    : "✗ Gecersiz Konum (Baska bir bina, birim veya NavMesh disi)";
-
-                GUI.color = _isCurrentPositionValid ? Color.green : Color.red;
-                GUI.Label(new Rect(startX + boxWidth + 15, startY + 15, 380, 30), statusText);
-                GUI.color = Color.white;
-            }
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
         }
+
+#if UNITY_EDITOR
+        [ContextMenu("Setup Final Buildings Catalog (4-Column AoE Grid)")]
+        public void SetupFinalBuildingCatalog()
+        {
+            availableBuildings.Clear();
+
+            // Category: Economy (Civilian)
+            // Row 1: house (Q), market (W), minecamp (E), lumbermill (R)
+            AddCatalogEntry("house", "Ev", $"{FinalBuildingsFolder}/red/home_A_red.prefab", Key.Q, 50, new Vector2Int(3, 3), "Economy");
+            AddCatalogEntry("market", "Pazar", $"{FinalBuildingsFolder}/red/market_red.prefab", Key.W, 100, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("minecamp", "Maden Kampı", $"{FinalBuildingsFolder}/red/minecamp_red.prefab", Key.E, 100, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(4, 4), "Economy");
+
+            // Row 2: windmill (A), church (S), towncenter (D), wonder (F)
+            AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(3, 3), "Economy");
+            AddCatalogEntry("church", "Kilise", $"{FinalBuildingsFolder}/red/church_red.prefab", Key.S, 150, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("town_center", "Şehir Mrkz", $"{FinalBuildingsFolder}/home tower.prefab", Key.D, 350, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("wonder", "Harika", $"{FinalBuildingsFolder}/Wonder.prefab", Key.F, 1000, new Vector2Int(8, 8), "Economy");
+
+            // Row 3: wall (Z), walldoor (X)
+            AddCatalogEntry("wall", "Sur", $"{FinalBuildingsFolder}/Walls/Wall_Age_1.prefab", Key.Z, 10, new Vector2Int(6, 2), "Economy");
+            AddCatalogEntry("walldoor", "Sur Kapısı", $"{FinalBuildingsFolder}/Walls/Wall_Door_Age_1.prefab", Key.X, 50, new Vector2Int(8, 3), "Economy");
+
+            // Category: Military
+            // Row 1: barracks (Q), archery (W), blacksmith (E), watchtower (R)
+            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(4, 4), "Military");
+            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(4, 4), "Military");
+            AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(4, 4), "Military");
+            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(3, 3), "Military");
+
+            // Row 2: castle (A)
+            AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 350, new Vector2Int(6, 6), "Military");
+
+            EditorUtility.SetDirty(this);
+            Debug.Log($"[BuildingPlacementManager] Setup final building catalog completed with {availableBuildings.Count} entries.");
+        }
+
+        private void AddCatalogEntry(string id, string displayName, string prefabPath, Key hotkey, int woodCost, Vector2Int size, string category = "Economy")
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[BuildingPlacementManager] Could not find prefab at: {prefabPath}");
+            }
+
+            availableBuildings.Add(new BuildingPlacementEntry
+            {
+                buildingId = id,
+                displayName = displayName,
+                prefab = prefab,
+                hotkey = hotkey,
+                woodCost = woodCost,
+                size = size,
+                category = category
+            });
+        }
+#endif
     }
 }
