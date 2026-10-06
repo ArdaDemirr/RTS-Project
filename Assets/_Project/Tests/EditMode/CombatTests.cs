@@ -185,6 +185,126 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void UnitHealthBar_FullHpUnselected_IsHidden()
+        {
+            var go = new GameObject("FullHpUnselectedUnit");
+            try
+            {
+                var sel = go.AddComponent<Selectable>();
+                var unit = go.AddComponent<Unit>();
+                unit.Initialize("knight", "Knight", UnitRole.Melee, 100, 10, 4.0f, PlayerSlot.P1);
+
+                var healthBar = go.GetComponent<UnitHealthBar>();
+                Assert.IsNotNull(healthBar);
+                healthBar.UpdateVisibility();
+
+                Assert.IsFalse(sel.IsSelected);
+                Assert.AreEqual(100, unit.CurrentHp);
+                Assert.IsFalse(healthBar.IsVisible, "Full HP unselected unit should have health bar hidden.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void UnitHealthBar_DamagedUnselected_IsVisible()
+        {
+            var go = new GameObject("DamagedUnselectedUnit");
+            try
+            {
+                var sel = go.AddComponent<Selectable>();
+                var unit = go.AddComponent<Unit>();
+                unit.Initialize("knight", "Knight", UnitRole.Melee, 100, 10, 4.0f, PlayerSlot.P1);
+
+                var healthBar = go.GetComponent<UnitHealthBar>();
+                Assert.IsNotNull(healthBar);
+
+                unit.TakeDamage(25);
+                Assert.AreEqual(75, unit.CurrentHp);
+                Assert.IsFalse(sel.IsSelected);
+                Assert.IsTrue(healthBar.IsVisible, "Damaged unit must display health bar even when unselected.");
+
+                unit.Heal(25);
+                Assert.AreEqual(100, unit.CurrentHp);
+                Assert.IsFalse(healthBar.IsVisible, "Healed to full unselected unit should hide health bar.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void UnitHealthBar_FullHpSelected_IsVisible()
+        {
+            var go = new GameObject("FullHpSelectedUnit");
+            try
+            {
+                var sel = go.AddComponent<Selectable>();
+                var unit = go.AddComponent<Unit>();
+                unit.Initialize("knight", "Knight", UnitRole.Melee, 100, 10, 4.0f, PlayerSlot.P1);
+
+                var healthBar = go.GetComponent<UnitHealthBar>();
+                Assert.IsNotNull(healthBar);
+
+                Assert.IsFalse(healthBar.IsVisible);
+
+                sel.Select();
+                Assert.IsTrue(sel.IsSelected);
+                Assert.IsTrue(healthBar.IsVisible, "Selected unit must display health bar even if full HP.");
+
+                sel.Deselect();
+                Assert.IsFalse(sel.IsSelected);
+                Assert.IsFalse(healthBar.IsVisible, "Deselected full HP unit must hide health bar.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void UnitHealthBar_BuildingVisibilityRules()
+        {
+            var go = new GameObject("BuildingWithHealthBar");
+            try
+            {
+                var sel = go.AddComponent<Selectable>();
+                var building = go.AddComponent<Building>();
+                building.Initialize("barracks", "Barracks", 1000, new Vector2Int(3, 3));
+                building.SetConstructionProgress(1f);
+
+                var healthBar = go.GetComponent<UnitHealthBar>();
+                Assert.IsNotNull(healthBar);
+
+                // Full HP unselected -> hidden
+                Assert.IsFalse(healthBar.IsVisible, "Full HP unselected building should hide health bar.");
+
+                // Damaged unselected -> visible
+                building.TakeDamage(200);
+                Assert.IsTrue(healthBar.IsVisible, "Damaged building must show health bar.");
+
+                // Repair to full -> hidden
+                building.Repair(200);
+                Assert.IsFalse(healthBar.IsVisible, "Repaired to full unselected building must hide health bar.");
+
+                // Selected full HP -> visible
+                sel.Select();
+                Assert.IsTrue(healthBar.IsVisible, "Selected building must show health bar.");
+
+                // Deselected full HP -> hidden
+                sel.Deselect();
+                Assert.IsFalse(healthBar.IsVisible, "Deselected full HP building must hide health bar.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void Projectile_SpawnArrow_InitializesCorrectly()
         {
             var attackerGo = new GameObject("Attacker");

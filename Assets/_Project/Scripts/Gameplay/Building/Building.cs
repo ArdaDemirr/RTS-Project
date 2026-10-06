@@ -157,6 +157,11 @@ namespace Emberfront.Gameplay
                     gameObject.AddComponent<RallyPoint>();
                 }
             }
+
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
+            }
         }
 
         public void TakeDamage(int damage)

@@ -417,7 +417,7 @@ namespace Emberfront.Gameplay
                 // If no selected worker was tasked, auto-task the nearest available player worker
                 if (!workerAssigned && site != null)
                 {
-                    var allUnits = UnityEngine.Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
+                    var allUnits = UnityEngine.Object.FindObjectsByType<Unit>();
                     Unit closestWorker = null;
                     float closestDistSqr = 50f * 50f;
 

@@ -105,6 +105,7 @@ GameObject:
   - component: {fileID: 6885581388137962303}
   - component: {fileID: 1431796158972285226}
   - component: {fileID: 2482432534938488205}
+  - component: {fileID: 4348939620049872744}
   m_Layer: 8
   m_Name: P_KayKit_Barracks
   m_TagString: Untagged
@@ -235,6 +236,22 @@ MonoBehaviour:
   rallyPosition: {x: 0, y: 0, z: 0}
   targetResourceNode: {fileID: 0}
   hasCustomRally: 0
+--- !u!114 &4348939620049872744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4144642334018924789}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf9173d2834679a4481811153e8bc250, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitHealthBar
+  heightOffset: 0.75
+  width: 1.15
+  height: 0.14
+  alwaysVisible: 0
 --- !u!1 &8842199540838969834
 GameObject:
   m_ObjectHideFlags: 0
@@ -282,7 +299,6 @@ MonoBehaviour:
   beamTransform: {fileID: 0}
   ringTransform: {fileID: 0}
   boxOutlineTransform: {fileID: 0}
-  healthBarTransform: {fileID: 0}
   ringRotationSpeed: 30
   beamHeight: 25
   beamBottomRadius: 1.1
