@@ -113,6 +113,8 @@ namespace Emberfront.Gameplay
             }
         }
 
+        public static IReadOnlyList<Selectable> AllSelectables => _allSelectables;
+
         public static void Register(Selectable selectable)
         {
             if (selectable != null && !_allSelectables.Contains(selectable))
@@ -666,30 +668,61 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1b. Check if clicked a damaged constructed building to repair it
-                var damagedBuilding = objectHit.collider.GetComponentInParent<Building>();
-                if (damagedBuilding != null && damagedBuilding.IsConstructed && damagedBuilding.CurrentHp < damagedBuilding.MaxHp && damagedBuilding.CurrentHp > 0)
+                // 1b. Check if clicked a building (friendly repair vs enemy attack)
+                var buildingHit = objectHit.collider.GetComponentInParent<Building>();
+                if (buildingHit != null && !buildingHit.IsDead)
                 {
-                    bool anyWorkerAssigned = false;
-                    for (int i = 0; i < controllableUnits.Count; i++)
+                    // If Friendly Building: check for repair
+                    if (buildingHit.Owner == PlayerSlot.P1)
                     {
-                        var sel = controllableUnits[i];
-                        if (sel == null) continue;
-
-                        var unit = sel.GetComponent<Unit>();
-                        if (unit != null && unit.Role == UnitRole.Worker)
+                        if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
                         {
-                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
-                            builder.CommandRepair(damagedBuilding);
-                            anyWorkerAssigned = true;
+                            bool anyWorkerAssigned = false;
+                            for (int i = 0; i < controllableUnits.Count; i++)
+                            {
+                                var sel = controllableUnits[i];
+                                if (sel == null) continue;
+
+                                var unit = sel.GetComponent<Unit>();
+                                if (unit != null && unit.Role == UnitRole.Worker)
+                                {
+                                    var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
+                                    builder.CommandRepair(buildingHit);
+                                    anyWorkerAssigned = true;
+                                }
+                            }
+
+                            if (anyWorkerAssigned)
+                            {
+                                // Cyan/blue repair order marker
+                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                return;
+                            }
                         }
                     }
-
-                    if (anyWorkerAssigned)
+                    else // Enemy Building: Order all selected combat units to attack it!
                     {
-                        // Cyan/blue repair order marker
-                        GroundMarker.Spawn(damagedBuilding.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
-                        return;
+                        bool anyAttackerAssigned = false;
+                        for (int i = 0; i < controllableUnits.Count; i++)
+                        {
+                            var sel = controllableUnits[i];
+                            if (sel == null) continue;
+
+                            var attackerUnit = sel.GetComponent<Unit>();
+                            if (attackerUnit != null)
+                            {
+                                var combat = sel.GetComponent<UnitCombat>() ?? sel.gameObject.AddComponent<UnitCombat>();
+                                combat.CommandAttack(buildingHit);
+                                anyAttackerAssigned = true;
+                            }
+                        }
+
+                        if (anyAttackerAssigned)
+                        {
+                            // Red attack order marker
+                            GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f));
+                            return;
+                        }
                     }
                 }
 
@@ -1287,17 +1320,26 @@ namespace Emberfront.Gameplay
                 GUI.Label(new Rect(contentX, contentY, contentW, 20), $"<b>{building.BuildingName}</b>", titleStyle);
                 contentY += 20;
 
-                DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
-                contentY += 22;
-
                 if (!building.IsConstructed)
                 {
+                    float prog = building.ConstructionProgress;
+                    int pct = Mathf.RoundToInt(prog * 100f);
+                    DrawProgressBar(contentX, contentY, contentW, 14, prog, new Color(1.0f, 0.78f, 0.15f), $"🔨 İnşa Ediliyor: %{pct} ({building.CurrentHp}/{building.MaxHp} HP)");
+                    contentY += 22;
+
                     GUI.Label(new Rect(contentX, contentY, contentW, 18), 
-                        $"🔨 İnşa Durumu: <color=#ffdd44>%{Mathf.RoundToInt(building.ConstructionProgress * 100)}</color>", labelStyle);
+                        $"🔨 Durum: <color=#ffdd44>%{pct} (Yapım Aşamasında)</color>", labelStyle);
+                    contentY += 18;
+
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), 
+                        $"💡 <color=#ffff77>İşçi seçip binaya sağ tıklayarak inşa edin</color>", labelStyle);
                     contentY += 18;
                 }
                 else
                 {
+                    DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
+                    contentY += 22;
+
                     GUI.Label(new Rect(contentX, contentY, contentW, 18), $"✓ Tamamlandı (%100)", labelStyle);
                     contentY += 18;
                 }
@@ -1372,6 +1414,28 @@ namespace Emberfront.Gameplay
             };
             hpStyle.normal.textColor = Color.white;
             GUI.Label(new Rect(x, y - 1, width, height), $"❤ {currentHp} / {maxHp}", hpStyle);
+        }
+
+        private void DrawProgressBar(float x, float y, float width, float height, float progress, Color barColor, string text)
+        {
+            float fillPct = Mathf.Clamp01(progress);
+
+            // Background
+            DrawBox(new Rect(x, y, width, height), new Color(0.12f, 0.12f, 0.12f, 0.95f));
+
+            // Fill
+            DrawBox(new Rect(x + 1, y + 1, (width - 2) * fillPct, height - 2), barColor);
+            DrawBorder(new Rect(x, y, width, height), new Color(0.35f, 0.35f, 0.35f), 1f);
+
+            // Label
+            var pStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 10,
+                fontStyle = FontStyle.Bold
+            };
+            pStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y - 1, width, height), text, pStyle);
         }
 
         private void CreateWhiteTexture()

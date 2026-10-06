@@ -53,7 +53,7 @@ namespace Emberfront.Gameplay
         private Building _building;
         private RallyPoint _rallyPoint;
 
-        public PlayerSlot Owner => owner;
+        public PlayerSlot Owner => _building != null ? _building.Owner : owner;
         public IReadOnlyList<ProductionQueueItem> Queue => _queue;
         public IReadOnlyList<string> TrainableUnits => trainableUnits;
         public int QueueCount => _queue.Count;
@@ -114,9 +114,9 @@ namespace Emberfront.Gameplay
             if (_building == null) return;
 
             trainableUnits.Clear();
-            string bId = _building.BuildingId?.ToLowerInvariant();
+            string bId = _building.CanonicalBuildingId;
 
-            if (GameDatabase.TryGetBuilding(bId, out var bDef) && bDef.trains != null)
+            if (GameDatabase.TryGetBuilding(bId, out var bDef) && bDef.trains != null && bDef.trains.Length > 0)
             {
                 trainableUnits.AddRange(bDef.trains);
             }
@@ -177,7 +177,7 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            var player = PlayerState.Get(owner);
+            var player = PlayerState.Get(Owner) ?? PlayerState.Local;
             if (player == null)
             {
                 reason = "Player state not found.";
@@ -210,7 +210,7 @@ namespace Emberfront.Gameplay
             if (!CanTrain(unitDefId, out string _)) return false;
 
             var uDef = GameDatabase.Unit(unitDefId);
-            var player = PlayerState.Get(owner);
+            var player = PlayerState.Get(Owner) ?? PlayerState.Local;
 
             // Deduct resources immediately
             if (!player.TrySpendResources(uDef.CostBag)) return false;
@@ -242,7 +242,7 @@ namespace Emberfront.Gameplay
             var item = _queue[index];
 
             // 100% refund for 1 unit
-            var player = PlayerState.Get(owner);
+            var player = PlayerState.Get(Owner) ?? PlayerState.Local;
             if (player != null)
             {
                 player.AddResources(item.Cost);
@@ -280,10 +280,10 @@ namespace Emberfront.Gameplay
 
         private void SpawnTrainedUnit(string unitDefId, Vector3 offset = default)
         {
-            Vector3 baseSpawn = _rallyPoint != null ? _rallyPoint.GetDefaultSpawnPosition() : transform.position + transform.forward * 4f;
+            Vector3 baseSpawn = _rallyPoint != null ? _rallyPoint.GetDefaultSpawnPosition() : transform.position + transform.forward * 5f;
             Vector3 spawnPos = baseSpawn + offset;
 
-            if (NavMesh.SamplePosition(spawnPos, out NavMeshHit hit, 4.0f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(spawnPos, out NavMeshHit hit, 6.0f, NavMesh.AllAreas))
             {
                 spawnPos = hit.position;
             }
@@ -302,7 +302,7 @@ namespace Emberfront.Gameplay
                 }
                 if (prefab == null && (unitDefId.ToLowerInvariant() == "worker" || unitDefId.ToLowerInvariant() == "peasant"))
                 {
-                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantMale.prefab");
+                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab");
                 }
 #endif
                 if (prefab != null)
@@ -328,15 +328,31 @@ namespace Emberfront.Gameplay
 
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    unit.Initialize(def.id, def.name, role, def.hp, def.damage, def.speed);
+                    unit.Initialize(def.id, def.name, role, def.hp, def.damage, def.speed, Owner);
+                }
+                else
+                {
+                    unit.SetOwner(Owner);
                 }
             }
 
             var spawnedUnit = spawnedGo.GetComponent<Unit>();
             if (spawnedUnit != null)
             {
+                if (GameDatabase.TryGetUnit(unitDefId, out var def))
+                {
+                    UnitRole role = def.id == "worker" ? UnitRole.Worker :
+                                    def.id == "archer" ? UnitRole.Ranged :
+                                    def.id == "cavalry" || def.id == "knight" ? UnitRole.Cavalry : UnitRole.Melee;
+                    spawnedUnit.Initialize(def.id, def.name, role, def.hp, def.damage, def.speed, Owner);
+                }
+                else
+                {
+                    spawnedUnit.SetOwner(Owner);
+                }
+
                 // Register with player population
-                var player = PlayerState.Get(owner);
+                var player = PlayerState.Get(Owner) ?? PlayerState.Local;
                 if (player != null)
                 {
                     int popCost = GameDatabase.TryGetUnit(unitDefId, out var uDef) ? uDef.pop : 1;
@@ -372,16 +388,32 @@ namespace Emberfront.Gameplay
         {
             switch (defId.ToLowerInvariant())
             {
-                case "worker": return "Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab";
-                case "peasant": return "Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab";
-                case "peasant_male": return "Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantMale.prefab";
-                case "peasant_female": return "Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantFemale.prefab";
-                case "spearman": return "Assets/_Project/Prefabs/Units/Infantry/P_Unit_Infantry_Spearman.prefab";
-                case "swordsman": return "Assets/_Project/Prefabs/Units/Infantry/P_Unit_Infantry_Swordsman.prefab";
-                case "archer": return "Assets/_Project/Prefabs/Units/Ranged/P_Unit_Ranged_Archer.prefab";
-                case "cavalry": return "Assets/_Project/Prefabs/Units/Cavalry/P_Unit_Cavalry_Scout.prefab";
-                case "knight": return "Assets/_Project/Prefabs/Units/Cavalry/P_Unit_Cavalry_Knight.prefab";
-                default: return string.Empty;
+                case "worker":
+                case "peasant":
+                    return "Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab";
+                case "peasant_male":
+                    return "Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantMale.prefab";
+                case "peasant_female":
+                    return "Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantFemale.prefab";
+                case "spearman":
+                case "rogue":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Rogue.prefab";
+                case "swordsman":
+                case "barbarian":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Barbarian.prefab";
+                case "archer":
+                case "ranger":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Ranger.prefab";
+                case "cavalry":
+                case "scout":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_RogueHooded.prefab";
+                case "knight":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Knight.prefab";
+                case "mage":
+                case "wizard":
+                    return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Mage.prefab";
+                default:
+                    return string.Empty;
             }
         }
     }

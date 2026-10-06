@@ -26,6 +26,19 @@ namespace Emberfront.Gameplay
             return _particleMat;
         }
 
+        private static void SafeDestroy(GameObject go, float delay)
+        {
+            if (go == null) return;
+            if (Application.isPlaying)
+            {
+                Object.Destroy(go, delay);
+            }
+            else
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         /// <summary>
         /// Creates a procedural burning fire and rising smoke particle system attached to a parent.
         /// </summary>
@@ -38,10 +51,12 @@ namespace Emberfront.Gameplay
 
             // 1. Flame Particle System
             var ps = fireGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var renderer = fireGo.GetComponent<ParticleSystemRenderer>();
             renderer.material = GetParticleMaterial();
 
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 1.0f;
             main.loop = true;
             main.startLifetime = 0.7f;
@@ -85,10 +100,12 @@ namespace Emberfront.Gameplay
             smokeGo.transform.localPosition = Vector3.up * (0.3f * scale);
 
             var smokePs = smokeGo.AddComponent<ParticleSystem>();
+            smokePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var smokeRenderer = smokeGo.GetComponent<ParticleSystemRenderer>();
             smokeRenderer.material = GetParticleMaterial();
 
             var smMain = smokePs.main;
+            smMain.playOnAwake = false;
             smMain.duration = 1.0f;
             smMain.loop = true;
             smMain.startLifetime = 1.6f;
@@ -115,6 +132,9 @@ namespace Emberfront.Gameplay
             );
             smCol.color = smGrad;
 
+            ps.Play();
+            smokePs.Play();
+
             return fireGo;
         }
 
@@ -127,10 +147,12 @@ namespace Emberfront.Gameplay
             puffGo.transform.position = worldPos;
 
             var ps = puffGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var renderer = puffGo.GetComponent<ParticleSystemRenderer>();
             renderer.material = GetParticleMaterial();
 
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.5f;
             main.loop = false;
             main.startLifetime = 1.2f;
@@ -157,7 +179,7 @@ namespace Emberfront.Gameplay
             colOverLifetime.color = grad;
 
             ps.Play();
-            Object.Destroy(puffGo, 2.0f);
+            SafeDestroy(puffGo, 2.0f);
         }
 
         /// <summary>
@@ -209,5 +231,134 @@ namespace Emberfront.Gameplay
                 Destroy(gameObject);
             }
         }
+
+        /// <summary>
+        /// Spawns a sharp spark and hit debris burst at the impact position (e.g. arrow impact or melee strike).
+        /// </summary>
+        public static void SpawnCombatImpactFX(Vector3 worldPos, Color impactColor, float scale = 0.8f)
+        {
+            var hitGo = new GameObject("CombatImpact_VFX");
+            hitGo.transform.position = worldPos;
+
+            var ps = hitGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var renderer = hitGo.GetComponent<ParticleSystemRenderer>();
+            renderer.material = GetParticleMaterial();
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.duration = 0.3f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.45f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3.0f * scale, 6.0f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f * scale, 0.35f * scale);
+            main.startColor = impactColor;
+            main.gravityModifier = 0.8f;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 18) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.15f * scale;
+
+            var colOverLifetime = ps.colorOverLifetime;
+            colOverLifetime.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new GradientColorKey[] { new GradientColorKey(impactColor, 0f), new GradientColorKey(Color.white, 0.4f), new GradientColorKey(new Color(0.2f, 0.2f, 0.2f), 1f) },
+                new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.5f), new GradientAlphaKey(0f, 1f) }
+            );
+            colOverLifetime.color = grad;
+
+            ps.Play();
+            SafeDestroy(hitGo, 1.0f);
+        }
+
+        /// <summary>
+        /// Spawns a fiery magic explosion burst with sparks and smoke (for Mage Fireballs / Spells).
+        /// </summary>
+        public static void SpawnMagicExplosionFX(Vector3 worldPos, Color magicColor, float scale = 1.0f)
+        {
+            var expGo = new GameObject("MagicExplosion_VFX");
+            expGo.transform.position = worldPos;
+
+            var ps = expGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var renderer = expGo.GetComponent<ParticleSystemRenderer>();
+            renderer.material = GetParticleMaterial();
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.duration = 0.4f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f * scale, 6.5f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f * scale, 0.9f * scale);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                magicColor,
+                new Color(1.0f, 0.9f, 0.3f, 1.0f)
+            );
+            main.gravityModifier = -0.1f;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 28) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.35f * scale;
+
+            var colOverLifetime = ps.colorOverLifetime;
+            colOverLifetime.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new GradientColorKey[] { new GradientColorKey(magicColor, 0f), new GradientColorKey(new Color(1f, 0.4f, 0.05f), 0.5f), new GradientColorKey(new Color(0.1f, 0.1f, 0.1f), 1f) },
+                new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0f, 1f) }
+            );
+            colOverLifetime.color = grad;
+
+            ps.Play();
+            SafeDestroy(expGo, 1.5f);
+        }
+
+        /// <summary>
+        /// Spawns a directional melee slash flash effect in front of an attacker.
+        /// </summary>
+        public static void SpawnSlashFX(Vector3 worldPos, Vector3 forward, float scale = 0.8f)
+        {
+            var slashGo = new GameObject("MeleeSlash_VFX");
+            slashGo.transform.position = worldPos + forward * 0.4f + Vector3.up * 0.9f;
+            slashGo.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+
+            var ps = slashGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var renderer = slashGo.GetComponent<ParticleSystemRenderer>();
+            renderer.material = GetParticleMaterial();
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.duration = 0.2f;
+            main.loop = false;
+            main.startLifetime = 0.25f;
+            main.startSpeed = 3.0f * scale;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.15f * scale, 0.4f * scale);
+            main.startColor = new Color(1f, 0.95f, 0.7f, 0.95f);
+            main.gravityModifier = 0.1f;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 14) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 45f;
+            shape.radius = 0.2f * scale;
+
+            ps.Play();
+            SafeDestroy(slashGo, 0.6f);
+        }
     }
 }
+

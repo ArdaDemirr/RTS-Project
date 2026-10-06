@@ -176,11 +176,20 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < allBuildings.Length; i++)
             {
                 var b = allBuildings[i];
-                if (b != null && b.IsConstructed)
+                if (b != null && b.Owner == slot && b.IsConstructed)
                 {
-                    if (GameDatabase.TryGetBuilding(b.BuildingId, out var bDef))
+                    string cId = b.CanonicalBuildingId;
+                    if (GameDatabase.TryGetBuilding(cId, out var bDef) && bDef.pop_bonus > 0)
                     {
                         calculatedCap += bDef.pop_bonus;
+                    }
+                    else if (cId == "town_center")
+                    {
+                        calculatedCap += 10;
+                    }
+                    else if (cId == "house")
+                    {
+                        calculatedCap += 5;
                     }
                 }
             }
@@ -279,7 +288,19 @@ namespace Emberfront.Gameplay
         public bool HasRequiredBuilding(string buildingDefId)
         {
             if (string.IsNullOrEmpty(buildingDefId)) return true;
-            return _completedBuildings.Contains(buildingDefId);
+            if (_completedBuildings.Contains(buildingDefId)) return true;
+
+            var allBuildings = FindObjectsByType<Building>();
+            for (int i = 0; i < allBuildings.Length; i++)
+            {
+                var b = allBuildings[i];
+                if (b != null && b.Owner == slot && b.IsConstructed && b.CanonicalBuildingId == buildingDefId)
+                {
+                    _completedBuildings.Add(buildingDefId);
+                    return true;
+                }
+            }
+            return false;
         }
 
         public void RegisterBuildingCompleted(string buildingDefId)

@@ -1,4 +1,5 @@
 using System;
+using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -18,6 +19,8 @@ namespace Emberfront.Gameplay
         [SerializeField] private string buildingId = "barracks";
         [SerializeField] private string buildingName = "Barracks";
         [SerializeField] private Vector2Int sizeInTiles = new Vector2Int(5, 5);
+        [SerializeField] private PlayerSlot owner = PlayerSlot.P1;
+        [SerializeField] private int armor = 2;
 
         [Header("Health & Construction")]
         [SerializeField] private int maxHp = 700;
@@ -33,6 +36,9 @@ namespace Emberfront.Gameplay
         public string BuildingId => buildingId;
         public string BuildingName => buildingName;
         public Vector2Int SizeInTiles => sizeInTiles;
+        public PlayerSlot Owner => owner;
+        public void SetOwner(PlayerSlot newOwner) => owner = newOwner;
+        public int Armor => armor;
         public int MaxHp => maxHp;
         public int CurrentHp => currentHp;
         public bool IsConstructed => isConstructed;
@@ -40,6 +46,26 @@ namespace Emberfront.Gameplay
         public float ConstructionProgress => constructionProgress;
         public Selectable Selectable => selectable;
         public NavMeshObstacle Obstacle => obstacle;
+
+        public static string NormalizeBuildingId(string rawId)
+        {
+            if (string.IsNullOrEmpty(rawId)) return string.Empty;
+            string lower = rawId.ToLowerInvariant();
+            if (lower.Contains("town_center") || lower.Contains("towncenter") || lower == "uf_tc_age2" || lower.Contains("_tc")) return "town_center";
+            if (lower.Contains("barrack")) return "barracks";
+            if (lower.Contains("archery")) return "archery_range";
+            if (lower.Contains("stable")) return "stable";
+            if (lower.Contains("house")) return "house";
+            if (lower.Contains("farm")) return "farm";
+            if (lower.Contains("lumber")) return "lumber_camp";
+            if (lower.Contains("mining") || lower.Contains("mine")) return "mining_camp";
+            if (lower.Contains("watch_tower") || lower.Contains("tower")) return "watch_tower";
+            if (lower.Contains("market")) return "market";
+            if (lower.Contains("blacksmith")) return "blacksmith";
+            return lower;
+        }
+
+        public string CanonicalBuildingId => NormalizeBuildingId(buildingId);
 
         public event Action<Building> OnBuildingDestroyed;
         public event Action<int, int> OnHpChanged;
@@ -53,7 +79,12 @@ namespace Emberfront.Gameplay
 
             ConfigureObstacle();
 
-            string bId = buildingId?.ToLowerInvariant();
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
+            }
+
+            string bId = CanonicalBuildingId;
             if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp")
             {
                 if (GetComponent<DropoffPoint>() == null)
@@ -64,10 +95,10 @@ namespace Emberfront.Gameplay
 
             if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
             {
-                if (GetComponent<ProductionQueue>() == null)
-                {
-                    gameObject.AddComponent<ProductionQueue>();
-                }
+                var queue = GetComponent<ProductionQueue>() ?? gameObject.AddComponent<ProductionQueue>();
+                queue.SetOwner(owner);
+                queue.ConfigureTrainableUnits();
+
                 if (GetComponent<RallyPoint>() == null)
                 {
                     gameObject.AddComponent<RallyPoint>();
@@ -114,16 +145,22 @@ namespace Emberfront.Gameplay
             currentHp = hp;
             sizeInTiles = size;
 
-            string bId = buildingId?.ToLowerInvariant();
+            string bId = CanonicalBuildingId;
             if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
             {
                 var queue = GetComponent<ProductionQueue>() ?? gameObject.AddComponent<ProductionQueue>();
+                queue.SetOwner(owner);
                 queue.ConfigureTrainableUnits();
 
                 if (GetComponent<RallyPoint>() == null)
                 {
                     gameObject.AddComponent<RallyPoint>();
                 }
+            }
+
+            if (GetComponent<UnitHealthBar>() == null)
+            {
+                gameObject.AddComponent<UnitHealthBar>();
             }
         }
 
@@ -174,6 +211,10 @@ namespace Emberfront.Gameplay
 
         public ConstructionSite StartConstruction(float customBuildTime = -1f)
         {
+            isConstructed = false;
+            constructionProgress = 0f;
+            OnConstructionProgressChanged?.Invoke(0f);
+
             var site = GetComponent<ConstructionSite>();
             if (site == null)
             {

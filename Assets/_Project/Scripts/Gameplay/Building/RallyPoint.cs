@@ -51,10 +51,16 @@ namespace Emberfront.Gameplay
         public Vector3 GetDefaultSpawnPosition()
         {
             Vector3 forward = transform.forward;
-            float spawnDist = 4.0f;
-            if (_building != null)
+            float spawnDist = 5.0f;
+            var col = GetComponent<BoxCollider>();
+            if (col != null)
             {
-                spawnDist = Mathf.Max(_building.SizeInTiles.x, _building.SizeInTiles.y) * 0.5f + 1.5f;
+                float maxExtent = Mathf.Max(col.size.x, col.size.z) * 0.5f;
+                spawnDist = maxExtent + 2.5f;
+            }
+            else if (_building != null)
+            {
+                spawnDist = Mathf.Max(_building.SizeInTiles.x, _building.SizeInTiles.y) * 1.0f + 2.0f;
             }
             return transform.position + forward * spawnDist;
         }

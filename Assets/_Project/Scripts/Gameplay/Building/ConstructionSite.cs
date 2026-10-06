@@ -60,7 +60,7 @@ namespace Emberfront.Gameplay
             CacheVisualHierarchy();
         }
 
-        private float _baseHeightOffset = 0f;
+        private float _totalBuildingHeight = 4.0f;
 
         private void CacheVisualHierarchy()
         {
@@ -71,18 +71,21 @@ namespace Emberfront.Gameplay
                 _originalVisualScale = visual.localScale;
                 _originalVisualPos = visual.localPosition;
 
+                float measuredHeight = 0f;
                 var renderers = visual.GetComponentsInChildren<Renderer>();
                 if (renderers != null && renderers.Length > 0)
                 {
                     Bounds b = renderers[0].bounds;
                     for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-                    _baseHeightOffset = Mathf.Max(0f, visual.position.y - b.min.y);
+                    measuredHeight = b.size.y;
                 }
 
-                if (_baseHeightOffset <= 0.05f && _boxCollider != null)
+                if (_boxCollider != null && _boxCollider.size.y > measuredHeight)
                 {
-                    _baseHeightOffset = _boxCollider.size.y * 0.5f;
+                    measuredHeight = _boxCollider.size.y;
                 }
+
+                _totalBuildingHeight = Mathf.Max(3.0f, measuredHeight);
             }
         }
 
@@ -113,12 +116,14 @@ namespace Emberfront.Gameplay
             currentProgress = 0.0f;
             isComplete = false;
 
+            // Set construction progress to 0 FIRST so isConstructed is false before HP changes!
+            _building.SetConstructionProgress(0.0f);
+
             // Start at 10% health
             int initialHp = Mathf.Max(1, Mathf.RoundToInt(_building.MaxHp * 0.1f));
             _building.SetCurrentHp(initialHp);
-            _building.SetConstructionProgress(0.0f);
 
-            // Apply starting foundation visual (lower / flatten Y scale)
+            // Apply starting foundation visual (sunk into ground)
             ApplyVisualProgress(0.0f);
 
             // Spawn or attach World-Space Construction UI
@@ -234,14 +239,13 @@ namespace Emberfront.Gameplay
         {
             if (_visualRoot == null) return;
 
-            // Grow vertical scale cleanly from foundation level (0.02f) to 1.0f (full height)
-            float factor = Mathf.Clamp(progress, 0.02f, 1.0f);
-            float scaleY = _originalVisualScale.y * factor;
-            _visualRoot.localScale = new Vector3(_originalVisualScale.x, scaleY, _originalVisualScale.z);
+            float factor = Mathf.Clamp01(progress);
+            _visualRoot.localScale = _originalVisualScale; // Preserve true scale without sideways distortion
 
-            // Anchor the base strictly to the ground level so the building visibly grows upward from the soil
-            float yOffset = (1.0f - factor) * _baseHeightOffset;
-            _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y - yOffset, _originalVisualPos.z);
+            // Sunk depth: at progress 0, sunk by 92% of height so only foundation rim is visible.
+            // As progress increases towards 100%, smoothly raises up to original localPosition.
+            float sunkDepth = (1.0f - factor) * (_totalBuildingHeight * 0.92f);
+            _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y - sunkDepth, _originalVisualPos.z);
         }
 
         /// <summary>
@@ -292,8 +296,24 @@ namespace Emberfront.Gameplay
             }
             _assignedWorkers.Clear();
 
+            // Register building with PlayerState and update population cap
+            var player = PlayerState.Get(_building.Owner) ?? PlayerState.Local;
+            if (player != null)
+            {
+                player.RegisterBuildingCompleted(_building.CanonicalBuildingId);
+                player.RecalculatePopulation();
+            }
+
             OnConstructionCompleted?.Invoke(this);
             Debug.Log($"[ConstructionSite] {_building.BuildingName} completed construction and is now fully operational!");
+        }
+
+        /// <summary>
+        /// Instantly completes construction (ideal for sandbox/debug testing).
+        /// </summary>
+        public void InstantComplete()
+        {
+            Complete();
         }
 
         public void AssignWorker(WorkerBuilder worker)

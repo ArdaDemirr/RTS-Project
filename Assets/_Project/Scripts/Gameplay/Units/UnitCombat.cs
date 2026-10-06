@@ -1,30 +1,40 @@
+using System;
 using System.Collections;
 using Emberfront.Core;
+using Emberfront.Data;
 using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
     /// <summary>
-    /// Handles combat targeting, chasing, and attacking for units (Soldiers, Hunters, Workers).
-    /// Supports Age of Empires hunting: Workers killing huntable wildlife automatically
-    /// transition to harvesting the food carcass.
+    /// Handles combat targeting, chasing, range detection, specialized attacks (Melee slash,
+    /// Ranged ballistic arrow, Magic fireball), rock-paper-scissors counter calculations,
+    /// building assault, auto-aggro, and Age of Empires hunting transitions.
     /// Strictly separated from Fusion networking.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Unit))]
     public class UnitCombat : MonoBehaviour
     {
-        [Header("State")]
+        [Header("Combat State")]
         [SerializeField] private Unit targetUnit;
+        [SerializeField] private Building targetBuilding;
         [SerializeField] private bool isAttacking;
+
+        [Header("Tactical AI Tuning")]
+        [SerializeField] private float aggroRange = 10f;
+        [SerializeField] private float chaseLeashDistance = 22f;
 
         private Unit _unit;
         private UnitMovement _movement;
         private UnitAnimator _animator;
         private float _attackCooldownTimer;
         private float _repathTimer;
+        private float _aggroScanTimer;
+        private Vector3 _leashOriginPos;
 
         public Unit TargetUnit => targetUnit;
+        public Building TargetBuilding => targetBuilding;
         public bool IsAttacking => isAttacking;
 
         private void Awake()
@@ -32,35 +42,103 @@ namespace Emberfront.Gameplay
             _unit = GetComponent<Unit>();
             _movement = GetComponent<UnitMovement>();
             _animator = GetComponent<UnitAnimator>();
+            _leashOriginPos = transform.position;
+
+            ConfigureAggroRange();
+        }
+
+        private void ConfigureAggroRange()
+        {
+            if (_unit == null) return;
+
+            if (_unit.Role == UnitRole.Worker || _unit.Role == UnitRole.Animal)
+            {
+                aggroRange = 0f; // Workers and peaceful wildlife do not auto-seek combat
+            }
+            else if (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)
+            {
+                aggroRange = 12f;
+            }
+            else
+            {
+                aggroRange = 10f;
+            }
         }
 
         private void Update()
         {
-            if (!isAttacking) return;
+            if (!isAttacking)
+            {
+                HandleAutoAggroScan();
+                return;
+            }
 
-            if (targetUnit == null || targetUnit.IsDead)
+            // Check if current target is invalid or dead
+            if (targetUnit != null && targetUnit.IsDead)
             {
                 HandleTargetDefeated();
+                return;
+            }
+            if (targetBuilding != null && targetBuilding.IsDead)
+            {
+                HandleBuildingDefeated();
+                return;
+            }
+            if (targetUnit == null && targetBuilding == null)
+            {
+                CancelAttack();
                 return;
             }
 
             _attackCooldownTimer -= Time.deltaTime;
 
-            float range = _unit != null ? _unit.AttackRange : 1.5f;
-            var targetCol = targetUnit.Collider != null ? targetUnit.Collider : targetUnit.GetComponent<Collider>();
-            float dist = targetCol != null 
-                ? Vector3.Distance(transform.position, targetCol.ClosestPoint(transform.position))
-                : Vector3.Distance(transform.position, targetUnit.transform.position);
-
-            if (dist <= range + 0.6f)
+            // Check leash distance (prevent infinite chasing across the map)
+            if (Vector3.Distance(transform.position, _leashOriginPos) > chaseLeashDistance)
             {
-                // In attack range
+                CancelAttack();
                 if (_movement != null)
+                {
+                    _movement.MoveTo(_leashOriginPos);
+                }
+                return;
+            }
+
+            // Calculate distance to target
+            float attackRange = _unit != null ? _unit.AttackRange : 1.6f;
+            Vector3 targetCenter;
+            float dist;
+
+            if (targetUnit != null)
+            {
+                var targetCol = targetUnit.Collider != null ? targetUnit.Collider : targetUnit.GetComponent<Collider>();
+                targetCenter = targetCol != null ? targetCol.bounds.center : targetUnit.transform.position;
+                dist = targetCol != null
+                    ? Vector3.Distance(transform.position, targetCol.ClosestPoint(transform.position))
+                    : Vector3.Distance(transform.position, targetUnit.transform.position);
+            }
+            else
+            {
+                var bCol = targetBuilding.GetComponent<Collider>();
+                targetCenter = bCol != null ? bCol.bounds.center : targetBuilding.transform.position;
+                dist = bCol != null
+                    ? Vector3.Distance(transform.position, bCol.ClosestPoint(transform.position))
+                    : Vector3.Distance(transform.position, targetBuilding.transform.position);
+            }
+
+            // Range tolerance (0.4m for melee contact, exact for ranged)
+            float effectiveRange = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
+                ? attackRange
+                : attackRange + 0.45f;
+
+            if (dist <= effectiveRange)
+            {
+                // In Attack Range
+                if (_movement != null && _movement.IsMoving)
                 {
                     _movement.Stop();
                 }
 
-                FaceTarget(targetUnit.transform.position);
+                FaceTarget(targetCenter);
 
                 if (_attackCooldownTimer <= 0f)
                 {
@@ -69,14 +147,17 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // Chase target
+                // Chase Target
                 _repathTimer += Time.deltaTime;
                 if (_repathTimer >= 0.25f)
                 {
                     _repathTimer = 0f;
                     if (_movement != null)
                     {
-                        Vector3 dest = targetCol != null ? targetCol.ClosestPoint(transform.position) : targetUnit.transform.position;
+                        Vector3 dest = targetUnit != null
+                            ? (targetUnit.Collider != null ? targetUnit.Collider.ClosestPoint(transform.position) : targetUnit.transform.position)
+                            : (targetBuilding.GetComponent<Collider>() != null ? targetBuilding.GetComponent<Collider>().ClosestPoint(transform.position) : targetBuilding.transform.position);
+
                         _movement.MoveTo(dest);
                     }
                 }
@@ -87,7 +168,7 @@ namespace Emberfront.Gameplay
         {
             if (target == null || target.IsDead || target == _unit) return;
 
-            // Cancel any gathering/building tasks
+            // Cancel competing worker tasks
             var gatherer = GetComponent<Gatherer>();
             if (gatherer != null) gatherer.CancelGathering();
 
@@ -95,7 +176,9 @@ namespace Emberfront.Gameplay
             if (builder != null) builder.CancelTask();
 
             targetUnit = target;
+            targetBuilding = null;
             isAttacking = true;
+            _leashOriginPos = transform.position;
             _repathTimer = 0f;
 
             if (_movement != null)
@@ -106,33 +189,116 @@ namespace Emberfront.Gameplay
             }
         }
 
+        public void CommandAttack(Building target)
+        {
+            if (target == null || target.IsDead) return;
+
+            var gatherer = GetComponent<Gatherer>();
+            if (gatherer != null) gatherer.CancelGathering();
+
+            var builder = GetComponent<WorkerBuilder>();
+            if (builder != null) builder.CancelTask();
+
+            targetBuilding = target;
+            targetUnit = null;
+            isAttacking = true;
+            _leashOriginPos = transform.position;
+            _repathTimer = 0f;
+
+            if (_movement != null)
+            {
+                var col = target.GetComponent<Collider>();
+                Vector3 dest = col != null ? col.ClosestPoint(transform.position) : target.transform.position;
+                _movement.MoveTo(dest);
+            }
+        }
+
         public void CancelAttack()
         {
             targetUnit = null;
+            targetBuilding = null;
             isAttacking = false;
         }
 
         private void PerformAttack()
         {
-            if (targetUnit == null || targetUnit.IsDead) return;
+            if (_unit == null || _unit.IsDead) return;
 
+            // Trigger animation
             if (_animator != null)
             {
                 _animator.PlayAttack();
             }
 
-            int dmg = _unit != null ? _unit.AttackDamage : 10;
-            // Workers deal specialized hunting damage against wildlife
-            if (_unit != null && _unit.Role == UnitRole.Worker && 
-                (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
+            // Calculate damage with Rock-Paper-Scissors counters and armor reduction
+            int finalDamage = CalculateDamageAgainstTarget();
+
+            Vector3 spawnPoint = transform.position + Vector3.up * 1.1f + transform.forward * 0.4f;
+
+            if (_unit.Role == UnitRole.Ranged)
             {
-                dmg = Mathf.Max(12, dmg);
+                // Ranged Bow Attack -> Launch Arrow
+                Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
+                Projectile.Spawn(ProjectileType.Arrow, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+            }
+            else if (_unit.Role == UnitRole.Mage)
+            {
+                // Magic Spell Attack -> Launch Fireball
+                Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
+                Projectile.Spawn(ProjectileType.Fireball, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+            }
+            else
+            {
+                // Melee Strike -> Slash VFX + direct damage
+                RTSVfxUtility.SpawnSlashFX(transform.position, transform.forward, 0.9f);
+
+                if (targetUnit != null && !targetUnit.IsDead)
+                {
+                    targetUnit.TakeDamage(finalDamage, _unit);
+                    RTSVfxUtility.SpawnCombatImpactFX(targetUnit.transform.position + Vector3.up * 0.9f, new Color(1f, 0.9f, 0.4f), 0.75f);
+                }
+                else if (targetBuilding != null && !targetBuilding.IsDead)
+                {
+                    targetBuilding.TakeDamage(finalDamage);
+                    RTSVfxUtility.SpawnCombatImpactFX(targetBuilding.transform.position + Vector3.up * 1.5f, new Color(1f, 0.8f, 0.2f), 1.0f);
+                }
             }
 
-            targetUnit.TakeDamage(dmg, _unit);
-
             float cooldown = _unit != null ? _unit.AttackCooldown : 1.2f;
-            _attackCooldownTimer = Mathf.Max(0.5f, cooldown);
+            _attackCooldownTimer = Mathf.Max(0.4f, cooldown);
+        }
+
+        private int CalculateDamageAgainstTarget()
+        {
+            int baseDamage = _unit != null ? _unit.AttackDamage : 10;
+            string attackerId = _unit != null ? _unit.UnitId : "infantry";
+
+            if (targetUnit != null)
+            {
+                ArmorClass targetClass = targetUnit.ArmorClass;
+                float multiplier = GameDatabase.Multiplier(attackerId, targetClass);
+                int targetArmor = targetUnit.Armor;
+
+                int calculated = GameRules.CalculateDamage(baseDamage, multiplier, 0, targetArmor, 0);
+
+                // Age of Empires hunting mechanic: Workers deal specialized hunting bonus against wild animals
+                if (_unit != null && _unit.Role == UnitRole.Worker &&
+                    (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
+                {
+                    calculated = Mathf.Max(12, calculated);
+                }
+
+                return calculated;
+            }
+
+            if (targetBuilding != null)
+            {
+                float multiplier = GameDatabase.Multiplier(attackerId, ArmorClass.Building);
+                int targetArmor = targetBuilding.Armor;
+                return GameRules.CalculateDamage(baseDamage, multiplier, 0, targetArmor, 0);
+            }
+
+            return baseDamage;
         }
 
         private void HandleTargetDefeated()
@@ -145,20 +311,88 @@ namespace Emberfront.Gameplay
                 _movement.Stop();
             }
 
-            // Age of Empires hunting mechanic: If this is a worker and the defeated target was an animal, harvest meat!
+            // Age of Empires hunting mechanic: If worker defeated an animal, harvest meat!
             if (_unit != null && _unit.Role == UnitRole.Worker && defeated != null)
             {
                 var animalAi = defeated.GetComponent<AnimalAI>();
                 if (animalAi != null && animalAi.IsHuntable)
                 {
                     StartCoroutine(TransitionToHarvestCarcass(defeated.gameObject));
+                    return;
                 }
+            }
+
+            // Auto acquire next nearby enemy
+            ScanAndEngageNextEnemy();
+        }
+
+        private void HandleBuildingDefeated()
+        {
+            CancelAttack();
+            if (_movement != null)
+            {
+                _movement.Stop();
+            }
+            ScanAndEngageNextEnemy();
+        }
+
+        private void HandleAutoAggroScan()
+        {
+            if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
+
+            // Workers and animals do not auto-acquire targets
+            if (_unit.Role == UnitRole.Worker || _unit.Role == UnitRole.Animal) return;
+
+            // Only scan if not currently moving
+            if (_movement != null && _movement.IsMoving) return;
+
+            _aggroScanTimer += Time.deltaTime;
+            if (_aggroScanTimer < 0.45f) return;
+            _aggroScanTimer = 0f;
+
+            ScanAndEngageNextEnemy();
+        }
+
+        private void ScanAndEngageNextEnemy()
+        {
+            if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
+
+            Unit closestEnemy = null;
+            float closestDistSqr = aggroRange * aggroRange;
+
+            // Find closest hostile unit in scene
+            var allSelectables = SelectionManager.AllSelectables;
+            for (int i = 0; i < allSelectables.Count; i++)
+            {
+                var sel = allSelectables[i];
+                if (sel == null) continue;
+
+                var candidate = sel.GetComponent<Unit>();
+                if (candidate == null || candidate == _unit || candidate.IsDead) continue;
+
+                // Hostility condition: belongs to enemy slot, or is hostile animal
+                bool isHostile = (candidate.Owner != _unit.Owner && candidate.Owner != PlayerSlot.None)
+                              || (candidate.Role == UnitRole.Beast);
+
+                if (!isHostile) continue;
+
+                float distSqr = (candidate.transform.position - transform.position).sqrMagnitude;
+                if (distSqr <= closestDistSqr)
+                {
+                    closestDistSqr = distSqr;
+                    closestEnemy = candidate;
+                }
+            }
+
+            if (closestEnemy != null)
+            {
+                CommandAttack(closestEnemy);
             }
         }
 
         private IEnumerator TransitionToHarvestCarcass(GameObject carcassGo)
         {
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.25f);
 
             if (carcassGo != null)
             {
@@ -179,7 +413,7 @@ namespace Emberfront.Gameplay
             if (toTarget.sqrMagnitude > 0.01f)
             {
                 Quaternion targetRot = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 12f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 14f);
             }
         }
     }

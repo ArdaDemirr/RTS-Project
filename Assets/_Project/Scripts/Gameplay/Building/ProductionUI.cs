@@ -69,7 +69,7 @@ namespace Emberfront.Gameplay
             }
 
             var building = selected.GetComponent<Building>();
-            if (building == null || !building.IsConstructed)
+            if (building == null)
             {
                 IsVisible = false;
                 return;
@@ -86,8 +86,8 @@ namespace Emberfront.Gameplay
 
             float screenW = Screen.width;
             float screenH = Screen.height;
-            float panelW = 360f;
-            float panelH = 195f;
+            float panelW = 380f;
+            float panelH = 205f;
             float panelX = 14f;
             float panelY = screenH - panelH - 14f;
 
@@ -98,6 +98,48 @@ namespace Emberfront.Gameplay
             // Draw Background & Border
             DrawBox(panelRect, panelColor);
             DrawBorder(panelRect, borderColor, 1.5f);
+
+            // Under Construction View
+            if (!building.IsConstructed)
+            {
+                int pct = Mathf.RoundToInt(building.ConstructionProgress * 100f);
+                string underConstHeader = $"{building.BuildingName} - 🔨 İnşa Ediliyor (%{pct})";
+                GUI.Label(new Rect(panelX + 12f, panelY + 10f, panelW - 90f, 22f), underConstHeader, _headerStyle);
+
+                // Demolish button
+                GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f, 0.95f);
+                if (GUI.Button(new Rect(panelX + panelW - 74f, panelY + 8f, 62f, 22f), "💥 Yık"))
+                {
+                    building.Demolish();
+                }
+                GUI.backgroundColor = Color.white;
+
+                // Progress Bar
+                Rect progRect = new Rect(panelX + 12f, panelY + 38f, panelW - 24f, 18f);
+                DrawBox(progRect, new Color(0.08f, 0.1f, 0.14f, 0.9f));
+                Rect fillRect = new Rect(progRect.xMin, progRect.yMin, progRect.width * building.ConstructionProgress, progRect.height);
+                DrawBox(fillRect, new Color(1.0f, 0.78f, 0.2f, 0.95f));
+
+                GUI.Label(new Rect(panelX + 12f, panelY + 64f, panelW - 24f, 38f),
+                    $"<color=#ffdd66>İnşaat Durumu:</color> {building.CurrentHp}/{building.MaxHp} HP\n" +
+                    $"<color=#aaaaaa>İşçiler inşaatı tamamladığında buradan birlik üretebilirsiniz.</color>", _hintStyle);
+
+                // Quick Complete Button (for testing)
+                var site = building.Site;
+                if (site != null)
+                {
+                    GUI.backgroundColor = new Color(0.2f, 0.78f, 0.35f, 0.95f);
+                    if (GUI.Button(new Rect(panelX + 12f, panelY + 115f, panelW - 24f, 34f), "⚡ Hemen Tamamla (İnşaatı Bitir)"))
+                    {
+                        site.Complete();
+                    }
+                    GUI.backgroundColor = Color.white;
+                }
+
+                GUI.Label(new Rect(panelX + 12f, panelY + panelH - 24f, panelW - 24f, 18f),
+                    "<color=#88aacc>💡 İpucu: İşçi seçip binaya sağ tıklayarak inşaatı hızlandırın</color>", _hintStyle);
+                return;
+            }
 
             // Header
             string headerText = $"{building.BuildingName} - Production  <size=11><color=#88cc88>(HP: {building.CurrentHp}/{building.MaxHp})</color></size>";
@@ -111,32 +153,48 @@ namespace Emberfront.Gameplay
             }
             GUI.backgroundColor = Color.white;
 
+            // Ensure trainable units are loaded
+            if (queue.TrainableUnits.Count == 0)
+            {
+                queue.ConfigureTrainableUnits();
+            }
+
             // Trainable Units Buttons
             var trainable = queue.TrainableUnits;
             float btnX = panelX + 12f;
             float btnY = panelY + 34f;
-            float btnW = 104f;
+            int trainCount = trainable.Count;
+            float availableW = panelW - 24f;
+            float btnW = trainCount > 0 ? Mathf.Clamp((availableW - (trainCount - 1) * 8f) / trainCount, 80f, 130f) : 104f;
             float btnH = 50f;
 
-            for (int i = 0; i < trainable.Count; i++)
+            if (trainCount == 0)
             {
-                string uId = trainable[i];
-                if (!GameDatabase.TryGetUnit(uId, out var def)) continue;
-
-                bool canTrain = queue.CanTrain(uId, out string reason);
-                GUI.enabled = canTrain;
-
-                string costText = FormatCost(def.CostBag);
-                string label = $"{def.name}\n<size=10>({costText})</size>";
-
-                Rect btnRect = new Rect(btnX + i * (btnW + 8f), btnY, btnW, btnH);
-                if (GUI.Button(btnRect, label, _buttonStyle))
-                {
-                    queue.Enqueue(uId);
-                }
+                GUI.Label(new Rect(btnX, btnY + 10f, 320f, 24f), "<color=#aaaaaa>Bu binada henüz eğitilebilir birim bulunmuyor.</color>", _subHeaderStyle);
             }
+            else
+            {
+                for (int i = 0; i < trainCount; i++)
+                {
+                    string uId = trainable[i];
+                    if (!GameDatabase.TryGetUnit(uId, out var def)) continue;
 
-            GUI.enabled = true;
+                    bool canTrain = queue.CanTrain(uId, out string reason);
+                    GUI.enabled = canTrain;
+
+                    string costText = FormatCost(def.CostBag);
+                    string statusLine = canTrain ? $"<size=9>({costText})</size>" : $"<size=8><color=#ff7777>{TranslateReason(reason)}</color></size>";
+                    string label = $"{def.name}\n{statusLine}";
+
+                    Rect btnRect = new Rect(btnX + i * (btnW + 8f), btnY, btnW, btnH);
+                    if (GUI.Button(btnRect, label, _buttonStyle))
+                    {
+                        queue.Enqueue(uId);
+                    }
+                }
+
+                GUI.enabled = true;
+            }
 
             // Production Queue Section
             float queueY = panelY + 92f;
@@ -195,6 +253,17 @@ namespace Emberfront.Gameplay
             if (bag.Wood > 0) parts.Add($"{bag.Wood} Wood");
             if (bag.Gold > 0) parts.Add($"{bag.Gold} Gold");
             return parts.Count > 0 ? string.Join(", ", parts) : "Free";
+        }
+
+        private static string TranslateReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return string.Empty;
+            if (reason.Contains("under construction")) return "İnşa Ediliyor";
+            if (reason.Contains("Requires Age")) return reason.Replace("Requires Age", "Çağ").Trim() + " Gerekir";
+            if (reason.Contains("Insufficient resources")) return "Yetersiz Kaynak";
+            if (reason.Contains("Population limit")) return "Nüfus Dolu (Ev Yap!)";
+            if (reason.Contains("Queue is full")) return "Kuyruk Dolu";
+            return reason;
         }
 
         private void InitStyles()
