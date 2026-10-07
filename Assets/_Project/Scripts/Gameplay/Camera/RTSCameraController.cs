@@ -140,6 +140,7 @@ namespace Emberfront.Gameplay
         private void Awake()
         {
             ResolveTargetCamera();
+            AlignRigToCameraFocalPoint();
 
             _targetPosition = transform.position;
             _targetRotationY = transform.eulerAngles.y;
@@ -151,6 +152,58 @@ namespace Emberfront.Gameplay
             }
 
             ClampTargetHeight();
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (!Application.isPlaying && targetCamera != null && targetCamera.transform != transform)
+            {
+                if (Mathf.Abs(targetCamera.transform.localPosition.x) > 0.05f)
+                {
+                    AlignRigToCameraFocalPoint();
+                }
+            }
+        }
+#endif
+
+        /// <summary>
+        /// Ensures the Camera Rig sits at the camera's ground look-at point and eliminates any accidental lateral offset.
+        /// This ensures stepped rotation (keys 1 and 3) smoothly orbits around what the player is looking at on the ground.
+        /// </summary>
+        public void AlignRigToCameraFocalPoint()
+        {
+            if (!IsRigMode || targetCamera == null) return;
+
+            // Check if the camera has an unintended lateral offset (e.g. accidentally moved laterally in Scene view)
+            if (Mathf.Abs(targetCamera.transform.localPosition.x) > 0.05f)
+            {
+                Vector3 camWorldPos = targetCamera.transform.position;
+                Vector3 camForward = targetCamera.transform.forward;
+
+                Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+                Ray ray = new Ray(camWorldPos, camForward);
+
+                if (groundPlane.Raycast(ray, out float enter) && enter > 0.1f && enter < 1000f)
+                {
+                    Vector3 groundFocalPoint = ray.GetPoint(enter);
+
+                    transform.position = groundFocalPoint;
+                    _targetPosition = groundFocalPoint;
+
+                    Vector3 newLocalPos = transform.InverseTransformPoint(camWorldPos);
+                    newLocalPos.x = 0f;
+                    targetCamera.transform.localPosition = newLocalPos;
+                    _targetCameraLocalPos = newLocalPos;
+                }
+                else
+                {
+                    var lp = targetCamera.transform.localPosition;
+                    lp.x = 0f;
+                    targetCamera.transform.localPosition = lp;
+                    _targetCameraLocalPos = lp;
+                }
+            }
         }
 
         private void OnEnable()

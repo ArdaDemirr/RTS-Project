@@ -126,10 +126,11 @@ namespace Emberfront.Gameplay
         private void UpdateFleeing()
         {
             _stateTimer -= Time.deltaTime;
-            if (_stateTimer <= 0f)
+            bool reachedDestination = _agent != null && _agent.hasPath && !_agent.pathPending && _agent.remainingDistance <= 0.45f;
+            if (_stateTimer <= 0f || reachedDestination)
             {
                 // Calm down after fleeing
-                EnterIdleState(Random.Range(3.0f, 7.0f));
+                EnterIdleState(Random.Range(2.0f, 4.0f));
             }
         }
 
@@ -190,18 +191,21 @@ namespace Emberfront.Gameplay
             fleeDir.Normalize();
             _fleeDirection = fleeDir;
 
-            Vector3 fleeTarget = transform.position + _fleeDirection * fleeDistance;
-            if (NavMesh.SamplePosition(fleeTarget, out NavMeshHit hit, fleeDistance, NavMesh.AllAreas))
+            // Moderate flee distance and speed so workers and hunters can pursue without animals bolting to the edge of the world
+            float actualFleeDist = Mathf.Min(fleeDistance, 6.0f);
+            Vector3 fleeTarget = transform.position + _fleeDirection * actualFleeDist;
+            if (NavMesh.SamplePosition(fleeTarget, out NavMeshHit hit, actualFleeDist, NavMesh.AllAreas))
             {
                 fleeTarget = hit.position;
             }
 
             currentState = AnimalState.Fleeing;
-            _stateTimer = 4.5f;
+            _stateTimer = 2.5f;
 
             if (_agent != null)
             {
-                _agent.speed = fleeSpeed;
+                // Herd animals flee at a responsive yet catchable speed (approx 3.4m/s)
+                _agent.speed = Mathf.Min(fleeSpeed, 3.4f);
             }
 
             if (_movement != null)

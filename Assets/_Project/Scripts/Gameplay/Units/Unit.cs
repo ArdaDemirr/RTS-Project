@@ -66,6 +66,18 @@ namespace Emberfront.Gameplay
         public int Armor => armor;
         public ArmorClass ArmorClass => armorClass;
         public float MoveSpeed => moveSpeed;
+        public float CurrentMoveSpeed
+        {
+            get
+            {
+                float mult = 1.0f;
+                if (TechManager.Instance != null)
+                {
+                    mult = TechManager.Instance.GetEffects(owner).GetSpeedMultiplier(unitId);
+                }
+                return moveSpeed * mult;
+            }
+        }
 
         public Selectable Selectable => selectable;
         public UnitMovement Movement => movement;
@@ -122,6 +134,20 @@ namespace Emberfront.Gameplay
             }
 
             SyncWithGameData();
+            TechManager.OnTechResearched += HandleTechResearched;
+        }
+
+        private void OnDestroy()
+        {
+            TechManager.OnTechResearched -= HandleTechResearched;
+        }
+
+        private void HandleTechResearched(PlayerSlot techOwner, string techId)
+        {
+            if (techOwner == owner && agent != null)
+            {
+                agent.speed = CurrentMoveSpeed;
+            }
         }
 
         public void SyncWithGameData()

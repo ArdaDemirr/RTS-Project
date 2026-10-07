@@ -50,7 +50,18 @@ namespace Emberfront.Gameplay
         public GatherState State => state;
         public ResourceType CarriedType => carriedType;
         public int CarriedAmount => carriedAmount;
-        public int MaxCarryCapacity => maxCarryCapacity;
+        public int MaxCarryCapacity
+        {
+            get
+            {
+                int bonus = 0;
+                if (TechManager.Instance != null && _unit != null)
+                {
+                    bonus = TechManager.Instance.GetEffects(_owner).GetCarryBonus(_unit.UnitId);
+                }
+                return maxCarryCapacity + bonus;
+            }
+        }
         public ResourceNode TargetNode => _targetNode;
         public bool IsCarrying => carriedAmount > 0;
 
@@ -242,7 +253,7 @@ namespace Emberfront.Gameplay
             if (_gatherProgressAcc >= 1.0f)
             {
                 int ticks = Mathf.FloorToInt(_gatherProgressAcc);
-                int spaceLeft = maxCarryCapacity - carriedAmount;
+                int spaceLeft = MaxCarryCapacity - carriedAmount;
                 int toHarvest = Mathf.Min(ticks, spaceLeft);
 
                 if (toHarvest > 0)
@@ -254,7 +265,7 @@ namespace Emberfront.Gameplay
                     _gatherProgressAcc -= toHarvest;
                 }
 
-                if (carriedAmount >= maxCarryCapacity)
+                if (carriedAmount >= MaxCarryCapacity)
                 {
                     // Full inventory!
                     if (_animator != null)

@@ -32,6 +32,7 @@ namespace Emberfront.Gameplay
         private float _repathTimer;
         private float _aggroScanTimer;
         private Vector3 _leashOriginPos;
+        private bool _isPlayerCommanded;
 
         public Unit TargetUnit => targetUnit;
         public Building TargetBuilding => targetBuilding;
@@ -92,19 +93,30 @@ namespace Emberfront.Gameplay
 
             _attackCooldownTimer -= Time.deltaTime;
 
-            // Check leash distance (prevent infinite chasing across the map)
-            if (Vector3.Distance(transform.position, _leashOriginPos) > chaseLeashDistance)
+            // Check leash distance (ONLY constrain auto-aggro behavior, never player commands or hunting)
+            bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
+            if (!_isPlayerCommanded && !isHuntingAnimal)
             {
-                CancelAttack();
-                if (_movement != null)
+                if (Vector3.Distance(transform.position, _leashOriginPos) > chaseLeashDistance)
                 {
-                    _movement.MoveTo(_leashOriginPos);
+                    CancelAttack();
+                    if (_movement != null)
+                    {
+                        _movement.MoveTo(_leashOriginPos);
+                    }
+                    return;
                 }
-                return;
             }
 
-            // Calculate distance to target
-            float attackRange = _unit != null ? _unit.AttackRange : 1.6f;
+            // Calculate distance to target (including active tech range bonuses)
+            float baseAttackRange = _unit != null ? _unit.AttackRange : 1.6f;
+            float techRangeBonus = 0f;
+            if (_unit != null && TechManager.Instance != null)
+            {
+                var effects = TechManager.Instance.GetEffects(_unit.Owner);
+                techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
+            }
+            float attackRange = baseAttackRange + techRangeBonus;
             Vector3 targetCenter;
             float dist;
 
@@ -149,7 +161,7 @@ namespace Emberfront.Gameplay
             {
                 // Chase Target
                 _repathTimer += Time.deltaTime;
-                if (_repathTimer >= 0.25f)
+                if (_repathTimer >= 0.25f || (_movement != null && !_movement.IsMoving))
                 {
                     _repathTimer = 0f;
                     if (_movement != null)
@@ -164,7 +176,7 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public void CommandAttack(Unit target)
+        public void CommandAttack(Unit target, bool isPlayerCommand = true)
         {
             if (target == null || target.IsDead || target == _unit) return;
 
@@ -178,6 +190,7 @@ namespace Emberfront.Gameplay
             targetUnit = target;
             targetBuilding = null;
             isAttacking = true;
+            _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
 
@@ -189,7 +202,7 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public void CommandAttack(Building target)
+        public void CommandAttack(Building target, bool isPlayerCommand = true)
         {
             if (target == null || target.IsDead) return;
 
@@ -202,6 +215,7 @@ namespace Emberfront.Gameplay
             targetBuilding = target;
             targetUnit = null;
             isAttacking = true;
+            _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
 
@@ -218,6 +232,7 @@ namespace Emberfront.Gameplay
             targetUnit = null;
             targetBuilding = null;
             isAttacking = false;
+            _isPlayerCommanded = false;
         }
 
         private void PerformAttack()
@@ -273,13 +288,20 @@ namespace Emberfront.Gameplay
             int baseDamage = _unit != null ? _unit.AttackDamage : 10;
             string attackerId = _unit != null ? _unit.UnitId : "infantry";
 
+            int techDamageBonus = 0;
+            if (_unit != null && TechManager.Instance != null)
+            {
+                var effects = TechManager.Instance.GetEffects(_unit.Owner);
+                techDamageBonus = effects.GetDamageBonus(_unit.UnitId, _unit.Role);
+            }
+
             if (targetUnit != null)
             {
                 ArmorClass targetClass = targetUnit.ArmorClass;
                 float multiplier = GameDatabase.Multiplier(attackerId, targetClass);
                 int targetArmor = targetUnit.Armor;
 
-                int calculated = GameRules.CalculateDamage(baseDamage, multiplier, 0, targetArmor, 0);
+                int calculated = GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus, targetArmor, 0);
 
                 // Age of Empires hunting mechanic: Workers deal specialized hunting bonus against wild animals
                 if (_unit != null && _unit.Role == UnitRole.Worker &&
@@ -295,10 +317,10 @@ namespace Emberfront.Gameplay
             {
                 float multiplier = GameDatabase.Multiplier(attackerId, ArmorClass.Building);
                 int targetArmor = targetBuilding.Armor;
-                return GameRules.CalculateDamage(baseDamage, multiplier, 0, targetArmor, 0);
+                return GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus, targetArmor, 0);
             }
 
-            return baseDamage;
+            return baseDamage + techDamageBonus;
         }
 
         private void HandleTargetDefeated()
@@ -386,7 +408,7 @@ namespace Emberfront.Gameplay
 
             if (closestEnemy != null)
             {
-                CommandAttack(closestEnemy);
+                CommandAttack(closestEnemy, false);
             }
         }
 

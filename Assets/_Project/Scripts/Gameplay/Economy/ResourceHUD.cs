@@ -23,7 +23,7 @@ namespace Emberfront.Gameplay
 
         public static ResourceHUD Instance { get; private set; }
         public bool ShowOnGuiBar => showOnGuiBar;
-        public Rect BarRect => new Rect(14f, 12f, 420f, 36f);
+        public Rect BarRect => new Rect(14f, 12f, 500f, 36f);
 
         private PlayerState _player;
         private GUIStyle _hudTextStyle;
@@ -39,6 +39,7 @@ namespace Emberfront.Gameplay
             }
             Instance = this;
             ProductionUI.EnsureExists();
+            TechManager.EnsureExists();
         }
 
         private void Start()
@@ -51,12 +52,22 @@ namespace Emberfront.Gameplay
         {
             PlayerState.OnResourcesChanged += HandleResourcesChanged;
             PlayerState.OnPopulationChanged += HandlePopulationChanged;
+            PlayerState.OnAgeChanged += HandleAgeChanged;
         }
 
         private void OnDisable()
         {
             PlayerState.OnResourcesChanged -= HandleResourcesChanged;
             PlayerState.OnPopulationChanged -= HandlePopulationChanged;
+            PlayerState.OnAgeChanged -= HandleAgeChanged;
+        }
+
+        private void HandleAgeChanged(PlayerSlot slot, int newAge)
+        {
+            if (slot == PlayerSlot.P1)
+            {
+                UpdateUi();
+            }
         }
 
         private void HandleResourcesChanged(PlayerSlot slot, ResourceBag resources)
@@ -93,7 +104,7 @@ namespace Emberfront.Gameplay
 
             InitStyles();
 
-            float barWidth = 420f;
+            float barWidth = 510f;
             float barHeight = 36f;
             float startX = 14f;
             float startY = 12f;
@@ -117,6 +128,8 @@ namespace Emberfront.Gameplay
             var res = _player != null ? _player.Resources : new ResourceBag(0, 0, 0);
             int pop = _player != null ? _player.Population : 0;
             int cap = _player != null ? _player.PopCap : 10;
+            int age = _player != null ? _player.Age : 1;
+            string ageRoman = age == 1 ? "I" : (age == 2 ? "II" : "III");
 
             float slotWidth = 98f;
             float itemY = startY + 8f;
@@ -136,6 +149,10 @@ namespace Emberfront.Gameplay
             // Pop
             GUI.contentColor = pop >= cap ? new Color(1.0f, 0.35f, 0.35f) : new Color(0.85f, 0.9f, 1.0f);
             GUI.Label(new Rect(startX + 10f + slotWidth * 3, itemY, slotWidth, 22f), $"👥 Pop: {pop}/{cap}", _hudTextStyle);
+
+            // Age
+            GUI.contentColor = new Color(1.0f, 0.88f, 0.35f);
+            GUI.Label(new Rect(startX + 10f + slotWidth * 4, itemY, slotWidth, 22f), $"👑 Age: {ageRoman}", _hudTextStyle);
 
             GUI.contentColor = Color.white;
         }

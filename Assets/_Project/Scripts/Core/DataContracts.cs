@@ -67,7 +67,7 @@ namespace Emberfront.Core
     public class TechEffectDef
     {
         public string type;
-        public int value;
+        public float value;
         public string building;
         public string[] units;
         public string[] classes;

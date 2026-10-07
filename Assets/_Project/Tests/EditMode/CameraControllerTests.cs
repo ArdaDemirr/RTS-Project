@@ -147,5 +147,29 @@ namespace Emberfront.Tests.EditMode
                 Object.DestroyImmediate(rigGo);
             }
         }
+
+        [Test]
+        public void CameraController_AlignRigToCameraFocalPoint_ZeroesLateralOffset()
+        {
+            var rigGo = new GameObject("TestCameraRig");
+            rigGo.transform.position = new Vector3(0f, 0f, 0f);
+            var childCamGo = new GameObject("ChildCamera");
+            childCamGo.transform.SetParent(rigGo.transform);
+            childCamGo.transform.localPosition = new Vector3(200f, 25f, -25f);
+            childCamGo.transform.localRotation = Quaternion.Euler(45f, 0f, 0f);
+            childCamGo.AddComponent<Camera>();
+
+            var rigController = rigGo.AddComponent<RTSCameraController>();
+            try
+            {
+                rigController.AlignRigToCameraFocalPoint();
+                Assert.AreEqual(0f, rigController.TargetCamera.transform.localPosition.x, 0.001f,
+                    "AlignRigToCameraFocalPoint should zero out lateral offset on child camera");
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigGo);
+            }
+        }
     }
 }
