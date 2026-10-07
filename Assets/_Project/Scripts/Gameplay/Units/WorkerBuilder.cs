@@ -376,6 +376,7 @@ namespace Emberfront.Gameplay
 
         /// <summary>
         /// Called by ConstructionSite when construction reaches 100%.
+        /// Automatically chains to the closest unfinished player construction site (Age of Empires style).
         /// </summary>
         public void OnSiteCompleted()
         {
@@ -386,6 +387,15 @@ namespace Emberfront.Gameplay
 
             _targetSite = null;
             _state = WorkerBuildState.Idle;
+
+            // Auto-Chain Construction (Age of Empires style):
+            // Search for the closest nearby incomplete construction site belonging to our player
+            var owner = _unit != null ? _unit.Owner : Core.PlayerSlot.P1;
+            var nextSite = ConstructionSite.FindClosestIncomplete(transform.position, owner, 45f);
+            if (nextSite != null)
+            {
+                CommandBuild(nextSite);
+            }
         }
 
         private void OnDisable()

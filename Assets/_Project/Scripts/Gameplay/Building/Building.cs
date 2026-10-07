@@ -62,7 +62,7 @@ namespace Emberfront.Gameplay
             if (lower.Contains("watch_tower") || lower.Contains("watchtower") || lower.Contains("tower")) return "watch_tower";
             if (lower.Contains("market")) return "market";
             if (lower.Contains("blacksmith")) return "blacksmith";
-            if (lower.Contains("windmill")) return "windmill";
+            if (lower.Contains("windmill") || lower.Contains("mill") || lower.Contains("degirmen")) return "windmill";
             if (lower.Contains("church")) return "church";
             if (lower.Contains("castle")) return "castle";
             if (lower.Contains("wonder")) return "wonder";
@@ -91,7 +91,7 @@ namespace Emberfront.Gameplay
             }
 
             string bId = CanonicalBuildingId;
-            if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp")
+            if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp" || bId == "windmill")
             {
                 if (GetComponent<DropoffPoint>() == null)
                 {

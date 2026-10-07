@@ -23,12 +23,14 @@ namespace Emberfront.Gameplay
 
         private Building _building;
         private Collider _collider;
+        private readonly List<Gatherer> _approachingWorkers = new List<Gatherer>();
 
-        public PlayerSlot Owner => owner;
+        public PlayerSlot Owner => _building != null ? _building.Owner : owner;
         public bool AcceptsWood => acceptsWood;
         public bool AcceptsFood => acceptsFood;
         public bool AcceptsGold => acceptsGold;
         public Building Building => _building;
+        public float DropoffDistance => dropoffDistance;
 
         private void Awake()
         {
@@ -48,16 +50,35 @@ namespace Emberfront.Gameplay
         private void OnDisable()
         {
             _allDropoffs.Remove(this);
+            _approachingWorkers.Clear();
         }
 
         private void OnDestroy()
         {
             _allDropoffs.Remove(this);
+            _approachingWorkers.Clear();
         }
 
         public static void CleanupDeadReferences()
         {
             _allDropoffs.RemoveAll(d => d == null);
+        }
+
+        public void RegisterWorker(Gatherer worker)
+        {
+            _approachingWorkers.RemoveAll(w => w == null);
+            if (worker != null && !_approachingWorkers.Contains(worker))
+            {
+                _approachingWorkers.Add(worker);
+            }
+        }
+
+        public void UnregisterWorker(Gatherer worker)
+        {
+            if (worker != null)
+            {
+                _approachingWorkers.Remove(worker);
+            }
         }
 
         public void Configure(PlayerSlot playerOwner, bool wood, bool food, bool gold, float distance = 3.5f)
@@ -81,27 +102,34 @@ namespace Emberfront.Gameplay
         {
             if (_building == null) return;
 
-            string id = _building.BuildingId?.ToLowerInvariant();
+            string id = _building.CanonicalBuildingId?.ToLowerInvariant();
             if (id == "town_center")
             {
                 acceptsWood = true;
                 acceptsFood = true;
                 acceptsGold = true;
-                dropoffDistance = 4.0f;
+                dropoffDistance = 4.2f;
             }
             else if (id == "lumber_camp")
             {
                 acceptsWood = true;
                 acceptsFood = false;
                 acceptsGold = false;
-                dropoffDistance = 2.5f;
+                dropoffDistance = 2.8f;
             }
             else if (id == "mining_camp")
             {
                 acceptsWood = false;
                 acceptsFood = false;
                 acceptsGold = true;
-                dropoffDistance = 2.5f;
+                dropoffDistance = 2.8f;
+            }
+            else if (id == "windmill")
+            {
+                acceptsWood = false;
+                acceptsFood = true;
+                acceptsGold = false;
+                dropoffDistance = 2.8f;
             }
         }
 
@@ -123,7 +151,11 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public Vector3 GetClosestDropoffPosition(Vector3 workerPos)
+        /// <summary>
+        /// Calculates a distributed approach destination along the perimeter of this drop-off building.
+        /// Spreads multiple workers into non-overlapping perimeter slots, and supports angle offsets when circling around obstacles.
+        /// </summary>
+        public Vector3 GetClosestDropoffPosition(Vector3 workerPos, Gatherer worker = null, float angleOffsetDeg = 0f)
         {
             Vector3 center = transform.position;
             Vector3 dir = (workerPos - center);
@@ -138,10 +170,36 @@ namespace Emberfront.Gameplay
                 dir.Normalize();
             }
 
+            // Distribute workers into distinct fan-out slots to prevent crowding a single point
+            if (worker != null)
+            {
+                RegisterWorker(worker);
+                int slot = _approachingWorkers.IndexOf(worker);
+                if (slot > 0)
+                {
+                    float baseAngle = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                    float fanOffset = ((slot % 8) - 3.5f) * 20f;
+                    float rad = (baseAngle + fanOffset + angleOffsetDeg) * Mathf.Deg2Rad;
+                    dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+                }
+                else if (Mathf.Abs(angleOffsetDeg) > 0.01f)
+                {
+                    float baseAngle = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                    float rad = (baseAngle + angleOffsetDeg) * Mathf.Deg2Rad;
+                    dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+                }
+            }
+            else if (Mathf.Abs(angleOffsetDeg) > 0.01f)
+            {
+                float baseAngle = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                float rad = (baseAngle + angleOffsetDeg) * Mathf.Deg2Rad;
+                dir = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+            }
+
             float offsetDist = dropoffDistance;
             if (_collider != null)
             {
-                Vector3 closestOnBounds = _collider.ClosestPoint(center + dir * 20f);
+                Vector3 closestOnBounds = _collider.ClosestPoint(center + dir * 25f);
                 offsetDist = Vector3.Distance(center, closestOnBounds) + 0.9f;
             }
 

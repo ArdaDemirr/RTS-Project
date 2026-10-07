@@ -234,6 +234,15 @@ namespace Emberfront.Gameplay
                 return;
             }
 
+            if (deductResourcesOnPlace && PlayerState.Local != null)
+            {
+                if (!PlayerState.Local.CanAfford(entry.CostBag))
+                {
+                    Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {entry.displayName} için gereken: {entry.woodCost} Odun, Mevcut: {PlayerState.Local.Resources.Wood}");
+                    return;
+                }
+            }
+
             CancelPlacement();
 
             _activeEntry = entry;
@@ -369,6 +378,14 @@ namespace Emberfront.Gameplay
 
         private bool CheckPlacementValidity(Vector3 position, Vector2Int size)
         {
+            if (deductResourcesOnPlace && PlayerState.Local != null && _activeEntry != null)
+            {
+                if (!PlayerState.Local.CanAfford(_activeEntry.CostBag))
+                {
+                    return false;
+                }
+            }
+
             if (!NavMesh.SamplePosition(position, out _, 2.5f, NavMesh.AllAreas))
             {
                 return false;
@@ -420,14 +437,16 @@ namespace Emberfront.Gameplay
         {
             if (_activeEntry == null || _activeEntry.prefab == null) return;
 
-            // Resource affordability check & deduction
+            // Strict resource affordability check & deduction
             if (deductResourcesOnPlace && PlayerState.Local != null)
             {
                 var cost = _activeEntry.CostBag;
-                if ((cost.Wood + cost.Food + cost.Gold) > 0 && PlayerState.Local.CanAfford(cost))
+                if (!PlayerState.Local.CanAfford(cost))
                 {
-                    PlayerState.Local.TrySpendResources(cost);
+                    Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {cost.Wood} Odun gerekli.");
+                    return;
                 }
+                PlayerState.Local.TrySpendResources(cost);
             }
 
             GameObject spawned = Instantiate(_activeEntry.prefab, _currentPlacementPosition, PlacementRotation);
@@ -675,11 +694,22 @@ namespace Emberfront.Gameplay
             if (IsPlacing)
             {
                 Rect bannerRect = new Rect(startX, startY - 26f, boxW, 22f);
-                string bannerText = _isCurrentPositionValid 
-                    ? "✓ [Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa" 
-                    : "✗ Geçersiz Konum (Engel var veya alan uygun değil)";
+                bool canAfford = PlayerState.Local == null || PlayerState.Local.CanAfford(_activeEntry.CostBag);
+                string bannerText;
+                if (!canAfford)
+                {
+                    bannerText = $"✗ Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
+                }
+                else if (_isCurrentPositionValid)
+                {
+                    bannerText = "✓ [Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa";
+                }
+                else
+                {
+                    bannerText = "✗ Geçersiz Konum (Engel var veya alan uygun değil)";
+                }
                 GUI.Box(bannerRect, GUIContent.none, _bannerBoxStyle);
-                GUI.Label(bannerRect, bannerText, _isCurrentPositionValid ? _bannerValidStyle : _bannerInvalidStyle);
+                GUI.Label(bannerRect, bannerText, _isCurrentPositionValid && canAfford ? _bannerValidStyle : _bannerInvalidStyle);
             }
 
             // Active Category Grid Buttons (4 cols x 3 rows)
@@ -697,18 +727,32 @@ namespace Emberfront.Gameplay
 
                 var b = activeBuildings[i];
                 bool isSelected = IsPlacing && _activeEntry != null && _activeEntry.buildingId == b.buildingId;
+                bool canAfford = PlayerState.Local == null || PlayerState.Local.CanAfford(b.CostBag);
 
                 string hotkeyStr = b.hotkey != Key.None ? $"[{b.hotkey}]" : "";
+                string costColor = canAfford ? "#ffdd44" : "#ff5555";
                 string costText = b.woodCost > 0 ? $"{b.woodCost} Odun" : "0 Odun";
 
-                string btnContent = $"<b>{hotkeyStr} {b.displayName}</b>\n<color=#ffdd44>{costText}</color>";
+                string nameColor = canAfford ? "#ffffff" : "#aaaaaa";
+                string btnContent = $"<color={nameColor}><b>{hotkeyStr} {b.displayName}</b></color>\n<color={costColor}>{costText}</color>";
 
-                GUI.backgroundColor = isSelected ? new Color(0.2f, 0.95f, 1f, 1f) : Color.white;
+                if (isSelected)
+                {
+                    GUI.backgroundColor = new Color(0.2f, 0.95f, 1f, 1f);
+                }
+                else if (!canAfford)
+                {
+                    GUI.backgroundColor = new Color(0.45f, 0.35f, 0.35f, 0.65f);
+                }
+                else
+                {
+                    GUI.backgroundColor = Color.white;
+                }
 
                 if (GUI.Button(btnRect, btnContent, _gridButtonStyle))
                 {
                     if (isSelected) CancelPlacement();
-                    else StartPlacement(b.buildingId);
+                    else if (canAfford) StartPlacement(b.buildingId);
                 }
             }
 

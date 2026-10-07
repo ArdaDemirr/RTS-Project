@@ -62,8 +62,69 @@ namespace Emberfront.Gameplay
         public event Action<ConstructionSite> OnConstructionCompleted;
         public event Action<float> OnProgressChanged;
 
+        private static readonly List<ConstructionSite> _allSites = new List<ConstructionSite>();
+        public static IReadOnlyList<ConstructionSite> AllSites => _allSites;
+
+        private void RegisterSite()
+        {
+            if (!_allSites.Contains(this))
+            {
+                _allSites.Add(this);
+            }
+        }
+
+        private void OnEnable()
+        {
+            RegisterSite();
+        }
+
+        private void OnDisable()
+        {
+            _allSites.Remove(this);
+        }
+
+        /// <summary>
+        /// Finds the closest incomplete construction site belonging to the specified owner within maxDistance.
+        /// Used by workers to auto-chain to the next nearby unfinished building (Age of Empires style).
+        /// </summary>
+        public static ConstructionSite FindClosestIncomplete(Vector3 position, PlayerSlot owner, float maxDistance = 50f)
+        {
+            if (_allSites.Count == 0)
+            {
+                var found = UnityEngine.Object.FindObjectsByType<ConstructionSite>(FindObjectsSortMode.None);
+                for (int j = 0; j < found.Length; j++)
+                {
+                    if (found[j] != null && !found[j].IsComplete && !_allSites.Contains(found[j]))
+                    {
+                        _allSites.Add(found[j]);
+                    }
+                }
+            }
+
+            ConstructionSite bestSite = null;
+            float bestDistSq = maxDistance * maxDistance;
+
+            for (int i = 0; i < _allSites.Count; i++)
+            {
+                var site = _allSites[i];
+                if (site == null || site.IsComplete) continue;
+                var b = site._building != null ? site._building : site.GetComponent<Building>();
+                if (b != null && b.Owner != owner) continue;
+
+                float distSq = (site.transform.position - position).sqrMagnitude;
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    bestSite = site;
+                }
+            }
+
+            return bestSite;
+        }
+
         private void Awake()
         {
+            RegisterSite();
             if (_building == null) _building = GetComponent<Building>();
             if (_boxCollider == null) _boxCollider = GetComponent<BoxCollider>();
 
@@ -105,6 +166,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void Initialize(Building building, float customBuildTime = -1f)
         {
+            RegisterSite();
             _building = building;
             if (_boxCollider == null) _boxCollider = GetComponent<BoxCollider>();
             CacheVisualHierarchy();
@@ -313,6 +375,7 @@ namespace Emberfront.Gameplay
             if (isComplete) return;
             isComplete = true;
             currentProgress = 1.0f;
+            _allSites.Remove(this);
 
             // Ensure building has full HP and is fully operational
             _building.SetConstructionProgress(1.0f);
@@ -472,6 +535,8 @@ namespace Emberfront.Gameplay
 
         private void OnDestroy()
         {
+            _allSites.Remove(this);
+
             for (int i = 0; i < _assignedWorkers.Count; i++)
             {
                 var w = _assignedWorkers[i];

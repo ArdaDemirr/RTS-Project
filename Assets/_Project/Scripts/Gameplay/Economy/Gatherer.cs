@@ -43,6 +43,8 @@ namespace Emberfront.Gameplay
         private ResourceType _lastGatheredType = ResourceType.Wood;
         private float _gatherProgressAcc = 0f;
         private float _repathTimer = 0f;
+        private float _stuckTimer = 0f;
+        private float _orbitAngleOffset = 0f;
         private PlayerSlot _owner = PlayerSlot.P1;
 
         public GatherState State => state;
@@ -147,19 +149,42 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            bool arrived = surfaceDist <= harvestRange + 0.6f;
+            bool arrived = surfaceDist <= harvestRange + 0.8f;
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f && surfaceDist <= harvestRange + 2.0f)
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= harvestRange + 2.2f)
                 {
                     arrived = true;
+                }
+                else if (agent.hasPath && agent.velocity.sqrMagnitude < 0.08f)
+                {
+                    _stuckTimer += Time.deltaTime;
+                    if (_stuckTimer >= 0.8f)
+                    {
+                        _stuckTimer = 0f;
+                        if (surfaceDist <= harvestRange + 1.8f)
+                        {
+                            arrived = true;
+                        }
+                        else
+                        {
+                            // Shift to another harvest slot around node
+                            Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                            _movement.MoveTo(dest);
+                        }
+                    }
+                }
+                else
+                {
+                    _stuckTimer = 0f;
                 }
             }
 
             if (arrived)
             {
                 // Arrived at resource node perimeter slot
+                _stuckTimer = 0f;
                 if (_movement != null)
                 {
                     _movement.Stop();
@@ -251,7 +276,9 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position);
+            _stuckTimer = 0f;
+            _orbitAngleOffset = 0f;
+            Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
             if (_movement != null)
             {
                 _movement.MoveTo(dropoffPos);
@@ -278,14 +305,43 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetDropoff.transform.position);
 
-            // Arrived at dropoff building perimeter (e.g. Town Center boundary)
-            bool arrived = surfaceDist <= depositRange + 0.8f;
+            // Generous arrival distance for drop-off buildings (Town Center, Camps, Mill)
+            bool arrived = surfaceDist <= depositRange + 1.2f;
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= depositRange + 2.5f)
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.8f && surfaceDist <= depositRange + 3.0f)
                 {
                     arrived = true;
+                }
+                else if (agent.hasPath && agent.velocity.sqrMagnitude < 0.08f)
+                {
+                    // Blocked or crowded by other workers approaching the dropoff!
+                    _stuckTimer += Time.deltaTime;
+                    if (_stuckTimer >= 0.6f)
+                    {
+                        _stuckTimer = 0f;
+                        // If already close to the building apron, allow dropoff without forcing through crowd
+                        if (surfaceDist <= depositRange + 2.5f)
+                        {
+                            arrived = true;
+                        }
+                        else
+                        {
+                            // Orbit/fan around the building perimeter to find an unblocked opening!
+                            _orbitAngleOffset += 45f;
+                            if (_orbitAngleOffset >= 360f) _orbitAngleOffset -= 360f;
+                            Vector3 dest = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
+                            if (_movement != null)
+                            {
+                                _movement.MoveTo(dest);
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    _stuckTimer = 0f;
                 }
             }
 
@@ -300,7 +356,7 @@ namespace Emberfront.Gameplay
                 if (_repathTimer >= 1.5f)
                 {
                     _repathTimer = 0f;
-                    Vector3 dest = _targetDropoff.GetClosestDropoffPosition(transform.position);
+                    Vector3 dest = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
                     if (_movement != null)
                     {
                         _movement.MoveTo(dest);
@@ -311,6 +367,13 @@ namespace Emberfront.Gameplay
 
         private void DepositResources()
         {
+            if (_targetDropoff != null)
+            {
+                _targetDropoff.UnregisterWorker(this);
+            }
+            _stuckTimer = 0f;
+            _orbitAngleOffset = 0f;
+
             if (carriedAmount > 0)
             {
                 var player = PlayerState.Get(_owner);
