@@ -38,6 +38,9 @@
 # Unity YAML files
 *.anim                  unity-yaml
 *.asset                 unity-yaml
+# Binary Unity assets (override *.asset text/eol filtering to prevent binary data corruption)
+Assets/**/Terrain/*.asset -text -eol -diff -merge
+Assets/**/NavMesh*.asset -text -eol -diff -merge
 *.brush                 unity-yaml
 *.controller            unity-yaml
 *.flare                 unity-yaml
