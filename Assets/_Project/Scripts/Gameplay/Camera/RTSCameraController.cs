@@ -82,9 +82,9 @@ namespace Emberfront.Gameplay
 
         [Header("Map Boundaries (Optional)")]
         [Tooltip("Enable clamping camera position inside specified XZ map bounds")]
-        [SerializeField] private bool clampToMapBounds = false;
-        [SerializeField] private Vector2 minMapBounds = new Vector2(-20f, -20f);
-        [SerializeField] private Vector2 maxMapBounds = new Vector2(150f, 150f);
+        [SerializeField] private bool clampToMapBounds = true;
+        [SerializeField] private Vector2 minMapBounds = new Vector2(0f, 0f);
+        [SerializeField] private Vector2 maxMapBounds = new Vector2(384f, 384f);
 
         // Internal state
         private Vector3 _targetPosition;
@@ -119,6 +119,9 @@ namespace Emberfront.Gameplay
         public float CornerTolerance => cornerTolerance;
         public bool AllowOffscreenEdgeScroll => allowOffscreenEdgeScroll;
         public bool AllowWasdPan { get => allowWasdPan; set => allowWasdPan = value; }
+        public bool ClampToMapBounds { get => clampToMapBounds; set => clampToMapBounds = value; }
+        public Vector2 MinMapBounds { get => minMapBounds; set => minMapBounds = value; }
+        public Vector2 MaxMapBounds { get => maxMapBounds; set => maxMapBounds = value; }
         public Vector3 TargetPosition => _targetPosition;
         public float TargetRotationY
         {
