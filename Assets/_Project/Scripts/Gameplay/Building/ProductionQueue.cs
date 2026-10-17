@@ -10,32 +10,51 @@ namespace Emberfront.Gameplay
     [Serializable]
     public class ProductionQueueItem
     {
-        public string UnitDefId;
-        public string UnitName;
+        public bool IsTech;
+        public string Id;
+        public string DisplayName;
         public float TotalTime;
         public float RemainingTime;
         public ResourceBag Cost;
         public int Pop;
         public int Count;
 
+        // Backward compatibility for existing unit tests & scripts
+        public string UnitDefId => Id;
+        public string UnitName => DisplayName;
+
         public float Progress => TotalTime > 0 ? Mathf.Clamp01(1f - (RemainingTime / TotalTime)) : 1f;
 
         public ProductionQueueItem(UnitDef def, int count = 1)
         {
-            UnitDefId = def.id;
-            UnitName = def.name;
+            IsTech = false;
+            Id = def.id;
+            DisplayName = def.name;
             TotalTime = Mathf.Max(0.5f, def.train_time);
             RemainingTime = TotalTime;
             Cost = def.CostBag;
             Pop = def.pop;
             Count = count;
         }
+
+        public ProductionQueueItem(TechDef def)
+        {
+            IsTech = true;
+            Id = def.id;
+            DisplayName = def.name;
+            TotalTime = Mathf.Max(0.5f, def.time);
+            RemainingTime = TotalTime;
+            Cost = def.CostBag;
+            Pop = 0;
+            Count = 1;
+        }
     }
 
     /// <summary>
-    /// Handles RTS unit training queue for production buildings (Town Center, Barracks, Stables, etc.).
+    /// Handles RTS unit training and technology research queue for production buildings
+    /// (Town Center, Barracks, Archery Range, Stables, etc.).
     /// Strictly adheres to Core GameRules (resources deducted immediately on enqueue, refunded 100% on cancel).
-    /// Dispatches trained units to the building's RallyPoint.
+    /// Dispatches trained units to RallyPoint and applies researched technologies via TechManager.
     /// Supports Age of Empires style stacking: up to 5 units per slot before opening the next slot.
     /// </summary>
     [DisallowMultipleComponent]
@@ -48,6 +67,7 @@ namespace Emberfront.Gameplay
         [Header("Settings")]
         [SerializeField] private PlayerSlot owner = PlayerSlot.P1;
         [SerializeField] private List<string> trainableUnits = new List<string>();
+        [SerializeField] private List<string> researchableTechs = new List<string>();
 
         private readonly List<ProductionQueueItem> _queue = new List<ProductionQueueItem>();
         private Building _building;
@@ -56,6 +76,7 @@ namespace Emberfront.Gameplay
         public PlayerSlot Owner => _building != null ? _building.Owner : owner;
         public IReadOnlyList<ProductionQueueItem> Queue => _queue;
         public IReadOnlyList<string> TrainableUnits => trainableUnits;
+        public IReadOnlyList<string> ResearchableTechs => researchableTechs;
         public int QueueCount => _queue.Count;
         public bool IsTraining => _queue.Count > 0;
 
@@ -69,7 +90,10 @@ namespace Emberfront.Gameplay
                 int total = 0;
                 for (int i = 0; i < _queue.Count; i++)
                 {
-                    total += _queue[i].Pop * _queue[i].Count;
+                    if (!_queue[i].IsTech)
+                    {
+                        total += _queue[i].Pop * _queue[i].Count;
+                    }
                 }
                 return total;
             }
@@ -82,7 +106,10 @@ namespace Emberfront.Gameplay
                 int total = 0;
                 for (int i = 0; i < _queue.Count; i++)
                 {
-                    total += _queue[i].Count;
+                    if (!_queue[i].IsTech)
+                    {
+                        total += _queue[i].Count;
+                    }
                 }
                 return total;
             }
@@ -90,6 +117,7 @@ namespace Emberfront.Gameplay
 
         public event Action OnQueueChanged;
         public event Action<Unit> OnUnitProduced;
+        public event Action<string> OnResearchCompleted;
 
         private void Awake()
         {
@@ -114,19 +142,46 @@ namespace Emberfront.Gameplay
             if (_building == null) return;
 
             trainableUnits.Clear();
+            researchableTechs.Clear();
+
             string bId = _building.CanonicalBuildingId;
 
-            if (GameDatabase.TryGetBuilding(bId, out var bDef) && bDef.trains != null && bDef.trains.Length > 0)
+            if (GameDatabase.TryGetBuilding(bId, out var bDef))
             {
-                trainableUnits.AddRange(bDef.trains);
+                if (bDef.trains != null && bDef.trains.Length > 0)
+                {
+                    trainableUnits.AddRange(bDef.trains);
+                }
+                if (bDef.researches != null && bDef.researches.Length > 0)
+                {
+                    researchableTechs.AddRange(bDef.researches);
+                }
             }
             else
             {
                 // Fallbacks if GameDatabase is loading
-                if (bId == "town_center") trainableUnits.Add("worker");
-                else if (bId == "barracks") { trainableUnits.Add("spearman"); trainableUnits.Add("swordsman"); }
-                else if (bId == "archery_range") trainableUnits.Add("archer");
-                else if (bId == "stable") { trainableUnits.Add("cavalry"); trainableUnits.Add("knight"); }
+                if (bId == "town_center")
+                {
+                    trainableUnits.Add("worker");
+                    researchableTechs.Add("age_2");
+                    researchableTechs.Add("wheelbarrow");
+                }
+                else if (bId == "barracks")
+                {
+                    trainableUnits.Add("spearman");
+                    trainableUnits.Add("swordsman");
+                    researchableTechs.Add("iron_weapons");
+                }
+                else if (bId == "archery_range")
+                {
+                    trainableUnits.Add("archer");
+                    researchableTechs.Add("fletching");
+                }
+                else if (bId == "stable")
+                {
+                    trainableUnits.Add("cavalry");
+                    trainableUnits.Add("knight");
+                }
             }
         }
 
@@ -140,8 +195,28 @@ namespace Emberfront.Gameplay
 
             if (current.RemainingTime <= 0f)
             {
-                CompleteCurrentTraining();
+                if (current.IsTech)
+                {
+                    CompleteCurrentResearch();
+                }
+                else
+                {
+                    CompleteCurrentTraining();
+                }
             }
+        }
+
+        public bool IsTechQueued(string techId)
+        {
+            if (string.IsNullOrEmpty(techId)) return false;
+            for (int i = 0; i < _queue.Count; i++)
+            {
+                if (_queue[i].IsTech && string.Equals(_queue[i].Id, techId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool CanTrain(string unitDefId, out string reason)
@@ -156,7 +231,8 @@ namespace Emberfront.Gameplay
 
             // Can stack into the last item if it matches and is under MaxStackPerSlot
             bool canStackInLastSlot = _queue.Count > 0 &&
-                                      _queue[_queue.Count - 1].UnitDefId == unitDefId &&
+                                      !_queue[_queue.Count - 1].IsTech &&
+                                      _queue[_queue.Count - 1].Id == unitDefId &&
                                       _queue[_queue.Count - 1].Count < MaxStackPerSlot;
 
             if (!canStackInLastSlot && _queue.Count >= MaxQueueItems)
@@ -184,7 +260,8 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (!GameRules.AgeAllows(player, uDef))
+            var techEffects = TechManager.EnsureExists().GetEffects(Owner);
+            if (!techEffects.IsUnitUnlocked(unitDefId, uDef.age))
             {
                 reason = $"Requires Age {uDef.age}.";
                 return false;
@@ -205,6 +282,37 @@ namespace Emberfront.Gameplay
             return true;
         }
 
+        public bool CanResearch(string techId, out string reason)
+        {
+            reason = string.Empty;
+
+            if (_building != null && !_building.IsConstructed)
+            {
+                reason = "Building is under construction.";
+                return false;
+            }
+
+            if (_queue.Count >= MaxQueueItems)
+            {
+                reason = $"Queue is full (max {MaxQueueItems} slots).";
+                return false;
+            }
+
+            if (IsTechQueued(techId))
+            {
+                reason = "Already in research queue.";
+                return false;
+            }
+
+            if (!researchableTechs.Contains(techId))
+            {
+                reason = $"Tech '{techId}' cannot be researched at this building.";
+                return false;
+            }
+
+            return TechManager.EnsureExists().CanResearch(Owner, techId, _building, out reason);
+        }
+
         public bool Enqueue(string unitDefId)
         {
             if (!CanTrain(unitDefId, out string _)) return false;
@@ -219,7 +327,7 @@ namespace Emberfront.Gameplay
             if (_queue.Count > 0)
             {
                 var lastItem = _queue[_queue.Count - 1];
-                if (lastItem.UnitDefId == unitDefId && lastItem.Count < MaxStackPerSlot)
+                if (!lastItem.IsTech && lastItem.Id == unitDefId && lastItem.Count < MaxStackPerSlot)
                 {
                     lastItem.Count++;
                     OnQueueChanged?.Invoke();
@@ -235,27 +343,71 @@ namespace Emberfront.Gameplay
             return true;
         }
 
+        public bool EnqueueResearch(string techId)
+        {
+            if (!CanResearch(techId, out string _)) return false;
+
+            var techDef = GameDatabase.Tech(techId);
+            var player = PlayerState.Get(Owner) ?? PlayerState.Local;
+
+            // Deduct resources immediately
+            if (!player.TrySpendResources(techDef.CostBag)) return false;
+
+            var item = new ProductionQueueItem(techDef);
+            _queue.Add(item);
+
+            OnQueueChanged?.Invoke();
+            return true;
+        }
+
         public bool Cancel(int index)
         {
             if (index < 0 || index >= _queue.Count) return false;
 
             var item = _queue[index];
-
-            // 100% refund for 1 unit
             var player = PlayerState.Get(Owner) ?? PlayerState.Local;
-            if (player != null)
-            {
-                player.AddResources(item.Cost);
-            }
 
-            item.Count--;
-            if (item.Count <= 0)
+            if (item.IsTech)
             {
+                // 100% refund for tech
+                if (player != null)
+                {
+                    player.AddResources(item.Cost);
+                }
                 _queue.RemoveAt(index);
+            }
+            else
+            {
+                // 100% refund for 1 unit
+                if (player != null)
+                {
+                    player.AddResources(item.Cost);
+                }
+
+                item.Count--;
+                if (item.Count <= 0)
+                {
+                    _queue.RemoveAt(index);
+                }
             }
 
             OnQueueChanged?.Invoke();
             return true;
+        }
+
+        private void CompleteCurrentResearch()
+        {
+            if (_queue.Count == 0) return;
+
+            var item = _queue[0];
+            string techId = item.Id;
+
+            // Apply tech effects through TechManager
+            TechManager.EnsureExists().CompleteResearch(Owner, techId);
+
+            _queue.RemoveAt(0);
+            OnQueueChanged?.Invoke();
+            OnResearchCompleted?.Invoke(techId);
         }
 
         private void CompleteCurrentTraining()
@@ -270,7 +422,7 @@ namespace Emberfront.Gameplay
                 Vector3 lateralOffset = (countToSpawn > 1)
                     ? transform.right * ((i - (countToSpawn - 1) * 0.5f) * 1.15f)
                     : Vector3.zero;
-                SpawnTrainedUnit(item.UnitDefId, lateralOffset);
+                SpawnTrainedUnit(item.Id, lateralOffset);
             }
 
             // Entire slot completed, all units emerge simultaneously

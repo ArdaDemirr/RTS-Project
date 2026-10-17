@@ -70,6 +70,8 @@ namespace Emberfront.Gameplay
 
         public static event Action<PlayerSlot, ResourceBag> OnResourcesChanged;
         public static event Action<PlayerSlot, int, int> OnPopulationChanged;
+        public static event Action<PlayerSlot, int> OnAgeChanged;
+        public static event Action<PlayerSlot, string> OnTechResearched;
 
         private void Awake()
         {
@@ -269,6 +271,7 @@ namespace Emberfront.Gameplay
         public void SetAge(int newAge)
         {
             age = Mathf.Max(1, newAge);
+            OnAgeChanged?.Invoke(slot, age);
         }
 
         public bool HasTech(string techId)
@@ -282,6 +285,7 @@ namespace Emberfront.Gameplay
             if (!string.IsNullOrEmpty(techId))
             {
                 _researchedTechs.Add(techId);
+                OnTechResearched?.Invoke(slot, techId);
             }
         }
 

@@ -183,6 +183,14 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
+        /// Spawns a celebratory dust and stone debris puff when a building is placed, completed, or upgraded.
+        /// </summary>
+        public static void SpawnPlacementDust(Vector3 worldPos, float scale = 1.0f)
+        {
+            SpawnDepletionPuff(worldPos, new Color(0.85f, 0.8f, 0.7f, 0.8f), scale);
+        }
+
+        /// <summary>
         /// Spawns a burning ruin area with embers and smoke on the ground after a building collapses.
         /// Auto-destroys after the duration expires.
         /// </summary>

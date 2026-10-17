@@ -79,6 +79,13 @@ namespace Emberfront.Gameplay
 
         private void Awake()
         {
+            // If this building is a child of another building (e.g. nested in a visual model), do NOT initialize!
+            if (transform.parent != null && transform.parent.GetComponentInParent<Building>() != null)
+            {
+                enabled = false;
+                return;
+            }
+
             if (boxCollider == null) boxCollider = GetComponent<BoxCollider>();
             if (obstacle == null) obstacle = GetComponent<NavMeshObstacle>();
             if (selectable == null) selectable = GetComponent<Selectable>();
@@ -115,6 +122,11 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<BuildingDamageFX>();
             }
+
+            if (GetComponent<BuildingAgeVisuals>() == null)
+            {
+                gameObject.AddComponent<BuildingAgeVisuals>();
+            }
         }
 
         private void Start()
@@ -124,6 +136,15 @@ namespace Emberfront.Gameplay
             if (buildingLayer != -1 && gameObject.layer != buildingLayer)
             {
                 gameObject.layer = buildingLayer;
+            }
+
+            if (isConstructed)
+            {
+                var player = PlayerState.Get(owner) ?? PlayerState.Local;
+                if (player != null)
+                {
+                    player.RegisterBuildingCompleted(CanonicalBuildingId);
+                }
             }
         }
 
