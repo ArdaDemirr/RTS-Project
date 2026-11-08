@@ -44,6 +44,7 @@ namespace Emberfront.Gameplay
             _movement = GetComponent<UnitMovement>();
             _animator = GetComponent<UnitAnimator>();
             _leashOriginPos = transform.position;
+            _aggroScanTimer = UnityEngine.Random.value * 0.45f; // stagger: units spawned together must not all scan in the same frame
 
             ConfigureAggroRange();
         }
@@ -383,13 +384,10 @@ namespace Emberfront.Gameplay
             float closestDistSqr = aggroRange * aggroRange;
 
             // Find closest hostile unit in scene
-            var allSelectables = SelectionManager.AllSelectables;
-            for (int i = 0; i < allSelectables.Count; i++)
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
             {
-                var sel = allSelectables[i];
-                if (sel == null) continue;
-
-                var candidate = sel.GetComponent<Unit>();
+                var candidate = units[i];
                 if (candidate == null || candidate == _unit || candidate.IsDead) continue;
 
                 // Hostility condition: belongs to enemy slot, or is hostile animal

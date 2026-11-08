@@ -91,6 +91,12 @@ namespace Emberfront.Gameplay
         public event Action<int, Unit> OnDamaged;
         public event Action<Unit> OnKilledBy;
 
+        // Enabled units only: lets per-unit scans skip the ~1000 trees/rocks in SelectionManager.AllSelectables.
+        private static readonly System.Collections.Generic.List<Unit> _active = new System.Collections.Generic.List<Unit>();
+        public static System.Collections.Generic.IReadOnlyList<Unit> Active => _active;
+        private void OnEnable() { _active.Add(this); }
+        private void OnDisable() { _active.Remove(this); }
+
         private void Awake()
         {
             if (selectable == null) selectable = GetComponent<Selectable>();

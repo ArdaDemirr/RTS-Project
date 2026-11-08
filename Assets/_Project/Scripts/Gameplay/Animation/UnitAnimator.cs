@@ -54,6 +54,9 @@ namespace Emberfront.Gameplay
                 animator = GetComponentInChildren<Animator>();
             }
 
+            // Off-screen units skip bone updates (state machine still runs); ~100 animated units otherwise skin every frame.
+            if (animator != null) animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();
 
