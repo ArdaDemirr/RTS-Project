@@ -57,7 +57,7 @@ namespace Emberfront.Gameplay
                 int bonus = 0;
                 if (TechManager.Instance != null && _unit != null)
                 {
-                    bonus = TechManager.Instance.GetEffects(_owner).GetCarryBonus(_unit.UnitId);
+                    bonus = TechManager.Instance.GetEffects(Owner).GetCarryBonus(_unit.UnitId);
                 }
                 return maxCarryCapacity + bonus;
             }
@@ -112,6 +112,10 @@ namespace Emberfront.Gameplay
         {
             _owner = slot;
         }
+
+        // The unit's owner wins: _owner defaulted to P1 and nothing set it, so every worker gathered for P1
+        // (online, P2's gold went into P1's stock and P2's workers looked for P1's drop-off points)
+        private PlayerSlot Owner => _unit != null ? _unit.Owner : _owner;
 
         public void CommandGather(ResourceNode node)
         {
@@ -279,7 +283,7 @@ namespace Emberfront.Gameplay
 
         private void HeadToDropoff()
         {
-            _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, _owner);
+            _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, Owner);
             if (_targetDropoff == null)
             {
                 // No dropoff found in world; stand idle
@@ -303,7 +307,7 @@ namespace Emberfront.Gameplay
         {
             if (_targetDropoff == null || !_targetDropoff.Accepts(carriedType))
             {
-                _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, _owner);
+                _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, Owner);
                 if (_targetDropoff == null)
                 {
                     state = GatherState.Idle;
@@ -387,7 +391,7 @@ namespace Emberfront.Gameplay
 
             if (carriedAmount > 0)
             {
-                var player = PlayerState.Get(_owner);
+                var player = PlayerState.Get(Owner);
                 if (player != null)
                 {
                     player.AddResource(carriedType, carriedAmount);
