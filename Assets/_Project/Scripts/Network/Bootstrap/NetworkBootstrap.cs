@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Emberfront.Core;
+using Emberfront.Network.Commands;
 using Fusion;
 using Fusion.Sockets;
 using UnityEngine;
@@ -84,12 +85,13 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.IsAuthority = true;
                 GameAuthority.LocalSlot = PlayerSlot.P1;
                 GameAuthority.IsOnline = true;
+                GameServices.Commands = new FusionCommandTransport(_runner);
                 SetState(NetworkState.Connected, $"Host connected to room: {sessionName}");
                 GameLog.Info("NET", $"Host session '{sessionName}' started successfully.");
             }
             else
             {
-                GameAuthority.Reset();
+                ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to start Host: {result.ShutdownReason}");
                 GameLog.Error("NET", $"Failed to start Host: {result.ShutdownReason}");
             }
@@ -124,12 +126,13 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.IsAuthority = false;
                 GameAuthority.LocalSlot = PlayerSlot.P2;
                 GameAuthority.IsOnline = true;
+                GameServices.Commands = new FusionCommandTransport(_runner);
                 SetState(NetworkState.Connected, $"Client connected to room: {sessionName}");
                 GameLog.Info("NET", $"Joined session '{sessionName}' as Client.");
             }
             else
             {
-                GameAuthority.Reset();
+                ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to connect: {result.ShutdownReason}");
                 GameLog.Error("NET", $"Failed to connect: {result.ShutdownReason}");
             }
@@ -141,8 +144,19 @@ namespace Emberfront.Network.Bootstrap
             {
                 await _runner.Shutdown();
             }
-            GameAuthority.Reset();
+            ResetAuthority();
             SetState(NetworkState.Disconnected, "Disconnected");
+        }
+
+        /// <summary>Host only: the slot a connected player was given (None if unknown).</summary>
+        public PlayerSlot SlotOf(PlayerRef player) =>
+            _playerSlots.TryGetValue(player, out var slot) ? slot : PlayerSlot.None;
+
+        // Leaving the session must not leave a dead network transport behind; offline play installs its own on scene load
+        private static void ResetAuthority()
+        {
+            GameAuthority.Reset();
+            if (GameServices.Commands is FusionCommandTransport) GameServices.Commands = null;
         }
 
         private void SetState(NetworkState newState, string message)
@@ -184,7 +198,7 @@ namespace Emberfront.Network.Bootstrap
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
-            GameAuthority.Reset();
+            ResetAuthority();
             SetState(NetworkState.Shutdown, $"Session shut down: {shutdownReason}");
             GameLog.Warn("NET", $"Fusion Shutdown: {shutdownReason}");
         }
@@ -216,7 +230,8 @@ namespace Emberfront.Network.Bootstrap
         public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
-        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
+        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) =>
+            FusionCommandTransport.HandleReceived(runner, player, key, data, SlotOf);
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
         public void OnSceneLoadDone(NetworkRunner runner) { }
         public void OnSceneLoadStart(NetworkRunner runner) { }

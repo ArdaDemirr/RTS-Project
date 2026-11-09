@@ -245,7 +245,7 @@ PDF açıkça der ki: *"Students must use Unity 6 and choose either Photon Fusio
 **Photon Fusion 2 — Host Mode.**
 
 - **Host** (Oyuncu 1) simülasyonun **StateAuthority**'sidir: NavMesh hareketi, savaş, kaynak toplama, üretim/inşaat onayı, kazanma koşulu.
-- **Client** (Oyuncu 2) yalnızca **komut** (RPC) gönderir; sonucu replike state olarak görür.
+- **Client** (Oyuncu 2) yalnızca **komut** gönderir (Fusion reliable data → host); sonucu replike state olarak görür.
 - **Neden Shared Mode değil?** Shared Mode'da her client kendi objelerinin state authority'sidir → RTS'te kaynak/üretim/savaş sonuçlarını "kim doğruluyor?" sorusu çıkar; hile kolaylaşır; "AI aksiyonu da aynı otoriter yoldan geçmeli" şartı zayıflar. Host Mode, tek doğrulama noktası sağlar ve raporda savunması kolaydır.
 - **Neden deterministik lockstep değil?** Klasik RTS'ler lockstep kullanır (yalnız komutları senkronlar). Ama Unity NavMesh/fizik deterministik değildir ve Fusion'ın modeli lockstep değildir. Raporda "değerlendirilip elenen alternatif" olarak yazın; sözlü savunmada sorulursa cevabınız hazır olur.
 - **Host = oyuncu, dedicated server değil.** Bu bir prototip için yeterli. Host'un ping'i düşükse en iyi deneyim onda. Steam sürümünde dedicated/relay seçenekleri §28'de.
@@ -276,7 +276,7 @@ Bu yüzden **NGO'yu şimdi kullanmıyoruz ama kapıyı kapatmıyoruz.**
 ### 3.8 Fusion Host Mode — RTS için temel tasarım (özet; detay §18)
 - **Bağlantı:** `NetworkRunner.StartGame` ile `GameMode.Host` / `GameMode.Client`, `SessionName` ile oda. Lobi UI'ında "Host" ve "Join (kod)".
 - **Oyuncu kimliği:** `PlayerRef` ↔ **slot (0/1)**; host = slot 0. Slot'a göre takım rengi, başlangıç konumu, kamera başlangıcı.
-- **Komut yolu:** UI/AI → `CommandBus.Submit(ICommand)` → `ICommandTransport` (Offline: anında; Fusion: host'a RPC) → host `CommandExecutor` (sahiplik + kaynak + önkoşul doğrular) → simülasyon.
+- **Komut yolu:** UI/AI → `CommandBus.Submit(ICommand)` → `ICommandTransport` (Offline: anında; Fusion: host'a reliable data, `SendReliableDataToServer`) → host `CommandExecutor` (sahiplik + kaynak + önkoşul doğrular) → simülasyon.
 - **Birimler:** Host `Runner.Spawn` ile üretir. Birim mantığı (`Unit` MonoBehaviour) **yalnız host'ta** çalışır; `UnitNetSync : NetworkBehaviour` (Sync Adapter) host'ta durumu `[Networked]` alanlara yazar, client'ta görsele uygular.
 - **Konum:** `NetworkTransform` (veya özel sıkıştırılmış konum). Client'ta `NavMeshAgent` **kapalı**.
 - **Animasyon:** Ağdan Animator parametresi göndermeyiz; replike `UnitState` + hızdan client'ta türetiriz.
@@ -300,7 +300,7 @@ Bu yüzden **NGO'yu şimdi kullanmıyoruz ama kapıyı kapatmıyoruz.**
 | Kişi | Ana rol | Sorumluluk alanı | Buddy olduğu alan |
 |---|---|---|---|
 | **Arda [A]** | **Gameplay Lead** | Oyun çekirdeği (harita, kamera, seçim, hareket/pathfinding, kaynak/ekonomi, bina/üretim, savaş, teknoloji, kazanma, fog-of-war), birim/bina/çevre görselleri ve animasyon, HUD/minimap, Unity tarafı AI köprüsünün oyun-kurallı parçaları (snapshot builder, validator, executor) | Ağ katmanı (host/komut akışını bilmeli), MCP tool'ları (≥3 tool anlatabilmeli) |
-| **Can [B]** | **Network & AI Lead** | Repo/iskelet/CI-lite, sözleşme kodu, Photon Fusion ağ katmanı (lobi, komut RPC, senkron), Python AI yığını (MCP server, RAG, agent, gateway), Unity AI paneli ve gateway client, menü/lobi/sonuç UI, değerlendirme (E1–E4) | Oyun çekirdeği (savaş/ekonomi kurallarını anlatabilmeli), fog-of-war servisi |
+| **Can [B]** | **Network & AI Lead** | Repo/iskelet/CI-lite, sözleşme kodu, Photon Fusion ağ katmanı (lobi, komut hattı, senkron), Python AI yığını (MCP server, RAG, agent, gateway), Unity AI paneli ve gateway client, menü/lobi/sonuç UI, değerlendirme (E1–E4) | Oyun çekirdeği (savaş/ekonomi kurallarını anlatabilmeli), fog-of-war servisi |
 | **Ortak [AB]** | — | Asset seçimi, denge, entegrasyon günleri, rapor, sunum, demo provası, savunma hazırlığı | — |
 
 > **Not (denge):** Python AI görevleri agent'a çok uygundur (Unity Editor'e ihtiyaç duymaz); Unity gameplay görevleri ise daha fazla elle Editor işi ister. Bu nedenle görev sayısı Can'da daha fazla görünse de efektif yük yaklaşık dengelidir. Yine de **§4.6 yük dengeleme kuralı** geçerlidir.
@@ -395,7 +395,7 @@ Bağımlılık okları:
 | N0 | Photon hesabı, AppId, Fusion SDK import, ayarlar | P0.5 | 🔴 |
 | N1 | Bootstrap + `NetworkRunner` + Host/Join lobisi (kapsül sandbox) | N0 | 🟡 |
 | N2 | Oyuncu slotları + `PlayerState` (networked) + başlangıç spawn | N1 | 🟡 |
-| N3 | `CommandBus` + Fusion RPC transport + `CommandExecutor` iskeleti | N2 | 🟡 |
+| N3 | `CommandBus` + Fusion komut transport'u (reliable data) + `CommandExecutor` iskeleti | N2 | 🟡 |
 | N4 | `UnitNetSync` (hareket/durum/can senkronu) | N3, C4 | 🟡 |
 | N5 | Ekonomi/bina/üretim senkronu | N4, C7 | 🟡 |
 | N6 | Savaş/despawn/MatchManager/kazanma senkronu | N5, C10 | 🟡 |
@@ -716,7 +716,7 @@ Ayrıca GitHub Actions ile `pytest` + JSON doğrulama çalıştırılabilir (COU
 │  ┌─────────────┐   ┌──────────────┐   ┌─────────────────────────────────┐        │
 │  │ UI / Girdi  │──▶│ CommandBus   │──▶│ ICommandTransport               │        │
 │  │ (HUD, AI    │   │ (tek komut   │   │  ├─ Offline: doğrudan Executor  │        │
-│  │  paneli)    │   │  yolu)       │   │  └─ Fusion : RPC → Host         │        │
+│  │  paneli)    │   │  yolu)       │   │  └─ Fusion : rel. data → Host   │        │
 │  └──────▲──────┘   └──────────────┘   └───────────────┬─────────────────┘        │
 │         │                                              │  (Photon Cloud)          │
 │         │ plan/yanıt          ┌───────────────────────▼──────────────────┐        │
@@ -765,7 +765,7 @@ Ayrıca GitHub Actions ile `pytest` + JSON doğrulama çalıştırılabilir (COU
 Emberfront.Core       (bağımlılık: yok)                       ← ID'ler, komutlar, arayüzler, hata kodları, saf kurallar
 Emberfront.Data       → Core                                   ← JSON loader, SO'lar
 Emberfront.Gameplay   → Core, Data                             ← Unit, Building, Combat, Economy, Movement, Fog, Match  (Fusion YOK)
-Emberfront.Network    → Core, Data, Gameplay, Fusion.Runtime   ← Sync Adapter'lar, Runner, Lobi, RPC transport
+Emberfront.Network    → Core, Data, Gameplay, Fusion.Runtime   ← Sync Adapter'lar, Runner, Lobi, komut transport'u
 Emberfront.AI         → Core, Data, Gameplay                   ← Snapshot, Validator, Executor, GatewayClient
 Emberfront.UI         → Core, Data, Gameplay, AI, Network(*)   ← HUD, Minimap, Menü, Lobi, AI paneli   (*yalnız lobi/menü)
 Emberfront.Editor     → hepsi (yalnız Editor platformu)        ← Tools/Emberfront menüsü, prefab/animator üreticileri
@@ -896,7 +896,7 @@ public enum CommandType : byte
 
 public abstract class GameCommand
 {
-    public PlayerSlot Issuer;     // Host, RPC gönderen PlayerRef'ten üzerine YAZAR (istemciye güvenme)
+    public PlayerSlot Issuer;     // Host, veriyi gönderen PlayerRef'ten üzerine YAZAR (istemciye güvenme)
     public uint ClientSeq;        // idempotency/loglama
     public abstract CommandType Type { get; }
     public abstract void Write(System.IO.BinaryWriter w);
@@ -917,7 +917,7 @@ public abstract class GameCommand
 | `SetRallyCommand` | `EntityId Building`, `Vector3 Point` | |
 | `SurrenderCommand` | — | Maçı bitirir |
 
-**Serileştirme:** `CommandCodec.Encode(cmd) → byte[]`, `Decode(byte[]) → GameCommand`. Fusion RPC'de payload boyutu sınırlıdır (dokümandan **güncel limiti doğrula**); bu yüzden `Units` dizisi en fazla 32 ID ile sınırlı, daha büyük seçimler **birden fazla komuta bölünür**.
+**Serileştirme:** `CommandCodec.Encode(cmd) → byte[]`, `Decode(byte[]) → GameCommand`. Online'da paket Fusion reliable data ile gider (RPC'deki küçük boyut sınırı yok; host 1024 bayttan büyük paketi reddeder). Yine de `Units` dizisi en fazla 32 ID ile sınırlı, daha büyük seçimler **birden fazla komuta bölünür** (`CommandBus.Split`).
 
 **Komut sonucu ve hata kodları (validator ve AI ile ORTAK):**
 ```csharp
@@ -1005,10 +1005,11 @@ Prefab: P_Unit_Spearman
     ↓  CommandBus.Submit(cmd)     (issuer = LocalSlot; yerel ön-kontrol: CanIssue?)
     ↓  ICommandTransport.Send(cmd)
         ├─ Offline : CommandExecutor.Execute(cmd)  (aynı süreç)
-        └─ Fusion  : RPC_SubmitCommand(byte[] payload)  →  [Host]
-[Host] payload → CommandCodec.Decode → cmd.Issuer = SlotOf(RpcInfo.Source)   (güvenme!)
+        └─ Fusion  : runner.SendReliableDataToServer(CommandKey, payload)  →  [Host]
+                     (host'un kendi komutu ağa çıkmaz: doğrudan Executor)
+[Host] OnReliableDataReceived → CommandCodec.Decode → cmd.Issuer = SlotOf(sender PlayerRef)   (güvenme!)
     ↓  CommandExecutor.Validate(cmd)  → CommandResult  (sahiplik, kaynak, önkoşul, görünürlük, hız limiti)
-        ├─ Fail : Log + (opsiyonel) RPC_Rejected → sadece gönderene bildirim
+        ├─ Fail : Log + (opsiyonel, N7) ret bildirimi → sadece gönderene
         └─ Ok   : Uygula → Unit.OrderMove(...) / ProductionQueue.Enqueue(...) / Building.Place(...)
     ↓  Simülasyon değiştirir → SyncAdapter [Networked] state → Client'lar görür
 ```
@@ -1873,7 +1874,7 @@ Scripts/
 │   ├─ Bootstrap/                     NetworkBootstrap.cs (Runner başlat), SessionConfig.cs
 │   ├─ Lobby/                         LobbyController.cs (Host/Join), PlayerJoinHandler.cs
 │   ├─ Spawning/                      FusionSpawnService.cs (ISpawnService), StartSpawnSystem.cs
-│   ├─ Commands/                      FusionCommandTransport.cs (ICommandTransport), CommandRpcRelay.cs (NetworkBehaviour; RPC)
+│   ├─ Commands/                      FusionCommandTransport.cs (ICommandTransport; Fusion reliable data, NetworkObject gerekmez)
 │   ├─ Sync/                          UnitNetSync.cs, BuildingNetSync.cs, ResourceNodeNetSync.cs, PlayerStateNet.cs, MatchNet.cs
 │   ├─ Robustness/                    DisconnectHandler.cs, RateLimiter.cs
 │   └─ Debug/                         NetDebugHud.cs
@@ -2169,7 +2170,7 @@ P0.1─▶P0.2─▶P0.3─▶P0.5─▶P0.6─▶P0.7 ─┬─▶ C1─▶C2/C
 | Hafta | Arda (Lane A / C) | Can (Lane B1 + B2) | Ortak / Çıktı |
 |---|---|---|---|
 | **1** | P0.9/V0 asset kararı · **C1** harita+NavMesh+ZoneMap · **C2** kamera · **C3** seçim | P0.3–P0.8 repo/asmdef/**sözleşme**/GameData · **N0** Photon · **A1** MCP iskeleti | Hizalama; **M1 tasarım özeti** (bu dosya + 1–2 sayfa) |
-| **2** | **C4** hareket/formasyon/komut girişi · V1 asset import | **N1** Runner/lobi · **N2** slot/PlayerState · **N3** CommandBus RPC · **A2** 8 tool | **I1**; M2 başlangıcı |
+| **2** | **C4** hareket/formasyon/komut girişi · V1 asset import | **N1** Runner/lobi · **N2** slot/PlayerState · **N3** CommandBus + Fusion transport · **A2** 8 tool | **I1**; M2 başlangıcı |
 | **3** | **C5** kaynak/toplama · **C6** bina/inşaat · **C7** üretim/nüfus | **N4** UnitNetSync · **N5** ekonomi senkronu · **A3** RAG · **A4** schema | **I2**; çapraz anlatım (ağ/komut) |
 | **4** | **C8** savaş · **C9** teknoloji · **C10** kazanma · V2 animasyon | **N6** savaş/maç senkronu · **A5** agent · **A6** gateway | **I3 / M3** (2 oyunculu tam maç) |
 | **5** | **C11** fog · **U1** snapshot · V3/V4 bina/çevre | **N7** dayanıklılık · **U2** client · **A7** eval koşucu · **A8** güvenlik | **I4**; **M4** (MCP+LLM demo) |
@@ -2414,16 +2415,16 @@ Branch: feat/<TaskID>-kısa-ad. Commit: Conventional Commits. Küçük PR, revie
 **Adımlar:** `PlayerRef` katılınca sıradaki boş `PlayerSlot` (P1/P2) atanır (host=P1 varsayılan, ama esnek olsun); `PlayerStateNet : NetworkBehaviour` → `[Networked] ResourceBag Resources; int Population; int PopCap; int Age;` host'ta `PlayerState` (Gameplay, Fusion'sız) ile senkron tutulur (adaptör deseni, §6.5).
 **DoD:** İki oyuncu bağlanınca her ikisi de kendi slotunu/rengini doğru görüyor.
 
-### N3 — CommandBus/RPC transport/Executor iskeleti 🟡 [B] **(kritik yol)**
-**Bağımlı:** N2. **Dosyalar:** `Network/Commands/{FusionCommandTransport,CommandRpcRelay}.cs`, `Gameplay/Executor/CommandExecutor.cs` (C4 ile ortak dosya — **iki kişi de dokunur, önce konuş**).
+### N3 — CommandBus/Fusion transport/Executor iskeleti 🟡 [B] **(kritik yol)**
+**Bağımlı:** N2. **Dosyalar:** `Network/Commands/FusionCommandTransport.cs`, `Network/Bootstrap/NetworkBootstrap.cs`, `Gameplay/Executor/CommandExecutor.cs` (C4 ile ortak dosya — **iki kişi de dokunur, önce konuş**).
 **Adımlar:**
-1. `CommandRpcRelay : NetworkBehaviour` (host'ta yaşar): `[Rpc(RpcSources.All, RpcTargets.StateAuthority)] RPC_SubmitCommand(byte[] payload, RpcInfo info)`.
-2. Host: `payload → CommandCodec.Decode → cmd.Issuer = SlotOf(info.Source)` (**istemci alanına güvenme**) → `CommandExecutor.Execute(cmd)`.
-3. `FusionCommandTransport : ICommandTransport` (client tarafı): `Send(cmd)` → encode → `RPC_SubmitCommand` çağır.
+1. `FusionCommandTransport : ICommandTransport`: `Send(cmd)` → client'ta `CommandCodec.Encode` → `runner.SendReliableDataToServer(CommandKey, payload)`; host'ta kendi komutu doğrudan `CommandExecutor.Execute` (Fusion host'un kendine gönderdiği veriyi `PlayerRef.None` ile getirir, o yüzden ağa sokulmaz).
+2. Host: `NetworkBootstrap.OnReliableDataReceived` → `FusionCommandTransport.HandleReceived` → boyut kontrolü (≤1024 B) → `CommandCodec.Decode` (bozuk paket = log + düşür) → `cmd.Issuer = SlotOf(sender)` (**istemci alanına güvenme**; slotu olmayan gönderen düşürülür) → `CommandExecutor.Execute(cmd)`.
+3. **Neden RPC değil:** şartname (§4.1) "networked request / RPC" diyor, RPC zorunlu değil. Reliable data için `NetworkObject` prefab'ı ve `Emberfront.Network`'ü `NetworkProjectConfig.AssembliesToWeave`'e eklemek gerekmiyor; RPC boyut sınırı da yok. Gönderen `PlayerRef`'i Fusion verir (istemci taklit edemez).
 4. Offline'da `ICommandTransport` = doğrudan çağrı (zaten C4'te var); **online'da `GameServices.Commands` bu transport'a bağlanır** (bootstrap'ta seçim).
 5. Rate limit: `RateLimiter` (host'ta oyuncu başına `config.commands.max_commands_per_second_per_player`) → aşımda `ErrorCodes.RateLimited`.
 **DoD:** Kapsül sandbox'ta client sağ tık → host'ta kapsül hareket ediyor **her iki ekranda da**; sahte/aşırı hızlı komut gönderiminde rate limit devreye giriyor (log ile doğrula).
-**Agent notu:** Fusion RPC boyut/parametre sınırlarını **kurulu sürümden** doğrula; `byte[]` büyükse (>32 varlık) `MoveCommand`'ı böl (§6.4.4).
+**Agent notu:** Fusion 2.1.3 API'si doğrulandı (`SendReliableDataToServer(ReliableKey, ReadOnlySpan<byte>)`, `INetworkRunnerCallbacks.OnReliableDataReceived(..., ReadOnlySpan<byte>)`). **Durum:** transport yazıldı ve host'ta test edildi; client'ın Move komutları N4'e kadar doğru birimi bulamaz çünkü `EntityRegistry` id'leri her süreçte ayrı dağıtılır (N4 `[Networked]` id ile `EntityRegistry.Assign` yapacak).
 
 ### N4 — UnitNetSync 🟡 [B] **(kritik yol; C4 ile entegrasyon = I1)**
 **Bağımlı:** N3, C4. **Dosyalar:** `Network/Sync/UnitNetSync.cs`, `P_Unit_*` prefablarına ekleme.
@@ -2440,7 +2441,7 @@ Branch: feat/<TaskID>-kısa-ad. Commit: Conventional Commits. Küçük PR, revie
 
 ### N7 — Dayanıklılık 🟡 [B]
 **Bağımlı:** N6. **Dosyalar:** `Network/Robustness/{DisconnectHandler,RateLimiter}.cs`.
-**Kapsam:** İstemci kopması → `disconnect_grace_seconds` sonra maç sonlanır ("Opponent left"); host kopması → client'a net mesaj (prototipte host migration **yok** — WON'T, raporda sınırlama olarak belirtilir); geç gelen/sıra dışı RPC → idempotent işleme (ClientSeq ile yok say).
+**Kapsam:** İstemci kopması → `disconnect_grace_seconds` sonra maç sonlanır ("Opponent left"); host kopması → client'a net mesaj (prototipte host migration **yok** — WON'T, raporda sınırlama olarak belirtilir); geç gelen/sıra dışı komut paketi → idempotent işleme (ClientSeq ile yok say).
 **DoD:** Bilinçli olarak bir instance kapatılınca diğer taraf donmadan bilgilendirici mesaj gösteriyor.
 
 ### N8 — Ağ test protokolü + build 🔴 [B]
