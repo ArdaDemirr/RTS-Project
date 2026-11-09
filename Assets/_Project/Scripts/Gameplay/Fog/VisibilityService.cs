@@ -24,7 +24,12 @@ namespace Emberfront.Gameplay
         readonly List<IEntityView> _visibleBuffer = new List<IEntityView>();
         float _interval = 0.25f, _nextRefresh;
         Texture2D _fogTexture;
-        byte[] _pixels;
+        Color32[] _pixels;
+        // Fog look (Arda's spec): unexplored = solid black, explored = light grey veil, visible = clear.
+        // Visible keeps the grey RGB (alpha 0) so bilinear edges fade grey -> clear instead of darkening.
+        static readonly Color32 FogVisible = new Color32(150, 150, 155, 0);
+        static readonly Color32 FogExplored = new Color32(150, 150, 155, 120);
+        static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
         public FogGrid GridOf(PlayerSlot slot) => slot == PlayerSlot.P1 || slot == PlayerSlot.P2 ? _grids[(int)slot] : null;
 
@@ -147,6 +152,14 @@ namespace Emberfront.Gameplay
                 if (n == null || n.TryGetComponent<Unit>(out _)) continue;   // hunted animal carcasses follow the unit rule above
                 SetShown(n.gameObject, grid.Get(n.transform.position) != FogCell.Unexplored);
             }
+            // Anything else selectable (e.g. leftover test capsules without a Unit) must not show inside black fog either
+            var selectables = SelectionManager.AllSelectables;
+            for (int i = 0; i < selectables.Count; i++)
+            {
+                var s = selectables[i];
+                if (s == null || s.TryGetComponent<Unit>(out _) || s.TryGetComponent<Building>(out _) || s.TryGetComponent<ResourceNode>(out _)) continue;
+                SetShown(s.gameObject, grid.Get(s.transform.position) != FogCell.Unexplored);
+            }
 
             UpdateOverlayTexture(grid);
         }
@@ -179,13 +192,13 @@ namespace Emberfront.Gameplay
         void BuildOverlay(Vector2 origin, Vector2 size)
         {
             var grid = _grids[0];
-            _fogTexture = new Texture2D(grid.Width, grid.Height, TextureFormat.Alpha8, false)
+            _fogTexture = new Texture2D(grid.Width, grid.Height, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,   // soft fog edges
                 wrapMode = TextureWrapMode.Clamp,
                 name = "FogOfWar"
             };
-            _pixels = new byte[grid.Width * grid.Height];
+            _pixels = new Color32[grid.Width * grid.Height];
 
             var shader = Resources.Load<Shader>("Shaders/FogOverlay");
             if (shader == null) { Debug.LogWarning("[Fog] Shaders/FogOverlay not found: ground overlay disabled."); return; }
@@ -209,8 +222,8 @@ namespace Emberfront.Gameplay
             if (_fogTexture == null) return;
             var raw = grid.Raw;
             for (int i = 0; i < raw.Length; i++)
-                _pixels[i] = raw[i] == (byte)FogCell.Visible ? (byte)0 : raw[i] == (byte)FogCell.Explored ? (byte)140 : (byte)235;
-            _fogTexture.SetPixelData(_pixels, 0);
+                _pixels[i] = raw[i] == (byte)FogCell.Visible ? FogVisible : raw[i] == (byte)FogCell.Explored ? FogExplored : FogUnexplored;
+            _fogTexture.SetPixels32(_pixels);
             _fogTexture.Apply(false);
         }
 
