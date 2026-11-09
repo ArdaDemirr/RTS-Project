@@ -335,7 +335,7 @@ namespace Emberfront.Gameplay
                 for (int i = 0; i < hits.Length; i++)
                 {
                     var sel = hits[i].collider.GetComponentInParent<Selectable>();
-                    if (sel != null && sel.gameObject.activeInHierarchy)
+                    if (sel != null && sel.gameObject.activeInHierarchy && !VisibilityService.IsHiddenFromLocal(sel))
                     {
                         chosenSelectable = sel;
                         break;
@@ -353,7 +353,7 @@ namespace Emberfront.Gameplay
                     for (int i = 0; i < sphereHits.Length; i++)
                     {
                         var sel = sphereHits[i].collider.GetComponentInParent<Selectable>();
-                        if (sel != null && sel.gameObject.activeInHierarchy)
+                        if (sel != null && sel.gameObject.activeInHierarchy && !VisibilityService.IsHiddenFromLocal(sel))
                         {
                             chosenSelectable = sel;
                             break;
@@ -369,7 +369,7 @@ namespace Emberfront.Gameplay
                 for (int i = 0; i < _allSelectables.Count; i++)
                 {
                     var sel = _allSelectables[i];
-                    if (sel == null || !sel.gameObject.activeInHierarchy) continue;
+                    if (sel == null || !sel.gameObject.activeInHierarchy || VisibilityService.IsHiddenFromLocal(sel)) continue;
 
                     Bounds b = sel.GetBounds();
 
@@ -446,7 +446,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < _allSelectables.Count; i++)
             {
                 var sel = _allSelectables[i];
-                if (sel == null || sel == target || !sel.gameObject.activeInHierarchy) continue;
+                if (sel == null || sel == target || !sel.gameObject.activeInHierarchy || VisibilityService.IsHiddenFromLocal(sel)) continue;
 
                 var u = sel.GetComponent<Unit>();
                 if (u == null || u.Owner != targetOwner || u.IsDead) continue;
@@ -480,7 +480,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < _allSelectables.Count; i++)
             {
                 var unit = _allSelectables[i];
-                if (unit == null || !unit.gameObject.activeInHierarchy) continue;
+                if (unit == null || !unit.gameObject.activeInHierarchy || VisibilityService.IsHiddenFromLocal(unit)) continue;
 
                 // Age of Empires convention: Box select excludes neutral animals / beasts
                 var unitComp = unit.GetComponent<Unit>();
@@ -511,7 +511,7 @@ namespace Emberfront.Gameplay
 
         private bool IsSelectableInScreenRect(Selectable selectable, Rect screenRect)
         {
-            if (selectable == null || !selectable.gameObject.activeInHierarchy) return false;
+            if (selectable == null || !selectable.gameObject.activeInHierarchy || VisibilityService.IsHiddenFromLocal(selectable)) return false;
 
             var col = selectable.GetCollider();
             if (col != null)
@@ -617,7 +617,7 @@ namespace Emberfront.Gameplay
                 var rally = building != null ? building.GetComponent<RallyPoint>() : null;
                 if (rally != null)
                 {
-                    if (Physics.Raycast(ray, out RaycastHit rHit, 1000f))
+                    if (Physics.Raycast(ray, out RaycastHit rHit, 1000f) && !VisibilityService.IsHiddenFromLocal(rHit.collider))
                     {
                         var nodeTarget = rHit.collider.GetComponentInParent<ResourceNode>();
                         if (nodeTarget != null)
@@ -638,7 +638,8 @@ namespace Emberfront.Gameplay
             }
 
             // 1. Check if clicked an under-construction building
-            if (Physics.Raycast(ray, out RaycastHit objectHit, 1000f))
+            // (anything hidden by fog counts as a plain ground click: no gathering/attacking what you cannot see)
+            if (Physics.Raycast(ray, out RaycastHit objectHit, 1000f) && !VisibilityService.IsHiddenFromLocal(objectHit.collider))
             {
                 var site = objectHit.collider.GetComponentInParent<ConstructionSite>();
                 if (site != null && !site.IsComplete)
@@ -762,7 +763,7 @@ namespace Emberfront.Gameplay
                 var targetUnit = objectHit.collider.GetComponentInParent<Unit>();
                 if (targetUnit == null)
                 {
-                    if (Physics.SphereCast(ray, 0.45f, out RaycastHit hitUnit, 1000f, unitLayerMask))
+                    if (Physics.SphereCast(ray, 0.45f, out RaycastHit hitUnit, 1000f, unitLayerMask) && !VisibilityService.IsHiddenFromLocal(hitUnit.collider))
                     {
                         targetUnit = hitUnit.collider.GetComponentInParent<Unit>();
                     }

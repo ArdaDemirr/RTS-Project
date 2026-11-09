@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using Emberfront.Core;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// Local match flow (plan §7.8, Task C10): watches both Town Centers, ends the match, collects MatchStats
+    /// and shows a simple result screen. Network sync of the result comes later (N6).
+    /// </summary>
+    public class MatchController : MonoBehaviour
+    {
+        const float CheckInterval = 0.5f;
+
+        public static MatchController Instance { get; private set; }
+
+        public bool IsOver { get; private set; }
+        public PlayerSlot Winner { get; private set; } = PlayerSlot.None;
+        public string EndReason { get; private set; } = "";
+        public MatchStats Stats { get; } = new MatchStats();
+
+        readonly bool[] _hadTownCenter = new bool[2];
+        readonly HashSet<Unit> _knownUnits = new HashSet<Unit>();
+        readonly HashSet<Unit> _deadUnits = new HashSet<Unit>();
+        readonly ResourceBag[] _lastResources = new ResourceBag[2];
+        readonly bool[] _hasLastResources = new bool[2];
+        float _startTime, _nextCheck, _surrenderArmedUntil;
+
+        void Awake() { Instance = this; }
+
+        void Start()
+        {
+            _startTime = Time.time;
+            foreach (var u in Unit.Active) if (u != null) _knownUnits.Add(u);   // starting units are not "produced"
+            PlayerState.OnResourcesChanged += OnResourcesChanged;
+        }
+
+        void OnDestroy()
+        {
+            PlayerState.OnResourcesChanged -= OnResourcesChanged;
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;   // never leave the editor/next scene frozen
+        }
+
+        void Update()
+        {
+            if (IsOver || Time.time < _nextCheck) return;
+            _nextCheck = Time.time + CheckInterval;
+
+            TrackUnits();
+
+            bool p1 = HasTownCenter(PlayerSlot.P1), p2 = HasTownCenter(PlayerSlot.P2);
+            _hadTownCenter[0] |= p1;
+            _hadTownCenter[1] |= p2;
+            // only judge once both bases existed: town centers may spawn after this component starts
+            if (_hadTownCenter[0] && _hadTownCenter[1] && MatchRules.IsOver(p1, p2))
+                EndMatch(MatchRules.Winner(p1, p2), "town_center_destroyed");
+        }
+
+        static bool HasTownCenter(PlayerSlot slot)
+        {
+            foreach (var b in Building.Active)
+                if (b != null && b.Owner == slot && !b.IsDead && b.CanonicalBuildingId == "town_center") return true;
+            return false;
+        }
+
+        public void Surrender(PlayerSlot slot)
+        {
+            if (!IsOver) EndMatch(MatchRules.Opponent(slot), "surrender");
+        }
+
+        public void EndMatch(PlayerSlot winner, string reason)
+        {
+            if (IsOver) return;
+            IsOver = true;
+            Winner = winner;
+            EndReason = reason;
+            Stats.DurationSeconds = Time.time - _startTime;
+            Time.timeScale = 0f;   // freeze the battlefield behind the result screen
+            GameServices.Events?.Publish(new GameEvent(GameEventType.MatchEnded, winner, null, reason, Time.time));
+            Debug.Log($"[MATCH] Ended: winner={winner} reason={reason} duration={Stats.DurationSeconds:F0}s");
+        }
+
+        void TrackUnits()
+        {
+            foreach (var u in Unit.Active)
+            {
+                if (u == null || !IsPlayer(u.Owner)) continue;
+                var id = u;   // object reference as key (GetInstanceID is an error in Unity 6.6)
+                if (_knownUnits.Add(id)) Stats.UnitsProduced[(int)u.Owner]++;
+                if (u.IsDead && _deadUnits.Add(id)) Stats.UnitsLost[(int)u.Owner]++;
+            }
+        }
+
+        void OnResourcesChanged(PlayerSlot slot, ResourceBag bag)
+        {
+            if (IsOver || !IsPlayer(slot)) return;
+            int i = (int)slot;
+            if (_hasLastResources[i])
+            {
+                // shortcut: positive deltas count as "gathered" (a cancelled-queue refund counts too); hook Gatherer deposits if the report needs exact numbers
+                int gained = Mathf.Max(0, bag.Wood - _lastResources[i].Wood) + Mathf.Max(0, bag.Food - _lastResources[i].Food) + Mathf.Max(0, bag.Gold - _lastResources[i].Gold);
+                Stats.ResourcesGathered[i] += gained;
+            }
+            _lastResources[i] = bag;
+            _hasLastResources[i] = true;
+        }
+
+        static bool IsPlayer(PlayerSlot s) => s == PlayerSlot.P1 || s == PlayerSlot.P2;
+
+        // ── UI (simple IMGUI, like ResourceHUD; real ResultsScreen is V7) ─────
+
+        void OnGUI()
+        {
+            var local = GameAuthority.LocalSlot;
+            if (!IsOver)
+            {
+                bool armed = Time.unscaledTime < _surrenderArmedUntil;
+                if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Sure? Click again" : "Surrender"))
+                {
+                    if (armed) Surrender(local);
+                    else _surrenderArmedUntil = Time.unscaledTime + 3f;
+                }
+                return;
+            }
+
+            const float w = 360, h = 250;
+            var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
+            GUI.Box(r, GUIContent.none);
+            GUI.Box(r, GUIContent.none);   // two layers: darker background
+            var title = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            string headline = Winner == PlayerSlot.None ? "DRAW" : Winner == local ? "VICTORY" : "DEFEAT";
+            title.normal.textColor = Winner == local ? new Color(1f, 0.85f, 0.3f) : Winner == PlayerSlot.None ? Color.white : new Color(0.9f, 0.3f, 0.3f);
+            GUI.Label(new Rect(r.x, r.y + 12, w, 40), headline, title);
+
+            var body = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.UpperCenter };
+            int me = (int)local, them = 1 - me;
+            string reason = EndReason == "surrender" ? (Winner == local ? "Opponent surrendered" : "You surrendered") : (Winner == local ? "Enemy Town Center destroyed" : "Your Town Center was destroyed");
+            GUI.Label(new Rect(r.x, r.y + 60, w, 120),
+                $"{reason}\nTime: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +
+                $"Units produced: {Stats.UnitsProduced[me]}  (enemy {Stats.UnitsProduced[them]})\n" +
+                $"Units lost: {Stats.UnitsLost[me]}  (enemy {Stats.UnitsLost[them]})\n" +
+                $"Resources gathered: {Stats.ResourcesGathered[me]}", body);
+
+            if (GUI.Button(new Rect(r.x + 30, r.y + h - 50, 140, 32), "Play again"))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
+            if (GUI.Button(new Rect(r.x + w - 170, r.y + h - 50, 140, 32), "Quit"))
+            {
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            }
+        }
+    }
+
+    /// <summary>Numbers for the result screen and the report (plan §7.8). Index = (int)PlayerSlot.</summary>
+    public class MatchStats
+    {
+        public float DurationSeconds;
+        public readonly int[] UnitsProduced = new int[2];
+        public readonly int[] UnitsLost = new int[2];
+        public readonly int[] ResourcesGathered = new int[2];
+    }
+}

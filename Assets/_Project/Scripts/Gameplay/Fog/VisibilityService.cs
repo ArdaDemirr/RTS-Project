@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Data;
+using UnityEngine;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// Fog of war (plan §7.9, Task C11): one FogGrid per player, refreshed every fog.update_interval_seconds.
+    /// The local player's grid drives the ground overlay and hides enemy/neutral units outside vision.
+    /// AI and UI must read enemies through GetVisibleEnemies (single source of truth).
+    /// </summary>
+    public class VisibilityService : MonoBehaviour, IVisibilityService
+    {
+        const float DefaultVision = 8f;
+        const float OverlayHeight = 0.12f;   // the terrain is flat (height 0); a thin layer above it is enough
+
+        public static VisibilityService Instance { get; private set; }
+
+        readonly FogGrid[] _grids = new FogGrid[2];   // index = (int)PlayerSlot (P1 = 0, P2 = 1)
+        readonly Dictionary<GameObject, bool> _shown = new Dictionary<GameObject, bool>();   // currently rendered for the local player
+        readonly List<Renderer> _rendererBuffer = new List<Renderer>();
+        readonly List<Canvas> _canvasBuffer = new List<Canvas>();
+        readonly List<IEntityView> _visibleBuffer = new List<IEntityView>();
+        float _interval = 0.25f, _nextRefresh;
+        Texture2D _fogTexture;
+        byte[] _pixels;
+
+        public FogGrid GridOf(PlayerSlot slot) => slot == PlayerSlot.P1 || slot == PlayerSlot.P2 ? _grids[(int)slot] : null;
+
+        void Awake()
+        {
+            Instance = this;
+            if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
+            float cell = GameDatabase.Config?.fog?.cell_size ?? 2f;
+            _interval = Mathf.Max(0.05f, GameDatabase.Config?.fog?.update_interval_seconds ?? 0.25f);
+
+            // map.json says 128 m but the generated terrain is larger: the real terrain bounds win
+            var terrain = Terrain.activeTerrain;
+            Vector2 origin = terrain ? new Vector2(terrain.transform.position.x, terrain.transform.position.z) : Vector2.zero;
+            Vector2 size = terrain ? new Vector2(terrain.terrainData.size.x, terrain.terrainData.size.z) : new Vector2(384f, 384f);
+            for (int i = 0; i < _grids.Length; i++) _grids[i] = new FogGrid(origin, size, cell);
+
+            GameServices.Visibility = this;
+            BuildOverlay(origin, size);
+            Refresh();
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            if (ReferenceEquals(GameServices.Visibility, this)) GameServices.Visibility = null;
+            if (_fogTexture) Destroy(_fogTexture);
+        }
+
+        void Update()
+        {
+            if (Time.time < _nextRefresh) return;
+            _nextRefresh = Time.time + _interval;
+            Refresh();
+        }
+
+        // shortcut: recomputes every source each tick (~50 units, a few hundred cells each); track only moved units if this ever shows in the profiler
+        public void Refresh()
+        {
+            foreach (var g in _grids) g.BeginRefresh();
+
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u.IsDead || GridOf(u.Owner) == null) continue;
+                GridOf(u.Owner).Reveal(u.transform.position, VisionOf(u));
+            }
+            var buildings = Building.Active;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                if (b == null || b.IsDead || GridOf(b.Owner) == null) continue;
+                GridOf(b.Owner).Reveal(b.transform.position, VisionOf(b));
+            }
+
+            ApplyToLocalView();
+        }
+
+        public static float VisionOf(Unit u) =>
+            GameDatabase.TryGetUnit(u.UnitId, out var d) && d.vision > 0f ? d.vision : DefaultVision;
+
+        public static float VisionOf(Building b) =>
+            GameDatabase.TryGetBuilding(b.CanonicalBuildingId, out var d) && d.vision > 0f ? d.vision : DefaultVision;
+
+        // ── IVisibilityService ─────────────────────────────────────────────
+
+        public bool IsVisibleTo(PlayerSlot viewer, Vector3 worldPos)
+        {
+            var g = GridOf(viewer);
+            return g != null && g.Get(worldPos) == FogCell.Visible;
+        }
+
+        public bool IsEntityVisibleTo(PlayerSlot viewer, IEntityView entity) =>
+            entity != null && (entity.Owner == viewer || IsVisibleTo(viewer, entity.Position));
+
+        /// <summary>Enemy units and buildings standing in a currently Visible cell. Neutral wildlife is not an enemy.</summary>
+        public IReadOnlyList<IEntityView> GetVisibleEnemies(PlayerSlot viewer)
+        {
+            _visibleBuffer.Clear();
+            if (GridOf(viewer) == null) return _visibleBuffer.ToArray();
+            foreach (var u in Unit.Active)
+                if (u != null && !u.IsDead && IsEnemy(u.Owner, viewer) && IsVisibleTo(viewer, u.transform.position))
+                    _visibleBuffer.Add(new EntityView(u));
+            foreach (var b in Building.Active)
+                if (b != null && !b.IsDead && IsEnemy(b.Owner, viewer) && IsVisibleTo(viewer, b.transform.position))
+                    _visibleBuffer.Add(new EntityView(b));
+            return _visibleBuffer.ToArray();   // copy: callers (AI snapshot) keep the list after the next refresh
+        }
+
+        public string ZoneOf(Vector3 worldPos) => string.Empty;   // ZoneMap (C1) is not implemented yet
+
+        static bool IsEnemy(PlayerSlot owner, PlayerSlot viewer) =>
+            owner != viewer && (owner == PlayerSlot.P1 || owner == PlayerSlot.P2);
+
+        // ── Local view: ground overlay + hiding units ──────────────────────
+
+        void ApplyToLocalView()
+        {
+            var local = GameAuthority.LocalSlot;
+            var grid = GridOf(local);
+            if (grid == null) return;
+
+            // Units: anything not ours is only drawn inside current vision (plan §7.9: enemy units disappear in fog)
+            foreach (var u in Unit.Active)
+            {
+                if (u == null || u.Owner == local) continue;
+                SetShown(u.gameObject, grid.Get(u.transform.position) == FogCell.Visible);
+            }
+            // Enemy buildings stay drawn once their cell has been explored (buildings do not move)
+            foreach (var b in Building.Active)
+            {
+                if (b == null || b.Owner == local) continue;
+                SetShown(b.gameObject, grid.Get(b.transform.position) != FogCell.Unexplored);
+            }
+            // Trees/rocks/mines are taller than the ground overlay: hide them until explored, or they reveal the map
+            var nodes = ResourceNode.AllNodes;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var n = nodes[i];
+                if (n == null || n.TryGetComponent<Unit>(out _)) continue;   // hunted animal carcasses follow the unit rule above
+                SetShown(n.gameObject, grid.Get(n.transform.position) != FogCell.Unexplored);
+            }
+
+            UpdateOverlayTexture(grid);
+        }
+
+        /// <summary>
+        /// True when the object (or the unit/building/resource it belongs to) is hidden by fog for the local player.
+        /// Selection and orders must ignore such objects, otherwise clicking into the dark reveals what is there.
+        /// </summary>
+        public static bool IsHiddenFromLocal(Component c)
+        {
+            if (Instance == null || c == null) return false;
+            for (var t = c.transform; t != null; t = t.parent)
+                if (Instance._shown.TryGetValue(t.gameObject, out bool shown)) return !shown;
+            return false;
+        }
+
+        void SetShown(GameObject go, bool shown)
+        {
+            if (_shown.TryGetValue(go, out bool was) && was == shown) return;
+            _shown[go] = shown;
+
+            go.GetComponentsInChildren(true, _rendererBuffer);
+            foreach (var r in _rendererBuffer) r.forceRenderingOff = !shown;   // forceRenderingOff leaves 'enabled' to the owning scripts
+            go.GetComponentsInChildren(true, _canvasBuffer);
+            foreach (var c in _canvasBuffer) c.enabled = shown;                // world-space health bars
+            // a selected enemy that walks into fog must not keep showing its HP/info panel
+            if (!shown && SelectionManager.Instance != null && go.TryGetComponent<Selectable>(out var sel)) SelectionManager.Instance.DeselectUnit(sel);
+        }
+
+        void BuildOverlay(Vector2 origin, Vector2 size)
+        {
+            var grid = _grids[0];
+            _fogTexture = new Texture2D(grid.Width, grid.Height, TextureFormat.Alpha8, false)
+            {
+                filterMode = FilterMode.Bilinear,   // soft fog edges
+                wrapMode = TextureWrapMode.Clamp,
+                name = "FogOfWar"
+            };
+            _pixels = new byte[grid.Width * grid.Height];
+
+            var shader = Resources.Load<Shader>("Shaders/FogOverlay");
+            if (shader == null) { Debug.LogWarning("[Fog] Shaders/FogOverlay not found: ground overlay disabled."); return; }
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "FogOverlay";
+            Destroy(quad.GetComponent<Collider>());   // never block selection/placement raycasts
+            quad.transform.SetParent(transform, false);
+            quad.transform.position = new Vector3(origin.x + size.x * 0.5f, OverlayHeight, origin.y + size.y * 0.5f);
+            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+
+            var mr = quad.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = new Material(shader) { mainTexture = _fogTexture };
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        void UpdateOverlayTexture(FogGrid grid)
+        {
+            if (_fogTexture == null) return;
+            var raw = grid.Raw;
+            for (int i = 0; i < raw.Length; i++)
+                _pixels[i] = raw[i] == (byte)FogCell.Visible ? (byte)0 : raw[i] == (byte)FogCell.Explored ? (byte)140 : (byte)235;
+            _fogTexture.SetPixelData(_pixels, 0);
+            _fogTexture.Apply(false);
+        }
+
+        /// <summary>Read-only IEntityView over a scene unit/building (Core contract; Gameplay types do not implement it directly).</summary>
+        sealed class EntityView : IEntityView
+        {
+            public Emberfront.Core.EntityId Id { get; }
+            public EntityKind Kind { get; }
+            public string DefId { get; }
+            public PlayerSlot Owner { get; }
+            public Vector3 Position { get; }
+            public bool IsAlive { get; }
+            public float HealthNormalized { get; }
+
+            public EntityView(Unit u)
+            {
+                Id = new Emberfront.Core.EntityId(u.GetHashCode()); Kind = EntityKind.Unit; DefId = u.UnitId; Owner = u.Owner;
+                Position = u.transform.position; IsAlive = !u.IsDead; HealthNormalized = u.MaxHp > 0 ? (float)u.CurrentHp / u.MaxHp : 0f;
+            }
+
+            public EntityView(Building b)
+            {
+                Id = new Emberfront.Core.EntityId(b.GetHashCode()); Kind = EntityKind.Building; DefId = b.CanonicalBuildingId; Owner = b.Owner;
+                Position = b.transform.position; IsAlive = !b.IsDead; HealthNormalized = b.MaxHp > 0 ? (float)b.CurrentHp / b.MaxHp : 0f;
+            }
+        }
+    }
+}
