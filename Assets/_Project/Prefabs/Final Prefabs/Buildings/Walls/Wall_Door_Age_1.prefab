@@ -157,6 +157,8 @@ GameObject:
   - component: {fileID: 3946571770734804659}
   - component: {fileID: 5794680883379284164}
   - component: {fileID: 5051565614680044735}
+  - component: {fileID: 6553570618176802580}
+  - component: {fileID: 5141348904059174732}
   m_Layer: 8
   m_Name: Wall_Door_Age_1
   m_TagString: Untagged
@@ -247,6 +249,8 @@ MonoBehaviour:
   buildingId: walltowers_door_firstage
   buildingName: WallTowers Door FirstAge
   sizeInTiles: {x: 8, y: 2}
+  owner: 0
+  armor: 2
   maxHp: 400
   currentHp: 400
   isConstructed: 1
@@ -254,3 +258,44 @@ MonoBehaviour:
   obstacle: {fileID: 0}
   selectable: {fileID: 0}
   boxCollider: {fileID: 0}
+--- !u!114 &6553570618176802580
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089232545224782546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 2770360960
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 5141348904059174732}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &5141348904059174732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089232545224782546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df49738a876c454eb40d1a363574d3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.BuildingNetSync
+  _Owner: 0
+  _Hp: 0
+  _Progress: 0
+  _DefId:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
+  _Ready:
+    RawValue: 0

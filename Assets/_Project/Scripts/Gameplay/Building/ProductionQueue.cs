@@ -185,6 +185,33 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>
+        /// Online client: mirror the host's queue so the production panel shows it. Entries are "unitId" or "T:techId"
+        /// with a stack count; only the first entry's progress is shown. Nothing is spent or produced here.
+        /// </summary>
+        public void ApplyNetworkQueue(IReadOnlyList<string> entries, IReadOnlyList<int> counts, float firstProgress)
+        {
+            bool changed = entries.Count != _queue.Count;
+            for (int i = 0; !changed && i < entries.Count; i++)
+                changed = _queue[i].Count != counts[i] || (_queue[i].IsTech ? "T:" + _queue[i].Id : _queue[i].Id) != entries[i];
+
+            if (changed)
+            {
+                _queue.Clear();
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    string e = entries[i];
+                    if (e.StartsWith("T:"))
+                    {
+                        if (GameDatabase.TryGetTech(e.Substring(2), out var tech)) _queue.Add(new ProductionQueueItem(tech));
+                    }
+                    else if (GameDatabase.TryGetUnit(e, out var unit)) _queue.Add(new ProductionQueueItem(unit, counts[i]));
+                }
+                OnQueueChanged?.Invoke();
+            }
+            if (_queue.Count > 0) _queue[0].RemainingTime = _queue[0].TotalTime * (1f - Mathf.Clamp01(firstProgress));
+        }
+
         private void Update()
         {
             if (_building != null && !_building.IsConstructed) return;
@@ -446,7 +473,7 @@ namespace Emberfront.Gameplay
             string prefabPath = GetUnitPrefabPath(unitDefId);
             if (!string.IsNullOrEmpty(prefabPath))
             {
-                var prefab = Resources.Load<GameObject>(prefabPath);
+                var prefab = UnitPrefabCatalog.Find(unitDefId) ?? Resources.Load<GameObject>(prefabPath);
 #if UNITY_EDITOR
                 if (prefab == null)
                 {

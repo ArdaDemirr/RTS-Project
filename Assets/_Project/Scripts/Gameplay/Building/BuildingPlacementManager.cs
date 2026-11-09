@@ -386,6 +386,12 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            return IsSpotFree(position, size, PlacementRotation);
+        }
+
+        /// <summary>Ground is walkable and nothing blocks the footprint. The host re-checks this for every BuildCommand.</summary>
+        public bool IsSpotFree(Vector3 position, Vector2Int size, Quaternion rotation)
+        {
             if (!NavMesh.SamplePosition(position, out _, 2.5f, NavMesh.AllAreas))
             {
                 return false;
@@ -395,8 +401,17 @@ namespace Emberfront.Gameplay
             Vector3 halfExtents = new Vector3(size.x * 0.42f, 1.5f, size.y * 0.42f);
             Vector3 center = position + Vector3.up * 1.5f;
 
-            Collider[] hits = Physics.OverlapBox(center, halfExtents, PlacementRotation, obstacleLayerMask, QueryTriggerInteraction.Ignore);
+            Collider[] hits = Physics.OverlapBox(center, halfExtents, rotation, obstacleLayerMask, QueryTriggerInteraction.Ignore);
             return hits.Length == 0;
+        }
+
+        public bool DeductsResources => deductResourcesOnPlace;
+
+        public BuildingPlacementEntry FindEntry(string buildingId)
+        {
+            foreach (var e in availableBuildings)
+                if (e != null && e.prefab != null && string.Equals(e.buildingId, buildingId, StringComparison.OrdinalIgnoreCase)) return e;
+            return null;
         }
 
         private void HandlePlacementInput()
@@ -437,38 +452,73 @@ namespace Emberfront.Gameplay
         {
             if (_activeEntry == null || _activeEntry.prefab == null) return;
 
-            // Strict resource affordability check & deduction
-            if (deductResourcesOnPlace && PlayerState.Local != null)
+            // Affordability is checked here for quick feedback; the host checks and spends again when it runs the order
+            if (deductResourcesOnPlace && PlayerState.Local != null && !PlayerState.Local.CanAfford(_activeEntry.CostBag))
             {
-                var cost = _activeEntry.CostBag;
-                if (!PlayerState.Local.CanAfford(cost))
-                {
-                    Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {cost.Wood} Odun gerekli.");
-                    return;
-                }
-                PlayerState.Local.TrySpendResources(cost);
+                Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {_activeEntry.CostBag.Wood} Odun gerekli.");
+                return;
             }
 
-            GameObject spawned = Instantiate(_activeEntry.prefab, _currentPlacementPosition, PlacementRotation);
+            var selectedWorkers = new List<Unit>();
+            if (SelectionManager.Instance != null)
+            {
+                foreach (var sel in SelectionManager.Instance.SelectedUnits)
+                {
+                    var unit = sel != null ? sel.GetComponent<Unit>() : null;
+                    if (unit != null && unit.Role == UnitRole.Worker && unit.Owner == GameAuthority.LocalSlot) selectedWorkers.Add(unit);
+                }
+            }
+
+            if (GameServices.Commands != null)
+            {
+                // single command path (plan 6.6): the host validates, spends and places
+                CommandBus.Submit(new BuildCommand
+                {
+                    Workers = EntityRegistry.IdsOf(selectedWorkers),
+                    BuildingDefId = _activeEntry.buildingId,
+                    Position = _currentPlacementPosition,
+                    Yaw = CurrentYAngle
+                });
+            }
+            else
+            {
+                // no command transport (isolated tests): place directly
+                if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(_activeEntry.CostBag);
+                SpawnSite(_activeEntry, _currentPlacementPosition, PlacementRotation, GameAuthority.LocalSlot, selectedWorkers);
+            }
+
+            var keyboard = Keyboard.current;
+            bool shiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+
+            if (!shiftHeld)
+            {
+                CancelPlacement();
+            }
+        }
+
+        /// <summary>
+        /// Creates a construction site for owner (on the host this replicates through EntitySpawner) and puts the given
+        /// workers on it, or the owner's nearest free worker when none were given.
+        /// </summary>
+        public Building SpawnSite(BuildingPlacementEntry entry, Vector3 position, Quaternion rotation, PlayerSlot owner, IReadOnlyList<Unit> workers)
+        {
+            GameObject spawned = EntitySpawner.Instantiate(entry.prefab, position, rotation);
             Building buildingComp = spawned.GetComponent<Building>();
 
             if (buildingComp != null)
             {
                 int hp = buildingComp.MaxHp > 0 ? buildingComp.MaxHp : 500;
-                buildingComp.SetOwner(PlayerSlot.P1);
-                buildingComp.Initialize(_activeEntry.buildingId, _activeEntry.displayName, hp, _activeEntry.size);
+                buildingComp.SetOwner(owner);
+                buildingComp.Initialize(entry.buildingId, entry.displayName, hp, entry.size);
 
                 // Start building construction process
                 var site = buildingComp.StartConstruction();
 
-                // If player had worker units selected, auto-assign them to build the new structure
                 bool workerAssigned = false;
-                if (SelectionManager.Instance != null && site != null)
+                if (site != null && workers != null)
                 {
-                    foreach (var sel in SelectionManager.Instance.SelectedUnits)
+                    foreach (var unit in workers)
                     {
-                        if (sel == null) continue;
-                        var unit = sel.GetComponent<Unit>();
                         if (unit != null && unit.Role == UnitRole.Worker)
                         {
                             var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
@@ -488,7 +538,7 @@ namespace Emberfront.Gameplay
                     for (int i = 0; i < allUnits.Length; i++)
                     {
                         var u = allUnits[i];
-                        if (u != null && u.Role == UnitRole.Worker && u.Owner == PlayerSlot.P1 && !u.IsDead)
+                        if (u != null && u.Role == UnitRole.Worker && u.Owner == owner && !u.IsDead)
                         {
                             float dSqr = (u.transform.position - spawned.transform.position).sqrMagnitude;
                             if (dSqr < closestDistSqr)
@@ -508,14 +558,7 @@ namespace Emberfront.Gameplay
             }
 
             OnBuildingPlaced?.Invoke(buildingComp);
-
-            var keyboard = Keyboard.current;
-            bool shiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
-
-            if (!shiftHeld)
-            {
-                CancelPlacement();
-            }
+            return buildingComp;
         }
 
         private void SetGhostColor(Color color)

@@ -24,6 +24,8 @@ namespace Emberfront.Gameplay
         static void Ensure()
         {
             if (Object.FindAnyObjectByType<Terrain>() == null) return;
+            // before anything is harvested: both peers number the same scene trees/mines the same way
+            EntityRegistry.AssignSceneIds(ResourceNode.AllNodes);
             // ~100 agents (workers, soldiers, 59 animals) share the path budget; at Unity's default (100 per frame)
             // a single path took ~0.8 s and units stood still waiting for it
             UnityEngine.AI.NavMesh.pathfindingIterationsPerFrame = 2000;

@@ -49,6 +49,8 @@ namespace Emberfront.Gameplay
         public int ActiveWorkerCount => _activeWorkers.Count;
 
         public event Action<ResourceNode, int> OnAmountChanged;
+        /// <summary>Any node's amount changed by harvesting (the online host forwards these to clients).</summary>
+        public static event Action<ResourceNode> AnyAmountChanged;
         public event Action<ResourceNode> OnDepleted;
 
         private void Awake()
@@ -168,6 +170,7 @@ namespace Emberfront.Gameplay
             int gathered = Mathf.Min(requestedAmount, currentAmount);
             currentAmount -= gathered;
             OnAmountChanged?.Invoke(this, currentAmount);
+            AnyAmountChanged?.Invoke(this);
 
             if (currentAmount <= 0)
             {
@@ -262,6 +265,17 @@ namespace Emberfront.Gameplay
             }
 
             return candidatePos;
+        }
+
+        /// <summary>
+        /// Online client: take the host's amount; reaching zero plays the same depletion as harvesting would.
+        /// </summary>
+        public void ApplyNetworkAmount(int amount)
+        {
+            if (IsDepleted || amount == currentAmount) return;
+            currentAmount = Mathf.Max(0, amount);
+            OnAmountChanged?.Invoke(this, currentAmount);
+            if (currentAmount == 0 && !isInfinite) Deplete();
         }
 
         /// <summary>

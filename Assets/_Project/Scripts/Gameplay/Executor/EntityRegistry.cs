@@ -25,8 +25,10 @@ namespace Emberfront.Gameplay
         static readonly Dictionary<int, Object> _objects = new Dictionary<int, Object>();
         static int _next = 1;
 
-        /// <summary>Ids at or above this come from the network; lazy local ids stay below it.</summary>
+        /// <summary>Ids at or above this come from the network; lazy local ids stay below SceneIdBase.</summary>
         public const int NetworkIdBase = 1 << 30;
+        /// <summary>Static scene objects (trees, mines) get ids from here, in the same order on every peer.</summary>
+        public const int SceneIdBase = 1 << 29;
 
         // The project disables domain reload (Enter Play Mode Options): statics survive between play sessions.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -36,6 +38,8 @@ namespace Emberfront.Gameplay
         {
             if (c == null) return EntityId.None;
             if (_ids.TryGetValue(c, out int id)) return new EntityId(id);
+            // a hunted animal's carcass node lives on the (networked) unit: share the unit's id
+            if (c.TryGetComponent<Unit>(out var unit) && !ReferenceEquals(unit, c) && _ids.TryGetValue(unit, out id)) return new EntityId(id);
             id = _next++;
             _ids[c] = id;
             _objects[id] = c;
@@ -48,7 +52,7 @@ namespace Emberfront.Gameplay
             if (c == null || id == EntityId.None) return;
             _ids[c] = id.Value;
             _objects[id.Value] = c;
-            if (id.Value >= _next && id.Value < NetworkIdBase) _next = id.Value + 1;
+            if (id.Value >= _next && id.Value < SceneIdBase) _next = id.Value + 1;
         }
 
         /// <summary>The entity's component of type T, or null if the id is unknown, destroyed or of another kind.</summary>
@@ -65,6 +69,26 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < components.Count; i++)
                 if (components[i] != null) ids.Add(IdOf(components[i]));
             return ids.ToArray();
+        }
+
+        /// <summary>
+        /// Numbers static scene objects by position, so both peers (same scene file) agree on their ids
+        /// without making each of the ~1000 trees a network object. Call once right after the scene loads.
+        /// </summary>
+        public static void AssignSceneIds<T>(IReadOnlyList<T> objects) where T : Component
+        {
+            var sorted = new List<T>();
+            for (int i = 0; i < objects.Count; i++) if (objects[i] != null) sorted.Add(objects[i]);
+            sorted.Sort((a, b) =>
+            {
+                Vector3 pa = a.transform.position, pb = b.transform.position;
+                int c = Mathf.RoundToInt(pa.x * 100f).CompareTo(Mathf.RoundToInt(pb.x * 100f));
+                if (c == 0) c = Mathf.RoundToInt(pa.z * 100f).CompareTo(Mathf.RoundToInt(pb.z * 100f));
+                if (c == 0) c = Mathf.RoundToInt(pa.y * 100f).CompareTo(Mathf.RoundToInt(pb.y * 100f));
+                if (c == 0) c = string.CompareOrdinal(a.name, b.name);
+                return c;
+            });
+            for (int i = 0; i < sorted.Count; i++) Assign(sorted[i], new EntityId(SceneIdBase + i));
         }
 
         public static void Clear() { _ids.Clear(); _objects.Clear(); _next = 1; }

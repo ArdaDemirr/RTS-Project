@@ -144,5 +144,25 @@ namespace Emberfront.Tests.EditMode
             Assert.AreSame(u, EntityRegistry.Resolve<Unit>(a));
             Assert.IsNull(EntityRegistry.Resolve<Building>(a), "a unit id does not resolve to a building");
         }
+
+        [Test]
+        public void Registry_SceneIds_DoNotDependOnListOrder()
+        {
+            var nodes = new List<Transform>();
+            foreach (var pos in new[] { new Vector3(5, 0, 1), new Vector3(1, 0, 9), new Vector3(1, 0, 2) })
+            {
+                var go = new GameObject("Tree"); _spawned.Add(go);
+                go.transform.position = pos;
+                nodes.Add(go.transform);
+            }
+
+            EntityRegistry.AssignSceneIds(nodes);
+            var first = nodes.Select(n => EntityRegistry.IdOf(n).Value).ToArray();
+            nodes.Reverse();                               // the other peer may enumerate the scene differently
+            EntityRegistry.AssignSceneIds(nodes);
+            nodes.Reverse();
+            CollectionAssert.AreEqual(first, nodes.Select(n => EntityRegistry.IdOf(n).Value).ToArray());
+            Assert.AreEqual(EntityRegistry.SceneIdBase, EntityRegistry.IdOf(nodes[2]).Value, "lowest x, then z, comes first");
+        }
     }
 }

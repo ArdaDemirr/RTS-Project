@@ -339,6 +339,8 @@ GameObject:
   - component: {fileID: 8070992536256769142}
   - component: {fileID: 1951268348901945667}
   - component: {fileID: 7087100641654024733}
+  - component: {fileID: 6931040581941807445}
+  - component: {fileID: 528523753816231015}
   m_Layer: 8
   m_Name: lumbermill_red
   m_TagString: Untagged
@@ -454,3 +456,44 @@ MonoBehaviour:
   width: 1.15
   height: 0.14
   alwaysVisible: 0
+--- !u!114 &6931040581941807445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7524143660967637669}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 721680084
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 528523753816231015}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &528523753816231015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7524143660967637669}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df49738a876c454eb40d1a363574d3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.BuildingNetSync
+  _Owner: 0
+  _Hp: 0
+  _Progress: 0
+  _DefId:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
+  _Ready:
+    RawValue: 0

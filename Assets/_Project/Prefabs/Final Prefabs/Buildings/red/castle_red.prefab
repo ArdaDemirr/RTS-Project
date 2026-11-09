@@ -157,6 +157,8 @@ GameObject:
   - component: {fileID: 4452170135584203647}
   - component: {fileID: 707600510430882842}
   - component: {fileID: 4389281370375144031}
+  - component: {fileID: 274998576361553225}
+  - component: {fileID: 996937736689099305}
   m_Layer: 8
   m_Name: castle_red
   m_TagString: Untagged
@@ -272,3 +274,44 @@ MonoBehaviour:
   width: 1.15
   height: 0.14
   alwaysVisible: 0
+--- !u!114 &274998576361553225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5859330308324304042}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1570810194
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 996937736689099305}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &996937736689099305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5859330308324304042}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df49738a876c454eb40d1a363574d3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.BuildingNetSync
+  _Owner: 0
+  _Hp: 0
+  _Progress: 0
+  _DefId:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
+  _Ready:
+    RawValue: 0

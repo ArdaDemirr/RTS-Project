@@ -64,7 +64,7 @@ namespace Emberfront.Gameplay
 
         private void HandleAgeChanged(PlayerSlot slot, int newAge)
         {
-            if (slot == PlayerSlot.P1)
+            if (slot == GameAuthority.LocalSlot)
             {
                 UpdateUi();
             }
@@ -72,7 +72,7 @@ namespace Emberfront.Gameplay
 
         private void HandleResourcesChanged(PlayerSlot slot, ResourceBag resources)
         {
-            if (slot == PlayerSlot.P1)
+            if (slot == GameAuthority.LocalSlot)
             {
                 UpdateUi();
             }
@@ -80,7 +80,7 @@ namespace Emberfront.Gameplay
 
         private void HandlePopulationChanged(PlayerSlot slot, int pop, int cap)
         {
-            if (slot == PlayerSlot.P1)
+            if (slot == GameAuthority.LocalSlot)
             {
                 UpdateUi();
             }
@@ -88,7 +88,7 @@ namespace Emberfront.Gameplay
 
         private void UpdateUi()
         {
-            if (_player == null) _player = PlayerState.Local;
+            _player = PlayerState.Local;   // re-read: an online client becomes P2 after the HUD started
             if (_player == null) return;
 
             if (woodText != null) woodText.text = _player.Resources.Wood.ToString();
@@ -100,7 +100,7 @@ namespace Emberfront.Gameplay
         private void OnGUI()
         {
             if (!showOnGuiBar) return;
-            if (_player == null) _player = PlayerState.Local;
+            _player = PlayerState.Local;
 
             InitStyles();
 

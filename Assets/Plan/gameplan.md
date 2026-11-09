@@ -2436,6 +2436,12 @@ Branch: feat/<TaskID>-kısa-ad. Commit: Conventional Commits. Küçük PR, revie
 ### N5 — Ekonomi/bina/üretim senkronu 🟡 [B]
 **Bağımlı:** N4, C7. **Dosyalar:** `Network/Sync/{BuildingNetSync,ResourceNodeNetSync}.cs`, `PlayerStateNet` genişletme.
 **DoD (I2):** Kaynak toplama, bina inşaat ilerlemesi, üretim kuyruğu iki tarafta tutarlı görünüyor.
+**Durum (yapıldı, build host + Editor client ile test edildi):**
+- **Oyuncu ekonomisi:** `PlayerState` artık oyuncu başına (P1/P2 ilk kullanımda oluşur); `PlayerState.Local` = `GameAuthority.LocalSlot` (önceden hep P1'di, P2 P1'in kasasından harcıyordu). `PlayerStateNet` (`Resources/Network/P_Net_MatchState`, host bağlanınca spawn eder) iki oyuncunun kaynak/nüfus/çağ değerini taşır; client `ApplyNetworkSnapshot` ile uygular. HUD yerel oyuncuyu gösterir.
+- **Kaynak düğümleri:** ~1000 ağaç/maden ağ nesnesi **değil**: `EntityRegistry.AssignSceneIds` sahne yüklenince konuma göre sıralayıp `SceneIdBase` aralığından id verir (iki tarafta aynı). Host değişen düğümlerin `id, miktar` listesini 0,25 sn'de bir reliable data (kanal 2) ile yollar (`ResourceNodeSync`); client 0'a inince normal tükenmeyi oynatır. Av leşi düğümü, ağdaki birimin id'sini paylaşır.
+- **Binalar:** yerleştirme `BuildCommand` ile (executor: işçi sahipliği, katalog, keşfedilmiş zemin, `IsSpotFree`, kaynak harcama → `BuildingPlacementManager.SpawnSite`). 15 katalog prefab'ına `NetworkObject` + `BuildingNetSync` (sahip, can, inşaat ilerlemesi, konum/yön, üretim kuyruğu: 5 slot id + adet + ilk slot ilerlemesi). Client şantiyeyi kendisi kurar, ilerlemeyi `ConstructionSite.ApplyNetworkProgress` ile izler; `ProductionQueue` client'ta kapalı, kuyruk `ApplyNetworkQueue` ile gösterilir. Yıkım `EntitySpawner.Destroy` (host despawn).
+- **Build düzeltmeleri:** `Resources/UnitPrefabCatalog` (üretilen birimler build'de prefab'ı bulur; önceden yedek kapsül çıkıyordu), `Resources/ShaderRefs/*.mat` (`Shader.Find` ile aranan shader'lar build'e girer; seçim halkası hatası bitti), ağ spawn'ında `NavMeshAgent.Warp` (Fusion nesneyi önce orijinde yaratıyor; üretilen birimler yanlış üste doğuyordu).
+**Bilinen eksikler:** teknoloji listesi (`HasTech`) client'a gitmiyor (yalnız çağ); rally noktası görseli client'ta yok; client'ta saldırı/çalışma animasyonu yok; av leşi client'ta oluşmayabilir.
 
 ### N6 — Savaş/despawn/MatchManager 🟡 [B]
 **Bağımlı:** N5, C10. **Dosyalar:** `Network/Sync/MatchNet.cs`.
