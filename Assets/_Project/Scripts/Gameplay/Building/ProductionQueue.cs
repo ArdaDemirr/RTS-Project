@@ -459,7 +459,7 @@ namespace Emberfront.Gameplay
 #endif
                 if (prefab != null)
                 {
-                    spawnedGo = Instantiate(prefab, spawnPos, Quaternion.LookRotation(transform.forward, Vector3.up));
+                    spawnedGo = EntitySpawner.Instantiate(prefab, spawnPos, Quaternion.LookRotation(transform.forward, Vector3.up));
                 }
             }
 

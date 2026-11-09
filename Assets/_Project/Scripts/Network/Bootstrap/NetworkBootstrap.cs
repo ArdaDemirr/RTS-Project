@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using Emberfront.Core;
 using Emberfront.Network.Commands;
+using Emberfront.Network.Sync;
 using Fusion;
 using Fusion.Sockets;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Emberfront.Network.Bootstrap
 {
@@ -75,6 +77,7 @@ namespace Emberfront.Network.Bootstrap
                 GameMode = GameMode.Host,
                 SessionName = sessionName,
                 SceneManager = sceneManager,
+                Scene = CurrentSceneInfo(),
                 PlayerCount = 2
             };
 
@@ -86,6 +89,7 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.LocalSlot = PlayerSlot.P1;
                 GameAuthority.IsOnline = true;
                 GameServices.Commands = new FusionCommandTransport(_runner);
+                NetworkSpawnHooks.Install(_runner);
                 SetState(NetworkState.Connected, $"Host connected to room: {sessionName}");
                 GameLog.Info("NET", $"Host session '{sessionName}' started successfully.");
             }
@@ -116,7 +120,8 @@ namespace Emberfront.Network.Bootstrap
             {
                 GameMode = GameMode.Client,
                 SessionName = sessionName,
-                SceneManager = sceneManager
+                SceneManager = sceneManager,
+                Scene = CurrentSceneInfo()
             };
 
             var result = await _runner.StartGame(args);
@@ -126,7 +131,9 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.IsAuthority = false;
                 GameAuthority.LocalSlot = PlayerSlot.P2;
                 GameAuthority.IsOnline = true;
+                FindAnyObjectByType<Emberfront.Gameplay.RTSCameraController>()?.FocusOnLocalBase();   // P2's base is elsewhere
                 GameServices.Commands = new FusionCommandTransport(_runner);
+                NetworkSpawnHooks.Install(_runner);
                 SetState(NetworkState.Connected, $"Client connected to room: {sessionName}");
                 GameLog.Info("NET", $"Joined session '{sessionName}' as Client.");
             }
@@ -157,6 +164,17 @@ namespace Emberfront.Network.Bootstrap
         {
             GameAuthority.Reset();
             if (GameServices.Commands is FusionCommandTransport) GameServices.Commands = null;
+            Emberfront.Gameplay.EntitySpawner.ResetToDefaults();
+        }
+
+        // The match scene is already open on both peers: hand it to Fusion (scene take-over, as in Fusion's own
+        // FusionBootstrap) so its unit NetworkObjects are matched up instead of the scene being reloaded.
+        private static NetworkSceneInfo CurrentSceneInfo()
+        {
+            var info = new NetworkSceneInfo();
+            int index = SceneManager.GetActiveScene().buildIndex;
+            if (index >= 0) info.AddSceneRef(SceneRef.FromIndex(index), LoadSceneMode.Additive);
+            return info;
         }
 
         private void SetState(NetworkState newState, string message)
