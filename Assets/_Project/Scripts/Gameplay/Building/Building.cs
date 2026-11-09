@@ -195,6 +195,12 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<UnitHealthBar>();
             }
+
+            // Awake adds this too, but Awake does not run for objects created in EditMode tests
+            if (GetComponent<BuildingAgeVisuals>() == null)
+            {
+                gameObject.AddComponent<BuildingAgeVisuals>();
+            }
         }
 
         public void TakeDamage(int damage)
