@@ -139,6 +139,16 @@ namespace Emberfront.Gameplay
 
         private void Awake()
         {
+            // Keep the view over the real map: without this the camera can pan off the terrain until only sky is left
+            var terrain = Terrain.activeTerrain;
+            if (terrain != null)
+            {
+                Vector3 origin = terrain.transform.position, size = terrain.terrainData.size;
+                minMapBounds = new Vector2(origin.x, origin.z);
+                maxMapBounds = new Vector2(origin.x + size.x, origin.z + size.z);
+                clampToMapBounds = true;
+            }
+
             ResolveTargetCamera();
             AlignRigToCameraFocalPoint();
 
@@ -386,12 +396,15 @@ namespace Emberfront.Gameplay
 
         public Vector2 ReadEdgeScrollForPosition(Vector2 mousePos, int screenW, int screenH)
         {
-            if (requireFocusForEdgeScroll && !Application.isFocused)
+            // Builds: an unfocused window, or a cursor outside it (e.g. over the second game window while testing
+            // multiplayer), must not pan, or the camera drifts off the map and only the sky is left on screen.
+            bool editor = Application.isEditor;
+            if ((requireFocusForEdgeScroll || !editor) && !Application.isFocused)
             {
                 return Vector2.zero;
             }
 
-            if (!allowOffscreenEdgeScroll)
+            if (!allowOffscreenEdgeScroll || !editor)
             {
                 bool isInsideWindow = mousePos.x >= 0 && mousePos.x <= screenW &&
                                       mousePos.y >= 0 && mousePos.y <= screenH;
@@ -553,6 +566,32 @@ namespace Emberfront.Gameplay
 
                 transform.position = _targetPosition;
             }
+        }
+
+        private void Start() => FocusOnLocalBase();
+
+        /// <summary>
+        /// Centers the view on the local player's town center (else their first unit).
+        /// Runs at start, and again after joining online, because P2's base is elsewhere on the map.
+        /// </summary>
+        public void FocusOnLocalBase()
+        {
+            var slot = Emberfront.Core.GameAuthority.LocalSlot;
+            Vector3? focus = null;
+            foreach (var b in Building.Active)
+                if (b != null && b.Owner == slot && b.CanonicalBuildingId == "town_center") { focus = b.transform.position; break; }
+            if (focus == null)
+                foreach (var u in Unit.Active)
+                    if (u != null && u.Owner == slot && u.Role != UnitRole.Animal) { focus = u.transform.position; break; }
+            if (focus == null) return;
+
+            _targetPosition = new Vector3(focus.Value.x, transform.position.y, focus.Value.z);
+            if (clampToMapBounds)
+            {
+                _targetPosition.x = Mathf.Clamp(_targetPosition.x, minMapBounds.x, maxMapBounds.x);
+                _targetPosition.z = Mathf.Clamp(_targetPosition.z, minMapBounds.y, maxMapBounds.y);
+            }
+            transform.position = _targetPosition;
         }
 
         /// <summary>

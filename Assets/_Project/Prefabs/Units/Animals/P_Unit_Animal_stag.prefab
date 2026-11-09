@@ -1140,6 +1140,9 @@ GameObject:
   - component: {fileID: 6001127435840869062}
   - component: {fileID: 7089686911869039970}
   - component: {fileID: 1048527816275799247}
+  - component: {fileID: 4946128482346926612}
+  - component: {fileID: 4111106628981087658}
+  - component: {fileID: 7712160188129025026}
   m_Layer: 7
   m_Name: P_Unit_Animal_stag
   m_TagString: Untagged
@@ -1271,6 +1274,8 @@ MonoBehaviour:
   attackDamage: 14
   attackRange: 1.5
   attackCooldown: 1.2
+  armor: 0
+  armorClass: 1
   moveSpeed: 7.2
   selectable: {fileID: 6001127435840869062}
   movement: {fileID: 879754465186883074}
@@ -1296,6 +1301,85 @@ MonoBehaviour:
   fleeSpeed: 6
   fleeDistance: 12
   currentState: 0
+--- !u!114 &4946128482346926612
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436228752797248932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3708999930
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262402
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 4111106628981087658}
+  - {fileID: 7712160188129025026}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &4111106628981087658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436228752797248932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  ConfigFlags: 0
+  PhysicsSettings:
+    ForecastEnabled: 1
+    DebugPhysics: 0
+    GravityForecast: 2
+    MaxExtrapolationTime: 0.15
+    MinLinearDetectedError: 0.02
+    MinAngularDetectedError: 3
+    DeadzoneVelocityMode: 0
+    MaxLinearError: 0
+    MaxAngularError: 0
+    LowCorrectionProgressThreshold: 0.015
+    HighErrorSimilarityThreshold: 1
+    MaxErrorTotalTime: 0.5
+    MaxRemoteSleepIgnoreTime: 0.5
+    ErrorCorrectionType: 0
+    LinearVelCorrectionMul: 1
+    AngularVelCorrectionMul: 1
+    PositionCorrectionLerp: 0.15
+    RotationCorrectionLerp: 0.15
+    Spring: 75
+    Damper: 2
+    MinImpactfulCollisionAlignment: 0.3
+    ImpactStartCorrectionTime: 0.1
+    ImpactCorrectionTimeComplete: 0.3
+--- !u!114 &7712160188129025026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436228752797248932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19e0f68a37e9518488c57a5b23dc6188, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.UnitNetSync
+  _Owner: 0
+  _Hp: 0
+  _Speed: 0
+  _Ready:
+    RawValue: 0
 --- !u!1 &5659706610018179571
 GameObject:
   m_ObjectHideFlags: 0

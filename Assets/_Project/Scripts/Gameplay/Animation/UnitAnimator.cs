@@ -105,6 +105,9 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>Speed sent by the host; set on clients, whose NavMeshAgent is off. Negative = not used.</summary>
+        public float RemoteSpeed { get; set; } = -1f;
+
         private void Update()
         {
             EnsureAnimator();
@@ -113,7 +116,12 @@ namespace Emberfront.Gameplay
             float currentSpeed = 0f;
             bool isMoving = false;
 
-            if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh)
+            if (RemoteSpeed >= 0f)
+            {
+                currentSpeed = RemoteSpeed;
+                isMoving = RemoteSpeed > movingThreshold;
+            }
+            else if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh)
             {
                 currentSpeed = _agent.velocity.magnitude;
                 isMoving = currentSpeed > movingThreshold || (_agent.hasPath && !_agent.isStopped && _agent.remainingDistance > _agent.stoppingDistance);

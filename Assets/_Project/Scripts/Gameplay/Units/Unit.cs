@@ -269,6 +269,9 @@ namespace Emberfront.Gameplay
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 
+        // online the host despawns the networked object instead of destroying it locally
+        private void RemoveBody() => EntitySpawner.Destroy(gameObject);
+
         private void Die(Unit killer = null)
         {
             var builder = GetComponent<WorkerBuilder>();
@@ -313,7 +316,7 @@ namespace Emberfront.Gameplay
             {
                 if (Application.isPlaying)
                 {
-                    Destroy(gameObject, 3.5f);
+                    Invoke(nameof(RemoveBody), 3.5f);
                 }
             }
         }

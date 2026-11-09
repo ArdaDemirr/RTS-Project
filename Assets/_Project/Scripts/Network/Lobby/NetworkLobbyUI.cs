@@ -10,6 +10,7 @@ namespace Emberfront.Network.Lobby
         private LobbyController _controller;
         private string _sessionInput = "EmberfrontRoom";
         private string _statusMessage = "Ready to connect";
+        private bool _open;   // collapsed to one button so the panel does not cover the game
 
         private void Awake()
         {
@@ -40,7 +41,13 @@ namespace Emberfront.Network.Lobby
         private void OnGUI()
         {
             // Simple, immediate-mode lobby UI for testing connection
-            GUILayout.BeginArea(new Rect(20, 20, 320, 260), GUI.skin.box);
+            if (!_open)
+            {
+                if (GUI.Button(new Rect(20, 90, 120, 26), "Multiplayer")) _open = true;   // below the resource bar
+                return;
+            }
+            GUILayout.BeginArea(new Rect(20, 90, 320, 290), GUI.skin.box);
+            if (GUILayout.Button("Hide", GUILayout.Width(60))) _open = false;
             GUILayout.Label("<b>Emberfront RTS - Network Lobby</b>", GUI.skin.label);
             GUILayout.Space(8);
 

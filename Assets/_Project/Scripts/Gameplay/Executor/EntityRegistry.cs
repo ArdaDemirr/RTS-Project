@@ -8,8 +8,9 @@ namespace Emberfront.Gameplay
     /// Stable integer ids for units, buildings and resource nodes, so commands can name entities (plan §6.4.4).
     /// Ids are handed out lazily the first time an entity is referenced; 0 means "none".
     /// </summary>
-    // shortcut: ids are local to this process. Online, host and client must agree on ids: N4 (UnitNetSync) will
-    // carry a [Networked] id and register it here via Assign(); scene objects (trees) need a deterministic id then.
+    // Networked units get ids from their Fusion NetworkId (NetworkIdBase + raw, same on every peer) via Assign().
+    // shortcut: buildings, trees and other non-networked entities still get per-process lazy ids, so a client's
+    // gather/attack-building orders can name the wrong entity until N5 gives them networked ids too.
     public static class EntityRegistry
     {
         // Reference identity, not UnityEngine.Object equality: with domain/scene reload disabled a restored scene
@@ -23,6 +24,9 @@ namespace Emberfront.Gameplay
         static readonly Dictionary<Object, int> _ids = new Dictionary<Object, int>(new ByReference());
         static readonly Dictionary<int, Object> _objects = new Dictionary<int, Object>();
         static int _next = 1;
+
+        /// <summary>Ids at or above this come from the network; lazy local ids stay below it.</summary>
+        public const int NetworkIdBase = 1 << 30;
 
         // The project disables domain reload (Enter Play Mode Options): statics survive between play sessions.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -44,7 +48,7 @@ namespace Emberfront.Gameplay
             if (c == null || id == EntityId.None) return;
             _ids[c] = id.Value;
             _objects[id.Value] = c;
-            if (id.Value >= _next) _next = id.Value + 1;
+            if (id.Value >= _next && id.Value < NetworkIdBase) _next = id.Value + 1;
         }
 
         /// <summary>The entity's component of type T, or null if the id is unknown, destroyed or of another kind.</summary>
