@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: 5690470139633285080}
   - component: {fileID: 8139999297466198448}
   - component: {fileID: 5762354045963628968}
+  - component: {fileID: 8845882478026750360}
+  - component: {fileID: 4683090666769274829}
   m_Layer: 8
   m_Name: barracks_red
   m_TagString: Untagged
@@ -131,6 +133,7 @@ MonoBehaviour:
   trainableUnits:
   - spearman
   - swordsman
+  researchableTechs: []
 --- !u!114 &8139999297466198448
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -162,6 +165,47 @@ MonoBehaviour:
   width: 1.15
   height: 0.14
   alwaysVisible: 0
+--- !u!114 &8845882478026750360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3892839966
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 4683090666769274829}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &4683090666769274829
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df49738a876c454eb40d1a363574d3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.BuildingNetSync
+  _Owner: 0
+  _Hp: 0
+  _Progress: 0
+  _DefId:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
+  _Ready:
+    RawValue: 0
 --- !u!1 &3728125259344622213
 GameObject:
   m_ObjectHideFlags: 0

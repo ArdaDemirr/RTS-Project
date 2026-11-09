@@ -14,29 +14,44 @@ namespace Emberfront.Gameplay
     {
         private static readonly Dictionary<PlayerSlot, PlayerState> _instances = new Dictionary<PlayerSlot, PlayerState>();
 
-        public static PlayerState Local
-        {
-            get
-            {
-                if (_instances.TryGetValue(PlayerSlot.P1, out var local)) return local;
-                return EnsureLocalInstance();
-            }
-        }
+        /// <summary>The player on this machine (P2 on an online client).</summary>
+        public static PlayerState Local => Get(GameAuthority.LocalSlot);
 
+        /// <summary>Each player has their own economy; P1/P2 states are created on first use.</summary>
         public static PlayerState Get(PlayerSlot slot)
         {
-            if (_instances.TryGetValue(slot, out var state)) return state;
-            if (slot == PlayerSlot.P1) return EnsureLocalInstance();
+            if (_instances.TryGetValue(slot, out var state) && state != null) return state;
+            if (slot == PlayerSlot.P1 || slot == PlayerSlot.P2) return EnsureInstance(slot);
             return null;
         }
 
-        private static PlayerState EnsureLocalInstance()
+        private static PlayerState EnsureInstance(PlayerSlot slot)
         {
-            var go = new GameObject("PlayerState_P1");
+            // Awake/OnEnable register the new state under the default slot (P1) before we can set its slot:
+            // remember the real P1 and put it back afterwards
+            _instances.TryGetValue(PlayerSlot.P1, out var previousP1);
+            var go = new GameObject("PlayerState_" + slot);
             var state = go.AddComponent<PlayerState>();
-            state.slot = PlayerSlot.P1;
-            _instances[PlayerSlot.P1] = state;
+            state.slot = slot;
+            if (slot != PlayerSlot.P1)
+            {
+                if (previousP1 != null) _instances[PlayerSlot.P1] = previousP1;
+                else _instances.Remove(PlayerSlot.P1);
+            }
+            _instances[slot] = state;
             return state;
+        }
+
+        /// <summary>Online client: overwrite with the host's numbers (the host is the authority on economy).</summary>
+        public void ApplyNetworkSnapshot(ResourceBag newResources, int newPopulation, int newPopCap, int newAge)
+        {
+            if (!resources.Equals(newResources)) { resources = newResources; OnResourcesChanged?.Invoke(slot, resources); }
+            if (population != newPopulation || popCap != newPopCap)
+            {
+                population = newPopulation; popCap = newPopCap;
+                OnPopulationChanged?.Invoke(slot, population, popCap);
+            }
+            if (age != newAge) { age = newAge; OnAgeChanged?.Invoke(slot, age); }
         }
 
         [Header("Identity")]

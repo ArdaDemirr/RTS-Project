@@ -252,8 +252,8 @@ namespace Emberfront.Gameplay
                 SafeDestroy(ruinsInstance);
             }
 
-            // Building is completely removed from game
-            Destroy(gameObject);
+            // Building is completely removed from game (online: the host despawns it on every peer)
+            EntitySpawner.Destroy(gameObject);
         }
 
         private static void SafeDestroy(UnityEngine.Object obj)

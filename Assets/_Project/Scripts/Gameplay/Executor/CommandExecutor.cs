@@ -38,6 +38,7 @@ namespace Emberfront.Gameplay
                 case AttackCommand c: return Attack(c);
                 case GatherCommand c: return Gather(c);
                 case RepairCommand c: return Repair(c);
+                case BuildCommand c: return Build(c);
                 case TrainCommand c: return Train(c);
                 case ResearchCommand c: return Research(c);
                 case CancelQueueCommand c: return CancelQueue(c);
@@ -158,6 +159,28 @@ namespace Emberfront.Gameplay
         }
 
         // ── Building orders ────────────────────────────────────────────────
+
+        static CommandResult Build(BuildCommand c)
+        {
+            var placement = BuildingPlacementManager.Instance;
+            if (placement == null) return CommandResult.Fail(ErrorCodes.InternalError, "no building catalog in this scene");
+            var entry = placement.FindEntry(c.BuildingDefId);
+            if (entry == null) return CommandResult.Fail(ErrorCodes.UnknownDefId, c.BuildingDefId);
+
+            var workers = new List<Unit>();   // empty is allowed: the owner's nearest free worker is sent
+            if (c.Workers != null && c.Workers.Length > 0 && !OwnedUnits(c.Workers, c.Issuer, out workers, out var fail)) return fail;
+
+            if (!SeenBy(c.Issuer, c.Position, mustBeVisible: false)) return CommandResult.Fail(ErrorCodes.TargetNotVisible, "unexplored ground");
+            var rotation = Quaternion.Euler(0f, c.Yaw, 0f);
+            if (!placement.IsSpotFree(c.Position, entry.size, rotation)) return CommandResult.Fail(ErrorCodes.InvalidPosition);
+
+            var player = PlayerState.Get(c.Issuer);
+            if (placement.DeductsResources && (player == null || !player.TrySpendResources(entry.CostBag)))
+                return CommandResult.Fail(ErrorCodes.InsufficientResources);
+
+            placement.SpawnSite(entry, c.Position, rotation, c.Issuer, workers);
+            return CommandResult.Success();
+        }
 
         static CommandResult Train(TrainCommand c)
         {

@@ -293,10 +293,13 @@ namespace Emberfront.Gameplay
             {
                 if (Application.isPlaying)
                 {
-                    Destroy(gameObject, 0.1f);
+                    Invoke(nameof(RemoveBody), 0.1f);
                 }
             }
         }
+
+        // online the host despawns the networked building instead of destroying it locally
+        private void RemoveBody() => EntitySpawner.Destroy(gameObject);
 
         private void OnDrawGizmosSelected()
         {

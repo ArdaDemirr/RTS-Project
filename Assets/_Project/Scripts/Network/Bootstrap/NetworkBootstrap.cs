@@ -90,6 +90,8 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.IsOnline = true;
                 GameServices.Commands = new FusionCommandTransport(_runner);
                 NetworkSpawnHooks.Install(_runner);
+                SpawnMatchState();
+                StartWorldSync();
                 SetState(NetworkState.Connected, $"Host connected to room: {sessionName}");
                 GameLog.Info("NET", $"Host session '{sessionName}' started successfully.");
             }
@@ -131,6 +133,7 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.IsAuthority = false;
                 GameAuthority.LocalSlot = PlayerSlot.P2;
                 GameAuthority.IsOnline = true;
+                StartWorldSync();
                 FindAnyObjectByType<Emberfront.Gameplay.RTSCameraController>()?.FocusOnLocalBase();   // P2's base is elsewhere
                 GameServices.Commands = new FusionCommandTransport(_runner);
                 NetworkSpawnHooks.Install(_runner);
@@ -158,6 +161,21 @@ namespace Emberfront.Network.Bootstrap
         /// <summary>Host only: the slot a connected player was given (None if unknown).</summary>
         public PlayerSlot SlotOf(PlayerRef player) =>
             _playerSlots.TryGetValue(player, out var slot) ? slot : PlayerSlot.None;
+
+        // One per match: replicates both players' economy (PlayerStateNet); clients receive it automatically
+        private void SpawnMatchState()
+        {
+            var prefab = Resources.Load<NetworkObject>("Network/P_Net_MatchState");
+            if (prefab == null) { GameLog.Error("NET", "Resources/Network/P_Net_MatchState missing: economy will not sync"); return; }
+            _runner.Spawn(prefab);
+        }
+
+        // Non-networked world state (resource node amounts) travels as reliable-data batches
+        private void StartWorldSync()
+        {
+            var sync = GetComponent<ResourceNodeSync>() ?? gameObject.AddComponent<ResourceNodeSync>();
+            sync.Begin(_runner);
+        }
 
         // Leaving the session must not leave a dead network transport behind; offline play installs its own on scene load
         private static void ResetAuthority()
@@ -248,8 +266,11 @@ namespace Emberfront.Network.Bootstrap
         public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
-        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) =>
-            FusionCommandTransport.HandleReceived(runner, player, key, data, SlotOf);
+        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data)
+        {
+            if (!FusionCommandTransport.HandleReceived(runner, player, key, data, SlotOf))
+                ResourceNodeSync.HandleReceived(runner, key, data);
+        }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
         public void OnSceneLoadDone(NetworkRunner runner) { }
         public void OnSceneLoadStart(NetworkRunner runner) { }

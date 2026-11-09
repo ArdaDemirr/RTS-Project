@@ -1,6 +1,7 @@
 using Emberfront.Gameplay;
 using Fusion;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Emberfront.Network.Sync
 {
@@ -10,9 +11,14 @@ namespace Emberfront.Network.Sync
         public static void Install(NetworkRunner runner)
         {
             EntitySpawner.Instantiate = (prefab, pos, rot) =>
-                runner.IsServer && prefab.TryGetComponent<NetworkObject>(out _)
-                    ? runner.Spawn(prefab, pos, rot).gameObject
-                    : Object.Instantiate(prefab, pos, rot);
+            {
+                if (!runner.IsServer || !prefab.TryGetComponent<NetworkObject>(out _)) return Object.Instantiate(prefab, pos, rot);
+                var go = runner.Spawn(prefab, pos, rot).gameObject;
+                // Fusion creates the instance first and moves it afterwards; a NavMeshAgent stays glued to where it was
+                // created (near the map origin), so trained units appeared in the wrong base. Teleport the agent too.
+                if (go.TryGetComponent<NavMeshAgent>(out var agent) && agent.isActiveAndEnabled) agent.Warp(pos);
+                return go;
+            };
 
             EntitySpawner.Destroy = go =>
             {

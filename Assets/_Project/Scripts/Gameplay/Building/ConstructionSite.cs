@@ -370,6 +370,18 @@ namespace Emberfront.Gameplay
         /// <summary>
         /// Finalizes construction, fires completion event, spawns celebration VFX, and frees all workers.
         /// </summary>
+        /// <summary>Online client: show the host's progress (workers only build on the host).</summary>
+        public void ApplyNetworkProgress(float progress)
+        {
+            if (isComplete) return;
+            currentProgress = Mathf.Clamp01(progress);
+            _building.SetConstructionProgress(currentProgress);
+            ApplyVisualProgress(currentProgress);
+            if (_ui != null) _ui.UpdateProgress(currentProgress, 0, _building.CurrentHp, _building.MaxHp);
+            OnProgressChanged?.Invoke(currentProgress);
+            if (currentProgress >= 1.0f) Complete();
+        }
+
         public void Complete()
         {
             if (isComplete) return;
