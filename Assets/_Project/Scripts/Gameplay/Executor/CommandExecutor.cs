@@ -1,0 +1,282 @@
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Data;
+using UnityEngine;
+using EntityId = Emberfront.Core.EntityId;
+
+namespace Emberfront.Gameplay
+{
+    /// <summary>
+    /// The authority's side of the single command path (plan §6.6, Task N3): validate, then apply.
+    /// Runs on the host (or offline). Never trusts the client: ownership, liveness, fog visibility,
+    /// match state and rate are checked here; rules that need gameplay state reuse the gameplay checks.
+    /// </summary>
+    public static class CommandExecutor
+    {
+        static readonly Dictionary<PlayerSlot, Queue<double>> _recent = new Dictionary<PlayerSlot, Queue<double>>();
+
+        public static CommandResult Execute(GameCommand cmd)
+        {
+            var result = ExecuteInternal(cmd);
+            if (result.Ok) GameLog.Info("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} ok");
+            else GameLog.Warn("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} rejected: {result.Code} {result.Message}");
+            return result;
+        }
+
+        static CommandResult ExecuteInternal(GameCommand cmd)
+        {
+            if (cmd == null) return CommandResult.Fail(ErrorCodes.UnknownAction, "null command");
+            if (!GameAuthority.IsAuthority) return CommandResult.Fail(ErrorCodes.NotOwner, "only the authority executes commands");
+            if (cmd.Issuer != PlayerSlot.P1 && cmd.Issuer != PlayerSlot.P2) return CommandResult.Fail(ErrorCodes.NotOwner, "issuer is not a player");
+            if (MatchController.Instance != null && MatchController.Instance.IsOver) return CommandResult.Fail(ErrorCodes.MatchNotActive);
+            if (IsRateLimited(cmd.Issuer)) return CommandResult.Fail(ErrorCodes.RateLimited);
+
+            switch (cmd)
+            {
+                case MoveCommand c: return Move(c);
+                case StopCommand c: return Stop(c);
+                case AttackCommand c: return Attack(c);
+                case GatherCommand c: return Gather(c);
+                case RepairCommand c: return Repair(c);
+                case TrainCommand c: return Train(c);
+                case ResearchCommand c: return Research(c);
+                case CancelQueueCommand c: return CancelQueue(c);
+                case SetRallyCommand c: return SetRally(c);
+                case SurrenderCommand _:
+                    if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
+                    MatchController.Instance.Surrender(cmd.Issuer);
+                    return CommandResult.Success();
+                default:
+                    // BuildCommand: building placement still runs locally in BuildingPlacementManager (next step)
+                    return CommandResult.Fail(ErrorCodes.UnknownAction, cmd.Type.ToString());
+            }
+        }
+
+        // ── Unit orders ────────────────────────────────────────────────────
+
+        static CommandResult Move(MoveCommand c)
+        {
+            if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
+            var selectables = new List<Selectable>(units.Count);
+            foreach (var u in units)
+            {
+                ClearTasks(u);
+                var sel = u.GetComponent<Selectable>();
+                if (sel != null) selectables.Add(sel);
+            }
+            // shortcut: formation math lives in SelectionManager (UI class); extract to a pure helper before the host runs headless
+            if (SelectionManager.Instance != null && selectables.Count > 0)
+                SelectionManager.Instance.DispatchFormationMove(selectables, c.Target, (MilitaryFormation)c.Formation);
+            else
+                foreach (var u in units) u.Movement?.MoveTo(c.Target);
+            return CommandResult.Success();
+        }
+
+        static CommandResult Stop(StopCommand c)
+        {
+            if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
+            foreach (var u in units) { ClearTasks(u); u.Movement?.Stop(); }
+            return CommandResult.Success();
+        }
+
+        static CommandResult Attack(AttackCommand c)
+        {
+            if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
+
+            var targetUnit = EntityRegistry.Resolve<Unit>(c.Target);
+            var targetBuilding = targetUnit == null ? EntityRegistry.Resolve<Building>(c.Target) : null;
+            if (targetUnit == null && targetBuilding == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "target");
+            if (targetUnit != null)
+            {
+                if (targetUnit.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "target");
+                if (targetUnit.Owner == c.Issuer && targetUnit.Role != UnitRole.Animal) return CommandResult.Fail(ErrorCodes.InvalidTarget, "own unit");
+                if (!SeenBy(c.Issuer, targetUnit.transform.position, mustBeVisible: true)) return CommandResult.Fail(ErrorCodes.TargetNotVisible);
+            }
+            else
+            {
+                if (targetBuilding.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "target");
+                if (targetBuilding.Owner == c.Issuer) return CommandResult.Fail(ErrorCodes.InvalidTarget, "own building");
+                if (!SeenBy(c.Issuer, targetBuilding.transform.position, mustBeVisible: false)) return CommandResult.Fail(ErrorCodes.TargetNotVisible);
+            }
+
+            foreach (var u in units)
+            {
+                if (u == targetUnit) continue;
+                var combat = u.GetComponent<UnitCombat>() ?? u.gameObject.AddComponent<UnitCombat>();
+                if (targetUnit != null) combat.CommandAttack(targetUnit);
+                else combat.CommandAttack(targetBuilding);
+            }
+            return CommandResult.Success();
+        }
+
+        static CommandResult Gather(GatherCommand c)
+        {
+            if (!OwnedUnits(c.Workers, c.Issuer, out var units, out var fail)) return fail;
+            var node = EntityRegistry.Resolve<ResourceNode>(c.Node);
+            if (node == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "node");
+            if (node.IsDepleted) return CommandResult.Fail(ErrorCodes.InvalidTarget, "depleted");
+            if (!SeenBy(c.Issuer, node.transform.position, mustBeVisible: false)) return CommandResult.Fail(ErrorCodes.TargetNotVisible);
+
+            int assigned = 0;
+            foreach (var u in units)
+            {
+                if (u.Role != UnitRole.Worker) continue;
+                var gatherer = u.GetComponent<Gatherer>() ?? u.gameObject.AddComponent<Gatherer>();
+                gatherer.CommandGather(node);
+                assigned++;
+            }
+            return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
+        }
+
+        static CommandResult Repair(RepairCommand c)
+        {
+            if (!OwnedUnits(c.Workers, c.Issuer, out var units, out var fail)) return fail;
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "building");
+            if (building.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "building");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner, "building");
+
+            var site = building.GetComponent<ConstructionSite>();
+            bool underConstruction = site != null && !site.IsComplete;
+            if (!underConstruction && building.CurrentHp >= building.MaxHp) return CommandResult.Fail(ErrorCodes.InvalidTarget, "nothing to repair");
+
+            int assigned = 0;
+            foreach (var u in units)
+            {
+                if (u.Role == UnitRole.Worker)
+                {
+                    var builder = u.GetComponent<WorkerBuilder>() ?? u.gameObject.AddComponent<WorkerBuilder>();
+                    if (underConstruction) builder.CommandBuild(site); else builder.CommandRepair(building);
+                    assigned++;
+                }
+                else if (underConstruction && u.Movement != null)
+                {
+                    u.Movement.MoveTo(site.GetClosestBuildPosition(u.transform.position));   // soldiers escort the site
+                }
+            }
+            return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
+        }
+
+        // ── Building orders ────────────────────────────────────────────────
+
+        static CommandResult Train(TrainCommand c)
+        {
+            if (!OwnedQueue(c.Building, c.Issuer, out var queue, out var fail)) return fail;
+            if (c.Count < 1 || c.Count > 20) return CommandResult.Fail(ErrorCodes.InvalidCount);
+            if (!GameDatabase.TryGetUnit(c.UnitDefId, out _)) return CommandResult.Fail(ErrorCodes.UnknownDefId, c.UnitDefId);
+            for (int i = 0; i < c.Count; i++)
+            {
+                if (!queue.CanTrain(c.UnitDefId, out string reason)) return CommandResult.Fail(CodeFor(reason), reason);
+                queue.Enqueue(c.UnitDefId);
+            }
+            return CommandResult.Success();
+        }
+
+        static CommandResult Research(ResearchCommand c)
+        {
+            if (!OwnedQueue(c.Building, c.Issuer, out var queue, out var fail)) return fail;
+            if (!queue.CanResearch(c.TechId, out string reason)) return CommandResult.Fail(CodeFor(reason), reason);
+            return queue.EnqueueResearch(c.TechId) ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.QueueFull);
+        }
+
+        static CommandResult CancelQueue(CancelQueueCommand c)
+        {
+            if (!OwnedQueue(c.Building, c.Issuer, out var queue, out var fail)) return fail;
+            return queue.Cancel(c.QueueIndex) ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidCount, "no such queue slot");
+        }
+
+        static CommandResult SetRally(SetRallyCommand c)
+        {
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "building");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner, "building");
+            var rally = building.GetComponent<RallyPoint>();
+            if (rally == null) return CommandResult.Fail(ErrorCodes.InvalidTarget, "building has no rally point");
+
+            var node = EntityRegistry.Resolve<ResourceNode>(c.Node);
+            if (node != null && SeenBy(c.Issuer, node.transform.position, mustBeVisible: false)) rally.SetRallyNode(node);
+            else rally.SetRallyPoint(c.RallyPoint);
+            return CommandResult.Success();
+        }
+
+        // ── Helpers ────────────────────────────────────────────────────────
+
+        static bool OwnedUnits(EntityId[] ids, PlayerSlot issuer, out List<Unit> units, out CommandResult fail)
+        {
+            units = new List<Unit>();
+            fail = default;
+            if (ids == null || ids.Length == 0) { fail = CommandResult.Fail(ErrorCodes.InvalidCount, "no units"); return false; }
+            foreach (var id in ids)
+            {
+                var u = EntityRegistry.Resolve<Unit>(id);
+                if (u == null) { fail = CommandResult.Fail(ErrorCodes.EntityNotFound, $"unit {id.Value}"); return false; }
+                if (u.Owner != issuer) { fail = CommandResult.Fail(ErrorCodes.NotOwner, $"unit {id.Value}"); return false; }
+                if (!u.IsDead) units.Add(u);   // a unit that just died is skipped, the rest of the order still runs
+            }
+            if (units.Count == 0) { fail = CommandResult.Fail(ErrorCodes.EntityDead, "all units dead"); return false; }
+            return true;
+        }
+
+        static bool OwnedQueue(EntityId buildingId, PlayerSlot issuer, out ProductionQueue queue, out CommandResult fail)
+        {
+            queue = null;
+            fail = default;
+            var building = EntityRegistry.Resolve<Building>(buildingId);
+            if (building == null) { fail = CommandResult.Fail(ErrorCodes.EntityNotFound, "building"); return false; }
+            if (building.IsDead) { fail = CommandResult.Fail(ErrorCodes.EntityDead, "building"); return false; }
+            if (building.Owner != issuer) { fail = CommandResult.Fail(ErrorCodes.NotOwner, "building"); return false; }
+            queue = building.GetComponent<ProductionQueue>();
+            if (queue == null) { fail = CommandResult.Fail(ErrorCodes.MissingBuilding, "building cannot produce"); return false; }
+            return true;
+        }
+
+        static void ClearTasks(Unit u)
+        {
+            u.GetComponent<WorkerBuilder>()?.CancelTask();
+            u.GetComponent<Gatherer>()?.CancelGathering();
+            u.GetComponent<UnitCombat>()?.CancelAttack();
+        }
+
+        /// <summary>Fog rule: units must be in a Visible cell; static things (buildings, nodes) need an Explored cell.</summary>
+        static bool SeenBy(PlayerSlot issuer, Vector3 pos, bool mustBeVisible)
+        {
+            var grid = VisibilityService.Instance != null ? VisibilityService.Instance.GridOf(issuer) : null;
+            if (grid == null) return true;   // no fog system in this scene (tests/sandbox)
+            var cell = grid.Get(pos);
+            return mustBeVisible ? cell == FogCell.Visible : cell != FogCell.Unexplored;
+        }
+
+        static string CodeFor(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return ErrorCodes.MissingPrerequisite;
+            string r = reason.ToLowerInvariant();
+            if (r.Contains("population")) return ErrorCodes.PopCapExceeded;
+            if (r.Contains("resource") || r.Contains("afford") || r.Contains("enough")) return ErrorCodes.InsufficientResources;
+            if (r.Contains("age")) return ErrorCodes.AgeTooLow;
+            if (r.Contains("queue")) return ErrorCodes.QueueFull;
+            return ErrorCodes.MissingPrerequisite;
+        }
+
+        static bool IsRateLimited(PlayerSlot slot)
+        {
+            int max = GameDatabase.Config?.commands?.max_commands_per_second_per_player ?? 20;
+            if (!_recent.TryGetValue(slot, out var q)) _recent[slot] = q = new Queue<double>();
+            // monotonic wall clock: Unity's realtimeSinceStartup can restart between play sessions
+            double now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+            while (q.Count > 0 && now - q.Peek() > 1.0) q.Dequeue();
+            if (q.Count >= max) return true;
+            q.Enqueue(now);
+            return false;
+        }
+
+        // Domain reload is disabled in this project: clear per-session state at every play start.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetForTests() => _recent.Clear();
+    }
+
+    /// <summary>Offline transport (plan §6.6): the command is executed in-process by the local authority.</summary>
+    public class LocalCommandTransport : ICommandTransport
+    {
+        public void Send(GameCommand cmd) => CommandBus.ReportResult(cmd, CommandExecutor.Execute(cmd));
+    }
+}

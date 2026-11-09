@@ -104,7 +104,7 @@ namespace Emberfront.Gameplay
 
             InitStyles();
 
-            float barWidth = 510f;
+            float barWidth = 620f;   // 5 slots x 120 px: room for 5-digit stocks
             float barHeight = 36f;
             float startX = 14f;
             float startY = 12f;
@@ -131,7 +131,7 @@ namespace Emberfront.Gameplay
             int age = _player != null ? _player.Age : 1;
             string ageRoman = age == 1 ? "I" : (age == 2 ? "II" : "III");
 
-            float slotWidth = 98f;
+            float slotWidth = 120f;
             float itemY = startY + 8f;
 
             // Wood
@@ -172,7 +172,8 @@ namespace Emberfront.Gameplay
                 {
                     fontSize = 13,
                     fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleLeft
+                    alignment = TextAnchor.MiddleLeft,
+                    wordWrap = false   // "Wood: 1097" must never break onto a second line
                 };
             }
         }

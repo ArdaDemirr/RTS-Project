@@ -14,6 +14,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private float defaultStoppingDistance = 0.2f;
 
         private NavMeshAgent _agent;
+        private Vector3 _requestedDestination;   // what callers asked for; agent.destination is the reachable end of the path
 
         public NavMeshAgent Agent => _agent;
         public bool IsMoving => _agent != null && _agent.hasPath && _agent.velocity.sqrMagnitude > 0.05f;
@@ -58,6 +59,15 @@ namespace Emberfront.Gameplay
 
             if (_agent.isOnNavMesh)
             {
+                // Re-requesting the same target drops the current path while the new one computes and the unit stands
+                // still meanwhile (gatherers repath every 1.5 s: stop-and-go). Keep the path we already have.
+                // Compare with the last requested point: when the target sits next to an obstacle the agent's own
+                // destination is clamped to the reachable end, which never matches and would re-trigger the repath.
+                bool sameTarget = (_agent.hasPath || _agent.pathPending) && !_agent.isStopped &&
+                                  (_requestedDestination - destination).sqrMagnitude < 0.25f;
+                if (sameTarget) return;
+
+                _requestedDestination = destination;
                 _agent.isStopped = false;
                 _agent.SetDestination(destination);
             }
