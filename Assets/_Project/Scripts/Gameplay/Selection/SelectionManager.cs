@@ -85,7 +85,7 @@ namespace Emberfront.Gameplay
                 {
                     if (_selectedUnits[i] == null) continue;
                     var u = _selectedUnits[i].GetComponent<Unit>();
-                    if (u != null && u.Role == UnitRole.Worker && u.Owner == PlayerSlot.P1) return true;
+                    if (u != null && u.Role == UnitRole.Worker && u.Owner == GameAuthority.LocalSlot) return true;
                 }
                 return false;
             }
@@ -99,7 +99,7 @@ namespace Emberfront.Gameplay
                 {
                     if (_selectedUnits[i] == null) continue;
                     var u = _selectedUnits[i].GetComponent<Unit>();
-                    if (u != null && u.Role != UnitRole.Worker && u.Role != UnitRole.Animal && u.Owner == PlayerSlot.P1) return true;
+                    if (u != null && u.Role != UnitRole.Worker && u.Role != UnitRole.Animal && u.Owner == GameAuthority.LocalSlot) return true;
                 }
                 return false;
             }
@@ -661,7 +661,7 @@ namespace Emberfront.Gameplay
                 if (buildingHit != null && !buildingHit.IsDead)
                 {
                     // If Friendly Building: check for repair
-                    if (buildingHit.Owner == PlayerSlot.P1)
+                    if (buildingHit.Owner == GameAuthority.LocalSlot)
                     {
                         if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
                         {
@@ -716,7 +716,7 @@ namespace Emberfront.Gameplay
                 }
 
                 if (targetUnit != null && !targetUnit.IsDead && 
-                    (targetUnit.Owner == PlayerSlot.None || targetUnit.Owner != PlayerSlot.P1 || 
+                    (targetUnit.Owner == PlayerSlot.None || targetUnit.Owner != GameAuthority.LocalSlot || 
                      targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
                 {
                     var attackers = UnitIds(controllableUnits, false, exclude: targetUnit);
@@ -781,7 +781,7 @@ namespace Emberfront.Gameplay
                 var sel = _selectedUnits[i];
                 if (sel == null) continue;
                 var u = sel.GetComponent<Unit>();
-                if (u != null && u.Owner == PlayerSlot.P1 && u.Role != UnitRole.Animal && !u.IsDead)
+                if (u != null && u.Owner == GameAuthority.LocalSlot && u.Role != UnitRole.Animal && !u.IsDead)
                 {
                     list.Add(sel);
                 }

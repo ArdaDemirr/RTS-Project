@@ -132,17 +132,19 @@ namespace Emberfront.Gameplay
             var grid = GridOf(local);
             if (grid == null) return;
 
-            // Units: anything not ours is only drawn inside current vision (plan §7.9: enemy units disappear in fog)
+            // Units: anything not ours is only drawn inside current vision (plan §7.9: enemy units disappear in fog).
+            // Our own are always shown explicitly: an online client starts as P1 and becomes P2 when it joins, and P2's
+            // units hidden before that would otherwise stay invisible while still revealing the fog around them.
             foreach (var u in Unit.Active)
             {
-                if (u == null || u.Owner == local) continue;
-                SetShown(u.gameObject, grid.Get(u.transform.position) == FogCell.Visible);
+                if (u == null) continue;
+                SetShown(u.gameObject, u.Owner == local || grid.Get(u.transform.position) == FogCell.Visible);
             }
             // Enemy buildings stay drawn once their cell has been explored (buildings do not move)
             foreach (var b in Building.Active)
             {
-                if (b == null || b.Owner == local) continue;
-                SetShown(b.gameObject, grid.Get(b.transform.position) != FogCell.Unexplored);
+                if (b == null) continue;
+                SetShown(b.gameObject, b.Owner == local || grid.Get(b.transform.position) != FogCell.Unexplored);
             }
             // Trees/rocks/mines are taller than the ground overlay: hide them until explored, or they reveal the map
             var nodes = ResourceNode.AllNodes;
