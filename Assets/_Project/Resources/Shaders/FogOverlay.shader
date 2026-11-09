@@ -1,10 +1,10 @@
-// Fog-of-war ground overlay (Task C11). _MainTex is an Alpha8 texture written by VisibilityService:
-// 0 = visible, ~0.55 = explored (dimmed), ~0.92 = unexplored (near black). Kept in Resources so builds include it.
+// Fog-of-war ground overlay (Task C11). _MainTex is an RGBA texture written by VisibilityService:
+// visible = transparent, explored = light grey veil, unexplored = solid black. Kept in Resources so builds include it.
 Shader "Emberfront/FogOverlay"
 {
     Properties
     {
-        _MainTex ("Fog (A)", 2D) = "black" {}
+        _MainTex ("Fog (RGBA)", 2D) = "black" {}
         _Color ("Fog Color", Color) = (0.02, 0.02, 0.04, 1)
     }
     SubShader
@@ -42,8 +42,7 @@ Shader "Emberfront/FogOverlay"
 
             half4 frag (Varyings i) : SV_Target
             {
-                half a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).a;
-                return half4(_Color.rgb, a);
+                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);   // colour and opacity come from the texture
             }
             ENDHLSL
         }
