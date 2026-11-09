@@ -74,6 +74,12 @@ namespace Emberfront.Gameplay
         public string CanonicalBuildingId => NormalizeBuildingId(buildingId);
 
         public event Action<Building> OnBuildingDestroyed;
+
+        // Enabled buildings only (fog + win check iterate this instead of scanning the scene).
+        private static readonly System.Collections.Generic.List<Building> _active = new System.Collections.Generic.List<Building>();
+        public static System.Collections.Generic.IReadOnlyList<Building> Active => _active;
+        private void OnEnable() { _active.Add(this); }
+        private void OnDisable() { _active.Remove(this); }
         public event Action<int, int> OnHpChanged;
         public event Action<float> OnConstructionProgressChanged;
 
