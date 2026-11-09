@@ -2446,6 +2446,8 @@ Branch: feat/<TaskID>-kısa-ad. Commit: Conventional Commits. Küçük PR, revie
 ### N6 — Savaş/despawn/MatchManager 🟡 [B]
 **Bağımlı:** N5, C10. **Dosyalar:** `Network/Sync/MatchNet.cs`.
 **DoD (I3/M3):** Savaş sonucu, ölüm/despawn, TC yıkımı ve kazanma **her iki ekranda** tutarlı; 10 dk'lık test maçı çökmeden bitiyor.
+**Durum:** Maç sonucunu yalnız host belirler (`MatchController` client'ta TC kontrolü yapmaz). Sonuç + istatistikler (kazanan, sebep, süre, üretilen/kaybedilen birim, toplanan kaynak) `PlayerStateNet.Match` alanıyla client'a gider; client `MatchController.ApplyNetworkResult` ile aynı sonuç ekranını açar. Online'da "Play again" gizli (sahne yeniden yüklemek oturumu düşürür). Ayrı `MatchNet.cs` yerine mevcut maç ağ nesnesi kullanıldı. Test: build host + editör client, P2 teslim → iki tarafta "kazanan P1, surrender, 89 sn". Ölüm/despawn N4/N5'te zaten senkron.
+**Uçtan uca test (N6 branch):** PR #13–#20 + N6 iki düzende (build host + editör client, editör host + build client) yeniden doğrulandı. Bulunan/düzeltilen: sahnede (0,0,0)'da ağsız eski test işçisi (online'da iki tarafta ayrı yaşıyordu → silindi); P2 üssünde kamera harita dışındaki gökyüzünü gri şerit olarak gösteriyordu → kamera arka planı siyah.
 
 ### N7 — Dayanıklılık 🟡 [B]
 **Bağımlı:** N6. **Dosyalar:** `Network/Robustness/{DisconnectHandler,RateLimiter}.cs`.

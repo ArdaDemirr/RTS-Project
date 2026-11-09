@@ -152,6 +152,13 @@ namespace Emberfront.Gameplay
             ResolveTargetCamera();
             AlignRigToCameraFocalPoint();
 
+            // Near the map edge (P2's base) the view looks past the terrain: show black like unexplored fog, not grey sky
+            if (targetCamera != null)
+            {
+                targetCamera.clearFlags = CameraClearFlags.SolidColor;
+                targetCamera.backgroundColor = Color.black;
+            }
+
             _targetPosition = transform.position;
             _targetRotationY = transform.eulerAngles.y;
             _isRotationInitialized = true;
