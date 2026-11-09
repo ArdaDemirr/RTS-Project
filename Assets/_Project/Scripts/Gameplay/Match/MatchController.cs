@@ -119,7 +119,7 @@ namespace Emberfront.Gameplay
                 bool armed = Time.unscaledTime < _surrenderArmedUntil;
                 if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Sure? Click again" : "Surrender"))
                 {
-                    if (armed) Surrender(local);
+                    if (armed) CommandBus.Submit(new SurrenderCommand());   // same command path as every other order
                     else _surrenderArmedUntil = Time.unscaledTime + 3f;
                 }
                 return;

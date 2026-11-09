@@ -24,6 +24,12 @@ namespace Emberfront.Gameplay
         static void Ensure()
         {
             if (Object.FindAnyObjectByType<Terrain>() == null) return;
+            // ~100 agents (workers, soldiers, 59 animals) share the path budget; at Unity's default (100 per frame)
+            // a single path took ~0.8 s and units stood still waiting for it
+            UnityEngine.AI.NavMesh.pathfindingIterationsPerFrame = 2000;
+            // offline: orders run in-process; online, the network bootstrap installs the Fusion transport instead
+            if (Emberfront.Core.GameServices.Commands == null && !Emberfront.Core.GameAuthority.IsOnline)
+                Emberfront.Core.GameServices.Commands = new LocalCommandTransport();
             if (Object.FindAnyObjectByType<VisibilityService>() == null) new GameObject("FogOfWar").AddComponent<VisibilityService>();
             if (Object.FindAnyObjectByType<MatchController>() == null) new GameObject("MatchController").AddComponent<MatchController>();
         }

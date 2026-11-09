@@ -16,7 +16,8 @@ namespace Emberfront.Core
         Stop = 7,
         CancelQueue = 8,
         SetRally = 9,
-        Surrender = 10
+        Surrender = 10,
+        Repair = 11   // workers help an unfinished construction site or repair a damaged own building
     }
 
     public abstract class GameCommand
@@ -46,6 +47,7 @@ namespace Emberfront.Core
         public EntityId[] Units = Array.Empty<EntityId>();
         public Vector3 Target;
         public bool Queue;
+        public byte Formation;   // formation chosen in the issuer's UI; the executor (host) lays out the slots
 
         public override void Write(BinaryWriter writer)
         {
@@ -60,6 +62,7 @@ namespace Emberfront.Core
             writer.Write(Target.y);
             writer.Write(Target.z);
             writer.Write(Queue);
+            writer.Write(Formation);
         }
 
         public override void Read(BinaryReader reader)
@@ -73,6 +76,7 @@ namespace Emberfront.Core
             }
             Target = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             Queue = reader.ReadBoolean();
+            Formation = reader.ReadByte();
         }
     }
 
@@ -284,6 +288,7 @@ namespace Emberfront.Core
 
         public EntityId Building;
         public Vector3 RallyPoint;
+        public EntityId Node;   // optional: rally onto a resource node (new workers start gathering it)
 
         public override void Write(BinaryWriter writer)
         {
@@ -292,6 +297,7 @@ namespace Emberfront.Core
             writer.Write(RallyPoint.x);
             writer.Write(RallyPoint.y);
             writer.Write(RallyPoint.z);
+            writer.Write(Node.Value);
         }
 
         public override void Read(BinaryReader reader)
@@ -299,11 +305,38 @@ namespace Emberfront.Core
             base.Read(reader);
             Building = new EntityId(reader.ReadInt32());
             RallyPoint = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            Node = new EntityId(reader.ReadInt32());
         }
     }
 
     public class SurrenderCommand : GameCommand
     {
         public override CommandType Type => CommandType.Surrender;
+    }
+
+    public class RepairCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.Repair;
+
+        public EntityId[] Workers = Array.Empty<EntityId>();
+        public EntityId Building;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            byte count = (byte)Math.Min(Workers?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Workers[i].Value);
+            writer.Write(Building.Value);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            byte count = reader.ReadByte();
+            Workers = new EntityId[count];
+            for (int i = 0; i < count; i++) Workers[i] = new EntityId(reader.ReadInt32());
+            Building = new EntityId(reader.ReadInt32());
+        }
     }
 }

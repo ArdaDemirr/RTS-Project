@@ -201,7 +201,7 @@ namespace Emberfront.Gameplay
                     Rect btnRect = new Rect(panelX + 12f + i * (btnW + 8f), currentY, btnW, btnH);
                     if (GUI.Button(btnRect, label, _buttonStyle))
                     {
-                        queue.Enqueue(uId);
+                        Emberfront.Core.CommandBus.Submit(new Emberfront.Core.TrainCommand { Building = EntityRegistry.IdOf(building), UnitDefId = uId, Count = 1 });
                     }
                 }
 
@@ -258,7 +258,7 @@ namespace Emberfront.Gameplay
 
                         if (GUI.Button(btnRect, label, _techButtonStyle))
                         {
-                            queue.EnqueueResearch(tId);
+                            Emberfront.Core.CommandBus.Submit(new Emberfront.Core.ResearchCommand { Building = EntityRegistry.IdOf(building), TechId = tId });
                         }
                         GUI.enabled = true;
                     }
@@ -299,7 +299,7 @@ namespace Emberfront.Gameplay
                         string itemLabel = $"{prefix}{item.DisplayName}{countStr}\n<size=9>{remainSec}s (x)</size>";
                         if (GUI.Button(slotRect, itemLabel, _queueStyle))
                         {
-                            queue.Cancel(i);
+                            Emberfront.Core.CommandBus.Submit(new Emberfront.Core.CancelQueueCommand { Building = EntityRegistry.IdOf(building), QueueIndex = i });
                         }
                     }
                     else
@@ -307,7 +307,7 @@ namespace Emberfront.Gameplay
                         string itemLabel = $"{prefix}{item.DisplayName}{countStr}\n<size=9>(x)</size>";
                         if (GUI.Button(slotRect, itemLabel, _queueStyle))
                         {
-                            queue.Cancel(i);
+                            Emberfront.Core.CommandBus.Submit(new Emberfront.Core.CancelQueueCommand { Building = EntityRegistry.IdOf(building), QueueIndex = i });
                         }
                     }
                 }

@@ -3,6 +3,7 @@ using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using EntityId = Emberfront.Core.EntityId;
 
 namespace Emberfront.Gameplay
 {
@@ -622,7 +623,7 @@ namespace Emberfront.Gameplay
                         var nodeTarget = rHit.collider.GetComponentInParent<ResourceNode>();
                         if (nodeTarget != null)
                         {
-                            rally.SetRallyNode(nodeTarget);
+                            CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = nodeTarget.transform.position, Node = EntityRegistry.IdOf(nodeTarget) });
                             GroundMarker.Spawn(nodeTarget.transform.position, Color.yellow);
                             return;
                         }
@@ -630,7 +631,7 @@ namespace Emberfront.Gameplay
 
                     if (Physics.Raycast(ray, out RaycastHit gHit, 1000f, groundLayerMask))
                     {
-                        rally.SetRallyPoint(gHit.point);
+                        CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = gHit.point });
                         GroundMarker.Spawn(gHit.point, Color.yellow);
                         return;
                     }
@@ -644,28 +645,11 @@ namespace Emberfront.Gameplay
                 var site = objectHit.collider.GetComponentInParent<ConstructionSite>();
                 if (site != null && !site.IsComplete)
                 {
-                    bool anyWorkerAssigned = false;
-                    for (int i = 0; i < controllableUnits.Count; i++)
-                    {
-                        var sel = controllableUnits[i];
-                        if (sel == null) continue;
-
-                        var unit = sel.GetComponent<Unit>();
-                        if (unit != null && unit.Role == UnitRole.Worker)
-                        {
-                            var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
-                            builder.CommandBuild(site);
-                            anyWorkerAssigned = true;
-                        }
-                        else if (sel.Movement != null)
-                        {
-                            Vector3 dest = site.GetClosestBuildPosition(sel.transform.position);
-                            sel.Movement.MoveTo(dest);
-                        }
-                    }
-
+                    bool anyWorkerAssigned = HasWorker(controllableUnits);
                     if (anyWorkerAssigned)
                     {
+                        // workers build, other selected units escort the site (CommandExecutor.Repair)
+                        CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, false), Building = EntityRegistry.IdOf(site.Building != null ? site.Building : site.GetComponent<Building>()) });
                         // Golden construction order marker
                         GroundMarker.Spawn(site.transform.position, new Color(1.0f, 0.78f, 0.15f, 0.95f));
                         return;
@@ -681,23 +665,10 @@ namespace Emberfront.Gameplay
                     {
                         if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
                         {
-                            bool anyWorkerAssigned = false;
-                            for (int i = 0; i < controllableUnits.Count; i++)
-                            {
-                                var sel = controllableUnits[i];
-                                if (sel == null) continue;
-
-                                var unit = sel.GetComponent<Unit>();
-                                if (unit != null && unit.Role == UnitRole.Worker)
-                                {
-                                    var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
-                                    builder.CommandRepair(buildingHit);
-                                    anyWorkerAssigned = true;
-                                }
-                            }
-
+                            bool anyWorkerAssigned = HasWorker(controllableUnits);
                             if (anyWorkerAssigned)
                             {
+                                CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
                                 // Cyan/blue repair order marker
                                 GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
                                 return;
@@ -706,23 +677,11 @@ namespace Emberfront.Gameplay
                     }
                     else // Enemy Building: Order all selected combat units to attack it!
                     {
-                        bool anyAttackerAssigned = false;
-                        for (int i = 0; i < controllableUnits.Count; i++)
-                        {
-                            var sel = controllableUnits[i];
-                            if (sel == null) continue;
-
-                            var attackerUnit = sel.GetComponent<Unit>();
-                            if (attackerUnit != null)
-                            {
-                                var combat = sel.GetComponent<UnitCombat>() ?? sel.gameObject.AddComponent<UnitCombat>();
-                                combat.CommandAttack(buildingHit);
-                                anyAttackerAssigned = true;
-                            }
-                        }
-
+                        var attackers = UnitIds(controllableUnits, false);
+                        bool anyAttackerAssigned = attackers.Length > 0;
                         if (anyAttackerAssigned)
                         {
+                            CommandBus.Submit(new AttackCommand { Units = attackers, Target = EntityRegistry.IdOf(buildingHit) });
                             // Red attack order marker
                             GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f));
                             return;
@@ -734,23 +693,10 @@ namespace Emberfront.Gameplay
                 var node = objectHit.collider.GetComponentInParent<ResourceNode>();
                 if (node != null && !node.IsDepleted)
                 {
-                    bool anyWorkerAssigned = false;
-                    for (int i = 0; i < controllableUnits.Count; i++)
-                    {
-                        var sel = controllableUnits[i];
-                        if (sel == null) continue;
-
-                        var unit = sel.GetComponent<Unit>();
-                        if (unit != null && unit.Role == UnitRole.Worker)
-                        {
-                            var gatherer = unit.GetComponent<Gatherer>() ?? unit.gameObject.AddComponent<Gatherer>();
-                            gatherer.CommandGather(node);
-                            anyWorkerAssigned = true;
-                        }
-                    }
-
+                    bool anyWorkerAssigned = HasWorker(controllableUnits);
                     if (anyWorkerAssigned)
                     {
+                        CommandBus.Submit(new GatherCommand { Workers = UnitIds(controllableUnits, true), Node = EntityRegistry.IdOf(node) });
                         Color nodeColor = node.ResourceType == ResourceType.Wood ? new Color(0.25f, 0.9f, 0.35f, 0.95f) :
                                           node.ResourceType == ResourceType.Food ? new Color(1.0f, 0.85f, 0.2f, 0.95f) :
                                           new Color(1.0f, 0.65f, 0.1f, 0.95f);
@@ -773,23 +719,11 @@ namespace Emberfront.Gameplay
                     (targetUnit.Owner == PlayerSlot.None || targetUnit.Owner != PlayerSlot.P1 || 
                      targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
                 {
-                    bool anyAttackerAssigned = false;
-                    for (int i = 0; i < controllableUnits.Count; i++)
-                    {
-                        var sel = controllableUnits[i];
-                        if (sel == null) continue;
-
-                        var attackerUnit = sel.GetComponent<Unit>();
-                        if (attackerUnit != null && attackerUnit != targetUnit)
-                        {
-                            var combat = sel.GetComponent<UnitCombat>() ?? sel.gameObject.AddComponent<UnitCombat>();
-                            combat.CommandAttack(targetUnit);
-                            anyAttackerAssigned = true;
-                        }
-                    }
-
+                    var attackers = UnitIds(controllableUnits, false, exclude: targetUnit);
+                    bool anyAttackerAssigned = attackers.Length > 0;
                     if (anyAttackerAssigned)
                     {
+                        CommandBus.Submit(new AttackCommand { Units = attackers, Target = EntityRegistry.IdOf(targetUnit) });
                         GroundMarker.Spawn(targetUnit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f));
                         return;
                     }
@@ -801,31 +735,42 @@ namespace Emberfront.Gameplay
             {
                 Vector3 targetPos = hit.point;
 
-                // Cancel building, gathering, and combat tasks for any selected workers ordered to move
-                for (int i = 0; i < controllableUnits.Count; i++)
-                {
-                    var sel = controllableUnits[i];
-                    if (sel != null)
-                    {
-                        var builder = sel.GetComponent<WorkerBuilder>();
-                        if (builder != null) builder.CancelTask();
-
-                        var gatherer = sel.GetComponent<Gatherer>();
-                        if (gatherer != null) gatherer.CancelGathering();
-
-                        var combat = sel.GetComponent<UnitCombat>();
-                        if (combat != null) combat.CancelAttack();
-                    }
-                }
-
                 _lastMoveTargetPos = targetPos;
                 _hasActiveMoveTarget = true;
 
                 // Spawn tactical feedback ground marker
                 GroundMarker.Spawn(targetPos, movePingColor);
 
-                DispatchFormationMove(controllableUnits, targetPos);
+                // the executor cancels gather/build/attack tasks and lays out the formation
+                SubmitMove(controllableUnits, targetPos);
             }
+        }
+
+        // ── Command helpers: input becomes GameCommands (plan §6.6); CommandExecutor applies them ──
+
+        private void SubmitMove(List<Selectable> units, Vector3 target)
+        {
+            var ids = UnitIds(units, false);
+            if (ids.Length > 0) CommandBus.Submit(new MoveCommand { Units = ids, Target = target, Formation = (byte)currentFormation });
+        }
+
+        private static bool HasWorker(List<Selectable> units)
+        {
+            foreach (var s in units)
+                if (s != null && s.TryGetComponent<Unit>(out var u) && u.Role == UnitRole.Worker) return true;
+            return false;
+        }
+
+        private static EntityId[] UnitIds(List<Selectable> units, bool workersOnly, Unit exclude = null)
+        {
+            var ids = new List<EntityId>(units.Count);
+            foreach (var s in units)
+            {
+                if (s == null || !s.TryGetComponent<Unit>(out var u) || u == exclude) continue;
+                if (workersOnly && u.Role != UnitRole.Worker) continue;
+                ids.Add(EntityRegistry.IdOf(u));
+            }
+            return ids.ToArray();
         }
 
         private List<Selectable> GetControllableSelectedUnits()
@@ -862,11 +807,11 @@ namespace Emberfront.Gameplay
             if (isAnyMoving && _hasActiveMoveTarget)
             {
                 // Dynamic rearrangement on the move
-                DispatchFormationMove(controllable, _lastMoveTargetPos);
+                SubmitMove(controllable, _lastMoveTargetPos);
             }
             else
             {
-                // Immediate rearrangement in place
+                // Immediate rearrangement in place (target = group centre; the formation faces the units' heading)
                 Vector3 center = Vector3.zero;
                 for (int i = 0; i < controllable.Count; i++)
                 {
@@ -874,16 +819,12 @@ namespace Emberfront.Gameplay
                 }
                 center /= controllable.Count;
 
-                Vector3 forward = (PrimarySelected != null) ? PrimarySelected.transform.forward : Vector3.forward;
-                forward.y = 0f;
-                if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-                else forward.Normalize();
-
-                DispatchFormationMove(controllable, center, forward);
+                SubmitMove(controllable, center);
             }
         }
 
-        private void DispatchFormationMove(List<Selectable> units, Vector3 targetPos, Vector3? overrideForward = null)
+        /// <summary>Lays out formation slots around targetPos and moves each unit to its nearest slot. Called by CommandExecutor (MoveCommand).</summary>
+        public void DispatchFormationMove(List<Selectable> units, Vector3 targetPos, MilitaryFormation formation, Vector3? overrideForward = null)
         {
             int count = units.Count;
             if (count == 0) return;
@@ -914,7 +855,7 @@ namespace Emberfront.Gameplay
             List<Vector3> formationSlots = new List<Vector3>(count);
             for (int i = 0; i < count; i++)
             {
-                Vector3 slot = CalculateFormationOffset(i, count, targetPos, forward, right, unitFormationSpacing);
+                Vector3 slot = CalculateFormationOffset(i, count, targetPos, forward, right, unitFormationSpacing, formation);
                 if (NavMesh.SamplePosition(slot, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas))
                 {
                     slot = navHit.position;
@@ -958,11 +899,11 @@ namespace Emberfront.Gameplay
             }
         }
 
-        private Vector3 CalculateFormationOffset(int index, int total, Vector3 center, Vector3 forward, Vector3 right, float spacing)
+        private Vector3 CalculateFormationOffset(int index, int total, Vector3 center, Vector3 forward, Vector3 right, float spacing, MilitaryFormation formation)
         {
             if (total <= 1) return center;
 
-            switch (currentFormation)
+            switch (formation)
             {
                 case MilitaryFormation.Line:
                 {
@@ -1183,11 +1124,8 @@ namespace Emberfront.Gameplay
             GUI.backgroundColor = new Color(1f, 0.45f, 0.45f);
             if (GUI.Button(new Rect(leftX, stopY, stopW, btnH), "Dur (Stop) [S]"))
             {
-                for (int i = 0; i < _selectedUnits.Count; i++)
-                {
-                    var u = _selectedUnits[i];
-                    if (u != null && u.Movement != null) u.Movement.Stop();
-                }
+                var stopIds = UnitIds(GetControllableSelectedUnits(), false);
+                if (stopIds.Length > 0) CommandBus.Submit(new StopCommand { Units = stopIds });
             }
             GUI.backgroundColor = Color.white;
 
