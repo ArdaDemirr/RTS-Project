@@ -7,6 +7,7 @@ namespace Emberfront.Network.Sync
     /// <summary>
     /// Economy of both players (plan §6.5, Tasks N2/N5): the host copies each PlayerState into [Networked] fields,
     /// clients overwrite their PlayerStates with them, so the HUD and "can I afford it" checks show the host's numbers.
+    /// Also carries the match result (Task N6): only the host judges win/surrender, clients show the host's result + stats.
     /// One instance per match, spawned by the host (Resources/Network/P_Net_MatchState).
     /// </summary>
     public class PlayerStateNet : NetworkBehaviour
@@ -16,14 +17,28 @@ namespace Emberfront.Network.Sync
             public int Wood, Food, Gold, Population, PopCap, Age;
         }
 
+        public struct Result : INetworkStruct
+        {
+            public NetworkBool Over;
+            public int Winner, Reason;
+            public float Duration;
+            public int Produced1, Produced2, Lost1, Lost2, Gathered1, Gathered2;
+        }
+
+        // index = Result.Reason; strings are MatchController.EndReason values
+        static readonly string[] Reasons = { "town_center_destroyed", "surrender" };
+
         [Networked] public Economy P1 { get; set; }
         [Networked] public Economy P2 { get; set; }
+        [Networked] public Result Match { get; set; }
 
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
             P1 = Read(PlayerSlot.P1);
             P2 = Read(PlayerSlot.P2);
+            var mc = MatchController.Instance;
+            if (mc != null && mc.IsOver && !Match.Over) Match = ReadResult(mc);
         }
 
         public override void Render()
@@ -31,6 +46,23 @@ namespace Emberfront.Network.Sync
             if (HasStateAuthority) return;
             Apply(PlayerSlot.P1, P1);
             Apply(PlayerSlot.P2, P2);
+            var mc = MatchController.Instance;
+            var m = Match;
+            if (m.Over && mc != null && !mc.IsOver)
+                mc.ApplyNetworkResult((PlayerSlot)m.Winner, Reasons[m.Reason < Reasons.Length ? m.Reason : 0], m.Duration,
+                    new[] { m.Produced1, m.Produced2 }, new[] { m.Lost1, m.Lost2 }, new[] { m.Gathered1, m.Gathered2 });
+        }
+
+        static Result ReadResult(MatchController mc)
+        {
+            var s = mc.Stats;
+            return new Result
+            {
+                Over = true, Winner = (int)mc.Winner, Reason = System.Math.Max(0, System.Array.IndexOf(Reasons, mc.EndReason)),
+                Duration = s.DurationSeconds,
+                Produced1 = s.UnitsProduced[0], Produced2 = s.UnitsProduced[1], Lost1 = s.UnitsLost[0], Lost2 = s.UnitsLost[1],
+                Gathered1 = s.ResourcesGathered[0], Gathered2 = s.ResourcesGathered[1]
+            };
         }
 
         static Economy Read(PlayerSlot slot)

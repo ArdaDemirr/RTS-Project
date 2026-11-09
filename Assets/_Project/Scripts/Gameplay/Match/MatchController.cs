@@ -7,7 +7,7 @@ namespace Emberfront.Gameplay
 {
     /// <summary>
     /// Local match flow (plan §7.8, Task C10): watches both Town Centers, ends the match, collects MatchStats
-    /// and shows a simple result screen. Network sync of the result comes later (N6).
+    /// and shows a simple result screen. Online only the host judges; clients get the result via ApplyNetworkResult (N6).
     /// </summary>
     public class MatchController : MonoBehaviour
     {
@@ -54,7 +54,7 @@ namespace Emberfront.Gameplay
             _hadTownCenter[0] |= p1;
             _hadTownCenter[1] |= p2;
             // only judge once both bases existed: town centers may spawn after this component starts
-            if (_hadTownCenter[0] && _hadTownCenter[1] && MatchRules.IsOver(p1, p2))
+            if (GameAuthority.IsAuthority && _hadTownCenter[0] && _hadTownCenter[1] && MatchRules.IsOver(p1, p2))
                 EndMatch(MatchRules.Winner(p1, p2), "town_center_destroyed");
         }
 
@@ -80,6 +80,20 @@ namespace Emberfront.Gameplay
             Time.timeScale = 0f;   // freeze the battlefield behind the result screen
             GameServices.Events?.Publish(new GameEvent(GameEventType.MatchEnded, winner, null, reason, Time.time));
             Debug.Log($"[MATCH] Ended: winner={winner} reason={reason} duration={Stats.DurationSeconds:F0}s");
+        }
+
+        /// <summary>Client side: the host's result and stats, so both screens show the same outcome and numbers.</summary>
+        public void ApplyNetworkResult(PlayerSlot winner, string reason, float duration, int[] produced, int[] lost, int[] gathered)
+        {
+            if (IsOver) return;
+            for (int i = 0; i < 2; i++)
+            {
+                Stats.UnitsProduced[i] = produced[i];
+                Stats.UnitsLost[i] = lost[i];
+                Stats.ResourcesGathered[i] = gathered[i];
+            }
+            EndMatch(winner, reason);
+            Stats.DurationSeconds = duration;
         }
 
         void TrackUnits()
@@ -143,7 +157,8 @@ namespace Emberfront.Gameplay
                 $"Units lost: {Stats.UnitsLost[me]}  (enemy {Stats.UnitsLost[them]})\n" +
                 $"Resources gathered: {Stats.ResourcesGathered[me]}", body);
 
-            if (GUI.Button(new Rect(r.x + 30, r.y + h - 50, 140, 32), "Play again"))
+            // online a scene reload would drop the session: offer Quit only
+            if (!GameAuthority.IsOnline && GUI.Button(new Rect(r.x + 30, r.y + h - 50, 140, 32), "Play again"))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
