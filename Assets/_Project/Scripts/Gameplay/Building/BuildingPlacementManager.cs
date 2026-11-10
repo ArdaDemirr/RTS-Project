@@ -37,6 +37,7 @@ namespace Emberfront.Gameplay
     public class BuildingPlacementManager : MonoBehaviour
     {
         public static BuildingPlacementManager Instance { get; private set; }
+        public static bool SuppressLegacyOnGui = false;
 
         public const string FinalBuildingsFolder = "Assets/_Project/Prefabs/Final Prefabs/Buildings";
 
@@ -95,7 +96,9 @@ namespace Emberfront.Gameplay
         private Texture2D _bannerTex;
 
         public bool IsPlacing => _activeEntry != null && _ghostInstance != null;
+        public string ActiveBuildingId => _activeEntry != null ? _activeEntry.buildingId : null;
         public IReadOnlyList<BuildingPlacementEntry> AvailableBuildings => availableBuildings;
+        public List<BuildingPlacementEntry> AvailableBuildingsList => availableBuildings;
 
         public event Action<Building> OnBuildingPlaced;
         public event Action OnPlacementCancelled;
@@ -139,6 +142,11 @@ namespace Emberfront.Gameplay
                 SetupFinalBuildingCatalog();
             }
 #endif
+        }
+
+        private void OnEnable()
+        {
+            if (Instance == null) Instance = this;
         }
 
         private void Update()
@@ -650,7 +658,7 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
-            if (!showDebugUI)
+            if (!showDebugUI || SuppressLegacyOnGui)
             {
                 IsMenuVisible = false;
                 return;

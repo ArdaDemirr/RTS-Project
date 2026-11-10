@@ -25,7 +25,17 @@ namespace Emberfront.Gameplay
     [DefaultExecutionOrder(-50)]
     public class SelectionManager : MonoBehaviour
     {
-        public static SelectionManager Instance { get; private set; }
+        private static SelectionManager _instance;
+        public static SelectionManager Instance
+        {
+            get
+            {
+                if (_instance == null) _instance = FindAnyObjectByType<SelectionManager>();
+                return _instance;
+            }
+            private set => _instance = value;
+        }
+        public static bool SuppressLegacyOnGui = false;
 
         [Header("Layers")]
         [Tooltip("Layer mask for selectable units")]
@@ -746,6 +756,36 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>
+        /// Issues a ground move order from external sources (e.g. Minimap right-click).
+        /// </summary>
+        public void IssueMoveOrderTo(Vector3 targetPos)
+        {
+            if (_selectedUnits.Count == 0) return;
+
+            // Single building with rally point
+            if (_selectedUnits.Count == 1)
+            {
+                var building = _selectedUnits[0].GetComponent<Building>();
+                var rally = building != null ? building.GetComponent<RallyPoint>() : null;
+                if (rally != null)
+                {
+                    CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = targetPos });
+                    GroundMarker.Spawn(targetPos, Color.yellow);
+                    return;
+                }
+            }
+
+            var controllableUnits = GetControllableSelectedUnits();
+            if (controllableUnits.Count == 0) return;
+
+            _lastMoveTargetPos = targetPos;
+            _hasActiveMoveTarget = true;
+
+            GroundMarker.Spawn(targetPos, movePingColor);
+            SubmitMove(controllableUnits, targetPos);
+        }
+
         // ── Command helpers: input becomes GameCommands (plan §6.6); CommandExecutor applies them ──
 
         private void SubmitMove(List<Selectable> units, Vector3 target)
@@ -1028,6 +1068,12 @@ namespace Emberfront.Gameplay
             _selectedUnits.Clear();
         }
 
+        public void StopSelectedUnits()
+        {
+            var stopIds = UnitIds(GetControllableSelectedUnits(), false);
+            if (stopIds.Length > 0) CommandBus.Submit(new StopCommand { Units = stopIds });
+        }
+
         private void OnGUI()
         {
             if (_isDragging)
@@ -1046,7 +1092,7 @@ namespace Emberfront.Gameplay
             float commandPanelWidth = 0f;
 
             // 1. Formation Command Panel (visible ONLY when military soldier units are selected)
-            if (HasMilitarySelected)
+            if (HasMilitarySelected && !SuppressLegacyOnGui)
             {
                 float formW = 320f;
                 _formationMenuRect = new Rect(startX, startY, formW, boxHeight);
@@ -1072,7 +1118,7 @@ namespace Emberfront.Gameplay
             }
 
             // 2. Selected Entity Details Card (positioned immediately to the right of the command panel)
-            if (_selectedUnits.Count > 0)
+            if (_selectedUnits.Count > 0 && !SuppressLegacyOnGui)
             {
                 float cardX = commandPanelWidth > 0 ? (startX + commandPanelWidth + 14f) : startX;
                 float cardW = 340f;

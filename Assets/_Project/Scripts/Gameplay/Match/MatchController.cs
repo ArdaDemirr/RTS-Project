@@ -14,6 +14,7 @@ namespace Emberfront.Gameplay
         const float CheckInterval = 0.5f;
 
         public static MatchController Instance { get; private set; }
+        public static bool SuppressLegacyOnGui = false;
 
         public bool IsOver { get; private set; }
         public PlayerSlot Winner { get; private set; } = PlayerSlot.None;
@@ -127,6 +128,7 @@ namespace Emberfront.Gameplay
 
         void OnGUI()
         {
+            if (SuppressLegacyOnGui) return;
             var local = GameAuthority.LocalSlot;
             if (!IsOver)
             {
