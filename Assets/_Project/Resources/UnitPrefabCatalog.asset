@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitPrefabCatalog
   entries:
   - id: worker
-    prefab: {fileID: 8846255185636974022, guid: 62c2eca023391214aae3785c03078c37, type: 3}
+    prefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
   - id: peasant
-    prefab: {fileID: 8846255185636974022, guid: 62c2eca023391214aae3785c03078c37, type: 3}
+    prefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
   - id: peasant_male
     prefab: {fileID: 108010043423053078, guid: 2c16d5a71d8ed674a84b350ee0aa1fde, type: 3}
   - id: peasant_female

@@ -1,3 +1,4 @@
+using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -34,6 +35,10 @@ namespace Emberfront.Gameplay
         private static readonly int HitTrigger = Animator.StringToHash("Hit");
         private static readonly int WorkBool = Animator.StringToHash("Work");
         private static readonly int GatheringBool = Animator.StringToHash("Gathering");
+        private static readonly int WorkTypeParam = Animator.StringToHash("WorkType");
+        private static readonly int ChoppingBool = Animator.StringToHash("Chopping");
+        private static readonly int MiningBool = Animator.StringToHash("Mining");
+        private static readonly int BuildingBool = Animator.StringToHash("Building");
 
         private bool _hasSpeedParam;
         private bool _hasIsMovingParam;
@@ -44,6 +49,11 @@ namespace Emberfront.Gameplay
         private bool _hasHitParam;
         private bool _hasWorkParam;
         private bool _hasGatheringParam;
+        private bool _hasWorkTypeParam;
+        private bool _hasChoppingParam;
+        private bool _hasMiningParam;
+        private bool _hasBuildingParam;
+        private WorkerToolVisuals _toolVisuals;
 
         public Animator Animator => animator;
 
@@ -59,6 +69,7 @@ namespace Emberfront.Gameplay
 
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();
+            _toolVisuals = GetComponent<WorkerToolVisuals>();
 
             CacheParameterPresence();
         }
@@ -81,6 +92,10 @@ namespace Emberfront.Gameplay
                 else if (param.nameHash == HitTrigger) _hasHitParam = true;
                 else if (param.nameHash == WorkBool) _hasWorkParam = true;
                 else if (param.nameHash == GatheringBool) _hasGatheringParam = true;
+                else if (param.nameHash == WorkTypeParam) _hasWorkTypeParam = true;
+                else if (param.nameHash == ChoppingBool) _hasChoppingParam = true;
+                else if (param.nameHash == MiningBool) _hasMiningParam = true;
+                else if (param.nameHash == BuildingBool) _hasBuildingParam = true;
             }
         }
 
@@ -170,19 +185,82 @@ namespace Emberfront.Gameplay
         /// <summary>
         /// Sets working / building state (e.g. hammer / sawing animation).
         /// </summary>
+        /// <summary>
+        /// Sets working / building state (e.g. hammer / sawing animation).
+        /// </summary>
         public void SetWorking(bool isWorking)
         {
             EnsureAnimator();
             if (animator != null)
             {
-                if (_hasWorkParam)
+                if (_hasWorkParam) animator.SetBool(WorkBool, isWorking);
+                if (_hasGatheringParam) animator.SetBool(GatheringBool, isWorking);
+                if (!isWorking)
                 {
-                    animator.SetBool(WorkBool, isWorking);
+                    if (_hasChoppingParam) animator.SetBool(ChoppingBool, false);
+                    if (_hasMiningParam) animator.SetBool(MiningBool, false);
+                    if (_hasBuildingParam) animator.SetBool(BuildingBool, false);
                 }
-                if (_hasGatheringParam)
-                {
-                    animator.SetBool(GatheringBool, isWorking);
-                }
+            }
+            if (!isWorking && _toolVisuals != null)
+            {
+                _toolVisuals.SetTool(WorkerTool.None);
+            }
+        }
+
+        /// <summary>
+        /// Specialized gathering activity: Wood -> Chopping (Axe), Gold -> Mining (Pickaxe), Food -> Gathering (Bare hands).
+        /// </summary>
+        public void SetGatheringActivity(ResourceType resType, bool isHarvesting)
+        {
+            EnsureAnimator();
+            if (_toolVisuals == null) _toolVisuals = GetComponent<WorkerToolVisuals>();
+
+            int workType = 0;
+            if (resType == ResourceType.Wood) workType = 1;
+            else if (resType == ResourceType.Gold) workType = 2;
+            else if (resType == ResourceType.Food) workType = 3;
+
+            if (animator != null)
+            {
+                if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, workType);
+                if (_hasWorkParam) animator.SetBool(WorkBool, isHarvesting);
+                if (_hasGatheringParam) animator.SetBool(GatheringBool, isHarvesting && workType == 3);
+                if (_hasChoppingParam) animator.SetBool(ChoppingBool, isHarvesting && workType == 1);
+                if (_hasMiningParam) animator.SetBool(MiningBool, isHarvesting && workType == 2);
+                if (_hasBuildingParam) animator.SetBool(BuildingBool, false);
+            }
+
+            if (_toolVisuals != null)
+            {
+                if (!isHarvesting) _toolVisuals.SetTool(WorkerTool.None);
+                else if (workType == 1) _toolVisuals.SetTool(WorkerTool.Axe);
+                else if (workType == 2) _toolVisuals.SetTool(WorkerTool.Pickaxe);
+                else _toolVisuals.SetTool(WorkerTool.None);
+            }
+        }
+
+        /// <summary>
+        /// Specialized building activity: Activates Hammer and HammeringGround animation.
+        /// </summary>
+        public void SetBuildingActivity(bool isBuilding)
+        {
+            EnsureAnimator();
+            if (_toolVisuals == null) _toolVisuals = GetComponent<WorkerToolVisuals>();
+
+            if (animator != null)
+            {
+                if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, 0);
+                if (_hasWorkParam) animator.SetBool(WorkBool, isBuilding);
+                if (_hasBuildingParam) animator.SetBool(BuildingBool, isBuilding);
+                if (_hasChoppingParam) animator.SetBool(ChoppingBool, false);
+                if (_hasMiningParam) animator.SetBool(MiningBool, false);
+                if (_hasGatheringParam) animator.SetBool(GatheringBool, false);
+            }
+
+            if (_toolVisuals != null)
+            {
+                _toolVisuals.SetTool(isBuilding ? WorkerTool.Hammer : WorkerTool.None);
             }
         }
 

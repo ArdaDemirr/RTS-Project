@@ -2,47 +2,199 @@
   "schema_version": 1,
   "units": [
     {
-      "id": "worker", "name": "Worker", "armor_class": "worker", "trained_at": "town_center", "age": 1,
-      "cost": { "food": 50 }, "hp": 40, "damage": 3, "armor": 0, "speed": 3.0, "range": 1.5,
-      "attack_interval": 1.5, "train_time": 8, "pop": 1, "vision": 8,
-      "can_build": true, "can_gather": true,
-      "strengths": [], "weaknesses": ["all combat units"],
+      "id": "worker",
+      "name": "Worker",
+      "armor_class": "worker",
+      "trained_at": "town_center",
+      "age": 1,
+      "cost": {
+        "food": 50
+      },
+      "hp": 40,
+      "damage": 3,
+      "armor": 0,
+      "speed": 3.0,
+      "range": 1.5,
+      "attack_interval": 1.5,
+      "train_time": 8,
+      "pop": 1,
+      "vision": 8,
+      "can_build": true,
+      "can_gather": true,
+      "strengths": [],
+      "weaknesses": [
+        "all combat units"
+      ],
       "description": "Gathers resources and constructs buildings. Weak in combat."
     },
     {
-      "id": "spearman", "name": "Spearman", "armor_class": "infantry", "trained_at": "barracks", "age": 1,
-      "cost": { "food": 60, "gold": 20 }, "hp": 70, "damage": 8, "armor": 1, "speed": 3.2, "range": 1.6,
-      "attack_interval": 1.2, "train_time": 12, "pop": 1, "vision": 10,
-      "strengths": ["cavalry", "knight"], "weaknesses": ["archer"],
+      "id": "spearman",
+      "name": "Spearman",
+      "armor_class": "infantry",
+      "trained_at": "barracks",
+      "age": 1,
+      "cost": {
+        "food": 60,
+        "gold": 20
+      },
+      "hp": 70,
+      "damage": 8,
+      "armor": 1,
+      "speed": 3.2,
+      "range": 1.6,
+      "attack_interval": 1.2,
+      "train_time": 12,
+      "pop": 1,
+      "vision": 10,
+      "strengths": [
+        "cavalry",
+        "knight"
+      ],
+      "weaknesses": [
+        "archer"
+      ],
       "description": "Low-cost anti-cavalry infantry. Deals double damage to cavalry-class units."
     },
     {
-      "id": "archer", "name": "Archer", "armor_class": "ranged", "trained_at": "archery_range", "age": 1,
-      "cost": { "wood": 60, "gold": 30 }, "hp": 45, "damage": 9, "armor": 0, "speed": 3.4, "range": 9.0,
-      "attack_interval": 1.4, "train_time": 14, "pop": 1, "vision": 12,
-      "strengths": ["spearman", "swordsman"], "weaknesses": ["cavalry", "knight"],
+      "id": "archer",
+      "name": "Archer",
+      "armor_class": "ranged",
+      "trained_at": "archery_range",
+      "age": 1,
+      "cost": {
+        "wood": 60,
+        "gold": 30
+      },
+      "hp": 45,
+      "damage": 9,
+      "armor": 0,
+      "speed": 3.4,
+      "range": 9.0,
+      "attack_interval": 1.4,
+      "train_time": 14,
+      "pop": 1,
+      "vision": 12,
+      "strengths": [
+        "spearman",
+        "swordsman"
+      ],
+      "weaknesses": [
+        "cavalry",
+        "knight"
+      ],
       "description": "Ranged unit that deals bonus damage to infantry. Vulnerable when cavalry reaches it."
     },
     {
-      "id": "cavalry", "name": "Cavalry", "armor_class": "cavalry", "trained_at": "stable", "age": 1,
-      "cost": { "food": 80, "gold": 40 }, "hp": 100, "damage": 11, "armor": 1, "speed": 5.5, "range": 1.8,
-      "attack_interval": 1.3, "train_time": 16, "pop": 2, "vision": 14,
-      "strengths": ["archer", "worker"], "weaknesses": ["spearman"],
+      "id": "cavalry",
+      "name": "Cavalry",
+      "armor_class": "cavalry",
+      "trained_at": "stable",
+      "age": 1,
+      "cost": {
+        "food": 80,
+        "gold": 40
+      },
+      "hp": 100,
+      "damage": 11,
+      "armor": 1,
+      "speed": 5.5,
+      "range": 1.8,
+      "attack_interval": 1.3,
+      "train_time": 16,
+      "pop": 2,
+      "vision": 14,
+      "strengths": [
+        "archer",
+        "worker"
+      ],
+      "weaknesses": [
+        "spearman"
+      ],
       "description": "Fast raider that hunts archers and workers. Countered by spearmen."
     },
     {
-      "id": "swordsman", "name": "Swordsman", "armor_class": "infantry", "trained_at": "barracks", "age": 2,
-      "cost": { "food": 70, "gold": 40 }, "hp": 90, "damage": 12, "armor": 2, "speed": 3.0, "range": 1.6,
-      "attack_interval": 1.4, "train_time": 16, "pop": 1, "vision": 10,
-      "strengths": ["buildings"], "weaknesses": ["archer"],
+      "id": "swordsman",
+      "name": "Swordsman",
+      "armor_class": "infantry",
+      "trained_at": "barracks",
+      "age": 2,
+      "cost": {
+        "food": 70,
+        "gold": 40
+      },
+      "hp": 90,
+      "damage": 12,
+      "armor": 2,
+      "speed": 3.0,
+      "range": 1.6,
+      "attack_interval": 1.4,
+      "train_time": 16,
+      "pop": 1,
+      "vision": 10,
+      "strengths": [
+        "buildings"
+      ],
+      "weaknesses": [
+        "archer"
+      ],
       "description": "Sturdy melee infantry with double damage against buildings. Requires Age II."
     },
     {
-      "id": "knight", "name": "Knight", "armor_class": "cavalry", "trained_at": "stable", "age": 2,
-      "cost": { "food": 100, "gold": 90 }, "hp": 160, "damage": 16, "armor": 3, "speed": 5.0, "range": 1.8,
-      "attack_interval": 1.4, "train_time": 22, "pop": 3, "vision": 14,
-      "strengths": ["archer", "worker"], "weaknesses": ["spearman"],
+      "id": "knight",
+      "name": "Knight",
+      "armor_class": "cavalry",
+      "trained_at": "stable",
+      "age": 2,
+      "cost": {
+        "food": 100,
+        "gold": 90
+      },
+      "hp": 160,
+      "damage": 16,
+      "armor": 3,
+      "speed": 5.0,
+      "range": 1.8,
+      "attack_interval": 1.4,
+      "train_time": 22,
+      "pop": 3,
+      "vision": 14,
+      "strengths": [
+        "archer",
+        "worker"
+      ],
+      "weaknesses": [
+        "spearman"
+      ],
       "description": "Heavy cavalry with high health and armor. Expensive; still countered by spearmen. Requires Age II."
+    },
+    {
+      "id": "rifleman",
+      "name": "Rifleman",
+      "armor_class": "ranged",
+      "trained_at": "archery_range",
+      "age": 2,
+      "cost": {
+        "food": 70,
+        "gold": 45
+      },
+      "hp": 80,
+      "damage": 14,
+      "armor": 1,
+      "speed": 3.2,
+      "range": 11.0,
+      "attack_interval": 1.5,
+      "train_time": 15,
+      "pop": 1,
+      "vision": 13,
+      "strengths": [
+        "spearman",
+        "swordsman"
+      ],
+      "weaknesses": [
+        "cavalry",
+        "knight"
+      ],
+      "description": "Long-range infantry equipped with an M1 Garand rifle. Powerful ranged firepower."
     }
   ]
 }

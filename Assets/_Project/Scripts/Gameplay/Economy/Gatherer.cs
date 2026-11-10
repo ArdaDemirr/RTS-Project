@@ -138,6 +138,7 @@ namespace Emberfront.Gameplay
             if (_animator != null)
             {
                 _animator.SetWorking(false);
+                _animator.SetGatheringActivity(_lastGatheredType, false);
             }
 
             Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
@@ -209,7 +210,7 @@ namespace Emberfront.Gameplay
 
                 if (_animator != null)
                 {
-                    _animator.SetWorking(true);
+                    _animator.SetGatheringActivity(_targetNode != null ? _targetNode.ResourceType : ResourceType.Wood, true);
                 }
 
                 state = GatherState.Harvesting;
@@ -236,7 +237,7 @@ namespace Emberfront.Gameplay
             {
                 if (_animator != null)
                 {
-                    _animator.SetWorking(false);
+                    _animator.SetGatheringActivity(_lastGatheredType, false);
                 }
 
                 if (carriedAmount > 0)
@@ -274,7 +275,7 @@ namespace Emberfront.Gameplay
                     // Full inventory!
                     if (_animator != null)
                     {
-                        _animator.SetWorking(false);
+                        _animator.SetGatheringActivity(_lastGatheredType, false);
                     }
                     HeadToDropoff();
                 }
@@ -472,6 +473,7 @@ namespace Emberfront.Gameplay
             if (_animator != null)
             {
                 _animator.SetWorking(false);
+                _animator.SetGatheringActivity(_lastGatheredType, false);
             }
 
             if (_targetNode != null)

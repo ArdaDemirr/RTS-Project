@@ -253,9 +253,22 @@ namespace Emberfront.Gameplay
 
             if (_unit.Role == UnitRole.Ranged)
             {
-                // Ranged Bow Attack -> Launch Arrow
+                // Determine projectile: Rifleman uses fast tracer Bullet, Archer uses ballistic Arrow
+                bool isRifleman = _unit.UnitId == "rifleman";
+                ProjectileType pType = isRifleman ? ProjectileType.Bullet : ProjectileType.Arrow;
                 Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
-                Projectile.Spawn(ProjectileType.Arrow, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+
+                if (isRifleman)
+                {
+                    // Muzzle flash at barrel tip
+                    Vector3 muzzlePos = transform.position + Vector3.up * 1.3f + transform.forward * 0.9f;
+                    RTSVfxUtility.SpawnCombatImpactFX(muzzlePos, new Color(1.0f, 0.9f, 0.4f), 0.45f);
+                    Projectile.Spawn(pType, muzzlePos, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+                }
+                else
+                {
+                    Projectile.Spawn(pType, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+                }
             }
             else if (_unit.Role == UnitRole.Mage)
             {
