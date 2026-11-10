@@ -63,25 +63,32 @@ namespace Emberfront.Gameplay
 
         public void EnsureInitialized()
         {
-            if (_isInitialized) return;
+            if (_isInitialized && _canvasGo != null && _fillImage != null) return;
             _isInitialized = true;
-            if (_canvasGo == null)
+            if (_canvasGo == null || _fillImage == null)
             {
                 var existingCanvas = transform.Find("HealthBar_WorldCanvas");
                 if (existingCanvas != null)
                 {
-                    _canvasGo = existingCanvas.gameObject;
-                    _canvas = _canvasGo.GetComponent<Canvas>();
-                    var fillTransform = _canvasGo.transform.Find("Background/Fill");
+                    var fillTransform = existingCanvas.Find("Background/Fill");
                     if (fillTransform != null)
                     {
+                        _canvasGo = existingCanvas.gameObject;
+                        _canvas = _canvasGo.GetComponent<Canvas>();
                         _fillImage = fillTransform.GetComponent<Image>();
                         _fillRect = fillTransform.GetComponent<RectTransform>();
+                        var bgTransform = _canvasGo.transform.Find("Background");
+                        if (bgTransform != null)
+                        {
+                            _bgImage = bgTransform.GetComponent<Image>();
+                        }
                     }
-                    var bgTransform = _canvasGo.transform.Find("Background");
-                    if (bgTransform != null)
+                    else
                     {
-                        _bgImage = bgTransform.GetComponent<Image>();
+                        if (Application.isPlaying) Destroy(existingCanvas.gameObject);
+                        else DestroyImmediate(existingCanvas.gameObject);
+                        _canvasGo = null;
+                        BuildHealthBarUI();
                     }
                 }
                 else
