@@ -22,6 +22,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private Color barBorderColor = new Color(0.35f, 0.38f, 0.45f, 0.95f);
 
         public static ResourceHUD Instance { get; private set; }
+        public static bool SuppressLegacyOnGui = false;
         public bool ShowOnGuiBar => showOnGuiBar;
         public Rect BarRect => new Rect(14f, 12f, 500f, 36f);
 
@@ -99,7 +100,7 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
-            if (!showOnGuiBar) return;
+            if (!showOnGuiBar || SuppressLegacyOnGui) return;
             _player = PlayerState.Local;
 
             InitStyles();

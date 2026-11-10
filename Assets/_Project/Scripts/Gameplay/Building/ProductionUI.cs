@@ -12,6 +12,7 @@ namespace Emberfront.Gameplay
     public class ProductionUI : MonoBehaviour
     {
         public static ProductionUI Instance { get; private set; }
+        public static bool SuppressLegacyOnGui = false;
 
         [Header("Styling")]
         [SerializeField] private Color panelColor = new Color(0.12f, 0.14f, 0.18f, 0.94f);
@@ -56,6 +57,12 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
+            if (SuppressLegacyOnGui)
+            {
+                IsVisible = false;
+                return;
+            }
+
             var selection = SelectionManager.Instance;
             if (selection == null || selection.SelectedCount != 1)
             {

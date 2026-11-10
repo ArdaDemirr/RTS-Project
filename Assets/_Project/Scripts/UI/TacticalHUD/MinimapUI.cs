@@ -1,0 +1,557 @@
+using System;
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Gameplay;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Selectable = Emberfront.Gameplay.Selectable;
+
+namespace Emberfront.UI.TacticalHUD
+{
+    /// <summary>
+    /// Circular RTS radar minimap framed with GUI Parts big_roundframe.
+    /// Employs a dedicated top-down orthographic camera rendering to a RenderTexture with full Fog of War.
+    /// Supports:
+    /// - Left-click/drag: camera panning
+    /// - Right-click: destination movement orders for selected units
+    /// - Tactical unit blips: friendly (green), selected (bright white), enemies (red), buildings (cyan/gold)
+    /// - Tactical path lines: draws current position -> destination for moving selected units
+    /// </summary>
+    [ExecuteAlways]
+    public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler
+    {
+        [Header("Minimap Setup")]
+        [SerializeField] private RawImage mapDisplay;
+        [SerializeField] private RectTransform viewFrustumRect;
+        [SerializeField] private Vector2 mapMin = new Vector2(0f, 0f);
+        [SerializeField] private Vector2 mapMax = new Vector2(384f, 384f);
+
+        private Camera _minimapCamera;
+        private RenderTexture _minimapTexture;
+        private RectTransform _rectTransform;
+
+        private RectTransform _pathsContainer;
+        private RectTransform _blipsContainer;
+
+        private readonly List<Image> _blipPool = new List<Image>();
+        private int _activeBlipCount = 0;
+
+        private readonly List<Image> _linePool = new List<Image>();
+        private int _activeLineCount = 0;
+        private Image _destinationMarker;
+
+        private void Awake()
+        {
+            _rectTransform = GetComponent<RectTransform>();
+            EnsureMinimapCamera();
+            EnsureMinimapContainers();
+        }
+
+        private void OnEnable()
+        {
+            EnsureMinimapCamera();
+            EnsureMinimapContainers();
+        }
+
+        private void OnDestroy()
+        {
+            if (_minimapTexture != null)
+            {
+                _minimapTexture.Release();
+                DestroyImmediate(_minimapTexture);
+            }
+            if (_minimapCamera != null && Application.isPlaying)
+            {
+                DestroyImmediate(_minimapCamera.gameObject);
+            }
+        }
+
+        private void Update()
+        {
+            if (_minimapCamera == null)
+            {
+                EnsureMinimapCamera();
+            }
+
+            UpdateFrustumIndicator();
+
+            if (Application.isPlaying)
+            {
+                EnsureMinimapContainers();
+                UpdateBlips();
+                UpdatePathLines();
+            }
+        }
+
+        public void EnsureMinimapCamera()
+        {
+            var camGo = GameObject.Find("Minimap_Camera");
+            if (camGo == null)
+            {
+                camGo = new GameObject("Minimap_Camera");
+            }
+
+            _minimapCamera = camGo.GetComponent<Camera>();
+            if (_minimapCamera == null)
+            {
+                _minimapCamera = camGo.AddComponent<Camera>();
+            }
+
+            float centerX = (mapMin.x + mapMax.x) * 0.5f;
+            float centerZ = (mapMin.y + mapMax.y) * 0.5f;
+            float sizeX = mapMax.x - mapMin.x;
+            float sizeZ = mapMax.y - mapMin.y;
+
+            camGo.transform.position = new Vector3(centerX, 250f, centerZ);
+            camGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+            _minimapCamera.orthographic = true;
+            // Inscribe the 384x384 square map inside the circular radar:
+            // Radius from center to diagonal corner = sqrt(sizeX^2 + sizeZ^2) * 0.5f = ~271.5f.
+            float fitOrthoSize = Mathf.Sqrt(sizeX * sizeX + sizeZ * sizeZ) * 0.5f;
+            _minimapCamera.orthographicSize = Mathf.Ceil(fitOrthoSize);
+            _minimapCamera.nearClipPlane = 1f;
+            _minimapCamera.farClipPlane = 500f;
+            _minimapCamera.clearFlags = CameraClearFlags.SolidColor;
+            _minimapCamera.backgroundColor = new Color(0.02f, 0.03f, 0.04f, 1f);
+
+            // Render ALL layers including FogOverlay so Fog of War covers unexplored terrain
+            _minimapCamera.cullingMask = -1;
+
+            // 512x512 Render Texture
+            if (_minimapTexture == null)
+            {
+                _minimapTexture = new RenderTexture(512, 512, 16, RenderTextureFormat.ARGB32);
+                _minimapTexture.name = "RT_Minimap";
+            }
+
+            _minimapCamera.targetTexture = _minimapTexture;
+
+            if (mapDisplay != null)
+            {
+                mapDisplay.texture = _minimapTexture;
+            }
+        }
+
+        public void EnsureMinimapContainers()
+        {
+            Transform maskTrans = mapDisplay != null ? mapDisplay.transform.parent : transform;
+            if (_pathsContainer == null && maskTrans != null)
+            {
+                var p = maskTrans.Find("PathsContainer");
+                if (p == null)
+                {
+                    var go = new GameObject("PathsContainer", typeof(RectTransform));
+                    go.transform.SetParent(maskTrans, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
+                    rt.anchoredPosition = Vector2.zero;
+                    _pathsContainer = rt;
+                }
+                else
+                {
+                    _pathsContainer = p.GetComponent<RectTransform>();
+                }
+            }
+
+            if (_blipsContainer == null && maskTrans != null)
+            {
+                var b = maskTrans.Find("BlipsContainer");
+                if (b == null)
+                {
+                    var go = new GameObject("BlipsContainer", typeof(RectTransform));
+                    go.transform.SetParent(maskTrans, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
+                    rt.anchoredPosition = Vector2.zero;
+                    _blipsContainer = rt;
+                }
+                else
+                {
+                    _blipsContainer = b.GetComponent<RectTransform>();
+                }
+            }
+
+            if (mapDisplay != null) mapDisplay.transform.SetAsFirstSibling();
+            if (_pathsContainer != null) _pathsContainer.SetSiblingIndex(1);
+            if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(2);
+            if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
+        }
+
+        private void GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ)
+        {
+            float centerX = (mapMin.x + mapMax.x) * 0.5f;
+            float centerZ = (mapMin.y + mapMax.y) * 0.5f;
+            float camRadius = _minimapCamera != null ? _minimapCamera.orthographicSize : (Mathf.Max(mapMax.x - mapMin.x, mapMax.y - mapMin.y) * 0.7071f);
+            worldMinX = centerX - camRadius;
+            worldMaxX = centerX + camRadius;
+            worldMinZ = centerZ - camRadius;
+            worldMaxZ = centerZ + camRadius;
+        }
+
+        public Vector2 WorldToMinimapLocal(Vector3 worldPos)
+        {
+            if (mapDisplay == null) return Vector2.zero;
+            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
+            float normX = Mathf.InverseLerp(worldMinX, worldMaxX, worldPos.x);
+            float normY = Mathf.InverseLerp(worldMinZ, worldMaxZ, worldPos.z);
+            Rect rect = mapDisplay.rectTransform.rect;
+            float localX = Mathf.Lerp(rect.xMin, rect.xMax, normX);
+            float localY = Mathf.Lerp(rect.yMin, rect.yMax, normY);
+            return new Vector2(localX, localY);
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                PanCameraToMinimapPoint(eventData);
+            }
+            else if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                IssueDestinationOrderFromMinimap(eventData);
+            }
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                PanCameraToMinimapPoint(eventData);
+            }
+            else if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                IssueDestinationOrderFromMinimap(eventData);
+            }
+        }
+
+        private void PanCameraToMinimapPoint(PointerEventData eventData)
+        {
+            if (mapDisplay == null) return;
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                mapDisplay.rectTransform,
+                eventData.position,
+                eventData.pressEventCamera,
+                out Vector2 localPoint);
+
+            Rect rect = mapDisplay.rectTransform.rect;
+            float normX = Mathf.Clamp01((localPoint.x - rect.xMin) / rect.width);
+            float normY = Mathf.Clamp01((localPoint.y - rect.yMin) / rect.height);
+
+            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
+            float worldX = Mathf.Lerp(worldMinX, worldMaxX, normX);
+            float worldZ = Mathf.Lerp(worldMinZ, worldMaxZ, normY);
+
+            worldX = Mathf.Clamp(worldX, 35f, 349f);
+            worldZ = Mathf.Clamp(worldZ, 18f, 336f);
+
+            var camCtrl = FindAnyObjectByType<RTSCameraController>();
+            if (camCtrl != null)
+            {
+                camCtrl.SetPositionInstant(new Vector3(worldX, camCtrl.transform.position.y, worldZ));
+            }
+        }
+
+        private void IssueDestinationOrderFromMinimap(PointerEventData eventData)
+        {
+            if (mapDisplay == null) return;
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                mapDisplay.rectTransform,
+                eventData.position,
+                eventData.pressEventCamera,
+                out Vector2 localPoint);
+
+            Rect rect = mapDisplay.rectTransform.rect;
+            float normX = Mathf.Clamp01((localPoint.x - rect.xMin) / rect.width);
+            float normY = Mathf.Clamp01((localPoint.y - rect.yMin) / rect.height);
+
+            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
+            float worldX = Mathf.Lerp(worldMinX, worldMaxX, normX);
+            float worldZ = Mathf.Lerp(worldMinZ, worldMaxZ, normY);
+
+            worldX = Mathf.Clamp(worldX, 35f, 349f);
+            worldZ = Mathf.Clamp(worldZ, 18f, 336f);
+            Vector3 destination = new Vector3(worldX, 0f, worldZ);
+
+            if (SelectionManager.Instance != null && SelectionManager.Instance.SelectedCount > 0)
+            {
+                SelectionManager.Instance.IssueMoveOrderTo(destination);
+            }
+        }
+
+        private void UpdateFrustumIndicator()
+        {
+            if (viewFrustumRect == null || mapDisplay == null) return;
+
+            var mainCam = Camera.main;
+            if (mainCam == null) return;
+
+            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+            Ray centerRay = mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 groundFocalPoint = mainCam.transform.position;
+            if (groundPlane.Raycast(centerRay, out float hitDist))
+            {
+                groundFocalPoint = centerRay.GetPoint(hitDist);
+            }
+
+            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
+            float normX = Mathf.InverseLerp(worldMinX, worldMaxX, groundFocalPoint.x);
+            float normY = Mathf.InverseLerp(worldMinZ, worldMaxZ, groundFocalPoint.z);
+
+            Rect rect = mapDisplay.rectTransform.rect;
+            float localX = Mathf.Lerp(rect.xMin, rect.xMax, normX);
+            float localY = Mathf.Lerp(rect.yMin, rect.yMax, normY);
+
+            Vector2 targetPos = new Vector2(localX, localY);
+            float maxRadius = rect.width * 0.44f;
+            if (targetPos.magnitude > maxRadius)
+            {
+                targetPos = targetPos.normalized * maxRadius;
+            }
+            viewFrustumRect.anchoredPosition = targetPos;
+
+            Ray blRay = mainCam.ViewportPointToRay(new Vector3(0.15f, 0.15f, 0f));
+            Ray trRay = mainCam.ViewportPointToRay(new Vector3(0.85f, 0.85f, 0f));
+            if (groundPlane.Raycast(blRay, out float blDist) && groundPlane.Raycast(trRay, out float trDist))
+            {
+                Vector3 blPt = blRay.GetPoint(blDist);
+                Vector3 trPt = trRay.GetPoint(trDist);
+
+                float spanX = Mathf.Abs(trPt.x - blPt.x);
+                float spanZ = Mathf.Abs(trPt.z - blPt.z);
+                float viewSpan = (worldMaxX - worldMinX);
+
+                float boxW = Mathf.Clamp((spanX / viewSpan) * rect.width, 22f, 70f);
+                float boxH = Mathf.Clamp((spanZ / viewSpan) * rect.height, 16f, 50f);
+                viewFrustumRect.sizeDelta = new Vector2(boxW, boxH);
+            }
+        }
+
+        // ── Blips: Units and Buildings ─────────────────────────────────────
+
+        private Image GetBlip()
+        {
+            if (_activeBlipCount < _blipPool.Count)
+            {
+                var img = _blipPool[_activeBlipCount++];
+                img.gameObject.SetActive(true);
+                return img;
+            }
+
+            if (_blipsContainer == null) EnsureMinimapContainers();
+
+            var go = new GameObject($"Blip_{_blipPool.Count}", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_blipsContainer, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            var imgComp = go.GetComponent<Image>();
+            imgComp.raycastTarget = false;
+            _blipPool.Add(imgComp);
+            _activeBlipCount++;
+            return imgComp;
+        }
+
+        private void ResetBlips()
+        {
+            for (int i = 0; i < _blipPool.Count; i++)
+            {
+                _blipPool[i].gameObject.SetActive(false);
+            }
+            _activeBlipCount = 0;
+        }
+
+        private void UpdateBlips()
+        {
+            ResetBlips();
+
+            var localSlot = GameAuthority.LocalSlot;
+            var selMgr = SelectionManager.Instance;
+            var selectedList = selMgr != null ? selMgr.SelectedUnits : null;
+
+            // 1. Draw Buildings
+            var buildings = Building.Active;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                if (b == null || b.IsDead) continue;
+
+                bool isFriendly = b.Owner == localSlot;
+                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsVisibleTo(localSlot, b.transform.position));
+                if (!isVisible) continue;
+
+                var blip = GetBlip();
+                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(b.transform.position);
+
+                bool isTownCenter = b.CanonicalBuildingId == "town_center";
+                if (isFriendly)
+                {
+                    blip.color = isTownCenter ? new Color(1.0f, 0.85f, 0.25f, 1f) : new Color(0.25f, 0.75f, 1.0f, 1f);
+                    blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(11f, 11f) : new Vector2(9f, 9f);
+                }
+                else
+                {
+                    blip.color = new Color(0.9f, 0.25f, 0.25f, 1f);
+                    blip.rectTransform.sizeDelta = new Vector2(9f, 9f);
+                }
+            }
+
+            // 2. Draw Units
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u.IsDead) continue;
+
+                bool isFriendly = u.Owner == localSlot;
+                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsVisibleTo(localSlot, u.transform.position));
+                if (!isVisible) continue;
+
+                bool isSelected = (u.Selectable != null && u.Selectable.IsSelected) ||
+                                  (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected);
+
+                var blip = GetBlip();
+                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(u.transform.position);
+
+                if (isSelected)
+                {
+                    // Selected units: Prominent, gleaming WHITE dot (Age of Empires style!)
+                    blip.color = Color.white;
+                    blip.rectTransform.sizeDelta = new Vector2(9.5f, 9.5f);
+                    blip.transform.SetAsLastSibling();
+                }
+                else if (isFriendly)
+                {
+                    // Friendly units: Bright green / cyan dot
+                    blip.color = new Color(0.2f, 0.95f, 0.35f, 1f);
+                    blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                }
+                else
+                {
+                    // Enemy units: Red dot
+                    blip.color = new Color(1f, 0.22f, 0.22f, 1f);
+                    blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                }
+            }
+        }
+
+        // ── Movement Path Lines: Current Pos -> Destination ────────────────
+
+        private Image GetLine()
+        {
+            if (_activeLineCount < _linePool.Count)
+            {
+                var img = _linePool[_activeLineCount++];
+                img.gameObject.SetActive(true);
+                return img;
+            }
+
+            if (_pathsContainer == null) EnsureMinimapContainers();
+
+            var go = new GameObject($"PathLine_{_linePool.Count}", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_pathsContainer, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            var imgComp = go.GetComponent<Image>();
+            imgComp.raycastTarget = false;
+            _linePool.Add(imgComp);
+            _activeLineCount++;
+            return imgComp;
+        }
+
+        private void ResetLines()
+        {
+            for (int i = 0; i < _linePool.Count; i++)
+            {
+                _linePool[i].gameObject.SetActive(false);
+            }
+            _activeLineCount = 0;
+            if (_destinationMarker != null) _destinationMarker.gameObject.SetActive(false);
+        }
+
+        private void UpdatePathLines()
+        {
+            ResetLines();
+
+            var selMgr = SelectionManager.Instance;
+            var selectedList = selMgr != null ? selMgr.SelectedUnits : null;
+            if (selectedList == null || selectedList.Count == 0) return;
+
+            Vector3? lastDest = null;
+
+            for (int i = 0; i < selectedList.Count; i++)
+            {
+                var sel = selectedList[i];
+                if (sel == null) continue;
+                var u = sel.GetComponent<Unit>();
+                if (u == null || u.IsDead || u.Owner != GameAuthority.LocalSlot) continue;
+
+                var mov = u.Movement;
+                if (mov != null)
+                {
+                    Vector3 startWorld = u.transform.position;
+                    Vector3 endWorld = mov.Destination;
+                    float distToDest = Vector3.Distance(startWorld, endWorld);
+
+                    bool hasActivePath = (distToDest > 1.2f) && (mov.IsMoving || (mov.Agent != null && (mov.Agent.hasPath || mov.Agent.pathPending)));
+                    if (hasActivePath)
+                    {
+                        lastDest = endWorld;
+
+                        Vector2 localA = WorldToMinimapLocal(startWorld);
+                        Vector2 localB = WorldToMinimapLocal(endWorld);
+
+                        Vector2 diff = localB - localA;
+                        float dist = diff.magnitude;
+                        if (dist > 3f)
+                        {
+                            var lineImg = GetLine();
+                            var rt = lineImg.rectTransform;
+                            rt.sizeDelta = new Vector2(dist, 2.5f);
+                            rt.anchoredPosition = localA + diff * 0.5f;
+                            float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+                            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+                            lineImg.color = new Color(0.35f, 1.0f, 0.5f, 0.88f); // tactical neon green
+                        }
+                    }
+                }
+            }
+
+            // Draw destination waypoint pin at the target
+            if (lastDest.HasValue)
+            {
+                if (_destinationMarker == null)
+                {
+                    if (_pathsContainer == null) EnsureMinimapContainers();
+                    var markerGo = new GameObject("DestMarker", typeof(RectTransform), typeof(Image));
+                    markerGo.transform.SetParent(_pathsContainer, false);
+                    var rt = markerGo.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = new Vector2(9f, 9f);
+                    rt.localRotation = Quaternion.Euler(0f, 0f, 45f); // diamond shape
+                    _destinationMarker = markerGo.GetComponent<Image>();
+                    _destinationMarker.raycastTarget = false;
+                }
+
+                _destinationMarker.gameObject.SetActive(true);
+                _destinationMarker.rectTransform.anchoredPosition = WorldToMinimapLocal(lastDest.Value);
+                _destinationMarker.color = new Color(1.0f, 0.95f, 0.35f, 0.95f); // bright yellow diamond
+                _destinationMarker.transform.SetAsLastSibling();
+            }
+        }
+    }
+}

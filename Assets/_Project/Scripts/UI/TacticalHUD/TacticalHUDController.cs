@@ -1,0 +1,204 @@
+using System;
+using Emberfront.Core;
+using Emberfront.Gameplay;
+using UnityEngine;
+
+namespace Emberfront.UI.TacticalHUD
+{
+    /// <summary>
+    /// Master coordinator for the tactical RTS HUD.
+    /// Governs contextual visibility:
+    /// - TopBar & Minimap: Always active.
+    /// - ActionGrid: Visible when a unit or building is selected (hidden for resource nodes and empty selection).
+    /// - ProductionQueue: Only pops up directly above the action grid when the selected building has active training in queue.
+    /// - UnitInfo: Visible when any unit, building, or resource node is selected.
+    /// - MCP Viewport & Chat: Contextual / interactive.
+    /// </summary>
+    [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-10)]
+    public class TacticalHUDController : MonoBehaviour
+    {
+        public static TacticalHUDController Instance { get; private set; }
+
+        [Header("Sub-Panels")]
+        [SerializeField] private TopBarUI topBar;
+        [SerializeField] private ActionGridUI actionGrid;
+        [SerializeField] private ProductionQueueUI productionQueue;
+        [SerializeField] private UnitInfoUI unitInfo;
+        [SerializeField] private MinimapUI minimap;
+        [SerializeField] private McpViewportUI mcpViewport;
+        [SerializeField] private ChatUI chat;
+
+        public TopBarUI TopBar => topBar;
+        public ActionGridUI ActionGrid => actionGrid;
+        public ProductionQueueUI ProductionQueue => productionQueue;
+        public UnitInfoUI UnitInfo => unitInfo;
+        public MinimapUI Minimap => minimap;
+        public McpViewportUI McpViewport => mcpViewport;
+        public ChatUI Chat => chat;
+
+        private Selectable _lastSelectedPrimary;
+        private ProductionQueue _lastWatchedQueue;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            ApplySuppression(true);
+
+            // Ensure TopBar & Minimap are always visible
+            if (topBar != null) topBar.gameObject.SetActive(true);
+            if (minimap != null) minimap.gameObject.SetActive(true);
+        }
+
+        private void OnEnable()
+        {
+            if (Instance == null) Instance = this;
+            ApplySuppression(true);
+        }
+
+        private void OnDisable()
+        {
+            if (Instance == this) ApplySuppression(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+                ApplySuppression(false);
+            }
+        }
+
+        private static void ApplySuppression(bool suppress)
+        {
+            SelectionManager.SuppressLegacyOnGui = suppress;
+            BuildingPlacementManager.SuppressLegacyOnGui = suppress;
+            ProductionUI.SuppressLegacyOnGui = suppress;
+            ResourceHUD.SuppressLegacyOnGui = suppress;
+            MatchController.SuppressLegacyOnGui = suppress;
+        }
+
+        private void Start()
+        {
+            RefreshHUD();
+        }
+
+        private SelectionManager GetSelectionManager()
+        {
+            return SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
+        }
+
+        private void Update()
+        {
+            var selMgr = GetSelectionManager();
+            Selectable primary = (selMgr != null && selMgr.SelectedCount > 0) ? selMgr.SelectedUnits[0] : null;
+
+            // Check if selection changed or if watched queue status changed
+            bool selectionChanged = primary != _lastSelectedPrimary;
+            bool queueStatusChanged = false;
+
+            if (primary != null)
+            {
+                var queue = primary.GetComponent<ProductionQueue>();
+                if (queue != _lastWatchedQueue)
+                {
+                    _lastWatchedQueue = queue;
+                    queueStatusChanged = true;
+                }
+                else if (queue != null)
+                {
+                    bool isTraining = queue.IsTraining;
+                    if (productionQueue != null && productionQueue.gameObject.activeSelf != isTraining)
+                    {
+                        queueStatusChanged = true;
+                    }
+                }
+            }
+            else
+            {
+                if (_lastWatchedQueue != null)
+                {
+                    _lastWatchedQueue = null;
+                    queueStatusChanged = true;
+                }
+            }
+
+            if (selectionChanged || queueStatusChanged)
+            {
+                _lastSelectedPrimary = primary;
+                RefreshHUD();
+            }
+        }
+
+        public void RefreshHUD()
+        {
+            var selMgr = GetSelectionManager();
+            Selectable primary = (selMgr != null && selMgr.SelectedCount > 0) ? selMgr.SelectedUnits[0] : null;
+
+            if (primary == null)
+            {
+                // Nothing selected: Hide ActionGrid, Info, and ProductionQueue
+                if (actionGrid != null) actionGrid.gameObject.SetActive(false);
+                if (productionQueue != null) productionQueue.gameObject.SetActive(false);
+                if (unitInfo != null) unitInfo.ClearTarget();
+                return;
+            }
+
+            var resNode = primary.GetComponent<ResourceNode>();
+            var building = primary.GetComponent<Building>();
+            var queue = building != null ? building.GetComponent<ProductionQueue>() : null;
+
+            // 1. Info Panel: Always show if anything is selected
+            if (unitInfo != null)
+            {
+                var rt = unitInfo.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    // If Resource Node is selected (no action grid), dock Info to bottom-left (0, 0)
+                    // If Unit or Building is selected, place Info flush next to Action Grid (500, 0)
+                    rt.anchoredPosition = resNode != null ? Vector2.zero : new Vector2(500, 0);
+                }
+                unitInfo.BindTarget(primary);
+            }
+
+            // 2. Action Grid: Show for units and buildings, HIDE for resource nodes
+            if (actionGrid != null)
+            {
+                bool showActions = resNode == null;
+                actionGrid.gameObject.SetActive(showActions);
+                if (showActions)
+                {
+                    actionGrid.Refresh();
+                }
+            }
+
+            // 3. Production Queue: ONLY show if building is selected AND queue is actively training!
+            if (productionQueue != null)
+            {
+                bool showQueue = building != null && queue != null && queue.IsTraining;
+                productionQueue.gameObject.SetActive(showQueue);
+                if (showQueue)
+                {
+                    productionQueue.BindQueue(queue);
+                }
+            }
+        }
+
+        public void BindAll(TopBarUI tb, ActionGridUI ag, ProductionQueueUI pq, UnitInfoUI ui, MinimapUI mm, McpViewportUI mcp, ChatUI ch)
+        {
+            topBar = tb;
+            actionGrid = ag;
+            productionQueue = pq;
+            unitInfo = ui;
+            minimap = mm;
+            mcpViewport = mcp;
+            chat = ch;
+        }
+    }
+}

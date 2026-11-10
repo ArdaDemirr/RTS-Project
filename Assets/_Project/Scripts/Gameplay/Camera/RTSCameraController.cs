@@ -86,6 +86,14 @@ namespace Emberfront.Gameplay
         [SerializeField] private Vector2 minMapBounds = new Vector2(0f, 0f);
         [SerializeField] private Vector2 maxMapBounds = new Vector2(384f, 384f);
 
+        [Header("Map Edge Clamping")]
+        [Tooltip("Horizontal safe margin from terrain edge so viewport doesn't pan into void")]
+        [SerializeField] private float edgeMarginX = 35.0f;
+        [Tooltip("Southern safe margin from terrain edge")]
+        [SerializeField] private float edgeMarginZMin = 18.0f;
+        [Tooltip("Northern safe margin from terrain edge")]
+        [SerializeField] private float edgeMarginZMax = 48.0f;
+
         // Internal state
         private Vector3 _targetPosition;
         private float _targetRotationY;
@@ -315,11 +323,10 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            // 6. Clamp to map boundaries if enabled
+            // 6. Clamp to map boundaries if enabled (safe margins prevent seeing the black void beyond terrain)
             if (clampToMapBounds)
             {
-                _targetPosition.x = Mathf.Clamp(_targetPosition.x, minMapBounds.x, maxMapBounds.x);
-                _targetPosition.z = Mathf.Clamp(_targetPosition.z, minMapBounds.y, maxMapBounds.y);
+                _targetPosition = ClampPositionToMapBounds(_targetPosition);
             }
 
             // 7. Apply position smoothing (Rig position)
@@ -595,10 +602,25 @@ namespace Emberfront.Gameplay
             _targetPosition = new Vector3(focus.Value.x, transform.position.y, focus.Value.z);
             if (clampToMapBounds)
             {
-                _targetPosition.x = Mathf.Clamp(_targetPosition.x, minMapBounds.x, maxMapBounds.x);
-                _targetPosition.z = Mathf.Clamp(_targetPosition.z, minMapBounds.y, maxMapBounds.y);
+                _targetPosition = ClampPositionToMapBounds(_targetPosition);
             }
             transform.position = _targetPosition;
+        }
+
+        public Vector3 ClampPositionToMapBounds(Vector3 pos)
+        {
+            if (!clampToMapBounds) return pos;
+
+            float currentH = (IsRigMode && targetCamera != null) ? targetCamera.transform.position.y : pos.y;
+            float hNorm = Mathf.InverseLerp(minHeight, maxHeight, currentH);
+
+            float effectiveMarginX = Mathf.Lerp(edgeMarginX * 0.85f, edgeMarginX * 1.25f, hNorm);
+            float effectiveMarginZMin = Mathf.Lerp(edgeMarginZMin * 0.85f, edgeMarginZMin * 1.25f, hNorm);
+            float effectiveMarginZMax = Mathf.Lerp(edgeMarginZMax * 0.85f, edgeMarginZMax * 1.35f, hNorm);
+
+            pos.x = Mathf.Clamp(pos.x, minMapBounds.x + effectiveMarginX, maxMapBounds.x - effectiveMarginX);
+            pos.z = Mathf.Clamp(pos.z, minMapBounds.y + effectiveMarginZMin, maxMapBounds.y - effectiveMarginZMax);
+            return pos;
         }
 
         /// <summary>
@@ -606,7 +628,8 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void SetPositionInstant(Vector3 position)
         {
-            _targetPosition = position;
+            _targetPosition = clampToMapBounds ? ClampPositionToMapBounds(position) : position;
+            transform.position = _targetPosition;
             ClampTargetHeight();
         }
 

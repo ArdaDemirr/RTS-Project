@@ -53,13 +53,19 @@ namespace Emberfront.Gameplay
             _cachedBuilding = GetComponentInParent<Building>();
             bool isBuilding = _cachedBuilding != null;
 
-            // Clean up any legacy duplicate health bar child
-            var legacyHp = transform.Find("Overhead_HealthBar");
-            if (legacyHp != null)
+            // Clean up any legacy or duplicate child objects
+            for (int i = transform.childCount - 1; i >= 0; i--)
             {
-                if (Application.isPlaying) Destroy(legacyHp.gameObject);
-                else DestroyImmediate(legacyHp.gameObject);
+                var child = transform.GetChild(i);
+                if (child.name == "Overhead_HealthBar" || child.name == "Beam" || child.name == "BuildingBoxOutline" || child.name == "Ring")
+                {
+                    if (Application.isPlaying) Destroy(child.gameObject);
+                    else DestroyImmediate(child.gameObject);
+                }
             }
+            beamTransform = null;
+            boxOutlineTransform = null;
+            ringTransform = null;
 
             EnsureHierarchyBuilt(isBuilding);
             AlignToUnitFeet();
