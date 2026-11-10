@@ -101,7 +101,34 @@ namespace Emberfront.Gameplay
 
         private void EnsureHierarchyBuilt(bool isBuilding)
         {
-            if (beamTransform == null)
+            if (!isBuilding)
+            {
+                var unit = GetComponentInParent<Unit>();
+                bool isMounted = unit != null && (unit.Role == UnitRole.Cavalry || unit.UnitId.Contains("horse") || unit.UnitId == "cavalry" || unit.UnitId == "knight");
+                if (isMounted)
+                {
+                    if (beamBottomRadius <= 1.15f) beamBottomRadius = 1.8f;
+                    if (beamTopRadius <= 0.8f) beamTopRadius = 1.35f;
+                    if (ringInnerRadius <= 0.8f) ringInnerRadius = 1.35f;
+                    if (ringOuterRadius <= 1.15f) ringOuterRadius = 1.85f;
+                }
+            }
+
+            bool rebuildBeam = beamTransform == null;
+            if (!rebuildBeam)
+            {
+                var mf = beamTransform.GetComponent<MeshFilter>();
+                var mr = beamTransform.GetComponent<MeshRenderer>();
+                if (mf == null || mf.sharedMesh == null || mr == null || mr.sharedMaterial == null || mr.sharedMaterial.name.Contains("ToySoldier"))
+                {
+                    rebuildBeam = true;
+                    if (Application.isPlaying) Destroy(beamTransform.gameObject);
+                    else DestroyImmediate(beamTransform.gameObject);
+                    beamTransform = null;
+                }
+            }
+
+            if (rebuildBeam)
             {
                 BuildBeamHierarchy(isBuilding);
             }
@@ -115,7 +142,21 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                if (ringTransform == null)
+                bool rebuildRing = ringTransform == null;
+                if (!rebuildRing)
+                {
+                    var mf = ringTransform.GetComponent<MeshFilter>();
+                    var mr = ringTransform.GetComponent<MeshRenderer>();
+                    if (mf == null || mf.sharedMesh == null || mr == null || mr.sharedMaterial == null || mr.sharedMaterial.name.Contains("ToySoldier"))
+                    {
+                        rebuildRing = true;
+                        if (Application.isPlaying) Destroy(ringTransform.gameObject);
+                        else DestroyImmediate(ringTransform.gameObject);
+                        ringTransform = null;
+                    }
+                }
+
+                if (rebuildRing)
                 {
                     BuildRingHierarchy();
                 }

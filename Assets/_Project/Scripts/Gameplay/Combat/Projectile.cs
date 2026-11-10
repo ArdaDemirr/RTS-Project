@@ -6,7 +6,8 @@ namespace Emberfront.Gameplay
     {
         Arrow,
         Fireball,
-        MagicOrb
+        MagicOrb,
+        Bullet
     }
 
     /// <summary>
@@ -83,6 +84,12 @@ namespace Emberfront.Gameplay
                 arcHeight = Mathf.Clamp(_totalDist * 0.05f, 0.1f, 0.6f);
                 CreateFireballVisual();
             }
+            else if (projectileType == ProjectileType.Bullet)
+            {
+                speed = 55f;
+                arcHeight = 0.05f;
+                CreateBulletVisual();
+            }
             else // MagicOrb
             {
                 speed = 18f;
@@ -157,6 +164,10 @@ namespace Emberfront.Gameplay
             else if (projectileType == ProjectileType.MagicOrb)
             {
                 RTSVfxUtility.SpawnMagicExplosionFX(hitPos, new Color(0.2f, 0.8f, 1.0f), 0.9f);
+            }
+            else if (projectileType == ProjectileType.Bullet)
+            {
+                RTSVfxUtility.SpawnCombatImpactFX(hitPos, new Color(1.0f, 0.9f, 0.3f), 0.65f);
             }
             else // Arrow
             {
@@ -240,6 +251,30 @@ namespace Emberfront.Gameplay
             trail.time = 0.35f;
             trail.startColor = new Color(1.0f, 0.8f, 0.2f, 0.9f);
             trail.endColor = new Color(0.9f, 0.1f, 0.0f, 0.0f);
+        }
+
+        private void CreateBulletVisual()
+        {
+            var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cyl.name = "BulletCore";
+            cyl.transform.SetParent(transform, false);
+            cyl.transform.localScale = new Vector3(0.04f, 0.15f, 0.04f);
+            cyl.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var col = cyl.GetComponent<Collider>();
+            if (col != null) SafeDestroy(col);
+
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            mat.color = new Color(1.0f, 0.9f, 0.4f, 1f);
+            cyl.GetComponent<MeshRenderer>().material = mat;
+
+            var trail = gameObject.AddComponent<TrailRenderer>();
+            trail.material = mat;
+            trail.startWidth = 0.08f;
+            trail.endWidth = 0.01f;
+            trail.time = 0.15f;
+            trail.startColor = new Color(1.0f, 0.9f, 0.3f, 0.8f);
+            trail.endColor = new Color(1.0f, 0.4f, 0.1f, 0.0f);
         }
 
         private void CreateMagicOrbVisual()

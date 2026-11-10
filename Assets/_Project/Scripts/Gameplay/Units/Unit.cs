@@ -160,8 +160,7 @@ namespace Emberfront.Gameplay
         {
             if (GameDatabase.TryGetUnit(unitId, out var def))
             {
-                maxHp = def.hp;
-                currentHp = Mathf.Clamp(currentHp, 1, maxHp);
+                bool wasFullHp = currentHp >= maxHp || currentHp <= 0; maxHp = def.hp; currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp); OnHpChanged?.Invoke(currentHp, maxHp);
                 attackDamage = def.damage;
                 attackRange = def.range;
                 attackCooldown = def.attack_interval;
@@ -322,3 +321,4 @@ namespace Emberfront.Gameplay
         }
     }
 }
+

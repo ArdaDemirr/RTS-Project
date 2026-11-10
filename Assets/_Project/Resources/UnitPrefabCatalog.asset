@@ -14,32 +14,42 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitPrefabCatalog
   entries:
   - id: worker
-    prefab: {fileID: 8846255185636974022, guid: 62c2eca023391214aae3785c03078c37, type: 3}
+    prefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
   - id: peasant
-    prefab: {fileID: 8846255185636974022, guid: 62c2eca023391214aae3785c03078c37, type: 3}
+    prefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
   - id: peasant_male
     prefab: {fileID: 108010043423053078, guid: 2c16d5a71d8ed674a84b350ee0aa1fde, type: 3}
   - id: peasant_female
     prefab: {fileID: 2259550970788427449, guid: f83d8dc886b76e34aaa0f8704313f689, type: 3}
   - id: spearman
-    prefab: {fileID: 7006914413713339672, guid: 9e569351a8db20441a3a01266b5feeb7, type: 3}
+    prefab: {fileID: 3726057280887379625, guid: 43a3d3fa5d784c546a2189e2dfa2fac3, type: 3}
   - id: rogue
     prefab: {fileID: 7006914413713339672, guid: 9e569351a8db20441a3a01266b5feeb7, type: 3}
   - id: swordsman
-    prefab: {fileID: 2572521186121194301, guid: 7826f817237afb8459c598113fd5ae3a, type: 3}
+    prefab: {fileID: 762049347960379227, guid: da4315cf635c05f468005aba9f29a233, type: 3}
   - id: barbarian
     prefab: {fileID: 2572521186121194301, guid: 7826f817237afb8459c598113fd5ae3a, type: 3}
   - id: archer
-    prefab: {fileID: 4350282702567485521, guid: 58c1c5613a3deed4f98956c370ab0d7f, type: 3}
+    prefab: {fileID: 1613199129943369461, guid: 0cc2e6c07e2cf7b4d98f5c86d146dd5c, type: 3}
   - id: ranger
     prefab: {fileID: 4350282702567485521, guid: 58c1c5613a3deed4f98956c370ab0d7f, type: 3}
   - id: cavalry
-    prefab: {fileID: 3004607235828498698, guid: 555e0830a44e8014ea693b75496712f0, type: 3}
+    prefab: {fileID: 7812474972415077682, guid: 16e175e2317b3de4fabc5aa0c0473477, type: 3}
   - id: scout
-    prefab: {fileID: 3004607235828498698, guid: 555e0830a44e8014ea693b75496712f0, type: 3}
+    prefab: {fileID: 7812474972415077682, guid: 16e175e2317b3de4fabc5aa0c0473477, type: 3}
   - id: knight
-    prefab: {fileID: 8240609575009213240, guid: a2c87fbc5fd457041bc803def42cf9bb, type: 3}
+    prefab: {fileID: 4927338091024010993, guid: 789c2af5f2a5bbf44965234dbe4f3a31, type: 3}
   - id: mage
     prefab: {fileID: 2011236047881152083, guid: e43c032fd3312df429a970dd0edb0137, type: 3}
   - id: wizard
     prefab: {fileID: 2011236047881152083, guid: e43c032fd3312df429a970dd0edb0137, type: 3}
+  - id: horse_archer
+    prefab: {fileID: 3674734985723460788, guid: 901ad7115d4c0bb41958e7a8e790064f, type: 3}
+  - id: cavalry_archer
+    prefab: {fileID: 3674734985723460788, guid: 901ad7115d4c0bb41958e7a8e790064f, type: 3}
+  - id: horse_rifleman
+    prefab: {fileID: 8248522926763980289, guid: 4812e53e9bf211b40a765789334875dd, type: 3}
+  - id: dragoon
+    prefab: {fileID: 8248522926763980289, guid: 4812e53e9bf211b40a765789334875dd, type: 3}
+  - id: rifleman
+    prefab: {fileID: 4903657987301870290, guid: 6fdcc27be80f4cf4da99cf9c20dec654, type: 3}

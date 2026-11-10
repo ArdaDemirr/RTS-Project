@@ -111,7 +111,7 @@ namespace Emberfront.Gameplay
 
                 if (_animator != null)
                 {
-                    _animator.SetWorking(true);
+                    _animator.SetBuildingActivity(true);
                 }
 
                 _state = WorkerBuildState.Building;
@@ -144,7 +144,7 @@ namespace Emberfront.Gameplay
             {
                 if (_animator != null)
                 {
-                    _animator.SetWorking(false);
+                    _animator.SetBuildingActivity(false);
                 }
                 _state = WorkerBuildState.Approaching;
                 Vector3 dest = _targetSite.GetClosestBuildPosition(transform.position);
@@ -213,7 +213,7 @@ namespace Emberfront.Gameplay
 
             if (_animator != null)
             {
-                _animator.SetWorking(false);
+                _animator.SetBuildingActivity(false);
             }
 
             _state = WorkerBuildState.Approaching;
@@ -248,7 +248,7 @@ namespace Emberfront.Gameplay
 
             if (_animator != null)
             {
-                _animator.SetWorking(false);
+                _animator.SetBuildingActivity(false);
             }
 
             var col = building.GetComponent<Collider>();
@@ -286,7 +286,7 @@ namespace Emberfront.Gameplay
                 {
                     if (_movement != null) _movement.Stop();
                     FaceBuilding(center);
-                    if (_animator != null) _animator.SetWorking(true);
+                    if (_animator != null) _animator.SetBuildingActivity(true);
                     _state = WorkerBuildState.Repairing;
                     _hammerTimer = 0.3f;
                 }
@@ -317,7 +317,7 @@ namespace Emberfront.Gameplay
                 if (_state != WorkerBuildState.Approaching)
                 {
                     _state = WorkerBuildState.Approaching;
-                    if (_animator != null) _animator.SetWorking(false);
+                    if (_animator != null) _animator.SetBuildingActivity(false);
                 }
 
                 _repathTimer += Time.deltaTime;
@@ -345,7 +345,7 @@ namespace Emberfront.Gameplay
         {
             if (_animator != null)
             {
-                _animator.SetWorking(false);
+                _animator.SetBuildingActivity(false);
             }
             _targetBuilding = null;
             _repairAcc = 0f;
@@ -368,7 +368,7 @@ namespace Emberfront.Gameplay
 
             if (_animator != null)
             {
-                _animator.SetWorking(false);
+                _animator.SetBuildingActivity(false);
             }
 
             _state = WorkerBuildState.Idle;
@@ -382,7 +382,7 @@ namespace Emberfront.Gameplay
         {
             if (_animator != null)
             {
-                _animator.SetWorking(false);
+                _animator.SetBuildingActivity(false);
             }
 
             _targetSite = null;
