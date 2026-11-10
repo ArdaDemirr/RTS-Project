@@ -195,6 +195,63 @@
         "knight"
       ],
       "description": "Long-range infantry equipped with an M1 Garand rifle. Powerful ranged firepower."
+    },
+    {
+      "id": "horse_archer",
+      "name": "Horse Archer",
+      "armor_class": "cavalry",
+      "trained_at": "stable",
+      "age": 2,
+      "cost": {
+        "food": 80,
+        "wood": 60,
+        "gold": 50
+      },
+      "hp": 90,
+      "damage": 10,
+      "armor": 1,
+      "speed": 5.4,
+      "range": 8.0,
+      "attack_interval": 1.4,
+      "train_time": 18,
+      "pop": 2,
+      "vision": 14,
+      "strengths": [
+        "spearman",
+        "swordsman"
+      ],
+      "weaknesses": [
+        "spearman"
+      ],
+      "description": "Fast mounted archer capable of hit-and-run harassment."
+    },
+    {
+      "id": "horse_rifleman",
+      "name": "Dragoon",
+      "armor_class": "cavalry",
+      "trained_at": "stable",
+      "age": 2,
+      "cost": {
+        "food": 90,
+        "gold": 70
+      },
+      "hp": 110,
+      "damage": 15,
+      "armor": 2,
+      "speed": 5.2,
+      "range": 10.0,
+      "attack_interval": 1.5,
+      "train_time": 20,
+      "pop": 2,
+      "vision": 14,
+      "strengths": [
+        "infantry",
+        "swordsman"
+      ],
+      "weaknesses": [
+        "spearman"
+      ],
+      "description": "Mounted rifleman with formidable ranged firepower and high mobility."
     }
   ]
 }

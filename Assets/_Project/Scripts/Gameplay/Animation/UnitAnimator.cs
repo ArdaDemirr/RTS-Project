@@ -16,6 +16,9 @@ namespace Emberfront.Gameplay
         [Tooltip("The Animator component on this unit or in its Visual hierarchy. Auto-resolved if null.")]
         [SerializeField] private Animator animator;
 
+        [Tooltip("Optional mount animator (such as horse) that synchronizes locomotion, attack, hit, death with rider.")]
+        [SerializeField] private Animator mountAnimator;
+
         [Header("Locomotion Tuning")]
         [Tooltip("Damping time applied to Speed parameter transitions for smooth blending.")]
         [SerializeField] private float speedDampTime = 0.1f;
@@ -66,6 +69,19 @@ namespace Emberfront.Gameplay
 
             // Off-screen units skip bone updates (state machine still runs); ~100 animated units otherwise skin every frame.
             if (animator != null) animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (mountAnimator == null)
+            {
+                var allAnimators = GetComponentsInChildren<Animator>();
+                foreach (var a in allAnimators)
+                {
+                    if (a != animator)
+                    {
+                        mountAnimator = a;
+                        break;
+                    }
+                }
+            }
+            if (mountAnimator != null) mountAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();
@@ -113,6 +129,18 @@ namespace Emberfront.Gameplay
             {
                 animator = GetComponentInChildren<Animator>();
                 CacheParameterPresence();
+            }
+            if (mountAnimator == null)
+            {
+                var allAnimators = GetComponentsInChildren<Animator>();
+                foreach (var a in allAnimators)
+                {
+                    if (a != animator)
+                    {
+                        mountAnimator = a;
+                        break;
+                    }
+                }
             }
             else if (!_hasSpeedParam && !_hasIsMovingParam && !_hasWorkParam)
             {
@@ -168,6 +196,12 @@ namespace Emberfront.Gameplay
             {
                 animator.SetFloat(IsWalkingParam, isMoving ? (currentSpeed > 0.05f ? currentSpeed : 1f) : 0f, speedDampTime, Time.deltaTime);
             }
+
+            if (mountAnimator != null)
+            {
+                mountAnimator.SetFloat(SpeedParam, currentSpeed, speedDampTime, Time.deltaTime);
+                mountAnimator.SetBool(IsMovingParam, isMoving);
+            }
         }
 
         /// <summary>
@@ -179,6 +213,10 @@ namespace Emberfront.Gameplay
             if (animator != null && _hasAttackParam)
             {
                 animator.SetTrigger(AttackTrigger);
+            }
+            if (mountAnimator != null)
+            {
+                mountAnimator.SetTrigger(AttackTrigger);
             }
         }
 
@@ -274,6 +312,10 @@ namespace Emberfront.Gameplay
             {
                 animator.SetTrigger(HitTrigger);
             }
+            if (mountAnimator != null)
+            {
+                mountAnimator.SetTrigger(HitTrigger);
+            }
         }
 
         /// <summary>
@@ -285,6 +327,10 @@ namespace Emberfront.Gameplay
             if (animator != null && _hasDieParam)
             {
                 animator.SetTrigger(DieTrigger);
+            }
+            if (mountAnimator != null)
+            {
+                mountAnimator.SetTrigger(DieTrigger);
             }
         }
     }

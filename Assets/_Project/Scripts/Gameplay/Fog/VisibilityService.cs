@@ -68,7 +68,8 @@ namespace Emberfront.Gameplay
         // shortcut: recomputes every source each tick (~50 units, a few hundred cells each); track only moved units if this ever shows in the profiler
         public void Refresh()
         {
-            foreach (var g in _grids) g.BeginRefresh();
+            if (_grids == null) return;
+            foreach (var g in _grids) if (g != null) g.BeginRefresh();
 
             var units = Unit.Active;
             for (int i = 0; i < units.Count; i++)
