@@ -38,6 +38,9 @@ LLM answers vary, so compare versions over several runs: copy each run's `raw.js
 3. Unity `EvalBatchValidate` validates every run folder (`validation.jsonl` next to each `raw.jsonl`).
 4. `ai/.venv/Scripts/python evaluation/metrics.py --compare evaluation/results/<a> evaluation/results/<b> ...`
 
+Results of the model comparison and the decision (llama3.1:8b main, Groq fallback in hybrid mode, qwen dropped):
+`results/compare-models.md`, summarized in `results/summary.md`.
+
 The table adds "LLM used" (answers per `llm` value over all runs, e.g. `ollama:qwen2.5:7b 70, none 10`; `none` =
 router-blocked, no LLM; shows which model really answered when a hybrid setup falls back) and "Failed requests"
 (non-200 answers such as timeouts or 503). A label without `validation.jsonl` shows "not validated" as invalid-action rate.

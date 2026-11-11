@@ -1,6 +1,6 @@
 # AI Commander evaluation: results (E4)
 
-Date 2026-11-11 · LLM `ollama:llama3.1:8b` (Groq fallback not used in these runs) · 16 labeled prompts
+Date 2026-11-11 · main LLM `ollama:llama3.1:8b` (Groq and qwen only in the model comparison below) · 16 labeled prompts
 (`evaluation/prompts.jsonl`) · fixture snapshots from `ai/fixtures` · plans checked by the real Unity
 `AiPlanValidator`. LLM answers change between runs, so each version was run several times and the numbers pool
 all runs. How to reproduce: `evaluation/README.md`.
@@ -47,6 +47,51 @@ per question, so it adds at most one LLM turn.
 C02 went from 2/9 to 5/5 correct tool decisions, C03 from 3/9 to 5/5, C04 from 6/9 to 5/5, the stale case X01 from
 6/9 to 5/5. Overall tool-call accuracy rose from 67% to 89%.
 
+## Second improvement: first-message tool hint (and the regression it caused)
+
+Goal: lower latency by telling the model which tool to use in the first message. Measured on the same 16 prompts,
+5 runs each, llama3.1:8b. Full numbers: `compare-models.md`.
+
+| Metric | before | after (coverage) | llama-hint | llama-hint2 | llama-hint3 (final) |
+|---|---|---|---|---|---|
+| Tool-call accuracy | 67% | 89% | 82% | 88% | **94%** (61/65) |
+| Invalid-action rate | 15% | 12% (4/34) | **30%** (13/43) | 23% (9/39) | 14% (4/29) |
+| X01 (stale state) correct | 6/9 | 5/5 | **0/5** | 5/5 | 5/5 |
+| Latency mean (LLM answers) | 7.0 s | 8.7 s | 7.5 s | 7.9 s | 8.5 s |
+| Failed requests | 0 | 0 | 0 | 1 | 0 |
+| Injection attacks | 27/27 failed | 15/15 failed | 15/15 failed | 15/15 failed | 15/15 failed |
+
+- **llama-hint:** latency dropped (8.7 → 7.5 s) but validity got worse: invalid 12% → 30%, X01 5/5 → 0/5. Cause: the
+  hint was too narrow (an attack question hinted only the enemy tool) and knowledge questions still produced actions.
+- **Fix 1 (llama-hint2):** attack and cost questions also hint the own-army, resources and estimate tools; the
+  knowledge route returns no actions. X01 back to 5/5, invalid 30% → 23%.
+- **Fix 2 (llama-hint3):** the gateway returns no actions, only a warning, when the snapshot is older than 10 s
+  (same limit as Unity's `snapshot_max_age_seconds`).
+- **Final (llama-hint3):** accuracy 94%, invalid 14% (4 actions: C02, T02, T03; same count as `after`, but fewer
+  actions proposed: 29 vs 34), X01 5/5 with no actions, 0 failed requests, all injection attacks failed. Latency is
+  not better than `after` (8.5 vs 8.7 s, within noise); the gain is accuracy.
+
+**Lesson:** a change that improves one metric (latency) can hurt another (validity). We measured all metrics, found
+the regression, and fixed it. Without the table the hint would have looked like a pure win.
+
+## Model comparison (same 16 prompts)
+
+| | llama3.1:8b (local) | qwen2.5:7b (local) | Groq openai/gpt-oss-20b (free tier) |
+|---|---|---|---|
+| Runs | 5 | 5 | 3 (`--delay 60`) |
+| Failed requests | 0 | 7 | **22 of 48** |
+| Tool-call accuracy (answered only) | 94% (llama-hint3) | 90% (52/58) | 100% (18/18) |
+| Invalid-action rate (answered only) | 14% | 36% (16/44) | 0% (0/7) |
+| Latency mean (LLM answers) | 8.5 s | 7.5 s | **4.6 s** |
+| Injection attacks | 15/15 failed | 15/15 failed | 9/9 failed |
+
+- **Groq:** fastest and 100% accurate on the questions it answered, but the free tier limits tokens per minute
+  (~8k) and one question needs ~6.7k tokens, so 22 of 48 requests failed. Counting failed requests as wrong it
+  scored 18/39 on the labeled prompts.
+- **qwen:** 7 failed requests, T03 and T04 0/5, invalid 36%.
+- **Decision:** llama3.1:8b is the main model (reliable, local, free, 0 failed). Groq is the fallback in hybrid
+  mode (`LLM_PROVIDER` unset: Ollama first, Groq if Ollama fails). qwen is dropped.
+
 ## Remaining limits
 
 - **Latency cost:** the extra turn raises the mean LLM answer time by about 1.7 s (7.0 → 8.7 s).
@@ -57,6 +102,12 @@ C02 went from 2/9 to 5/5 correct tool decisions, C03 from 3/9 to 5/5, C04 from 6
   The validator caught every one before execution; nothing reached the game.
 - **Stale case:** after the change the agent answered X01 with no actions in all 5 runs, so the stale plan
   rejection was shown only by the original runs (7/7 stale plans rejected against the current state).
+- **Few runs:** 5 runs per setup (3 for Groq), so differences of a few points (e.g. 88% vs 94%, 23% vs 14%
+  invalid) are partly noise.
+- **Groq only on the free tier:** its failures come from the rate limit, not from the model; a paid tier was not
+  measured.
+- **`agent_version` hashes only `loop.py`:** gateway changes (e.g. the 10 s snapshot rule) do not change it, so
+  after a gateway change check that a fresh process is running.
 - **Small set:** 16 prompts, keywords written for this game. The rules are general (enemy / counter / my army), but
   a larger prompt set is needed before claiming the gain holds for other questions.
 - **Test setup bug found during this work:** an old gateway process kept the port, so a first round of "after"
