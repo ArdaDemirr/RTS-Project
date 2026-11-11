@@ -58,6 +58,9 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (_minimapTexture != null)
             {
+                // unbind first: releasing a render texture that is still a camera's active target logs an error on scene reload
+                if (_minimapCamera != null && _minimapCamera.targetTexture == _minimapTexture) _minimapCamera.targetTexture = null;
+                if (mapDisplay != null && mapDisplay.texture == _minimapTexture) mapDisplay.texture = null;
                 _minimapTexture.Release();
                 DestroyImmediate(_minimapTexture);
             }

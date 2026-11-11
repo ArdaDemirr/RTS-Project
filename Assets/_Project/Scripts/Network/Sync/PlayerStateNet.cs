@@ -15,6 +15,7 @@ namespace Emberfront.Network.Sync
         public struct Economy : INetworkStruct
         {
             public int Wood, Food, Gold, Population, PopCap, Age;
+            public int Techs;   // researched techs: bit i = TechIds()[i]
         }
 
         public struct Result : INetworkStruct
@@ -71,14 +72,46 @@ namespace Emberfront.Network.Sync
             return new Economy
             {
                 Wood = p.Resources.Wood, Food = p.Resources.Food, Gold = p.Resources.Gold,
-                Population = p.Population, PopCap = p.PopCap, Age = p.Age
+                Population = p.Population, PopCap = p.PopCap, Age = p.Age, Techs = TechMask(p)
             };
         }
 
         static void Apply(PlayerSlot slot, Economy e)
         {
             if (e.Age == 0) return;   // nothing written by the host yet
-            PlayerState.Get(slot).ApplyNetworkSnapshot(new ResourceBag(e.Wood, e.Food, e.Gold), e.Population, e.PopCap, e.Age);
+            var p = PlayerState.Get(slot);
+            p.ApplyNetworkSnapshot(new ResourceBag(e.Wood, e.Food, e.Gold), e.Population, e.PopCap, e.Age);
+
+            // a tech the host finished: run the same completion here so HasTech, unlocks, bonuses and UI events match
+            var ids = TechIds();
+            for (int i = 0; i < ids.Length; i++)
+                if ((e.Techs & (1 << i)) != 0 && !p.HasTech(ids[i]))
+                    TechManager.EnsureExists().CompleteResearch(slot, ids[i]);
+        }
+
+        static int TechMask(PlayerState p)
+        {
+            var ids = TechIds();
+            int mask = 0;
+            for (int i = 0; i < ids.Length; i++) if (p.HasTech(ids[i])) mask |= 1 << i;
+            return mask;
+        }
+
+        // same techs.json on both machines -> same sorted order; at most 32 techs fit the mask (there are 4)
+        static string[] _techIds;
+        static string[] TechIds()
+        {
+            if (_techIds != null && _techIds.Length > 0) return _techIds;
+            var list = new System.Collections.Generic.List<string>();
+            foreach (var t in Emberfront.Data.GameDatabase.Techs) if (!string.IsNullOrEmpty(t.id)) list.Add(t.id.ToLowerInvariant());
+            list.Sort(System.StringComparer.Ordinal);
+            if (list.Count > 32)
+            {
+                UnityEngine.Debug.LogWarning($"[PlayerStateNet] {list.Count} techs, only the first 32 are synced");
+                list.RemoveRange(32, list.Count - 32);
+            }
+            _techIds = list.ToArray();
+            return _techIds;
         }
     }
 }

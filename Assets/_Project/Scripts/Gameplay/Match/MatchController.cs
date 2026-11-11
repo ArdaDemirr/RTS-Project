@@ -27,6 +27,8 @@ namespace Emberfront.Gameplay
         readonly ResourceBag[] _lastResources = new ResourceBag[2];
         readonly bool[] _hasLastResources = new bool[2];
         float _startTime, _nextCheck, _surrenderArmedUntil;
+        bool _halted;                                  // session lost mid-match (N7): stop judging, the network notice takes over
+        PlayerSlot _localAtEnd = PlayerSlot.P1;        // the slot we played as; GameAuthority resets to P1 once the session closes
 
         void Awake() { Instance = this; }
 
@@ -46,7 +48,7 @@ namespace Emberfront.Gameplay
 
         void Update()
         {
-            if (IsOver || Time.time < _nextCheck) return;
+            if (IsOver || _halted || Time.time < _nextCheck) return;
             _nextCheck = Time.time + CheckInterval;
 
             TrackUnits();
@@ -71,10 +73,25 @@ namespace Emberfront.Gameplay
             if (!IsOver) EndMatch(MatchRules.Opponent(slot), "surrender");
         }
 
-        public void EndMatch(PlayerSlot winner, string reason)
+        /// <summary>Host side (N7): the other player left the session, so the one still here wins by forfeit.</summary>
+        public void OpponentLeft(PlayerSlot leaver)
+        {
+            if (!IsOver && !_halted) EndMatch(MatchRules.Opponent(leaver), "opponent_left");
+        }
+
+        /// <summary>Client side (N7): the session is gone mid-match; the world is no longer trustworthy, so stop judging it.</summary>
+        public void Halt()
         {
             if (IsOver) return;
+            _halted = true;
+            Time.timeScale = 0f;
+        }
+
+        public void EndMatch(PlayerSlot winner, string reason)
+        {
+            if (IsOver || _halted) return;
             IsOver = true;
+            _localAtEnd = GameAuthority.LocalSlot;
             Winner = winner;
             EndReason = reason;
             Stats.DurationSeconds = Time.time - _startTime;
@@ -128,10 +145,10 @@ namespace Emberfront.Gameplay
 
         void OnGUI()
         {
-            var local = GameAuthority.LocalSlot;
+            var local = IsOver ? _localAtEnd : GameAuthority.LocalSlot;
             if (!IsOver)
             {
-                if (SuppressLegacyOnGui) return;   // new HUD has its own surrender button
+                if (SuppressLegacyOnGui || _halted) return;   // new HUD has its own surrender button
                 bool armed = Time.unscaledTime < _surrenderArmedUntil;
                 if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Sure? Click again" : "Surrender"))
                 {
@@ -152,7 +169,8 @@ namespace Emberfront.Gameplay
 
             var body = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.UpperCenter };
             int me = (int)local, them = 1 - me;
-            string reason = EndReason == "surrender" ? (Winner == local ? "Opponent surrendered" : "You surrendered") : (Winner == local ? "Enemy Town Center destroyed" : "Your Town Center was destroyed");
+            string reason = EndReason == "opponent_left" ? (Winner == local ? "Rakip oyundan ayrıldı" : "Oyundan ayrıldın")
+                : EndReason == "surrender" ? (Winner == local ? "Opponent surrendered" : "You surrendered") : (Winner == local ? "Enemy Town Center destroyed" : "Your Town Center was destroyed");
             GUI.Label(new Rect(r.x, r.y + 60, w, 120),
                 $"{reason}\nTime: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +
                 $"Units produced: {Stats.UnitsProduced[me]}  (enemy {Stats.UnitsProduced[them]})\n" +

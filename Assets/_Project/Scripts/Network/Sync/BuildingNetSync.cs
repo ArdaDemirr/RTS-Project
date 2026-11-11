@@ -28,8 +28,13 @@ namespace Emberfront.Network.Sync
         [Networked] public byte QueueLength { get; set; }
         [Networked] public float QueueProgress { get; set; }
 
+        // rally point (RallyPoint): the host stores it from SetRallyCommand, the client mirrors it for the flag
+        [Networked] public NetworkBool HasRally { get; set; }
+        [Networked] public Vector3 RallyPos { get; set; }
+
         Building _building;
         ProductionQueue _queue;
+        RallyPoint _rally;
         bool _siteBuilt;
         readonly List<string> _ids = new List<string>(5);
         readonly List<int> _counts = new List<int>(5);
@@ -67,6 +72,10 @@ namespace Emberfront.Network.Sync
             }
             QueueLength = (byte)n;
             QueueProgress = _queue != null ? _queue.CurrentProgress : 0f;
+
+            if (_rally == null) _rally = GetComponent<RallyPoint>();
+            HasRally = _rally != null && _rally.HasCustomRally;
+            RallyPos = HasRally ? _rally.Position : Vector3.zero;
             Ready = true;
         }
 
@@ -101,6 +110,9 @@ namespace Emberfront.Network.Sync
                 for (int i = 0; i < QueueLength; i++) { _ids.Add(QueueIds[i].ToString()); _counts.Add(QueueCounts[i]); }
                 _queue.ApplyNetworkQueue(_ids, _counts, QueueProgress);
             }
+
+            if (_rally == null) _rally = GetComponent<RallyPoint>();   // Initialize may add it later
+            if (_rally != null) _rally.ApplyNetworkRally(HasRally, RallyPos);
         }
     }
 }
