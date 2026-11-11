@@ -159,7 +159,8 @@ def build_docs(data_dir: Path) -> dict[str, str]:
 
 
 def main(data_dir: Path | None = None, kb_dir: Path = KB_DIR) -> int:
-    data_dir = Path(data_dir or os.environ.get("RTS_GAMEDATA_DIR") or DEFAULT_DATA)
+    env_dir = os.environ.get("RTS_GAMEDATA_DIR")  # relative values are relative to ai/ (contract)
+    data_dir = Path(data_dir) if data_dir else (HERE.parent / env_dir).resolve() if env_dir else DEFAULT_DATA
     docs = build_docs(data_dir)
     kb_dir.mkdir(parents=True, exist_ok=True)
     for old in kb_dir.glob("*.md"):

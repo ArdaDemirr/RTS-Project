@@ -12,7 +12,8 @@ DEFAULT_DIR = AI_DIR.parent / "Assets" / "_Project" / "Resources" / "GameData"
 
 def gamedata_dir() -> Path:
     env = os.environ.get("RTS_GAMEDATA_DIR")
-    return Path(env) if env else DEFAULT_DIR
+    # a relative value (e.g. from ai/.env) is relative to ai/, not to the current directory
+    return (AI_DIR / env).resolve() if env else DEFAULT_DIR
 
 
 class GameData:
