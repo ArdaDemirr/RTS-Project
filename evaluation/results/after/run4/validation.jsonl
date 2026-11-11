@@ -1,0 +1,5 @@
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C04","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK MOVE_GROUP spearman -> north","#1 OK MOVE_GROUP archer -> north_east"]}
+{"id":"R02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}

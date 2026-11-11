@@ -34,7 +34,7 @@ async def test_knowledge_question_uses_only_search():
 
 async def test_live_question_uses_several_tools_and_cites():
     llm = FakeLLM([
-        tool_reply(("get_visible_enemies", {}), ("get_player_resources", {})),
+        tool_reply(("get_visible_enemies", {}), ("get_player_resources", {}), ("get_army_status", {})),
         tool_reply(("estimate_plan_cost", {"items": [{"kind": "unit", "id": "spearman", "count": 4}]}),
                    ("search_game_knowledge", {"query": "counter cavalry"})),
         final_reply(LIVE_PLAN, prefix="```json\n") ,
@@ -42,7 +42,7 @@ async def test_live_question_uses_several_tools_and_cites():
     tools = StubTools()
     res = await run_agent("Enemy cavalry is in the east. Can I defend?", LIVE_STATE, llm, tools)
     assert [t["tool"] for t in res.tool_trace] == ["get_visible_enemies", "get_player_resources",
-                                                   "estimate_plan_cost", "search_game_knowledge"]
+                                                   "get_army_status", "estimate_plan_cost", "search_game_knowledge"]
     assert len(res.plan["actions"]) == 2 and res.plan_valid
     assert res.explanation.startswith("Three cavalry")
     assert all(set(t) == {"tool", "args", "duration_ms", "status", "result_count"} for t in res.tool_trace)
@@ -155,6 +155,70 @@ async def test_retrieved_citation_is_fine():
 async def test_plan_inside_tool_arguments_is_final_answer():
     llm = FakeLLM([tool_reply(("search_game_knowledge", LIVE_PLAN))])
     tools = StubTools()
-    res = await run_agent("Can I defend?", LIVE_STATE, llm, tools)
+    res = await run_agent("What should I do next?", LIVE_STATE, llm, tools)
     assert tools.calls == [] and res.plan_valid and len(llm.calls) == 1
     assert res.plan["actions"][0]["unit_type"] == "spearman"
+
+
+async def test_coverage_check_asks_once_for_a_missing_tool():
+    # answers a counter question without the rules -> asked once to search, then its answer is accepted
+    llm = FakeLLM([tool_reply(("get_player_resources", {})), final_reply(LIVE_PLAN),
+                   tool_reply(("search_game_knowledge", {"query": "spearman counters"})), final_reply(LIVE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("Would spearmen help against cavalry?", LIVE_STATE, llm, tools)
+    nudge = llm.calls[2]["messages"][-1]["content"]
+    assert nudge.startswith("Before answering, call") and "search_game_knowledge" in nudge
+    assert "get_visible_enemies" in nudge  # "cavalry" also needs the visible enemies
+    assert [c[0] for c in tools.calls] == ["get_player_resources", "search_game_knowledge"]
+    assert res.plan_valid and len(llm.calls) == 4
+
+
+async def test_coverage_check_silent_when_tools_were_called():
+    llm = FakeLLM([tool_reply(("get_visible_enemies", {}), ("search_game_knowledge", {"query": "counter cavalry"})),
+                   final_reply(LIVE_PLAN)])
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, StubTools())
+    assert len(llm.calls) == 2 and res.plan_valid
+
+
+async def test_hint_names_likely_tools_in_first_message():
+    llm = FakeLLM([final_reply(LIVE_PLAN)])
+    await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, StubTools())
+    first = llm.calls[0]["messages"][1]["content"]
+    assert "Tools this question likely needs:" in first
+    assert "get_visible_enemies" in first and "search_game_knowledge" in first
+
+
+async def test_no_hint_for_neutral_question():
+    llm = FakeLLM([final_reply(LIVE_PLAN)])
+    await run_agent("What should I do next?", LIVE_STATE, llm, StubTools())
+    assert "likely needs" not in llm.calls[0]["messages"][1]["content"]
+
+
+async def test_knowledge_route_hints_and_nudges_search_only():
+    llm = FakeLLM([final_reply(KNOWLEDGE_PLAN), tool_reply(("search_game_knowledge", {"query": "counter"})),
+                   final_reply(KNOWLEDGE_PLAN)])
+    res = await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, StubTools())
+    first = llm.calls[0]["messages"][1]["content"]
+    assert "search_game_knowledge" in first.split("likely needs:")[1] and "get_visible_enemies" not in first
+    nudge = llm.calls[1]["messages"][-1]["content"]
+    assert nudge.startswith("Before answering, call") and "search_game_knowledge" in nudge
+    assert "get_visible_enemies" not in nudge and res.plan_valid
+
+
+async def test_attack_question_hints_own_army_and_cost_questions_hint_resources():
+    llm = FakeLLM([final_reply(LIVE_PLAN)])
+    await run_agent("Should I attack now?", LIVE_STATE, llm, StubTools())
+    first = llm.calls[0]["messages"][1]["content"]
+    assert "get_visible_enemies" in first and "get_army_status" in first
+    llm = FakeLLM([final_reply(LIVE_PLAN)])
+    await run_agent("Can I train 5 Spearmen now, and would they help against the units attacking?",
+                    LIVE_STATE, llm, StubTools())
+    first = llm.calls[0]["messages"][1]["content"]
+    assert "get_player_resources" in first and "estimate_plan_cost" in first
+
+
+async def test_knowledge_route_returns_no_actions():
+    plan = dict(KNOWLEDGE_PLAN, actions=[{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2,
+                                          "reason": "Counters cavalry."}])
+    res = await run_agent("Which unit counters archers?", KNOWLEDGE, FakeLLM([final_reply(plan)]), StubTools())
+    assert res.plan_valid and res.plan["actions"] == []

@@ -51,5 +51,5 @@ def test_kb_regeneration_identical(tmp_path):
     committed = sorted(p.name for p in build_kb.KB_DIR.glob("*.md"))
     assert committed == sorted(p.name for p in out.glob("*.md"))
     for n in committed:
-        assert (build_kb.KB_DIR / n).read_bytes() == (out / n).read_bytes()
+        assert (build_kb.KB_DIR / n).read_text(encoding="utf-8") == (out / n).read_text(encoding="utf-8")  # git autocrlf may turn LF into CRLF
     assert len(committed) == 26

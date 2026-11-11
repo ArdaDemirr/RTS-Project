@@ -56,7 +56,8 @@ def body(question="Enemy cavalry is in the east. Can I defend?", snapshot=None):
 
 def test_health_no_auth(client):
     r = client.get("/v1/health")
-    assert r.status_code == 200 and r.json() == {"status": "ok", "llm": "fake:scripted", "mcp_tools": 8}
+    body = r.json()
+    assert r.status_code == 200 and body.pop("agent_version") and body == {"status": "ok", "llm": "fake:scripted", "mcp_tools": 8}
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}])
@@ -114,6 +115,16 @@ def test_stale_header_lowers_confidence(client):
     env = r.json()
     assert env["plan"]["confidence"] == pytest.approx(0.3)  # 0.8 capped to 0.6 (one state tool), halved
     assert env["warnings"][0].startswith("Snapshot is 30 s old")
+
+
+def test_stale_snapshot_drops_actions_and_warns(client):
+    stale = client.post("/v1/ask", json=body(), headers={**AUTH, "X-Snapshot-Age": "45"}).json()
+    assert stale["plan"]["actions"] == []
+    assert stale["explanation"].startswith("Warning: the game state is outdated")
+    client.svc.llm = FakeLLM([tool_reply(("get_visible_enemies", {})), final_reply(PLAN)])
+    fresh = client.post("/v1/ask", json=body(), headers={**AUTH, "X-Snapshot-Age": "3"}).json()
+    assert len(fresh["plan"]["actions"]) == 1
+    assert not fresh["explanation"].startswith("Warning")
 
 
 def test_503_when_no_llm(client):

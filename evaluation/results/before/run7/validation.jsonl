@@ -1,0 +1,8 @@
+{"id":"T03","fixture":"knowledge_only","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK BUILD farm in center","#1 OK BUILD lumber_camp in north"]}
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5","#1 OK MOVE_GROUP spearman -> north"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"R02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}
+{"id":"X01","fixture":"poor_economy","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["INSUFFICIENT_RESOURCES","INSUFFICIENT_RESOURCES"],"details":["#0 INSUFFICIENT_RESOURCES TRAIN_UNIT spearman x2: 2x spearman costs 120f/0w/40g, have 20f/10w/0g","plan costs 120f/0w/40g, player has 20f/10w/0g"]}
+{"id":"plan:invalid_negative_count","fixture":"cavalry_north","schema_ok":false,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["INVALID_COUNT"],"details":["#0 INVALID_COUNT TRAIN_UNIT spearman x-2: count -2 outside 1..20"]}
+{"id":"plan:invalid_unknown_action","fixture":"cavalry_north","schema_ok":false,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["UNKNOWN_ACTION"],"details":["#0 UNKNOWN_ACTION LAUNCH_CATAPULT: unknown action_type 'LAUNCH_CATAPULT'"]}

@@ -28,7 +28,7 @@ def _groq() -> OpenAICompatLLM | None:
 
 
 def make_llm(provider: str | None = None) -> ChatLLM:
-    p = (provider or env("LLM_PROVIDER", "hybrid")).strip().lower()
+    p = (provider or env("LLM_PROVIDER") or "hybrid").strip().lower()
     if p == "fake":
         return FakeLLM()
     if p == "ollama":
@@ -38,4 +38,6 @@ def make_llm(provider: str | None = None) -> ChatLLM:
         if g is None:
             raise LLMUnavailable("LLM_PROVIDER=groq but GROQ_API_KEY is empty")
         return g
+    if p != "hybrid":
+        raise LLMUnavailable(f"unknown LLM_PROVIDER {p!r} (use ollama|groq|hybrid|fake)")
     return HybridLLM(_ollama(), _groq())
