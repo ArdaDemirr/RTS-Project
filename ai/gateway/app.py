@@ -5,6 +5,7 @@ Run from ai/:  .venv/Scripts/python -m uvicorn gateway.app:app --host 127.0.0.1 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import hmac
 import json
 import logging
@@ -24,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from agent.config import SNAPSHOT_SCHEMA_PATH, env, load_env, resolve_ai_path, runtime_dir
 from agent.llm import LLMUnavailable
+import agent.loop
 from agent.loop import EMPTY_PLAN, AgentResult
 from agent.router import BLOCKED, BLOCKED_WARNING, route_question
 from agent.service import AgentService
@@ -143,6 +145,10 @@ def build_envelope(match_id: str, route: str, result: AgentResult, latency_ms: i
 
 # ---------------------------------------------------------------- endpoints
 
+# fingerprint of the agent loop source: evaluation runs record which agent code answered
+AGENT_VERSION = hashlib.sha1(Path(agent.loop.__file__).read_bytes()).hexdigest()[:8]
+
+
 @app.get("/v1/health")
 async def health(service: AgentService = Depends(get_service)) -> dict[str, Any]:
     global _probed
@@ -152,7 +158,7 @@ async def health(service: AgentService = Depends(get_service)) -> dict[str, Any]
             await asyncio.wait_for(service.probe_tools(runtime_dir() / "session_health_probe.json"), 20)
         except Exception as e:  # noqa: BLE001
             log.warning("MCP probe failed: %s", e)
-    return {"status": "ok", "llm": service.llm_name, "mcp_tools": service.mcp_tools}
+    return {"status": "ok", "llm": service.llm_name, "mcp_tools": service.mcp_tools, "agent_version": AGENT_VERSION}
 
 
 @app.post("/v1/ask", dependencies=[Depends(require_token)])

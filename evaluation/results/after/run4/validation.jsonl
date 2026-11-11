@@ -1,0 +1,7 @@
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C04","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK MOVE_GROUP spearman -> north","#1 OK MOVE_GROUP archer -> north_east"]}
+{"id":"R02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}
+{"id":"plan:invalid_negative_count","fixture":"cavalry_north","schema_ok":false,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["INVALID_COUNT"],"details":["#0 INVALID_COUNT TRAIN_UNIT spearman x-2: count -2 outside 1..20"]}
+{"id":"plan:invalid_unknown_action","fixture":"cavalry_north","schema_ok":false,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["UNKNOWN_ACTION"],"details":["#0 UNKNOWN_ACTION LAUNCH_CATAPULT: unknown action_type 'LAUNCH_CATAPULT'"]}

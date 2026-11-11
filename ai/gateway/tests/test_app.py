@@ -56,7 +56,8 @@ def body(question="Enemy cavalry is in the east. Can I defend?", snapshot=None):
 
 def test_health_no_auth(client):
     r = client.get("/v1/health")
-    assert r.status_code == 200 and r.json() == {"status": "ok", "llm": "fake:scripted", "mcp_tools": 8}
+    body = r.json()
+    assert r.status_code == 200 and body.pop("agent_version") and body == {"status": "ok", "llm": "fake:scripted", "mcp_tools": 8}
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}])

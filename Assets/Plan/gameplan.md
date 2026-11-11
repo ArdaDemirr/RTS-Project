@@ -427,7 +427,7 @@ Bağımlılık okları:
 | A4 | ActionPlan JSON Schema + Python doğrulama + örnekler | A1 | ✅ |
 | A5 | Agent runner (LLM adapter, döngü, prompt, adım limiti) | A2, A3, A4 | ✅ |
 | A6 | Gateway (FastAPI) + session bağlama + token + zarf | A5 | ✅ |
-| A7 | Prompt seti + fixture senaryoları + eval runner | A5 | 🔴 |
+| A7 | Prompt seti + fixture senaryoları + eval runner | A5 | ✅ |
 | A8 | Güvenlik testleri (injection, tool-arg, KB zehirleme) | A6 | 🟡 |
 | A9 | Log/analiz araçları + dokümantasyon + kurulum betikleri | A6 | 🟡 |
 
@@ -450,7 +450,7 @@ Bağımlılık okları:
 | E1 | Etiketli prompt seti + fixture'lar (≥14 prompt) | B (A onaylar) | A7 | ✅ |
 | E2 | Otomatik koşucu + CSV + metrik hesabı | B | A7 | ✅ |
 | E3 | Unity validator batch (invalid-action oranı) | A | U3 | ✅ |
-| E4 | Sonuç tablosu + 1 hata vakası analizi + iyileştirme | AB | E2,E3 | 🔴 |
+| E4 | Sonuç tablosu + 1 hata vakası analizi + iyileştirme | AB | E2,E3 | ✅ |
 
 **R/D/S — Rapor, Demo, Steam**
 
@@ -2655,7 +2655,7 @@ class LLMClient(Protocol):
 
 ## 22. Unity AI Task'ları (U1–U7, Arda + Can)
 
-> **Durum notu (2026-11-11, branch feat/U-ai-commander):** Önceki ✅ işaretlerine rağmen `ai/` ve Unity AI kodu yoktu; bu branch'te sıfırdan yazıldı. Sözleşme: `ai/contracts/`. Python: 81 pytest, Unity: 123 EditMode testi geçiyor. LLM: hibrit (Ollama llama3.1:8b → Groq). Kalan: U7 demo provası, A7 eval runner + E1–E4 metrikleri, A8 KB-zehirleme testi, A9 kurulum betikleri.
+> **Durum notu (2026-11-11, branch feat/U-ai-commander):** Önceki ✅ işaretlerine rağmen `ai/` ve Unity AI kodu yoktu; bu branch'te sıfırdan yazıldı. Sözleşme: `ai/contracts/`. Python: 81 pytest, Unity: 123 EditMode testi geçiyor. LLM: hibrit (Ollama llama3.1:8b → Groq). Kalan: U7 demo provası, A8 KB-zehirleme testi, A9 kurulum betikleri.
 
 ### U1 — AiSafeSnapshot + Builder ✅ [A] **(kritik yol)**
 **Bağımlı:** C11 (fog). **Dosyalar:** `AI/Snapshot/{AiSafeSnapshot,AiSnapshotBuilder}.cs`.
@@ -2725,6 +2725,8 @@ public ValidationResult Validate(AiAction action, IPlayerStateView state)
 
 ## 23. Değerlendirme (E1–E4)
 
+> **Durum notu (2026-11-11, branch feat/E-ai-evaluation):** E1–E4 yapıldı; nasıl çalıştırılacağı `evaluation/README.md`. 16 prompt (PDF §12.2 + 2 ekstra güvenlik). E3 `DebugCommandWindow` yerine EditMode testi `EvalBatchValidateTests` (explicit): her fixture'dan küçük bir dünya kurup gerçek `AiPlanValidator`'ı çalıştırır. Sonuç (`evaluation/results/summary.md`): araç doğruluğu %67 → %89 (agent'a kapsama kontrolü eklendi), injection 42/42 başarısız, ortalama LLM cevabı 7,0 → 8,7 sn.
+
 ### 23.1 Metrik tanımları (PDF §12.1 birebir)
 | Metrik | Hesap | Asgari raporlama |
 |---|---|---|
@@ -2751,7 +2753,7 @@ public ValidationResult Validate(AiAction action, IPlayerStateView state)
 **Dosyalar:** `evaluation/plans/*.json` (E2'nin ürettiği planlar + elle eklenmiş invalid örnekler), `Editor/Windows/DebugCommandWindow.cs`'e "Batch Validate" ekle.
 **DoD:** Batch çalıştırılınca invalid-action oranı hesaplanıp `results/invalid_action_rate.txt`'e yazılıyor.
 
-### 23.5 E4 — Sonuç tablosu + hata analizi 🔴 [AB]
+### 23.5 E4 — Sonuç tablosu + hata analizi ✅ [AB]
 **Dosyalar:** `evaluation/results/summary.md`.
 **İçerik:** Tablo (metrikler) + **1 gerçek başarısızlık örneği** (ör. agent gereksiz tool çağırdı / yanlış birim önerdi) + **yapılan iyileştirme** (prompt değişti / tool açıklaması netleşti) + **sonra-önce karşılaştırma**.
 **DoD:** `summary.md` demo günü ekranda gösterilebilir haldedir; rapor §9'a (25.4) doğrudan aktarılır.

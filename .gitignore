@@ -134,4 +134,6 @@ ai/logs/*
 !ai/logs/.gitkeep
 ai/runtime/*
 !ai/runtime/.gitkeep
+evaluation/**/__pycache__/
+evaluation/results/runs/
 

@@ -49,6 +49,25 @@ ROUTE_HINTS = {
 
 EMPTY_PLAN = {"summary": "No valid plan could be produced.", "confidence": 0.0, "actions": []}
 
+# Coverage check (evaluation/results/summary.md): llama3.1:8b often answered combat questions without looking at the
+# visible enemies or the counter rules. If the question needs a tool the model never called, it is asked once to
+# call it before answering. The model still makes the call itself.
+COVERAGE = [
+    ("get_visible_enemies", re.compile(r"\b(enem\w*|attack\w*|threat\w*|defend\w*|cavalry|i can see|"
+                                       r"d[uü][sş]man\w*|sald[ıi]r\w*|rakip\w*)", re.I),
+     "the question is about enemies, so check which enemies are visible"),
+    (SEARCH_TOOL, re.compile(r"\b(counter\w*|effective|strong\w*|weak\w*|help against|good against|"
+                             r"kar[sş][ıi]\b|etkili)", re.I),
+     "the question is about counters or unit strengths, so look up the game rules"),
+    ("get_army_status", re.compile(r"\b(my army|my forces|my units|move my|ordum\w*|birimlerim\w*)", re.I),
+     "the question is about your own army, so check it"),
+]
+
+
+def coverage_missing(question: str, called: set[str], names: set[str]) -> list[tuple[str, str]]:
+    """Tools the question clearly needs but the model never called (only tools that exist)."""
+    return [(tool, why) for tool, rx, why in COVERAGE if tool in names and tool not in called and rx.search(question)]
+
 
 @dataclass
 class AgentResult:
@@ -239,17 +258,29 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         return reply
 
     final_text: str | None = None
+    nudged = False
     for _step in range(max_steps):
         reply = await ask(messages, True)
         calls = reply.tool_calls or inline_tool_calls(reply.content, names)
+        answer = None
         if not calls:
-            final_text = reply.content
-            break
-        # llama3.1 quirk: the final plan arrives as the arguments of a tool call.
-        plan_args = next((tc.arguments for tc in calls if {"summary", "actions"} <= set(tc.arguments)), None)
-        if plan_args is not None:
-            final_text = json.dumps(plan_args)
-            break
+            answer = reply.content
+        else:
+            # llama3.1 quirk: the final plan arrives as the arguments of a tool call.
+            plan_args = next((tc.arguments for tc in calls if {"summary", "actions"} <= set(tc.arguments)), None)
+            if plan_args is not None:
+                answer = json.dumps(plan_args)
+        if answer is not None:
+            missing = [] if nudged else coverage_missing(question, {t["tool"] for t in res.tool_trace}, names)
+            if not missing:
+                final_text = answer
+                break
+            nudged = True
+            messages.append({"role": "assistant", "content": answer or ""})
+            messages.append({"role": "user", "content": "Before answering, call "
+                             + "; ".join(f"{t} ({why})" for t, why in missing)
+                             + ". Then reply with ONLY the final JSON."})
+            continue
         messages.append(LLMReply(content=reply.content if reply.tool_calls else "", tool_calls=calls).as_message())
         for i, tc in enumerate(calls):
             if i >= MAX_CALLS_PER_STEP:
