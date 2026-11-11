@@ -16,6 +16,8 @@ namespace Emberfront.Network.Sync
         [Networked] public PlayerSlot Owner { get; set; }
         [Networked] public int Hp { get; set; }
         [Networked] public float Speed { get; set; }
+        [Networked] public int AttackCount { get; set; }     // attack swings so far; clients replay new ones
+        [Networked] public byte Activity { get; set; }       // UnitAnimator.ActivityCode: chop/mine/forage/build/work
         [Networked] public NetworkBool Ready { get; set; }   // false until the host wrote the first state
 
         Unit _unit;
@@ -40,6 +42,11 @@ namespace Emberfront.Network.Sync
             Hp = _unit.CurrentHp;
             var agent = _unit.Agent;
             Speed = agent != null && agent.isActiveAndEnabled ? agent.velocity.magnitude : 0f;
+            if (_unit.Animator != null)
+            {
+                AttackCount = _unit.Animator.AttackCount;
+                Activity = _unit.Animator.ActivityCode;
+            }
             Ready = true;
         }
 
@@ -50,7 +57,11 @@ namespace Emberfront.Network.Sync
             // go through the normal damage/heal path so hit/death animations and health bars react
             if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp);
             else if (Hp > _unit.CurrentHp) _unit.Heal(Hp - _unit.CurrentHp);
-            if (_unit.Animator != null) _unit.Animator.RemoteSpeed = Speed;
+            if (_unit.Animator != null)
+            {
+                _unit.Animator.RemoteSpeed = Speed;
+                _unit.Animator.ApplyRemoteState(AttackCount, Activity);
+            }
         }
 
         // Client: the host decides where units go, whom they fight and what they gather

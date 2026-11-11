@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Emberfront.Core;
 using Emberfront.Network.Chat;
 using Emberfront.Network.Commands;
+using Emberfront.Network.Session;
 using Emberfront.Network.Sync;
 using Fusion;
 using Fusion.Sockets;
@@ -37,6 +38,12 @@ namespace Emberfront.Network.Bootstrap
 
         private readonly Dictionary<PlayerRef, PlayerSlot> _playerSlots = new Dictionary<PlayerRef, PlayerSlot>();
 
+        // N7: tells an unexpected shutdown (host left, connection lost) apart from the player's own "Leave" click
+        private bool _leaving;
+        private bool _wasConnected;
+        private NetDisconnectReason? _disconnectReason;
+        private bool _started;   // StartGame was called: a NetworkRunner cannot be started a second time
+
         private void Awake()
         {
             if (_instance != null && _instance != this)
@@ -57,11 +64,53 @@ namespace Emberfront.Network.Bootstrap
             _runner.ProvideInput = true;
         }
 
-        public async void StartHost(string sessionName = "EmberfrontRoom")
+        private void OnDestroy()
+        {
+            if (_instance == this) _instance = null;
+        }
+
+        // Fog/desync fix: scene take-over needs the scene exactly as it is in the build. Offline play before connecting
+        // (units killed/moved/spawned) breaks the scene ObjectId mapping ("Behaviour count mismatch"), so a lobby
+        // Host/Join first reloads the scene and NetworkSessionInstaller starts the session on the fresh copy.
+        private static bool s_pendingHost;
+        private static string s_pendingRoom;
+
+        public void StartHost(string sessionName = "EmberfrontRoom") => RequestStart(true, sessionName);
+        public void StartClient(string sessionName = "EmberfrontRoom") => RequestStart(false, sessionName);
+
+        private void RequestStart(bool host, string sessionName)
+        {
+            if (State == NetworkState.Connecting || State == NetworkState.Connected) return;
+            if (_started) { SessionEndNotice.Show("Bağlantı kapandı", "Yeni bir oturum için lobiye dön."); return; }
+            s_pendingHost = host;
+            s_pendingRoom = sessionName;
+            GameLog.Info("NET", $"Reloading the scene before {(host ? "hosting" : "joining")} '{sessionName}'");
+            ReturnToLobby();
+        }
+
+        /// <summary>Called by NetworkSessionInstaller right after it installed a runner in a freshly loaded scene.</summary>
+        internal void StartInFreshScene(bool host, string sessionName)
+        {
+            if (host) StartHostSession(sessionName);
+            else StartClientSession(sessionName);
+        }
+
+        /// <summary>The Host/Join a lobby click queued before the reload (consumed once), or false.</summary>
+        internal static bool TakePendingStart(out bool host, out string sessionName)
+        {
+            host = s_pendingHost;
+            sessionName = s_pendingRoom;
+            s_pendingRoom = null;
+            return sessionName != null;
+        }
+
+        private async void StartHostSession(string sessionName)
         {
             if (State == NetworkState.Connecting || State == NetworkState.Connected)
                 return;
 
+            if (_started) { SessionEndNotice.Show("Bağlantı kapandı", "Yeni bir oturum için lobiye dön."); return; }
+            _started = true;
             SetState(NetworkState.Connecting, "Starting Host session...");
             CurrentSessionName = sessionName;
             _playerSlots.Clear();
@@ -94,6 +143,7 @@ namespace Emberfront.Network.Bootstrap
                 NetworkSpawnHooks.Install(_runner);
                 SpawnMatchState();
                 StartWorldSync();
+                _wasConnected = true;
                 SetState(NetworkState.Connected, $"Host connected to room: {sessionName}");
                 GameLog.Info("NET", $"Host session '{sessionName}' started successfully.");
             }
@@ -102,14 +152,17 @@ namespace Emberfront.Network.Bootstrap
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to start Host: {result.ShutdownReason}");
                 GameLog.Error("NET", $"Failed to start Host: {result.ShutdownReason}");
+                if (!_leaving) SessionEndNotice.Show("Oda kurulamadı", ConnectFailedText(result.ShutdownReason));
             }
         }
 
-        public async void StartClient(string sessionName = "EmberfrontRoom")
+        private async void StartClientSession(string sessionName)
         {
             if (State == NetworkState.Connecting || State == NetworkState.Connected)
                 return;
 
+            if (_started) { SessionEndNotice.Show("Bağlantı kapandı", "Yeni bir oturum için lobiye dön."); return; }
+            _started = true;
             SetState(NetworkState.Connecting, $"Connecting to room '{sessionName}' as Client...");
             CurrentSessionName = sessionName;
             _playerSlots.Clear();
@@ -140,6 +193,7 @@ namespace Emberfront.Network.Bootstrap
                 GameServices.Commands = new FusionCommandTransport(_runner);
                 ChatBus.Transport = new FusionChatTransport(_runner).Send;
                 NetworkSpawnHooks.Install(_runner);
+                _wasConnected = true;
                 SetState(NetworkState.Connected, $"Client connected to room: {sessionName}");
                 GameLog.Info("NET", $"Joined session '{sessionName}' as Client.");
             }
@@ -148,17 +202,47 @@ namespace Emberfront.Network.Bootstrap
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to connect: {result.ShutdownReason}");
                 GameLog.Error("NET", $"Failed to connect: {result.ShutdownReason}");
+                if (!_leaving) SessionEndNotice.Show("Bağlanılamadı", ConnectFailedText(result.ShutdownReason));
             }
         }
 
         public async void Disconnect()
         {
+            _leaving = true;
             if (_runner != null && _runner.IsRunning)
             {
                 await _runner.Shutdown();
             }
             ResetAuthority();
             SetState(NetworkState.Disconnected, "Disconnected");
+            // the shutdown removed the networked units and a runner cannot be started twice: start over from a fresh scene
+            ReturnToLobby();
+        }
+
+        /// <summary>
+        /// N7: back to the lobby after a session ended. A NetworkRunner can only be started once and its shutdown
+        /// removes the networked units, so the match scene is reloaded; NetworkSessionInstaller adds a new runner + lobby.
+        /// </summary>
+        public static void ReturnToLobby()
+        {
+            if (_instance != null)
+            {
+                _instance._leaving = true;   // a runner still shutting down now is our own doing
+                if (_instance._runner != null && _instance._runner.IsRunning) _ = _instance._runner.Shutdown();
+                Destroy(_instance.gameObject);
+                _instance = null;
+            }
+            ResetAuthority();
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);   // same reload as MatchController's "Play again"
+        }
+
+        /// <summary>Drops a bootstrap whose runner already ran and stopped (survived via DontDestroyOnLoad), so a fresh one can be installed.</summary>
+        public static void DiscardIfSpent()
+        {
+            if (_instance == null || !_instance._started || (_instance._runner != null && _instance._runner.IsRunning)) return;
+            Destroy(_instance.gameObject);
+            _instance = null;   // Destroy is deferred: clear now so the new instance's Awake does not destroy itself
         }
 
         /// <summary>Host only: the slot a connected player was given (None if unknown).</summary>
@@ -229,18 +313,64 @@ namespace Emberfront.Network.Bootstrap
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
             GameLog.Info("NET", $"Player left: {player}");
-            if (_playerSlots.ContainsKey(player))
-            {
-                _playerSlots.Remove(player);
-            }
+            var slot = SlotOf(player);
+            _playerSlots.Remove(player);
             OnPlayerDisconnected?.Invoke(player);
+
+            // N7 host side: the opponent left (closed the game, lost connection or clicked Leave) -> host wins by forfeit
+            if (runner.IsServer && player != runner.LocalPlayer && !_leaving)
+            {
+                var leaver = slot != PlayerSlot.None ? slot : PlayerSlot.P2;
+                var mc = Emberfront.Gameplay.MatchController.Instance;
+                if (mc != null && !mc.IsOver)
+                {
+                    GameLog.Warn("NET", $"Opponent {leaver} left: match ends by forfeit");
+                    mc.OpponentLeft(leaver);
+                }
+            }
         }
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
+            bool wasClient = !GameAuthority.IsAuthority;   // read before ResetAuthority
             ResetAuthority();
             SetState(NetworkState.Shutdown, $"Session shut down: {shutdownReason}");
             GameLog.Warn("NET", $"Fusion Shutdown: {shutdownReason}");
+            if (_leaving) return;
+
+            if (!_wasConnected)
+            {
+                // StartGame failed (e.g. GameNotFound: the host's room is gone); the StartGame branch shows the same notice
+                SessionEndNotice.Show("Bağlanılamadı", ConnectFailedText(shutdownReason));
+                return;
+            }
+
+            // N7 lost mid-session: freeze the half-torn-down world and offer the way back.
+            // After a finished match the result screen already offers Play again / Quit, so only log there.
+            var mc = Emberfront.Gameplay.MatchController.Instance;
+            if (mc != null && mc.IsOver) return;
+            if (mc != null) mc.Halt();
+            SessionEndNotice.Show("Bağlantı koptu", LostText(wasClient, shutdownReason));
+        }
+
+        private string LostText(bool wasClient, ShutdownReason reason)
+        {
+            if (!wasClient) return $"Photon bağlantısı kesildi ({reason}). Maç devam edemiyor.";
+            if (_disconnectReason == NetDisconnectReason.Timeout || reason == ShutdownReason.ConnectionTimeout || reason == ShutdownReason.PhotonCloudTimeout)
+                return "Host yanıt vermiyor, bağlantı zaman aşımına uğradı.";
+            return "Host oyundan ayrıldı. Maç sona erdi.";
+        }
+
+        private static string ConnectFailedText(ShutdownReason reason)
+        {
+            switch (reason)
+            {
+                case ShutdownReason.GameNotFound: return "Oda bulunamadı: host oyunda değil ya da oda adı yanlış.";
+                case ShutdownReason.GameIsFull: return "Oda dolu (en fazla 2 oyuncu).";
+                case ShutdownReason.GameIdAlreadyExists:
+                case ShutdownReason.ServerInRoom: return "Bu adla bir oda zaten var. Katıl'ı kullan ya da başka bir oda adı dene.";
+                default: return $"Bağlantı kurulamadı ({reason}).";
+            }
         }
 
         public void OnConnectedToServer(NetworkRunner runner)
@@ -251,6 +381,7 @@ namespace Emberfront.Network.Bootstrap
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
             GameLog.Warn("NET", $"Disconnected from Fusion Server: {reason}");
+            _disconnectReason = reason;   // OnShutdown follows and shows the notice
             SetState(NetworkState.Disconnected, $"Disconnected: {reason}");
         }
 

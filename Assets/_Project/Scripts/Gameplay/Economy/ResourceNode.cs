@@ -321,6 +321,10 @@ namespace Emberfront.Gameplay
                 RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.6f, new Color(1f, 0.85f, 0.2f), 1.3f);
                 Destroy(gameObject, 0.2f);
             }
+            else if (TryGetComponent<Unit>(out _))
+            {
+                // a hunted animal's carcass: AnimalAI sinks it and then despawns the networked unit
+            }
             else
             {
                 RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.5f, new Color(0.6f, 0.6f, 0.6f), 1.1f);

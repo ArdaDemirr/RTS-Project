@@ -60,6 +60,54 @@ namespace Emberfront.Gameplay
 
         public Animator Animator => animator;
 
+        /// <summary>What the unit is doing, for network sync: 0 none, 1 chop, 2 mine, 3 forage, 4 build, 5 other work.</summary>
+        public byte ActivityCode { get; private set; }
+        /// <summary>Counts every attack animation played; the online host sends it so clients replay the swings.</summary>
+        public int AttackCount { get; private set; }
+
+        private int _remoteAttackCount;
+        private byte _remoteActivity;
+        private bool _remoteInit;
+
+        /// <summary>
+        /// Online client: replay what the host's unit does. Called every frame with the host's values.
+        /// The first call only adopts the values, so a freshly spawned unit does not swing once.
+        /// </summary>
+        public void ApplyRemoteState(int attackCount, byte activity)
+        {
+            if (!_remoteInit)
+            {
+                _remoteInit = true;
+                _remoteAttackCount = attackCount;
+                if (activity != 0) ApplyActivity(activity);
+                _remoteActivity = activity;
+                return;
+            }
+            if (attackCount != _remoteAttackCount)
+            {
+                _remoteAttackCount = attackCount;
+                PlayAttack();
+            }
+            if (activity != _remoteActivity)
+            {
+                _remoteActivity = activity;
+                ApplyActivity(activity);
+            }
+        }
+
+        private void ApplyActivity(byte code)
+        {
+            switch (code)
+            {
+                case 1: SetGatheringActivity(ResourceType.Wood, true); break;
+                case 2: SetGatheringActivity(ResourceType.Gold, true); break;
+                case 3: SetGatheringActivity(ResourceType.Food, true); break;
+                case 4: SetBuildingActivity(true); break;
+                case 5: SetWorking(true); break;
+                default: SetWorking(false); break;
+            }
+        }
+
         private void Awake()
         {
             if (animator == null)
@@ -209,6 +257,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void PlayAttack()
         {
+            AttackCount++;
             EnsureAnimator();
             if (animator != null && _hasAttackParam)
             {
@@ -228,6 +277,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void SetWorking(bool isWorking)
         {
+            ActivityCode = (byte)(isWorking ? 5 : 0);
             EnsureAnimator();
             if (animator != null)
             {
@@ -254,10 +304,13 @@ namespace Emberfront.Gameplay
             EnsureAnimator();
             if (_toolVisuals == null) _toolVisuals = GetComponent<WorkerToolVisuals>();
 
+            ActivityCode = 0;
             int workType = 0;
             if (resType == ResourceType.Wood) workType = 1;
             else if (resType == ResourceType.Gold) workType = 2;
             else if (resType == ResourceType.Food) workType = 3;
+
+            if (isHarvesting) ActivityCode = (byte)(workType == 0 ? 5 : workType);
 
             if (animator != null)
             {
@@ -283,6 +336,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void SetBuildingActivity(bool isBuilding)
         {
+            ActivityCode = (byte)(isBuilding ? 4 : 0);
             EnsureAnimator();
             if (_toolVisuals == null) _toolVisuals = GetComponent<WorkerToolVisuals>();
 

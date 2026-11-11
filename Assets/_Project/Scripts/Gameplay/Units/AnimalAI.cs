@@ -335,7 +335,8 @@ namespace Emberfront.Gameplay
                 yield return null;
             }
 
-            Destroy(gameObject);
+            // online the host despawns the networked object; clients wait for that
+            EntitySpawner.Destroy(gameObject);
         }
     }
 }

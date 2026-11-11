@@ -97,6 +97,7 @@ namespace Emberfront.UI.TacticalHUD
         private void Update()
         {
             UpdateSurrenderButton();
+            RefreshIfStale();
             _matchTimer += Time.deltaTime;
             if (timerText != null)
             {
@@ -134,10 +135,28 @@ namespace Emberfront.UI.TacticalHUD
             if (slot == GameAuthority.LocalSlot) UpdateAll();
         }
 
+        // LocalSlot changes after connecting (P1 -> P2) and replicated state may arrive without
+        // a local event, so poll the local player's values and refresh on any difference.
+        private PlayerState _shownState;
+        private ResourceBag _shownRes;
+        private int _shownPop = -1, _shownCap = -1, _shownAge = -1;
+
+        private void RefreshIfStale()
+        {
+            var p = PlayerState.Local;
+            if (p == null) return;
+            var r = p.Resources;
+            if (p == _shownState && r.Equals(_shownRes) && p.Population == _shownPop
+                && p.PopCap == _shownCap && p.Age == _shownAge) return;
+            UpdateAll();
+        }
+
         public void UpdateAll()
         {
             var p = PlayerState.Local;
             if (p == null) return;
+            _shownState = p; _shownRes = p.Resources;
+            _shownPop = p.Population; _shownCap = p.PopCap; _shownAge = p.Age;
 
             if (foodText != null) foodText.text = $"<color=#88ff88>Gıda:</color> {p.Resources.Food}";
             if (woodText != null) woodText.text = $"<color=#e5aa66>Odun:</color> {p.Resources.Wood}";
