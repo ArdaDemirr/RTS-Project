@@ -42,8 +42,61 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged -= HandleAgeChanged;
         }
 
+        private Button _surrenderBtn;
+        private TextMeshProUGUI _surrenderTxt;
+        private float _surrenderArmedUntil;
+
+        private void BuildSurrenderButton()
+        {
+            var go = new GameObject("SurrenderBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
+            rt.anchoredPosition = new Vector2(-320f, 0f);   // left of timer (-125) and menu button
+            rt.sizeDelta = new Vector2(110f, 32f);
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.6f, 0.15f, 0.15f, 0.95f);
+            _surrenderBtn = go.GetComponent<Button>();
+            _surrenderBtn.targetGraphic = img;
+            _surrenderBtn.onClick.AddListener(OnSurrenderClicked);
+
+            var tgo = new GameObject("Txt", typeof(RectTransform));
+            tgo.transform.SetParent(go.transform, false);
+            var trt = (RectTransform)tgo.transform;
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = trt.offsetMax = Vector2.zero;
+            _surrenderTxt = tgo.AddComponent<TextMeshProUGUI>();
+            if (timerText != null && timerText.font != null) _surrenderTxt.font = timerText.font;
+            _surrenderTxt.fontSize = 13;
+            _surrenderTxt.fontStyle = FontStyles.Bold;
+            _surrenderTxt.alignment = TextAlignmentOptions.Center;
+            _surrenderTxt.color = Color.white;
+            _surrenderTxt.raycastTarget = false;
+            _surrenderTxt.text = "Teslim Ol";
+        }
+
+        private void OnSurrenderClicked()
+        {
+            if (Time.unscaledTime < _surrenderArmedUntil)
+            {
+                _surrenderArmedUntil = 0f;
+                CommandBus.Submit(new SurrenderCommand());   // command path: host executes
+            }
+            else _surrenderArmedUntil = Time.unscaledTime + 3f;
+        }
+
+        private void UpdateSurrenderButton()
+        {
+            if (_surrenderBtn == null) BuildSurrenderButton();
+            var m = MatchController.Instance;
+            bool over = m != null && m.IsOver;
+            if (_surrenderBtn.gameObject.activeSelf == over) _surrenderBtn.gameObject.SetActive(!over);
+            if (!over) _surrenderTxt.text = Time.unscaledTime < _surrenderArmedUntil ? "Emin misin?" : "Teslim Ol";
+        }
+
         private void Update()
         {
+            UpdateSurrenderButton();
             _matchTimer += Time.deltaTime;
             if (timerText != null)
             {

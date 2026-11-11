@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Emberfront.Core;
+using Emberfront.Network.Chat;
 using Emberfront.Network.Commands;
 using Emberfront.Network.Sync;
 using Fusion;
@@ -89,6 +90,7 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.LocalSlot = PlayerSlot.P1;
                 GameAuthority.IsOnline = true;
                 GameServices.Commands = new FusionCommandTransport(_runner);
+                ChatBus.Transport = new FusionChatTransport(_runner).Send;
                 NetworkSpawnHooks.Install(_runner);
                 SpawnMatchState();
                 StartWorldSync();
@@ -136,6 +138,7 @@ namespace Emberfront.Network.Bootstrap
                 StartWorldSync();
                 FindAnyObjectByType<Emberfront.Gameplay.RTSCameraController>()?.FocusOnLocalBase();   // P2's base is elsewhere
                 GameServices.Commands = new FusionCommandTransport(_runner);
+                ChatBus.Transport = new FusionChatTransport(_runner).Send;
                 NetworkSpawnHooks.Install(_runner);
                 SetState(NetworkState.Connected, $"Client connected to room: {sessionName}");
                 GameLog.Info("NET", $"Joined session '{sessionName}' as Client.");
@@ -182,6 +185,7 @@ namespace Emberfront.Network.Bootstrap
         {
             GameAuthority.Reset();
             if (GameServices.Commands is FusionCommandTransport) GameServices.Commands = null;
+            ChatBus.Transport = null;
             Emberfront.Gameplay.EntitySpawner.ResetToDefaults();
         }
 
@@ -268,8 +272,9 @@ namespace Emberfront.Network.Bootstrap
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data)
         {
-            if (!FusionCommandTransport.HandleReceived(runner, player, key, data, SlotOf))
-                ResourceNodeSync.HandleReceived(runner, key, data);
+            if (FusionCommandTransport.HandleReceived(runner, player, key, data, SlotOf)) return;
+            if (FusionChatTransport.HandleReceived(runner, player, key, data, SlotOf)) return;
+            ResourceNodeSync.HandleReceived(runner, key, data);
         }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
         public void OnSceneLoadDone(NetworkRunner runner) { }

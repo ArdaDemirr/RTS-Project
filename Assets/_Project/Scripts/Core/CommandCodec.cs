@@ -47,6 +47,7 @@ namespace Emberfront.Core
                 CommandType.SetRally => new SetRallyCommand(),
                 CommandType.Surrender => new SurrenderCommand(),
                 CommandType.Repair => new RepairCommand(),
+                CommandType.Demolish => new DemolishCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

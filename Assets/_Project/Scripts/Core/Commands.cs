@@ -17,7 +17,8 @@ namespace Emberfront.Core
         CancelQueue = 8,
         SetRally = 9,
         Surrender = 10,
-        Repair = 11   // workers help an unfinished construction site or repair a damaged own building
+        Repair = 11,  // workers help an unfinished construction site or repair a damaged own building
+        Demolish = 12
     }
 
     public abstract class GameCommand
@@ -279,6 +280,25 @@ namespace Emberfront.Core
             base.Read(reader);
             Building = new EntityId(reader.ReadInt32());
             QueueIndex = reader.ReadInt32();
+        }
+    }
+
+    public class DemolishCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.Demolish;
+
+        public EntityId Building;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Building.Value);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Building = new EntityId(reader.ReadInt32());
         }
     }
 

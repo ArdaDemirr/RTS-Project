@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Emberfront.Core;
 using Emberfront.Gameplay;
 using TMPro;
 using UnityEngine;
@@ -122,7 +123,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (_boundQueue != null && index < _boundQueue.Queue.Count)
             {
-                _boundQueue.Cancel(index);
+                CommandBus.Submit(new CancelQueueCommand { Building = EntityRegistry.IdOf(_boundQueue.GetComponent<Building>()), QueueIndex = index });
                 Refresh();
             }
         }

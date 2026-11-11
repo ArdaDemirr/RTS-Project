@@ -87,6 +87,39 @@ namespace Emberfront.Gameplay
             }
 
             ApplyToLocalView();
+            if (Debug.isDebugBuild && GameAuthority.IsOnline && Time.unscaledTime >= _nextDiagLog) LogDiagnostics();   // editor/dev builds only: it reveals enemy positions
+        }
+
+        // Online debugging aid (client enemy-visibility bug): every 5 s one line per peer with the inputs the fog uses.
+        float _nextDiagLog;
+        void LogDiagnostics()
+        {
+            _nextDiagLog = Time.unscaledTime + 5f;
+            var local = GameAuthority.LocalSlot;
+            var grid = GridOf(local);
+            if (grid == null) { Debug.Log($"[FOG] local={local} has no grid"); return; }
+            int own = 0, ownSources = 0, enemies = 0, enemyInVision = 0, enemyShown = 0, enemyRendering = 0;
+            float nearest = float.MaxValue; string nearestInfo = "-";
+            foreach (var u in Unit.Active)
+            {
+                if (u == null) continue;
+                if (u.Owner == local) { own++; if (!u.IsDead) ownSources++; continue; }
+                if (u.Owner != PlayerSlot.P1 && u.Owner != PlayerSlot.P2) continue;
+                enemies++;
+                var cell = grid.Get(u.transform.position);
+                if (cell == FogCell.Visible) enemyInVision++;
+                if (_shown.TryGetValue(u.gameObject, out bool s) && s) enemyShown++;
+                var r = u.GetComponentInChildren<Renderer>(true);
+                if (r != null && !r.forceRenderingOff && r.enabled && r.gameObject.activeInHierarchy) enemyRendering++;
+                foreach (var o in Unit.Active)
+                {
+                    if (o == null || o.Owner != local) continue;
+                    float d = Vector3.Distance(o.transform.position, u.transform.position);
+                    if (d < nearest) { nearest = d; nearestInfo = $"{u.name}@{u.transform.position:F0} cell={cell} vs own {o.name}@{o.transform.position:F0} dead={o.IsDead}"; }
+                }
+            }
+            Debug.Log($"[FOG] local={local} authority={GameAuthority.IsAuthority} units={Unit.Active.Count} own={own} ownAlive={ownSources} " +
+                      $"enemies={enemies} inVision={enemyInVision} shownFlag={enemyShown} rendering={enemyRendering} nearest={nearest:F1}m {nearestInfo}");
         }
 
         public static float VisionOf(Unit u) =>

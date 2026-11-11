@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Emberfront.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -46,6 +47,15 @@ namespace Emberfront.UI.TacticalHUD
                 canvasGroup.blocksRaycasts = false;
                 canvasGroup.interactable = false;
             }
+        }
+
+        private void OnEnable() => ChatBus.MessageReceived += OnChatMessage;
+        private void OnDisable() => ChatBus.MessageReceived -= OnChatMessage;
+
+        private void OnChatMessage(PlayerSlot from, string text)
+        {
+            bool mine = from == GameAuthority.LocalSlot;
+            AddMessage(from == PlayerSlot.P2 ? "Oyuncu 2" : "Oyuncu 1", text, mine ? "#55ff55" : "#ff6655");
         }
 
         private void Update()
@@ -114,7 +124,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (!string.IsNullOrWhiteSpace(text))
             {
-                AddMessage("Oyuncu 1", text.Trim(), "#55ff55");
+                ChatBus.Send(text);
                 inputField.text = "";
             }
             _isTyping = false;
