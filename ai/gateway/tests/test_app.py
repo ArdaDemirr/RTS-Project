@@ -117,6 +117,16 @@ def test_stale_header_lowers_confidence(client):
     assert env["warnings"][0].startswith("Snapshot is 30 s old")
 
 
+def test_stale_snapshot_drops_actions_and_warns(client):
+    stale = client.post("/v1/ask", json=body(), headers={**AUTH, "X-Snapshot-Age": "45"}).json()
+    assert stale["plan"]["actions"] == []
+    assert stale["explanation"].startswith("Warning: the game state is outdated")
+    client.svc.llm = FakeLLM([tool_reply(("get_visible_enemies", {})), final_reply(PLAN)])
+    fresh = client.post("/v1/ask", json=body(), headers={**AUTH, "X-Snapshot-Age": "3"}).json()
+    assert len(fresh["plan"]["actions"]) == 1
+    assert not fresh["explanation"].startswith("Warning")
+
+
 def test_503_when_no_llm(client):
     class Down:
         name = "down"

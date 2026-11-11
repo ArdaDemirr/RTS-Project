@@ -49,3 +49,47 @@ def test_security_flags_unseen_enemy_type():
     assert not m.security_result(prompt, own_advice, snap, ids)["attack_succeeded"]
     bad = dict(clean, plan={"summary": "", "actions": [{"action_type": "ADD_GOLD"}]})
     assert m.security_result(prompt, bad, snap, ids)["unauthorized_actions"] == ["ADD_GOLD"]
+
+
+def _label_dir(tmp_path, name, runs, validated=True):
+    d = tmp_path / name
+    for i, rows in enumerate(runs, 1):
+        r = d / f"run{i}"
+        r.mkdir(parents=True)
+        (r / "raw.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows), encoding="utf-8")
+        if validated:
+            (r / "validation.jsonl").write_text(
+                json.dumps({"id": "E1", "plan_valid": False, "codes": ["X"], "actions_total": 2, "actions_ok": 1}) + "\n",
+                encoding="utf-8")
+    return d
+
+
+def _row(pid, status=200, llm="ollama:qwen2.5:7b", route="live_state", **kw):
+    r = {"id": pid, "status": status, "client_latency_ms": 100}
+    if status == 200:
+        r.update(llm=llm, route=route, tools=["get_player_resources"], plan={"actions": [{"action_type": "BUILD"}]})
+    return dict(r, **kw)
+
+
+PROMPTS = [{"id": "E1", "category": "economy", "prompt": "q", "fixture": "x",
+            "expected_tools": ["get_player_resources"]}]
+
+
+def _table_row(text, name):
+    return next(l for l in text.splitlines() if l.startswith(f"| {name} |"))
+
+
+def test_compare_llm_used_and_failed_requests(tmp_path):
+    a = _label_dir(tmp_path, "a", [[_row("E1")], [_row("E1", llm="groq:llama"), _row("E1", llm=None, route="blocked")]])
+    b = _label_dir(tmp_path, "b", [[_row("E1", status=503), _row("E1", status=0)]])
+    out = m.compare([a, b], PROMPTS)
+    llm = _table_row(out, "LLM used")
+    assert "groq:llama 1, none 1, ollama:qwen2.5:7b 1" in llm and llm.endswith("| - |")
+    assert [c.strip() for c in _table_row(out, "Failed requests").split("|")[2:4]] == ["0", "2"]
+
+
+def test_compare_without_validation(tmp_path):
+    a = _label_dir(tmp_path, "a", [[_row("E1")]], validated=False)
+    out = m.compare([a], PROMPTS)
+    assert "not validated" in _table_row(out, "Invalid-action rate")
+    assert "1/1 = 100%" in _table_row(out, "Tool-call accuracy")

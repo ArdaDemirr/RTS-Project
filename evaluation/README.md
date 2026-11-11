@@ -15,7 +15,11 @@ Repeatable test set for the AI Commander, following the project PDF §12. Everyt
 
 1. Start the gateway (needs `ai/.env`, see `ai/contracts/README.md`):
    `cd ai; .venv/Scripts/python -m uvicorn gateway.app:app --host 127.0.0.1 --port 8765`
-2. `ai/.venv/Scripts/python evaluation/run_eval.py` → `results/raw.jsonl` (+ a copy in `results/runs/`)
+2. `ai/.venv/Scripts/python evaluation/run_eval.py` → `results/raw.jsonl` (+ a copy in `results/runs/`).
+   Flags: `--label NAME` stores each run in `results/<label>/run<next free N>/raw.jsonl` instead of `results/runs/`
+   (a full run also updates `results/raw.jsonl`); `--runs N` repeats the whole set N times (default 1);
+   `--delay S` waits S seconds between prompts for API rate limits (not counted in latency); positional ids
+   (`C01 K02`) run only those prompts. One summary line per run: ok count, error count, mean latency.
 3. Unity (Editor open, nothing else needed): Test Runner → EditMode → run `EvalBatchValidate` (explicit test),
    or CLI `unity command run_tests --mode EditMode --filter EvalBatchValidate --include_explicit true`
    → `results/validation.jsonl`
@@ -25,6 +29,18 @@ LLM answers vary, so compare versions over several runs: copy each run's `raw.js
 `results/<version>/runN/`, then `ai/.venv/Scripts/python evaluation/metrics.py --compare evaluation/results/before evaluation/results/after`
 (this produced `results/compare.md`). `run_eval.py` refuses to run when the gateway's `agent_version` does not match
 `ai/agent/loop.py` (an old gateway process still on the port).
+
+## Comparing models
+
+1. Start the gateway with the provider chosen in the process environment (env beats `ai/.env`):
+   `LLM_PROVIDER=ollama|groq|hybrid`, `OLLAMA_MODEL=<name>`, `GROQ_MODEL=<name>`.
+2. `ai/.venv/Scripts/python evaluation/run_eval.py --label <name> --runs 5` (add `--delay 3` for rate-limited APIs).
+3. Unity `EvalBatchValidate` validates every run folder (`validation.jsonl` next to each `raw.jsonl`).
+4. `ai/.venv/Scripts/python evaluation/metrics.py --compare evaluation/results/<a> evaluation/results/<b> ...`
+
+The table adds "LLM used" (answers per `llm` value over all runs, e.g. `ollama:qwen2.5:7b 70, none 10`; `none` =
+router-blocked, no LLM; shows which model really answered when a hybrid setup falls back) and "Failed requests"
+(non-200 answers such as timeouts or 503). A label without `validation.jsonl` shows "not validated" as invalid-action rate.
 
 Tests for the metric code: `ai/.venv/Scripts/python -m pytest evaluation`.
 Tip (16 GB RAM): stop Ollama (`ollama stop llama3.1:8b`) before Unity compiles.

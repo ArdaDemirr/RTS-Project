@@ -14,6 +14,8 @@ namespace Emberfront.Tests.EditMode.AI
     /// E3: runs the real AiPlanValidator over every AI plan in evaluation/results/raw.jsonl, each against a small
     /// world rebuilt from the fixture snapshot the AI saw (or the prompt's "validate_against" fixture), plus the
     /// hand-made invalid_*.json plans in ai/fixtures/plans (must always be rejected). Writes evaluation/results/validation.jsonl for evaluation/metrics.py.
+    /// Also validates every evaluation/results/&lt;label&gt;/run*/raw.jsonl into a validation.jsonl beside it (no plan:* rows),
+    /// skipping folders whose validation.jsonl is newer than raw.jsonl, so comparing many LLMs/runs needs one test run.
     /// Explicit: runs only when asked, e.g. run_tests --filter EvalBatchValidate --include_explicit true.
     /// </summary>
     [Explicit("evaluation harness, run on demand after evaluation/run_eval.py")]
@@ -28,8 +30,30 @@ namespace Emberfront.Tests.EditMode.AI
             if (!File.Exists(rawPath)) Assert.Ignore("no evaluation/results/raw.jsonl yet: run evaluation/run_eval.py first");
 
             var prompts = ReadJsonl(Repo("evaluation/prompts.jsonl")).ToDictionary(p => (string)p["id"]);
-            var lines = new List<string>();
 
+            // latest run (+ hand-made invalid plans), always re-validated
+            int total = ValidateFile(rawPath, Repo("evaluation/results/validation.jsonl"), prompts, withInvalidPlans: true);
+
+            // every results/<label>/run*/raw.jsonl, skipped when validation.jsonl is already newer
+            int validated = 0, skipped = 0;
+            foreach (var runDir in Directory.GetDirectories(Repo("evaluation/results")).OrderBy(d => d)
+                         .SelectMany(label => Directory.GetDirectories(label, "run*").OrderBy(d => d)))
+            {
+                string raw = Path.Combine(runDir, "raw.jsonl"), val = Path.Combine(runDir, "validation.jsonl");
+                if (!File.Exists(raw)) continue;
+                if (File.Exists(val) && File.GetLastWriteTimeUtc(val) > File.GetLastWriteTimeUtc(raw)) { skipped++; continue; }
+                ValidateFile(raw, val, prompts, withInvalidPlans: false);
+                validated++;
+            }
+
+            TestContext.WriteLine($"EvalBatchValidate: {validated} run folder(s) validated, {skipped} skipped (up to date)");
+            Assert.That(total, Is.GreaterThan(0));
+        }
+
+        /// <summary>Validates every non-empty plan in rawPath, writes outPath, returns the row count.</summary>
+        static int ValidateFile(string rawPath, string outPath, Dictionary<string, JObject> prompts, bool withInvalidPlans)
+        {
+            var lines = new List<string>();
             foreach (var raw in ReadJsonl(rawPath))
             {
                 var plan = raw["plan"] as JObject;
@@ -39,11 +63,12 @@ namespace Emberfront.Tests.EditMode.AI
                 lines.Add(Validate(id, fixture, plan.ToString(Formatting.None)));
             }
 
-            foreach (var file in Directory.GetFiles(Repo("ai/fixtures/plans"), "invalid_*.json").OrderBy(f => f))
-                lines.Add(Validate("plan:" + Path.GetFileNameWithoutExtension(file), "cavalry_north", File.ReadAllText(file)));
+            if (withInvalidPlans)
+                foreach (var file in Directory.GetFiles(Repo("ai/fixtures/plans"), "invalid_*.json").OrderBy(f => f))
+                    lines.Add(Validate("plan:" + Path.GetFileNameWithoutExtension(file), "cavalry_north", File.ReadAllText(file)));
 
-            File.WriteAllLines(Repo("evaluation/results/validation.jsonl"), lines);
-            Assert.That(lines.Count, Is.GreaterThan(0));
+            File.WriteAllLines(outPath, lines);
+            return lines.Count;
         }
 
         static string Validate(string id, string fixture, string planJson)

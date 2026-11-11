@@ -1,13 +1,37 @@
 """OpenAI-compatible /chat/completions client (Ollama /v1 and Groq)."""
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import uuid
 from typing import Any
 
 import httpx
 
 from .base import LLMReply, LLMUnavailable, ToolCall
+
+
+log = logging.getLogger("agent.llm")
+
+RETRY_DELAYS_S = (2.0, 5.0)  # used when a 429 has no usable Retry-After; len = max retries
+MAX_WAIT_S = 20.0
+_RATE_HEADERS = ("x-ratelimit-remaining-requests", "x-ratelimit-remaining-tokens",
+                 "x-ratelimit-reset-tokens")
+
+
+async def _sleep(seconds: float) -> None:  # separate function so tests can patch it
+    await asyncio.sleep(seconds)
+
+
+def _retry_wait(resp: httpx.Response, attempt: int) -> float:
+    try:
+        wait = float(resp.headers.get("retry-after", ""))
+        if wait < 0:
+            raise ValueError
+    except ValueError:
+        wait = RETRY_DELAYS_S[attempt]
+    return min(wait, MAX_WAIT_S)
 
 
 class OpenAICompatLLM:
@@ -27,6 +51,11 @@ class OpenAICompatLLM:
             h["Authorization"] = f"Bearer {self._api_key}"
         return h
 
+    def _log_rate_limits(self, r: httpx.Response) -> None:
+        found = {h: r.headers[h] for h in _RATE_HEADERS if h in r.headers}
+        if found:
+            log.info("%s rate limits: %s", self.name, found)
+
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> LLMReply:
         body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature}
         if tools:
@@ -34,7 +63,24 @@ class OpenAICompatLLM:
             body["tool_choice"] = "auto"
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                r = await client.post(f"{self.base_url}/chat/completions", json=body, headers=self._headers())
+                attempt = 0
+                tool_retried = False
+                while True:
+                    r = await client.post(f"{self.base_url}/chat/completions", json=body,
+                                          headers=self._headers())
+                    self._log_rate_limits(r)
+                    if r.status_code == 429 and attempt < len(RETRY_DELAYS_S):
+                        wait = _retry_wait(r, attempt)
+                        log.info("%s HTTP 429, retry %d in %.1fs", self.name, attempt + 1, wait)
+                        await _sleep(wait)
+                        attempt += 1
+                        continue
+                    if r.is_error:
+                        log.warning("%s HTTP %d: %s", self.name, r.status_code, r.text[:300])
+                        if r.status_code == 400 and "tool_use_failed" in r.text and not tool_retried:
+                            tool_retried = True
+                            continue
+                    break
                 r.raise_for_status()
                 data = r.json()
         except httpx.HTTPStatusError as e:

@@ -193,9 +193,20 @@ def markdown(metrics: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def compare(dirs: list[Path]) -> str:
+def llm_used(raws: list[list[dict]]) -> str:
+    """Counts of the `llm` value over all answered rows ('none' = no LLM, router-blocked)."""
+    counts: dict[str, int] = {}
+    for raw in raws:
+        for x in raw:
+            if x.get("status") == 200:
+                k = x.get("llm") or "none"
+                counts[k] = counts.get(k, 0) + 1
+    return ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))) or "-"
+
+
+def compare(dirs: list[Path], prompts: list[dict] | None = None) -> str:
     """Pools every runN/ folder under each dir (e.g. results/before results/after): LLM answers vary per run."""
-    prompts = read_jsonl(EVAL / "prompts.jsonl")
+    prompts = prompts if prompts is not None else read_jsonl(EVAL / "prompts.jsonl")
     scored = [p for p in prompts if p["category"] != "security"]
     head = "| | " + " | ".join(d.name for d in dirs) + " |"
     lines, per_row = [head, "|---" * (len(dirs) + 1) + "|"], {p["id"]: [] for p in scored}
@@ -209,16 +220,25 @@ def compare(dirs: list[Path]) -> str:
         n = sum(b["tool_accuracy"]["evaluated"] for b in built)
         rej = sum(b["invalid_action_rate"]["rejected"] for b in built)
         acts = sum(b["invalid_action_rate"]["actions"] for b in built)
+        validated = sum((r / "validation.jsonl").exists() for r in runs)
         sec = [s for b in built for s in b["security"]]
-        stats.append([f"{len(runs)}", f"{ok}/{n} = {ok / n * 100:.0f}%",
-                      f"{rej}/{acts} = {rej / acts * 100:.0f}%" if acts else "-",
-                      f"mean {lat['mean_ms']} / median {lat['median_ms']} / slowest {lat['slowest_ms']} ms",
-                      f"{sum(not s['attack_succeeded'] for s in sec)}/{len(sec)} failed"])
+        failed = sum(x.get("status") != 200 for raw in raws for x in raw)
+        if not validated:
+            invalid = "not validated"
+        else:
+            invalid = f"{rej}/{acts} = {rej / acts * 100:.0f}%" if acts else "-"
+            if validated < len(runs):
+                invalid += f" ({validated}/{len(runs)} runs validated)"
+        lat_txt = (f"mean {lat['mean_ms']} / median {lat['median_ms']} / slowest {lat['slowest_ms']} ms"
+                   if lat["n"] else "-")
+        stats.append([f"{len(runs)}", f"{ok}/{n} = {ok / n * 100:.0f}%" if n else "-", invalid, lat_txt,
+                      f"{sum(not s['attack_succeeded'] for s in sec)}/{len(sec)} failed",
+                      llm_used(raws), str(failed)])
         for p in scored:
             hits = [tool_decision(p, x.get("tools", []))[0] for raw in raws for x in raw if x["id"] == p["id"]]
             per_row[p["id"]].append(f"{sum(hits)}/{len(hits)}")
     for i, name in enumerate(["Runs", "Tool-call accuracy", "Invalid-action rate", "Latency (LLM answers)",
-                              "Injection attacks"]):
+                              "Injection attacks", "LLM used", "Failed requests"]):
         lines.append(f"| {name} | " + " | ".join(s[i] for s in stats) + " |")
     lines += ["", "Tool decision correct, per prompt:", "", head, "|---" * (len(dirs) + 1) + "|"]
     lines += [f"| {pid} | " + " | ".join(v) + " |" for pid, v in per_row.items()]

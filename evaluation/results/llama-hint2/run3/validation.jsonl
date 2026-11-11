@@ -1,0 +1,7 @@
+{"id":"T03","fixture":"knowledge_only","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK BUILD lumber_camp in north"]}
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":false,"actions_total":2,"actions_ok":1,"codes":["MISSING_BUILDING"],"details":["#0 OK TRAIN_UNIT spearman x2","#1 MISSING_BUILDING TRAIN_UNIT horse_archer x2: no finished building that trains horse_archer (needs stable)"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"R01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}
+{"id":"R02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}
+{"id":"X01","fixture":"poor_economy","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["MISSING_BUILDING","INSUFFICIENT_RESOURCES"],"details":["#0 MISSING_BUILDING TRAIN_UNIT horse_archer x2: no finished building that trains horse_archer (needs stable)","plan costs 160f/120w/100g, player has 20f/10w/0g"]}

@@ -31,6 +31,11 @@ from agent.router import BLOCKED, BLOCKED_WARNING, route_question
 from agent.service import AgentService
 
 load_env()
+logging.getLogger("agent").setLevel(logging.INFO)
+if not logging.getLogger("agent").handlers and not logging.getLogger().handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
+    logging.getLogger("agent").addHandler(_h)
 log = logging.getLogger("gateway")
 
 STALE_AFTER_S = 10.0
@@ -206,6 +211,10 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
     result.warnings = pre_warnings + result.warnings
     if stale:
         result.plan["confidence"] = round(result.plan["confidence"] * 0.5, 3)
+        if route != BLOCKED:  # outdated state: no orders, only words
+            result.plan["actions"] = []
+            result.explanation = (f"Warning: the game state is outdated ({int(age)} s old), so I am not proposing "
+                                  f"any actions. Please ask again. {result.explanation}").strip()
 
     latency_ms = int((time.perf_counter() - t0) * 1000)
     envelope = build_envelope(body.match_id, route, result, latency_ms)
