@@ -1,0 +1,7 @@
+{
+  "summary": "Trains a negative number of units; must be rejected with INVALID_COUNT.",
+  "confidence": 0.6,
+  "actions": [
+    { "action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": -2, "reason": "Negative counts are never allowed." }
+  ]
+}

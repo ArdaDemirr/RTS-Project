@@ -63,7 +63,7 @@ namespace Emberfront.UI.TacticalHUD
             // Enter key focuses chat and reveals it
             if (Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame)
             {
-                if (!_isTyping && inputField != null)
+                if (!_isTyping && !Emberfront.UI.AiCommander.AiCommanderPanel.InputFocused && inputField != null)
                 {
                     ShowChat();
                     inputField.ActivateInputField();

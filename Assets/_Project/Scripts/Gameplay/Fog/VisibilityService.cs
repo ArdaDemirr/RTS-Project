@@ -153,7 +153,7 @@ namespace Emberfront.Gameplay
             return _visibleBuffer.ToArray();   // copy: callers (AI snapshot) keep the list after the next refresh
         }
 
-        public string ZoneOf(Vector3 worldPos) => string.Empty;   // ZoneMap (C1) is not implemented yet
+        public string ZoneOf(Vector3 worldPos) => ZoneMap.ZoneOf(worldPos);
 
         static bool IsEnemy(PlayerSlot owner, PlayerSlot viewer) =>
             owner != viewer && (owner == PlayerSlot.P1 || owner == PlayerSlot.P2);

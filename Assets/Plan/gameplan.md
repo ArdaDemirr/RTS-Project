@@ -427,21 +427,21 @@ Bağımlılık okları:
 | A4 | ActionPlan JSON Schema + Python doğrulama + örnekler | A1 | ✅ |
 | A5 | Agent runner (LLM adapter, döngü, prompt, adım limiti) | A2, A3, A4 | ✅ |
 | A6 | Gateway (FastAPI) + session bağlama + token + zarf | A5 | ✅ |
-| A7 | Prompt seti + fixture senaryoları + eval runner | A5 | ✅ |
-| A8 | Güvenlik testleri (injection, tool-arg, KB zehirleme) | A6 | ✅ |
-| A9 | Log/analiz araçları + dokümantasyon + kurulum betikleri | A6 | ✅ |
+| A7 | Prompt seti + fixture senaryoları + eval runner | A5 | 🔴 |
+| A8 | Güvenlik testleri (injection, tool-arg, KB zehirleme) | A6 | 🟡 |
+| A9 | Log/analiz araçları + dokümantasyon + kurulum betikleri | A6 | 🟡 |
 
 **U — Unity AI köprüsü**
 
 | ID | Görev | Sahip | Bağımlı | Agent |
 |---|---|---|---|---|
-| U1 | `AiSafeSnapshot` DTO + Builder (fog filtreli) | A | C11 | 🟡 |
+| U1 | `AiSafeSnapshot` DTO + Builder (fog filtreli) | A | C11 | ✅ |
 | U2 | `AiGatewayClient` (HTTP, timeout, token) | B | A6 | ✅ |
 | U3 | ActionPlan modelleri + `GameActionValidator` + testler | A | P0.7, C7 | ✅ |
-| U4 | `AiPlanExecutor` (plan → komutlar, aynı otoriter yol) | A | U3, N3 | 🟡 |
-| U5 | `AiCommanderPanel` (approve/reject/why + tool trace) | B | U2, U3 | 🟡 |
+| U4 | `AiPlanExecutor` (plan → komutlar, aynı otoriter yol) | A | U3, N3 | ✅ |
+| U5 | `AiCommanderPanel` (approve/reject/why + tool trace) | B | U2, U3 | ✅ |
 | U6 | Replay/Debug araçları (plan dosyadan yükle, stale-state simüle et) | B | U3 | ✅ |
-| U7 | Uçtan uca entegrasyon testi + demo hazırlığı | AB | U1–U6 | 🔴 |
+| U7 | Uçtan uca entegrasyon testi + demo hazırlığı | AB | U1–U6 | 🟡 |
 
 **E — Değerlendirme**
 
@@ -2655,7 +2655,9 @@ class LLMClient(Protocol):
 
 ## 22. Unity AI Task'ları (U1–U7, Arda + Can)
 
-### U1 — AiSafeSnapshot + Builder 🟡 [A] **(kritik yol)**
+> **Durum notu (2026-11-11, branch feat/U-ai-commander):** Önceki ✅ işaretlerine rağmen `ai/` ve Unity AI kodu yoktu; bu branch'te sıfırdan yazıldı. Sözleşme: `ai/contracts/`. Python: 81 pytest, Unity: 123 EditMode testi geçiyor. LLM: hibrit (Ollama llama3.1:8b → Groq). Kalan: U7 demo provası, A7 eval runner + E1–E4 metrikleri, A8 KB-zehirleme testi, A9 kurulum betikleri.
+
+### U1 — AiSafeSnapshot + Builder ✅ [A] **(kritik yol)**
 **Bağımlı:** C11 (fog). **Dosyalar:** `AI/Snapshot/{AiSafeSnapshot,AiSnapshotBuilder}.cs`.
 ```csharp
 [Serializable] public class AiSafeSnapshot
@@ -2702,12 +2704,12 @@ public ValidationResult Validate(AiAction action, IPlayerStateView state)
 ```
 **DoD:** PDF §9'daki 1 geçerli + ≥2 geçersiz örnek (bilinmeyen action_type, negatif count) doğru sonuç veriyor; **`GameRules` fonksiyonlarının C7'dekiyle aynı olduğu** kod incelemesiyle teyit edildi (kopya kod yok, **tek fonksiyon**).
 
-### U4 — AiPlanExecutor 🟡 [A]
+### U4 — AiPlanExecutor ✅ [A]
 **Bağımlı:** U3, N3. **Dosyalar:** `AI/Execution/AiPlanExecutor.cs`.
 **Adımlar:** Onaylanan her `AiAction` → ilgili `GameCommand`'a çevrilir (`TRAIN_UNIT→TrainCommand`, `BUILD→BuildCommand` [en yakın uygun işçiyi otomatik seç], `MOVE_GROUP→MoveCommand` [mevcut seçili/ilgili birimler → zone merkezine], `RESEARCH→ResearchCommand`) → **`CommandBus.Submit`** (normal oyuncu komutuyla **aynı** yol; §6.7).
 **DoD:** Onaylı bir plan gerçekten birim üretiyor/hareket ettiriyor **host otoritesinden geçerek** (network testinde de doğrulanır — I5).
 
-### U5 — AiCommanderPanel 🟡 [B]
+### U5 — AiCommanderPanel ✅ [B]
 **Bağımlı:** U2, U3. **Dosyalar:** `AI/UI/{AiCommanderPanel,ToolTraceView,PlanCardView}.cs`.
 **İçerik:** §7.12 panel tasarımı; her `action` satırı validator sonucunu **canlı** gösterir (✓ yeşil / ✗ kırmızı + `ErrorCode`); APPROVE yalnızca **tüm satırlar geçerliyse** aktif (veya kısmi onay — MVP: tümü ya da hiçbiri); REJECT → state değişimi yok, log.
 **DoD:** Geçerli plan onaylanınca oyun state'i değişiyor; geçersiz satırlı plan APPROVE edilemiyor (buton disabled + neden gösteriliyor).
@@ -2716,7 +2718,7 @@ public ValidationResult Validate(AiAction action, IPlayerStateView state)
 **Dosyalar:** `AI/Debug/{PlanReplayTool,StaleStateSimulator}.cs` (Editor penceresi): diskten örnek plan JSON'u yükleyip validator'dan geçir (demo senaryosu 7 için — "invalid plan" canlı üretmeden de gösterilebilsin); snapshot yaşını yapay olarak eskitme (stale-state testi, PDF §12.2 son madde).
 **DoD:** Editor penceresinden bir geçersiz plan yüklenip reddedildiği gösterilebiliyor.
 
-### U7 — Uçtan uca entegrasyon testi 🔴 [AB]
+### U7 — Uçtan uca entegrasyon testi 🟡 [AB]
 **Bağımlı:** U1–U6. **DoD:** §24'teki 9 demo senaryosunun **AI kısımları** (3,4,5,6,7,8) baştan sona bir defa sorunsuz çalıştırıldı.
 
 ---

@@ -1,0 +1,73 @@
+{
+  "match_id": "fx-poor",
+  "slot": 0,
+  "game_time": 412.5,
+  "resources": {
+    "wood": 10,
+    "food": 20,
+    "gold": 0
+  },
+  "population": {
+    "current": 14,
+    "cap": 20
+  },
+  "own_army": [
+    {
+      "unit_id": "worker",
+      "count": 9,
+      "avg_hp_pct": 100,
+      "zones": [
+        "south_east"
+      ]
+    },
+    {
+      "unit_id": "archer",
+      "count": 3,
+      "avg_hp_pct": 87,
+      "zones": [
+        "south_east",
+        "east"
+      ]
+    },
+    {
+      "unit_id": "spearman",
+      "count": 2,
+      "avg_hp_pct": 100,
+      "zones": [
+        "south_east"
+      ]
+    }
+  ],
+  "visible_enemies": [],
+  "tech": {
+    "age": 1,
+    "researched": [],
+    "researching": []
+  },
+  "buildings": [
+    {
+      "def_id": "town_center",
+      "count": 1,
+      "hp_pct": 100,
+      "under_construction": 0,
+      "training": [
+        "worker"
+      ]
+    },
+    {
+      "def_id": "barracks",
+      "count": 1,
+      "hp_pct": 100,
+      "under_construction": 0,
+      "training": []
+    },
+    {
+      "def_id": "house",
+      "count": 2,
+      "hp_pct": 100,
+      "under_construction": 1,
+      "training": []
+    }
+  ],
+  "recent_events": []
+}

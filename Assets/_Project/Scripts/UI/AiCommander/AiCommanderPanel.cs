@@ -1,0 +1,625 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Threading;
+using Emberfront.AI.Execution;
+using Emberfront.AI.Gateway;
+using Emberfront.AI.Snapshot;
+using Emberfront.AI.Validation;
+using Emberfront.Core;
+using Emberfront.UI.TacticalHUD;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Emberfront.UI.AiCommander
+{
+    /// <summary>
+    /// In-game AI Commander (key K): ask a question, see the answer, the tool trace, the plan with its live validation,
+    /// and approve / reject / ask why. Built entirely in code under the TacticalHUD canvas.
+    /// Only a schema-valid, validator-approved, player-approved plan is ever executed (all-or-nothing in the MVP).
+    /// </summary>
+    public class AiCommanderPanel : MonoBehaviour
+    {
+        const float Width = 540f;
+        const string WhyQuestion = "Why do you recommend this plan? Explain briefly.";
+
+        static readonly Color BgColor = new Color(0.08f, 0.07f, 0.06f, 0.96f);
+        static readonly Color Gold = new Color(0.90f, 0.70f, 0.30f);
+        static readonly Color Green = new Color(0.45f, 0.90f, 0.45f);
+        static readonly Color Red = new Color(1f, 0.40f, 0.35f);
+        static readonly Color Yellow = new Color(1f, 0.85f, 0.25f);
+        static readonly Color Dim = new Color(0.70f, 0.68f, 0.62f);
+
+        // set from the input field's select/deselect events; ChatUI uses it so Enter in our field does not open chat
+        static bool _inputFocused;
+        static int _inputFocusFrame = -10;
+        public static bool InputFocused => _inputFocused || Time.frameCount - _inputFocusFrame <= 1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { _inputFocused = false; _inputFocusFrame = -10; }
+
+        RectTransform _rt;
+        TMP_FontAsset _font;
+        TMP_InputField _input;
+        Button _sendBtn, _cancelBtn;
+        TextMeshProUGUI _statusTxt, _hintTxt;
+        RectTransform _content;
+        ScrollRect _scroll;
+
+        AiGatewayClient _client;
+        CancellationTokenSource _cts;
+        bool _busy;
+        float _askStart;
+
+        bool _open;
+        float _slide;   // 0 = hidden, 1 = shown
+
+        // state shown in the scroll area
+        AiEnvelope _env;
+        bool _planPending;
+        PlanValidationReport _report;
+        string _reportSig = "";
+        float _nextRevalidate;
+        readonly List<(string text, Color color)> _resultLines = new List<(string, Color)>();
+        string _notice;
+        Color _noticeColor = Dim;
+
+        void Awake()
+        {
+            _rt = (RectTransform)transform;
+            var hud = TacticalHUDController.Instance;
+            var anyText = hud != null ? hud.GetComponentInChildren<TMP_Text>(true) : null;
+            _font = anyText != null ? anyText.font : TMP_Settings.defaultFontAsset;
+            _client = new AiGatewayClient();
+            BuildUi();
+            BuildHint(hud);
+            _slide = 0f;
+            Apply();
+            RebuildContent();
+        }
+
+        void OnDestroy()
+        {
+            try { _cts?.Cancel(); } catch { /* ignore */ }
+            if (_hintTxt != null) Destroy(_hintTxt.gameObject);
+        }
+
+        // ── input / animation ──────────────────────────────────────────────
+
+        void Update()
+        {
+            if (_inputFocused || (_input != null && _input.isFocused)) _inputFocusFrame = Time.frameCount;
+
+            var kb = Keyboard.current;
+            if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
+
+            float target = _open ? 1f : 0f;
+            if (!Mathf.Approximately(_slide, target))
+            {
+                _slide = Mathf.MoveTowards(_slide, target, Time.unscaledDeltaTime * 5f);
+                Apply();
+            }
+
+            if (_busy)
+            {
+                _statusTxt.color = Yellow;
+                _statusTxt.text = $"Düşünüyor... {(int)(Time.unscaledTime - _askStart)} sn";
+            }
+
+            if (_open && _planPending && Time.unscaledTime >= _nextRevalidate)
+            {
+                _nextRevalidate = Time.unscaledTime + 0.5f;
+                var fresh = Validate(_env);
+                string sig = Signature(fresh);
+                _report = fresh;
+                if (sig != _reportSig) { _reportSig = sig; RebuildContent(); }
+            }
+
+            if (_hintTxt != null) _hintTxt.color = _open ? Gold : Dim;
+        }
+
+        static bool IsTypingSomewhere()
+        {
+            var es = EventSystem.current;
+            var sel = es != null ? es.currentSelectedGameObject : null;
+            if (sel == null) return false;
+            var f = sel.GetComponent<TMP_InputField>();
+            return f != null && f.isFocused;
+        }
+
+        void Toggle()
+        {
+            _open = !_open;
+            if (_open) _rt.SetAsLastSibling();
+        }
+
+        void Apply()
+        {
+            float t = 1f - Mathf.Pow(1f - _slide, 3f);
+            _rt.anchoredPosition = new Vector2((1f - t) * (Width + 20f), -20f);
+            bool vis = _slide > 0.001f;
+            foreach (Transform c in transform)
+                if (c.gameObject != null && c.gameObject.activeSelf != vis && (c != _cancelBtn.transform)) c.gameObject.SetActive(vis);
+            if (!vis) _cancelBtn.gameObject.SetActive(false);
+            else _cancelBtn.gameObject.SetActive(_busy);
+            var img = GetComponent<Image>();
+            if (img != null) img.raycastTarget = vis;
+        }
+
+        // ── asking ─────────────────────────────────────────────────────────
+
+        void OnSend()
+        {
+            if (_busy) return;
+            string q = _input.text;
+            if (string.IsNullOrWhiteSpace(q)) { SetNotice("Önce bir soru yazın.", Yellow); return; }
+            _input.text = "";
+            AskAsync(q.Trim());
+        }
+
+        void OnSubmitText(string _)
+        {
+            OnSend();
+        }
+
+        async void AskAsync(string question)
+        {
+            if (_busy) return;
+            var slot = GameAuthority.LocalSlot;
+            if (slot != PlayerSlot.P1 && slot != PlayerSlot.P2)
+            {
+                SetNotice("AI komutan yalnızca oyuncular için çalışır.", Red);
+                return;
+            }
+
+            string snapshot;
+            try { snapshot = AiSnapshotBuilder.BuildJson(slot, AiCommanderStats.MatchId); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] snapshot failed: " + e.Message);
+                SetNotice("Oyun durumu okunamadı (snapshot hatası).", Red);
+                return;
+            }
+
+            AiCommanderStats.Questions++;
+            _busy = true;
+            _askStart = Time.unscaledTime;
+            _cancelBtn.gameObject.SetActive(true);
+            _sendBtn.interactable = false;
+            _cts = new CancellationTokenSource();
+            var cts = _cts;
+            AskResult result;
+            try { result = await _client.Ask(question, snapshot, AiCommanderStats.MatchId, cts.Token, 0f); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] ask failed: " + e.GetType().Name);
+                result = AskResult.Fail(GatewayErrors.BadResponse, "unexpected");
+            }
+            if (this == null) return;
+
+            _busy = false;
+            _cancelBtn.gameObject.SetActive(false);
+            _sendBtn.interactable = true;
+            if (_cts == cts) _cts = null;
+            cts.Dispose();
+
+            if (!result.Ok)
+            {
+                _statusTxt.text = "";
+                if (result.Cancelled) SetNotice("İstek iptal edildi.", Dim);
+                else SetNotice(FriendlyError(result), Red);
+                return;
+            }
+            ShowAnswer(result.Envelope);
+        }
+
+        void OnCancel()
+        {
+            if (!_busy) return;
+            try { _cts?.Cancel(); } catch { /* ignore */ }
+        }
+
+        static string FriendlyError(AskResult r)
+        {
+            switch (r.ErrorCode)
+            {
+                case GatewayErrors.Offline: return "AI sunucusu kapalı: ai/ klasöründe uvicorn'u başlatın (uvicorn gateway.app:app --port 8765).";
+                case GatewayErrors.NoToken: return "Gateway anahtarı yok: GATEWAY_TOKEN ayarlayın (ai/.env).";
+                case GatewayErrors.Unauthorized: return "Sunucu anahtarı reddetti: GATEWAY_TOKEN değerini kontrol edin.";
+                case GatewayErrors.LlmUnavailable: return "Dil modeli ulaşılamıyor: Ollama'yı başlatın veya Groq anahtarı girin.";
+                case GatewayErrors.AgentTimeout: return "AI zamanında cevap veremedi. Daha kısa bir soru deneyin.";
+                case GatewayErrors.BadRequest: return "İstek reddedildi: " + (r.Message ?? "");
+                case GatewayErrors.BadResponse: return "AI cevabı okunamadı. Tekrar deneyin.";
+                case GatewayErrors.ServerError: return "AI sunucusunda hata oluştu. Tekrar deneyin.";
+                default: return "AI hatası: " + (r.Message ?? r.ErrorCode);
+            }
+        }
+
+        // ── answer / plan ──────────────────────────────────────────────────
+
+        static PlanValidationReport Validate(AiEnvelope env)
+        {
+            var slot = GameAuthority.LocalSlot;
+            if (env.plan != null) return AiPlanValidator.Validate(env.plan, slot);
+            return AiPlanValidator.ValidateJson(env.RawPlanJson ?? "{}", slot);
+        }
+
+        static string Signature(PlanValidationReport r)
+        {
+            var sb = new StringBuilder();
+            sb.Append(r.SchemaOk).Append('|').Append(r.PlanIssues.Count);
+            foreach (var i in r.PlanIssues) sb.Append(i.Code).Append(i.Message);
+            foreach (var a in r.Actions) sb.Append('|').Append(a.Ok).Append(a.ErrorCode).Append(a.Message);
+            return sb.ToString();
+        }
+
+        void ShowAnswer(AiEnvelope env)
+        {
+            _env = env;
+            _resultLines.Clear();
+            _notice = null;
+            _statusTxt.text = "";
+            _report = Validate(env);
+            _reportSig = Signature(_report);
+            _planPending = (env.plan != null && env.plan.actions != null && env.plan.actions.Count > 0) || !_report.SchemaOk;
+            _nextRevalidate = Time.unscaledTime + 0.5f;
+            RebuildContent();
+            if (_scroll != null) _scroll.verticalNormalizedPosition = 1f;
+
+            string line = env.plan != null && !string.IsNullOrWhiteSpace(env.plan.summary) ? env.plan.summary : env.explanation;
+            PostToMcp(line);
+        }
+
+        static void PostToMcp(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            text = text.Replace('\n', ' ').Trim();
+            if (text.Length > 140) text = text.Substring(0, 137) + "...";
+            var hud = TacticalHUDController.Instance;
+            if (hud != null && hud.McpViewport != null) hud.McpViewport.PostAdvice("AI Komutan", text);
+        }
+
+        void OnApprove()
+        {
+            if (_env == null || !_planPending) return;
+            var report = Validate(_env);
+            if (!report.IsValid || report.Actions.Count == 0) { _report = report; RebuildContent(); return; }
+
+            string planId = _env.plan_id;
+            PlanExecutionReport exec;
+            try { exec = AiPlanExecutor.Execute(_env.plan, GameAuthority.LocalSlot); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] execute failed: " + e.Message);
+                SetNotice("Plan uygulanamadı: " + e.Message, Red);
+                return;
+            }
+            _client.SendDecision(planId, true);
+            AiCommanderStats.Approved++;
+
+            _resultLines.Clear();
+            _resultLines.Add(($"Plan onaylandı: {exec.SubmittedCount}/{exec.Actions.Count} eylem gönderildi.", Gold));
+            foreach (var a in exec.Actions)
+            {
+                bool ok = a.Submitted && a.HostAccepted != false;
+                string what = a.Action != null ? a.Action.ToString() : "?";
+                string txt = ok ? $"[OK] {what}" : $"[X] {what}: {a.ErrorCode} {a.Message}";
+                _resultLines.Add((txt, ok ? Green : Red));
+            }
+            ClearCard();
+        }
+
+        void OnReject()
+        {
+            if (_env == null) return;
+            _client.SendDecision(_env.plan_id, false, "player_rejected");
+            AiCommanderStats.Rejected++;
+            _resultLines.Clear();
+            _resultLines.Add(("Plan reddedildi. Hiçbir şey değişmedi.", Dim));
+            ClearCard();
+        }
+
+        void OnWhy()
+        {
+            if (_busy) return;
+            AskAsync(WhyQuestion);
+        }
+
+        void ClearCard()
+        {
+            _planPending = false;
+            _report = null;
+            RebuildContent();
+            _scroll.verticalNormalizedPosition = 1f;
+        }
+
+        void SetNotice(string text, Color color)
+        {
+            _notice = text; _noticeColor = color;
+            _statusTxt.text = "";
+            RebuildContent();
+        }
+
+        // ── content rendering ──────────────────────────────────────────────
+
+        void RebuildContent()
+        {
+            if (_content == null) return;
+            for (int i = _content.childCount - 1; i >= 0; i--) Destroy(_content.GetChild(i).gameObject);
+
+            if (!string.IsNullOrEmpty(_notice)) Line(_notice, 15, _noticeColor);
+
+            if (_env == null && string.IsNullOrEmpty(_notice) && _resultLines.Count == 0)
+            {
+                Line("Komutana bir soru sorun. Örnek: \"Ordum yeterli mi?\", \"Ne inşa etmeliyim?\"", 15, Dim);
+                Line("AI yalnızca gördüğünüz bilgiyi kullanır (savaş sisi korunur). Hiçbir plan sizin onayınız olmadan çalışmaz.", 13, Dim);
+                return;
+            }
+
+            if (_env != null)
+            {
+                var env = _env;
+                Header("Açıklama");
+                Line(string.IsNullOrWhiteSpace(env.explanation) ? "(açıklama yok)" : env.explanation, 15, Color.white);
+
+                if (env.warnings != null && env.warnings.Count > 0)
+                {
+                    Header("Uyarılar");
+                    foreach (var w in env.warnings) Line("! " + w, 14, Yellow);
+                }
+
+                Header("Araç kullanımı (tool trace)");
+                if (env.tool_trace == null || env.tool_trace.Count == 0) Line("Araç çağrılmadı.", 13, Dim);
+                else
+                    foreach (var t in env.tool_trace)
+                    {
+                        bool ok = string.Equals(t.status, "OK", StringComparison.OrdinalIgnoreCase);
+                        Line($"> {t.tool}   {t.duration_ms:0} ms   {t.status}   {t.result_count} sonuç", 13, ok ? Green : Red);
+                    }
+
+                if (env.evidence != null && env.evidence.Count > 0)
+                {
+                    Header("Kaynaklar");
+                    var sb = new StringBuilder();
+                    foreach (var e in env.evidence) { if (sb.Length > 0) sb.Append(", "); sb.Append(e.source_id); }
+                    Line(sb.ToString(), 13, Dim);
+                }
+
+                Line($"route: {env.route}   llm: {env.llm}   gecikme: {env.latency_ms / 1000.0:0.0} sn", 12, Dim);
+
+                if (_planPending && _report != null) BuildPlanCard(env);
+            }
+
+            if (_resultLines.Count > 0)
+            {
+                Header("Sonuç");
+                foreach (var (text, color) in _resultLines) Line(text, 14, color);
+            }
+        }
+
+        void BuildPlanCard(AiEnvelope env)
+        {
+            var rep = _report;
+            Header("Önerilen plan");
+            var plan = env.plan;
+            if (plan != null)
+            {
+                string conf = plan.confidence.HasValue ? $"   (güven: {plan.confidence.Value * 100:0}%)" : "";
+                Line((string.IsNullOrWhiteSpace(plan.summary) ? "(özet yok)" : plan.summary) + conf, 15, Gold);
+            }
+
+            if (!rep.SchemaOk) Line("[X] Plan şemaya uymuyor; çalıştırılamaz.", 14, Red);
+            foreach (var i in rep.PlanIssues) Line($"[X] {i.Code}: {i.Message}", 14, Red);
+
+            foreach (var a in rep.Actions)
+            {
+                string what = a.Action != null ? a.Action.ToString() : "?";
+                string reason = a.Action != null && !string.IsNullOrWhiteSpace(a.Action.reason) ? $"\n    <size=85%><color=#B5AE9E>{a.Action.reason}</color></size>" : "";
+                if (a.Ok) Line($"<color=#73E673>[OK]</color> {what}{reason}", 14, Color.white);
+                else Line($"<color=#FF6659>[X] {a.ErrorCode}</color> {what}\n    <color=#FF6659>{a.Message}</color>{reason}", 14, Color.white);
+            }
+
+            Line($"Toplam maliyet: {rep.TotalCost}   Nüfus: +{rep.TotalPop}", 13, Dim);
+
+            bool hasActions = rep.Actions.Count > 0;
+            bool canApprove = rep.IsValid && hasActions;
+            var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(_content, false);
+            var h = row.GetComponent<HorizontalLayoutGroup>();
+            h.spacing = 8; h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+            row.GetComponent<LayoutElement>().preferredHeight = 42;
+
+            var approve = MakeButton(row.transform, "ONAYLA", new Color(0.18f, 0.5f, 0.2f));
+            approve.interactable = canApprove;
+            approve.onClick.AddListener(OnApprove);
+            var reject = MakeButton(row.transform, "REDDET", new Color(0.6f, 0.17f, 0.15f));
+            reject.onClick.AddListener(OnReject);
+            var why = MakeButton(row.transform, "NEDEN?", new Color(0.25f, 0.33f, 0.5f));
+            why.interactable = !_busy;
+            why.onClick.AddListener(OnWhy);
+
+            if (!canApprove)
+            {
+                string reasonTxt;
+                if (!hasActions) reasonTxt = "Onaylanamaz: plan boş, uygulanacak eylem yok.";
+                else if (!rep.SchemaOk) reasonTxt = "Onaylanamaz: plan şemaya uymuyor.";
+                else if (rep.PlanIssues.Count > 0) reasonTxt = "Onaylanamaz: " + rep.PlanIssues[0].Message;
+                else
+                {
+                    reasonTxt = "Onaylanamaz: en az bir eylem geçersiz.";
+                    foreach (var a in rep.Actions) if (!a.Ok) { reasonTxt = $"Onaylanamaz: eylem #{a.Index + 1} geçersiz ({a.ErrorCode})."; break; }
+                }
+                Line(reasonTxt, 13, Red);
+            }
+        }
+
+        // ── ui building ────────────────────────────────────────────────────
+
+        TextMeshProUGUI Line(string text, float size, Color color)
+        {
+            var t = NewText(_content, "Line", size, color, FontStyles.Normal);
+            t.text = text;
+            t.overflowMode = TextOverflowModes.Overflow;
+            return t;
+        }
+
+        void Header(string text)
+        {
+            var t = Line(text.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")), 13, Gold); // Turkish casing: ı→I, i→İ
+            t.fontStyle = FontStyles.Bold;
+            t.margin = new Vector4(0, 8, 0, 0);
+        }
+
+        TextMeshProUGUI NewText(Transform parent, string name, float size, Color color, FontStyles style)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var t = go.AddComponent<TextMeshProUGUI>();
+            if (_font != null) t.font = _font;
+            t.fontSize = size;
+            t.color = color;
+            t.fontStyle = style;
+            t.richText = true;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        Button MakeButton(Transform parent, string label, Color color)
+        {
+            var go = new GameObject(label + "Btn", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.color = Color.white;
+            var btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            var cb = btn.colors;
+            cb.normalColor = color;
+            cb.highlightedColor = color * 1.25f;
+            cb.pressedColor = color * 0.8f;
+            cb.selectedColor = color;
+            cb.disabledColor = new Color(0.25f, 0.25f, 0.25f, 0.8f);
+            cb.colorMultiplier = 1f;
+            btn.colors = cb;
+            var t = NewText(go.transform, "Txt", 15, Color.white, FontStyles.Bold);
+            Stretch((RectTransform)t.transform, 0, 0, 0, 0);
+            t.alignment = TextAlignmentOptions.Center;
+            t.text = label;
+            return btn;
+        }
+
+        static void Stretch(RectTransform rt, float l, float b, float r, float t)
+        {
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(l, b); rt.offsetMax = new Vector2(-r, -t);
+        }
+
+        /// <summary>Full-width strip hanging from the top of its parent.</summary>
+        static void Strip(RectTransform rt, float top, float height, float left, float right)
+        {
+            rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
+            rt.offsetMin = new Vector2(left, -top - height); rt.offsetMax = new Vector2(-right, -top);
+        }
+
+        static void FixedRight(RectTransform rt, float top, float height, float right, float width)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1, 1);
+            rt.anchoredPosition = new Vector2(-right, -top);
+            rt.sizeDelta = new Vector2(width, height);
+        }
+
+        void BuildUi()
+        {
+            _rt.anchorMin = new Vector2(1, 0); _rt.anchorMax = new Vector2(1, 1); _rt.pivot = new Vector2(1, 0.5f);
+            _rt.sizeDelta = new Vector2(Width, -60f);
+            _rt.anchoredPosition = new Vector2(Width + 20f, -20f);
+            var bg = gameObject.AddComponent<Image>();
+            bg.color = BgColor;
+
+            var title = NewText(transform, "Title", 20, Gold, FontStyles.Bold);
+            Strip(title.rectTransform, 6, 30, 12, 50);
+            title.text = "AI KOMUTAN   <size=60%><color=#B5AE9E>[K] kapat</color></size>";
+
+            var closeBtn = MakeButton(transform, "X", new Color(0.35f, 0.15f, 0.12f));
+            FixedRight((RectTransform)closeBtn.transform, 6, 30, 8, 36);
+            closeBtn.onClick.AddListener(() => _open = false);
+
+            var inGo = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
+            inGo.transform.SetParent(transform, false);
+            Strip((RectTransform)inGo.transform, 44, 40, 8, 100);
+            inGo.GetComponent<Image>().color = new Color(0.16f, 0.15f, 0.13f, 1f);
+            var area = new GameObject("Area", typeof(RectTransform), typeof(RectMask2D));
+            area.transform.SetParent(inGo.transform, false);
+            Stretch((RectTransform)area.transform, 8, 4, 8, 4);
+            var ph = NewText(area.transform, "Placeholder", 15, Dim, FontStyles.Italic);
+            Stretch(ph.rectTransform, 0, 0, 0, 0);
+            ph.text = "Sorunuzu yazın...";
+            ph.alignment = TextAlignmentOptions.MidlineLeft;
+            var tx = NewText(area.transform, "Text", 15, Color.white, FontStyles.Normal);
+            Stretch(tx.rectTransform, 0, 0, 0, 0);
+            tx.alignment = TextAlignmentOptions.MidlineLeft;
+            _input = inGo.GetComponent<TMP_InputField>();
+            _input.textViewport = (RectTransform)area.transform;
+            _input.textComponent = tx;
+            _input.placeholder = ph;
+            _input.lineType = TMP_InputField.LineType.SingleLine;
+            _input.characterLimit = AiGatewayClient.MaxQuestionLength;
+            _input.onSelect.AddListener(_ => { _inputFocused = true; _inputFocusFrame = Time.frameCount; });
+            _input.onDeselect.AddListener(_ => { _inputFocused = false; _inputFocusFrame = Time.frameCount; });
+            _input.onSubmit.AddListener(OnSubmitText);
+
+            _sendBtn = MakeButton(transform, "GÖNDER", new Color(0.55f, 0.4f, 0.12f));
+            FixedRight((RectTransform)_sendBtn.transform, 44, 40, 8, 86);
+            _sendBtn.onClick.AddListener(OnSend);
+
+            _statusTxt = NewText(transform, "Status", 14, Yellow, FontStyles.Normal);
+            Strip(_statusTxt.rectTransform, 90, 28, 12, 110);
+            _statusTxt.alignment = TextAlignmentOptions.MidlineLeft;
+            _cancelBtn = MakeButton(transform, "İPTAL", new Color(0.5f, 0.2f, 0.15f));
+            FixedRight((RectTransform)_cancelBtn.transform, 90, 28, 8, 90);
+            _cancelBtn.onClick.AddListener(OnCancel);
+            _cancelBtn.gameObject.SetActive(false);
+
+            var sv = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
+            sv.transform.SetParent(transform, false);
+            Stretch((RectTransform)sv.transform, 8, 8, 8, 122);
+            var vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
+            vp.transform.SetParent(sv.transform, false);
+            Stretch((RectTransform)vp.transform, 0, 0, 0, 0);
+            vp.GetComponent<Image>().color = new Color(0, 0, 0, 0.2f);
+            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(vp.transform, false);
+            _content = (RectTransform)content.transform;
+            _content.anchorMin = new Vector2(0, 1); _content.anchorMax = new Vector2(1, 1); _content.pivot = new Vector2(0.5f, 1);
+            _content.offsetMin = Vector2.zero; _content.offsetMax = Vector2.zero;
+            var v = content.GetComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(8, 8, 6, 10);
+            v.spacing = 5;
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _scroll = sv.GetComponent<ScrollRect>();
+            _scroll.viewport = (RectTransform)vp.transform;
+            _scroll.content = _content;
+            _scroll.horizontal = false;
+            _scroll.vertical = true;
+            _scroll.movementType = ScrollRect.MovementType.Clamped;
+            _scroll.scrollSensitivity = 30f;
+        }
+
+        void BuildHint(TacticalHUDController hud)
+        {
+            Transform parent = hud != null && hud.TopBar != null ? hud.TopBar.transform : transform.parent;
+            _hintTxt = NewText(parent, "AiHintLabel", 14, Dim, FontStyles.Bold);
+            var rt = _hintTxt.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
+            rt.anchoredPosition = new Vector2(-440f, 0f);   // left of the surrender button
+            rt.sizeDelta = new Vector2(80f, 32f);
+            _hintTxt.alignment = TextAlignmentOptions.Center;
+            _hintTxt.text = "[AI: K]";
+        }
+    }
+}

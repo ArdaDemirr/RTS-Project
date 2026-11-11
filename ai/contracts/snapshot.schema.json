@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AiSafeSnapshot",
+  "description": "Fog-filtered state of ONE player, sent by Unity with every /v1/ask. Nothing about hidden enemies.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["match_id", "slot", "game_time", "resources", "population", "own_army", "visible_enemies", "tech", "buildings", "recent_events"],
+  "properties": {
+    "match_id": { "type": "string", "maxLength": 64 },
+    "slot": { "enum": [0, 1] },
+    "game_time": { "type": "number", "minimum": 0, "description": "seconds since match start when the snapshot was built" },
+    "resources": {
+      "type": "object", "additionalProperties": false, "required": ["wood", "food", "gold"],
+      "properties": { "wood": { "type": "integer", "minimum": 0 }, "food": { "type": "integer", "minimum": 0 }, "gold": { "type": "integer", "minimum": 0 } }
+    },
+    "population": {
+      "type": "object", "additionalProperties": false, "required": ["current", "cap"],
+      "properties": { "current": { "type": "integer", "minimum": 0 }, "cap": { "type": "integer", "minimum": 0 } }
+    },
+    "own_army": {
+      "type": "array", "maxItems": 32,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["unit_id", "count", "avg_hp_pct", "zones"],
+        "properties": {
+          "unit_id": { "type": "string" },
+          "count": { "type": "integer", "minimum": 1 },
+          "avg_hp_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "zones": { "type": "array", "items": { "type": "string" }, "maxItems": 9 }
+        }
+      }
+    },
+    "visible_enemies": {
+      "type": "array", "maxItems": 64,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "def_id", "count", "zone"],
+        "properties": {
+          "kind": { "enum": ["unit", "building"] },
+          "def_id": { "type": "string" },
+          "count": { "type": "integer", "minimum": 1 },
+          "zone": { "type": "string" }
+        }
+      }
+    },
+    "tech": {
+      "type": "object", "additionalProperties": false, "required": ["age", "researched", "researching"],
+      "properties": {
+        "age": { "type": "integer", "minimum": 1 },
+        "researched": { "type": "array", "items": { "type": "string" } },
+        "researching": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["tech_id", "eta_s"],
+                     "properties": { "tech_id": { "type": "string" }, "eta_s": { "type": "number", "minimum": 0 } } }
+        }
+      }
+    },
+    "buildings": {
+      "type": "array", "maxItems": 32,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["def_id", "count", "hp_pct", "under_construction"],
+        "properties": {
+          "def_id": { "type": "string" },
+          "count": { "type": "integer", "minimum": 1 },
+          "hp_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "under_construction": { "type": "integer", "minimum": 0, "description": "how many of count are unfinished" },
+          "training": { "type": "array", "items": { "type": "string" }, "description": "queued unit/tech ids" }
+        }
+      }
+    },
+    "recent_events": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["type", "seconds_ago"],
+        "properties": {
+          "type": { "enum": ["under_attack", "unit_lost", "building_lost", "building_completed", "training_completed", "research_completed", "enemy_spotted", "pop_cap_reached"] },
+          "zone": { "type": "string" },
+          "def_id": { "type": "string" },
+          "seconds_ago": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

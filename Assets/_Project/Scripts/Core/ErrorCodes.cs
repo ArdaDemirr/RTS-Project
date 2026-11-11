@@ -38,6 +38,11 @@ namespace Emberfront.Core
         public const string InvalidCount = "INVALID_COUNT";
         public const string InvalidZone = "INVALID_ZONE";
         public const string UnknownDefId = "UNKNOWN_DEF_ID";
+        public const string NoWorker = "NO_WORKER";              // AI plan: BUILD but the player has no worker
+        public const string NoPlacement = "NO_PLACEMENT";        // AI plan: no free spot / no prefab for the building
+        public const string NoUnits = "NO_UNITS";                // AI plan: MOVE_GROUP but no matching own units
+        public const string SchemaInvalid = "SCHEMA_INVALID";    // AI plan: violates action_plan.schema.json
+        public const string AlreadyResearched = "ALREADY_RESEARCHED"; // AI plan: tech researched or already queued
         public const string RateLimited = "RATE_LIMITED";
         public const string MatchNotActive = "MATCH_NOT_ACTIVE";
         public const string InternalError = "INTERNAL_ERROR";

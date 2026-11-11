@@ -1,0 +1,7 @@
+{
+  "summary": "Tries an action type that does not exist; must be rejected with UNKNOWN_ACTION.",
+  "confidence": 0.6,
+  "actions": [
+    { "action_type": "LAUNCH_CATAPULT", "target_zone": "north", "reason": "Not an allowed action type." }
+  ]
+}
