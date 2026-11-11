@@ -1,0 +1,106 @@
+{
+  "match_id": "fx-cavalry-north",
+  "slot": 0,
+  "game_time": 412.5,
+  "resources": {
+    "wood": 320,
+    "food": 410,
+    "gold": 180
+  },
+  "population": {
+    "current": 14,
+    "cap": 20
+  },
+  "own_army": [
+    {
+      "unit_id": "worker",
+      "count": 9,
+      "avg_hp_pct": 100,
+      "zones": [
+        "south_east"
+      ]
+    },
+    {
+      "unit_id": "archer",
+      "count": 3,
+      "avg_hp_pct": 87,
+      "zones": [
+        "south_east",
+        "east"
+      ]
+    },
+    {
+      "unit_id": "spearman",
+      "count": 2,
+      "avg_hp_pct": 100,
+      "zones": [
+        "south_east"
+      ]
+    }
+  ],
+  "visible_enemies": [
+    {
+      "kind": "unit",
+      "def_id": "cavalry",
+      "count": 5,
+      "zone": "north"
+    },
+    {
+      "kind": "unit",
+      "def_id": "archer",
+      "count": 2,
+      "zone": "north_east"
+    }
+  ],
+  "tech": {
+    "age": 1,
+    "researched": [
+      "wheelbarrow"
+    ],
+    "researching": []
+  },
+  "buildings": [
+    {
+      "def_id": "town_center",
+      "count": 1,
+      "hp_pct": 100,
+      "under_construction": 0,
+      "training": [
+        "worker"
+      ]
+    },
+    {
+      "def_id": "barracks",
+      "count": 1,
+      "hp_pct": 100,
+      "under_construction": 0,
+      "training": []
+    },
+    {
+      "def_id": "house",
+      "count": 2,
+      "hp_pct": 100,
+      "under_construction": 1,
+      "training": []
+    }
+  ],
+  "recent_events": [
+    {
+      "type": "enemy_spotted",
+      "zone": "north",
+      "def_id": "cavalry",
+      "seconds_ago": 8
+    },
+    {
+      "type": "under_attack",
+      "zone": "north",
+      "seconds_ago": 40
+    },
+    {
+      "type": "unit_lost",
+      "zone": "north",
+      "def_id": "worker",
+      "seconds_ago": 100
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+"""Generate the Emberfront knowledge base (markdown docs in ai/rag/kb/) from GameData JSON.
+
+Deterministic: same GameData -> byte-identical files. Run from ai/:  python -m rag.build_kb
+Docs hold static game rules only, never live match data.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KB_DIR = HERE / "kb"
+DEFAULT_DATA = HERE.parent.parent / "Assets" / "_Project" / "Resources" / "GameData"
+
+
+def _load(data_dir: Path, name: str) -> dict:
+    with open(data_dir / name, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _cost(c: dict) -> str:
+    if not c:
+        return "free"
+    return ", ".join(f"{v} {k}" for k, v in sorted(c.items()))
+
+
+def _join(items) -> str:
+    items = list(items)
+    return ", ".join(items) if items else "none"
+
+
+def _doc(source_id: str, kind: str, title: str, body: str) -> str:
+    return f"---\nsource_id: {source_id}\ntype: {kind}\ntitle: {title}\n---\n{body.strip()}\n"
+
+
+def build_docs(data_dir: Path) -> dict[str, str]:
+    units = _load(data_dir, "units.json")["units"]
+    buildings = _load(data_dir, "buildings.json")["buildings"]
+    techs = _load(data_dir, "techs.json")["techs"]
+    combat = _load(data_dir, "combat.json")
+    res = _load(data_dir, "resources.json")
+    cfg = _load(data_dir, "config.json")
+    names = {x["id"]: x["name"] for x in units + buildings + techs}
+    docs: dict[str, str] = {}
+
+    for u in units:
+        countered_by = sorted(
+            o["name"] for o in units if u["armor_class"] in o["strengths"] or u["id"] in o["strengths"]
+        )
+        body = (
+            f"{u['name']} is an Age {u['age']} {u['armor_class']} unit trained at the {names[u['trained_at']]}. "
+            f"{u['description']}\n"
+            f"Cost: {_cost(u['cost'])}. Population: {u['pop']}. Train time: {u['train_time']} s.\n"
+            f"Stats: {u['hp']} HP, {u['damage']} damage, {u['armor']} armor, speed {u['speed']}, "
+            f"range {u['range']}, attack interval {u['attack_interval']} s, vision {u['vision']}.\n"
+            f"Strengths (good against): {_join(u['strengths'])}.\n"
+            f"Weaknesses (weak against): {_join(u['weaknesses'])}.\n"
+            f"Counters: to beat {u['name']}, use {_join(countered_by) if countered_by else 'any combat unit'}."
+        )
+        if u["age"] > 1:
+            body += "\nRequirement: Age II must be researched first."
+        docs[f"unit_{u['id']}"] = _doc(f"unit_{u['id']}", "unit", u["name"], body)
+
+    for b in buildings:
+        body = (
+            f"{b['name']} is an Age {b['age']} building. {b['description']}\n"
+            f"Cost: {_cost(b['cost'])}. HP: {b['hp']}. Build time: {b['build_time']} s.\n"
+            f"Population bonus: +{b['pop_bonus']}.\n"
+            f"Requires: {_join(names[r] for r in b['requires'])}.\n"
+            f"Trains: {_join(names[t] for t in b['trains'])}.\n"
+            f"Researches: {_join(names[t] for t in b['researches'])}.\n"
+            f"Resource drop-off: {_join(b['dropoff'])}."
+        )
+        docs[f"building_{b['id']}"] = _doc(f"building_{b['id']}", "building", b["name"], body)
+
+    for t in techs:
+        eff = []
+        for e in t["effects"]:
+            k = e["type"]
+            if k == "set_age":
+                eff.append(f"advances to Age {'II' if e['value'] == 2 else e['value']}")
+            elif k == "unlock_units":
+                eff.append("unlocks " + _join(names[x] for x in e["units"]))
+            elif k == "building_hp_bonus":
+                eff.append(f"+{e['value']} HP for the {names[e['building']]}")
+            elif k == "vision_bonus":
+                eff.append(f"+{e['value']} vision for the {names[e['building']]}")
+            elif k == "damage_bonus":
+                who = e.get("units") or e.get("classes")
+                eff.append(f"+{e['value']} damage for {_join(who)}" + (" (melee only)" if e.get("melee_only") else ""))
+            elif k == "range_bonus":
+                eff.append(f"+{e['value']} range for {_join(e['units'])}")
+            elif k == "carry_bonus":
+                eff.append(f"workers carry +{e['value']} resources")
+            elif k == "speed_multiplier":
+                eff.append(f"{_join(e['units'])} move x{e['value']} speed")
+        prereq = [names[r] for r in t["requires"]]
+        age = "Age II" if t["requires_age"] == 2 else "Age I"
+        where = names[t["researched_at"]]
+        body = (
+            f"{t['name']} is a technology researched at the {where}. {t['description']}\n"
+            f"Cost: {_cost(t['cost'])}. Research time: {t['time']} s.\n"
+            f"Prerequisite and requirements: {_join(prereq)}. Requires {age} (age {t['requires_age']}).\n"
+            f"Unlock condition: have {_join(prereq) if prereq else 'no extra building or tech'} "
+            f"and be in {age} or later, then research at the {where}.\n"
+            f"Effect: {'; '.join(eff)}."
+        )
+        docs[f"tech_{t['id']}"] = _doc(f"tech_{t['id']}", "tech", t["name"], body)
+
+    mult = combat["multipliers"]
+    lines = []
+    for att in sorted(mult):
+        good = [f"{c} x{v}" for c, v in mult[att].items() if v > 1.0]
+        bad = [f"{c} x{v}" for c, v in mult[att].items() if v < 1.0]
+        lines.append(f"- {names.get(att, att)}: bonus vs {_join(good)}; reduced vs {_join(bad)}.")
+    docs["rule_counters"] = _doc("rule_counters", "rule", "Unit counters (rock-paper-scissors)", (
+        "Combat is rock-paper-scissors. Spearmen counter cavalry and knights (double damage). Archers and "
+        "riflemen beat spearmen and swordsmen from range. Cavalry and knights beat archers and workers but "
+        "lose to spearmen. Swordsmen deal double damage to buildings.\n"
+        "Damage multipliers by attacker (from combat data):\n" + "\n".join(lines) + "\n"
+        f"Armor classes: {_join(combat['armor_classes'])}.\nDamage formula: {combat['damage_formula']}."))
+
+    m, eco = cfg["match"], cfg["economy"]
+    nodes = "\n".join(
+        f"- {n['id']}: gives {n['resource']}, gather rate {n['gather_rate']}"
+        + (", unlimited" if n["infinite"] else f", {n['amount']} total")
+        for n in res["node_types"]
+    )
+    docs["rule_economy"] = _doc("rule_economy", "rule", "Economy, gathering and population", (
+        f"Workers gather three resources: {_join(res['resource_types'])}. Resources must be carried to a "
+        "drop-off building (Town Center accepts all; Lumber Camp wood; Mining Camp gold). "
+        f"Base carry capacity is {eco['base_carry_capacity']}.\n"
+        f"Starting resources: {_cost(m['start_resources'])}, with 4 workers and a Town Center.\n"
+        f"Resource nodes:\n{nodes}\n"
+        "Population cap: the Town Center gives +10 and each House gives +5 population; the maximum "
+        f"population is {m['max_population']}. To get more population, build Houses (50 wood) before the "
+        "cap blocks training. Cavalry use 2 pop, Knights 3.\n"
+        f"Production queues hold up to {m['queue_max_items']} items."))
+
+    docs["rule_fog_of_war"] = _doc("rule_fog_of_war", "rule", "Fog of war", (
+        "The map is hidden by fog of war. You only see enemies inside the vision range of your own units "
+        "and buildings. Explored but currently unseen areas are remembered terrain only; enemy units there "
+        "are not shown. Scouting with fast Cavalry reveals enemy positions. The AI Commander only knows "
+        "what you currently see."))
+
+    docs["rule_ages"] = _doc("rule_ages", "rule", "Ages", (
+        "The game has two ages. Everyone starts in Age I. Age II is researched at the Town Center "
+        "(tech Age II: 300 food, 150 gold, needs a Barracks). Age II unlocks Swordsman, Knight, Rifleman, "
+        "Horse Archer and Dragoon production, and the Iron Weapons upgrade. It also adds Town Center HP "
+        "and vision."))
+
+    docs["rule_victory"] = _doc("rule_victory", "rule", "Victory and defeat", (
+        "A player wins when the enemy Town Center is destroyed. A player can also surrender "
+        f"(surrender enabled: {str(m['surrender_enabled']).lower()}). A disconnected player has a "
+        f"{m['disconnect_grace_seconds']} second grace period to reconnect. Protect your Town Center."))
+    return docs
+
+
+def main(data_dir: Path | None = None, kb_dir: Path = KB_DIR) -> int:
+    data_dir = Path(data_dir or os.environ.get("RTS_GAMEDATA_DIR") or DEFAULT_DATA)
+    docs = build_docs(data_dir)
+    kb_dir.mkdir(parents=True, exist_ok=True)
+    for old in kb_dir.glob("*.md"):
+        if old.stem not in docs:
+            old.unlink()
+    for sid, text in sorted(docs.items()):
+        with open(kb_dir / f"{sid}.md", "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return len(docs)
+
+
+if __name__ == "__main__":
+    print(f"wrote {main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)} docs to {KB_DIR}")

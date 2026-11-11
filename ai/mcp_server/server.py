@@ -1,0 +1,200 @@
+"""Emberfront MCP server (stdio). Eight narrow tools over the fog-filtered session snapshot."""
+from __future__ import annotations
+
+import functools
+import json
+import time
+from datetime import datetime, timezone
+from typing import Literal
+
+from mcp.server.fastmcp import FastMCP
+from pydantic import BaseModel, Field
+
+from .gamedata import AI_DIR, get_gamedata
+from .session import ToolError, load_snapshot
+
+try:  # import RAG (numpy) at startup: importing it lazily inside a stdio request stalled the reply on Windows
+    from rag.search import search as _rag_search
+except Exception:  # RAG missing -> the tool reports RAG_UNAVAILABLE
+    _rag_search = None
+
+LOG_PATH = AI_DIR / "logs" / "tool_calls.jsonl"
+MAX_QUERY = 300
+RES = ("wood", "food", "gold")
+
+mcp = FastMCP("emberfront")
+
+
+def _log(tool: str, args: dict, start: float, status: str, error: str | None) -> None:
+    try:
+        LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        rec = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "tool": tool,
+            "args": args,
+            "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+            "status": status,
+            "error": error,
+        }
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False, default=lambda o: getattr(o, "model_dump", lambda: str(o))()) + "\n")
+    except Exception:
+        pass  # logging must never break a tool
+
+
+def logged(fn):
+    """Log each call and turn ToolError into a structured error dict."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            out = fn(*args, **kwargs)
+        except ToolError as e:
+            _log(fn.__name__, kwargs, start, "ERROR", e.code)
+            return e.to_dict()
+        except Exception as e:  # unexpected: still structured, never a crash
+            _log(fn.__name__, kwargs, start, "ERROR", "INTERNAL_ERROR")
+            return {"error": "INTERNAL_ERROR", "message": type(e).__name__}
+        err = out.get("error") if isinstance(out, dict) else None
+        _log(fn.__name__, kwargs, start, "ERROR" if err else "OK", err)
+        return out
+
+    return wrapper
+
+
+def _clamp(v: int, lo: int, hi: int) -> int:
+    return max(lo, min(hi, int(v)))
+
+
+@mcp.tool()
+@logged
+def get_player_resources() -> dict:
+    """Current wood, food, gold and population (current/cap) of the asking player."""
+    s = load_snapshot()
+    return {**s["resources"], "population": s["population"]}
+
+
+@mcp.tool()
+@logged
+def get_army_status() -> dict:
+    """Own military units: per unit type count, average HP percent and zones. Workers are excluded."""
+    s = load_snapshot()
+    units = [dict(u) for u in s["own_army"] if u["unit_id"] != "worker"]
+    return {"units": units, "total_military": sum(u["count"] for u in units)}
+
+
+@mcp.tool()
+@logged
+def get_visible_enemies() -> dict:
+    """Enemies currently visible to the player (kind, type, count, zone). Hidden enemies are never included."""
+    s = load_snapshot()
+    return {
+        "enemies": list(s["visible_enemies"]),
+        "note": "only currently visible enemies (fog of war)",
+    }
+
+
+@mcp.tool()
+@logged
+def get_technology_status() -> dict:
+    """Current age, researched techs, techs in progress, and techs that could be researched next."""
+    s = load_snapshot()
+    gd = get_gamedata()
+    tech = s["tech"]
+    done = set(tech["researched"])
+    busy = {r["tech_id"] for r in tech["researching"]}
+    built = {b["def_id"] for b in s["buildings"] if b["count"] - b["under_construction"] > 0}
+    nxt = []
+    for tid, t in gd.techs.items():
+        if tid in done or tid in busy or tech["age"] < t.get("requires_age", 1):
+            continue
+        if all(r in done or r in built for r in t.get("requires", [])):
+            nxt.append(tid)
+    return {
+        "age": tech["age"],
+        "researched": list(tech["researched"]),
+        "researching": list(tech["researching"]),
+        "available_next": nxt,
+    }
+
+
+@mcp.tool()
+@logged
+def get_base_status() -> dict:
+    """Own buildings (count, HP percent, unfinished count, training queue) and population."""
+    s = load_snapshot()
+    return {"buildings": list(s["buildings"]), "population": s["population"]}
+
+
+@mcp.tool()
+@logged
+def get_recent_events(seconds: int = 30) -> dict:
+    """Recent game events (attacks, losses, completions) from the last `seconds` seconds (clamped 1..120)."""
+    seconds = _clamp(seconds, 1, 120)
+    s = load_snapshot()
+    ev = [e for e in s["recent_events"] if e["seconds_ago"] <= seconds]
+    return {"events": ev, "window_seconds": seconds}
+
+
+class PlanItem(BaseModel):
+    kind: Literal["unit", "building", "tech"]
+    id: str = Field(description="GameData id, e.g. 'archer', 'barracks', 'age_2'")
+    count: int = Field(default=1, description="how many (clamped 1..20)")
+
+
+@mcp.tool()
+@logged
+def estimate_plan_cost(items: list[PlanItem]) -> dict:
+    """Total cost of a proposed plan (max 10 items) versus current resources: affordable flag and shortage."""
+    if not items:
+        raise ToolError("INVALID_ARGUMENT", "items must not be empty")
+    if len(items) > 10:
+        raise ToolError("INVALID_ARGUMENT", "at most 10 items")
+    gd = get_gamedata()
+    total = dict.fromkeys(RES, 0)
+    for it in items:
+        if isinstance(it, dict):  # direct (non-MCP) callers
+            try:
+                it = PlanItem(**it)
+            except Exception:
+                raise ToolError("INVALID_ARGUMENT", "item needs kind, id, count")
+        if len(it.id) > 64:
+            raise ToolError("INVALID_ARGUMENT", "id too long")
+        if it.id not in gd.table(it.kind):
+            raise ToolError("UNKNOWN_DEF_ID", f"unknown {it.kind} id: {it.id[:64]!r}")
+        n = _clamp(it.count, 1, 20)
+        for r, v in gd.cost(it.kind, it.id).items():
+            total[r] += v * n
+    res = load_snapshot()["resources"]
+    avail = {r: res[r] for r in RES}
+    shortage = {r: total[r] - avail[r] for r in RES if total[r] > avail[r]}
+    return {"total": total, "available": avail, "affordable": not shortage, "shortage": shortage}
+
+
+@mcp.tool()
+@logged
+def search_game_knowledge(query: str, top_k: int = 3) -> dict:
+    """Search the static game rules knowledge base (units, counters, techs). Query max 300 chars; top_k clamped 1..5."""
+    query = (query or "").strip()
+    if not query:
+        raise ToolError("INVALID_ARGUMENT", "query must not be empty")
+    if len(query) > MAX_QUERY:
+        raise ToolError("INVALID_ARGUMENT", f"query longer than {MAX_QUERY} characters")
+    top_k = _clamp(top_k, 1, 5)
+    if _rag_search is None:
+        return {"results": [], "error": "RAG_UNAVAILABLE"}
+    try:
+        hits = _rag_search(query, top_k)
+    except Exception:
+        return {"results": [], "error": "RAG_UNAVAILABLE"}
+    return {
+        "results": [
+            {"source_id": str(h.get("source_id")), "score": h.get("score"), "text": h.get("text", "")}
+            for h in hits[:top_k]
+        ]
+    }
+
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")

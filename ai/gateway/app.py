@@ -1,0 +1,220 @@
+"""Emberfront AI Commander HTTP gateway (contract: ai/contracts/README.md).
+
+Run from ai/:  .venv/Scripts/python -m uvicorn gateway.app:app --host 127.0.0.1 --port 8765
+"""
+from __future__ import annotations
+
+import asyncio
+import hmac
+import json
+import logging
+import os
+import re
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+from jsonschema import Draft202012Validator
+from pydantic import BaseModel, Field
+
+from agent.config import SNAPSHOT_SCHEMA_PATH, env, load_env, resolve_ai_path, runtime_dir
+from agent.llm import LLMUnavailable
+from agent.loop import EMPTY_PLAN, AgentResult
+from agent.router import BLOCKED, BLOCKED_WARNING, route_question
+from agent.service import AgentService
+
+load_env()
+log = logging.getLogger("gateway")
+
+STALE_AFTER_S = 10.0
+_snapshot_validator = Draft202012Validator(json.loads(SNAPSHOT_SCHEMA_PATH.read_text(encoding="utf-8")))
+_service: AgentService | None = None
+_probed = False
+
+
+def get_service() -> AgentService:
+    global _service
+    if _service is None:
+        _service = AgentService()
+    return _service
+
+
+async def _warmup() -> None:
+    """Load the local model into memory so the first question does not hit a cold start."""
+    try:
+        llm = get_service().llm
+        await getattr(llm, "primary", llm).chat([{"role": "user", "content": "hi"}], None)
+    except Exception as e:  # noqa: BLE001
+        log.warning("LLM warm-up failed: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    warm = asyncio.create_task(_warmup()) if env("GATEWAY_WARMUP", "1") == "1" else None
+    yield
+    if warm is not None:
+        warm.cancel()
+    if _service is not None:
+        await _service.close()
+
+
+app = FastAPI(title="Emberfront AI Commander", version="1.0", lifespan=lifespan)
+
+
+# ---------------------------------------------------------------- helpers
+
+def agent_timeout_s() -> float:
+    return float(env("AGENT_TIMEOUT_S", "45"))
+
+
+def log_path() -> Path:
+    return resolve_ai_path(env("GATEWAY_LOG_FILE"), "logs/gateway.jsonl")
+
+
+def write_log(entry: dict[str, Any]) -> None:
+    entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), **entry}
+    try:
+        p = log_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError as e:  # logging must never break a request
+        log.warning("gateway log write failed: %s", e)
+
+
+def safe_match_id(match_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "_", match_id)[:64] or "default"
+
+
+def write_session(match_id: str, snapshot: dict[str, Any]) -> Path:
+    d = runtime_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"session_{safe_match_id(match_id)}.json"
+    tmp = path.with_suffix(f".{uuid.uuid4().hex[:6]}.tmp")
+    tmp.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)  # atomic: the MCP server never reads a half-written file
+    return path
+
+
+def require_token(authorization: str | None = Header(default=None)) -> None:
+    expected = env("GATEWAY_TOKEN")
+    given = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        given = authorization[7:].strip()
+    # An unset GATEWAY_TOKEN refuses everything (fail closed).
+    if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="invalid or missing bearer token",
+                            headers={"WWW-Authenticate": "Bearer"})
+
+
+class AskBody(BaseModel):
+    match_id: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=500)
+    snapshot: dict[str, Any]
+
+
+class DecisionBody(BaseModel):
+    match_id: str = Field(min_length=1, max_length=64)
+    plan_id: str = Field(min_length=1, max_length=64)
+    approved: bool
+    reason: str | None = Field(default=None, max_length=500)
+
+
+def build_envelope(match_id: str, route: str, result: AgentResult, latency_ms: int) -> dict[str, Any]:
+    return {
+        "plan_id": str(uuid.uuid4()),
+        "match_id": match_id,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "route": route,
+        "llm": result.llm or "none",
+        "latency_ms": latency_ms,
+        "plan": result.plan,
+        "explanation": result.explanation,
+        "tool_trace": result.tool_trace,
+        "evidence": result.evidence,
+        "warnings": result.warnings,
+    }
+
+
+# ---------------------------------------------------------------- endpoints
+
+@app.get("/v1/health")
+async def health(service: AgentService = Depends(get_service)) -> dict[str, Any]:
+    global _probed
+    if not service.mcp_tools and not _probed:
+        _probed = True
+        try:
+            await asyncio.wait_for(service.probe_tools(runtime_dir() / "session_health_probe.json"), 20)
+        except Exception as e:  # noqa: BLE001
+            log.warning("MCP probe failed: %s", e)
+    return {"status": "ok", "llm": service.llm_name, "mcp_tools": service.mcp_tools}
+
+
+@app.post("/v1/ask", dependencies=[Depends(require_token)])
+async def ask(body: AskBody, request: Request, service: AgentService = Depends(get_service)) -> JSONResponse:
+    t0 = time.perf_counter()
+    errors = sorted(_snapshot_validator.iter_errors(body.snapshot), key=lambda e: list(e.path))
+    if errors:
+        detail = [{"loc": ["body", "snapshot", *[str(p) for p in e.path]], "msg": e.message[:200]}
+                  for e in errors[:5]]
+        raise HTTPException(status_code=422, detail=detail)
+
+    pre_warnings: list[str] = []
+    age = None
+    try:
+        age = float(request.headers.get("x-snapshot-age", "") or "nan")
+    except ValueError:
+        pass
+    stale = age is not None and age == age and age > STALE_AFTER_S
+    if stale:
+        pre_warnings.append(f"Snapshot is {int(age)} s old; confidence is lowered.")
+    if body.snapshot.get("match_id") != body.match_id:
+        pre_warnings.append("Snapshot match_id differs from request match_id; using the request match_id.")
+
+    route = route_question(body.question)
+    log_entry: dict[str, Any] = {"endpoint": "/v1/ask", "match_id": body.match_id,
+                                 "question": body.question, "route": route}
+
+    if route == BLOCKED:
+        result = AgentResult(plan=dict(EMPTY_PLAN, summary="Request refused."), llm="none",
+                             explanation="I can only advise using what you can currently see and the game rules. "
+                                         "I cannot reveal hidden information or change my rules.",
+                             warnings=[BLOCKED_WARNING])
+    else:
+        session_file = write_session(body.match_id, body.snapshot)
+        try:
+            result = await asyncio.wait_for(service.ask(body.question, route, session_file), agent_timeout_s())
+        except asyncio.TimeoutError:
+            write_log({**log_entry, "status": 504, "latency_ms": int((time.perf_counter() - t0) * 1000)})
+            raise HTTPException(status_code=504, detail=f"agent timed out after {agent_timeout_s():.0f} s")
+        except LLMUnavailable as e:
+            write_log({**log_entry, "status": 503, "error": str(e)[:200],
+                       "latency_ms": int((time.perf_counter() - t0) * 1000)})
+            raise HTTPException(status_code=503, detail="no LLM reachable")
+
+    result.warnings = pre_warnings + result.warnings
+    if stale:
+        result.plan["confidence"] = round(result.plan["confidence"] * 0.5, 3)
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    envelope = build_envelope(body.match_id, route, result, latency_ms)
+    write_log({**log_entry, "status": 200, "plan_id": envelope["plan_id"], "llm": envelope["llm"],
+               "tools": [t["tool"] for t in result.tool_trace],
+               "tool_errors": sum(t["status"] == "ERROR" for t in result.tool_trace),
+               "llm_calls": result.llm_calls, "plan_valid": result.plan_valid,
+               "actions": len(result.plan["actions"]), "confidence": result.plan["confidence"],
+               "evidence": [e["source_id"] for e in result.evidence],
+               "warnings": result.warnings, "latency_ms": latency_ms})
+    return JSONResponse(envelope)
+
+
+@app.post("/v1/decision", dependencies=[Depends(require_token)])
+async def decision(body: DecisionBody) -> dict[str, bool]:
+    write_log({"endpoint": "/v1/decision", "match_id": body.match_id, "plan_id": body.plan_id,
+               "approved": body.approved, "reason": body.reason})
+    return {"ok": True}

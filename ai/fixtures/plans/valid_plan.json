@@ -1,0 +1,9 @@
+{
+  "summary": "Counter the north cavalry with spearmen and keep Age II research going.",
+  "confidence": 0.78,
+  "actions": [
+    { "action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 4, "reason": "Spearmen deal double damage to cavalry." },
+    { "action_type": "MOVE_GROUP", "target_zone": "north", "reason": "Meet the visible cavalry near the north edge." },
+    { "action_type": "RESEARCH", "tech_id": "age_2", "reason": "Enough food and gold remain after training." }
+  ]
+}

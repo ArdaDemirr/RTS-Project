@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Data;
+using Emberfront.Gameplay;
+
+namespace Emberfront.AI.Validation
+{
+    /// <summary>Verdict for one action of a plan.</summary>
+    [Serializable]
+    public class ActionCheck
+    {
+        public int Index;
+        public AiAction Action;
+        public bool Ok;
+        public string ErrorCode;   // ErrorCodes.* or "OK"
+        public string Message;
+        public ResourceBag Cost;   // what this action spends (0 for MOVE_GROUP or when rejected before costing)
+        public int Pop;            // population it adds (TRAIN_UNIT only)
+
+        public override string ToString() => Ok ? $"#{Index} OK {Action}" : $"#{Index} {ErrorCode} {Action}: {Message}";
+    }
+
+    /// <summary>Result of validating a plan against the live game state for one player.</summary>
+    public class PlanValidationReport
+    {
+        public PlayerSlot Slot;
+        public ActionPlan Plan;
+        /// <summary>False when the plan breaks action_plan.schema.json: then nothing of it may run.</summary>
+        public bool SchemaOk;
+        /// <summary>Plan-level problems (schema, total cost, total population).</summary>
+        public readonly List<PlanIssue> PlanIssues = new List<PlanIssue>();
+        public readonly List<ActionCheck> Actions = new List<ActionCheck>();
+        public ResourceBag TotalCost;
+        public int TotalPop;
+
+        /// <summary>Everything passes: schema, every action and the plan totals.</summary>
+        public bool IsValid
+        {
+            get
+            {
+                if (!SchemaOk || PlanIssues.Count > 0) return false;
+                foreach (var a in Actions) if (!a.Ok) return false;
+                return true;
+            }
+        }
+
+        public int OkCount
+        {
+            get { int n = 0; foreach (var a in Actions) if (a.Ok) n++; return n; }
+        }
+    }
+
+    /// <summary>
+    /// Validation 1 (on receipt) and 2 (right before execution) of an AI ActionPlan against live state.
+    /// Mirrors the host's checks in CommandExecutor / ProductionQueue / TechManager using GameRules, but the host still
+    /// validates every resulting command again. Costs and population are accumulated in plan order, so a later action
+    /// that would only be affordable without the earlier ones is rejected.
+    /// </summary>
+    public static class AiPlanValidator
+    {
+        /// <summary>Validates raw plan JSON (strict: unknown fields rejected) and then the game rules.</summary>
+        public static PlanValidationReport ValidateJson(string planJson, PlayerSlot slot)
+        {
+            return Build(PlanSchemaCheck.CheckJson(planJson), slot);
+        }
+
+        public static PlanValidationReport Validate(ActionPlan plan, PlayerSlot slot)
+        {
+            return Build(PlanSchemaCheck.Check(plan), slot);
+        }
+
+        static PlanValidationReport Build(SchemaCheckResult schema, PlayerSlot slot)
+        {
+            var report = new PlanValidationReport { Slot = slot, Plan = schema.Plan, SchemaOk = schema.Ok };
+            foreach (var issue in schema.Issues) if (issue.ActionIndex < 0) report.PlanIssues.Add(issue);
+
+            var plan = schema.Plan;
+            if (plan?.actions == null) return report;
+
+            var player = PlayerState.Get(slot);
+            var remaining = player != null ? player.Resources : ResourceBag.Zero;
+            int planPop = 0;
+            int queuedPop = player != null ? AiWorldQuery.QueuedPopulation(slot) : 0;
+            var techsInPlan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < plan.actions.Count; i++)
+            {
+                var action = plan.actions[i];
+                var check = new ActionCheck { Index = i, Action = action, Ok = true, ErrorCode = "OK", Message = string.Empty };
+                report.Actions.Add(check);
+
+                var schemaIssue = schema.FirstFor(i);
+                if (schemaIssue.HasValue) { Fail(check, schemaIssue.Value.Code, schemaIssue.Value.Message); continue; }
+                if (player == null) { Fail(check, ErrorCodes.InternalError, $"no player state for {slot}"); continue; }
+
+                switch (action.action_type)
+                {
+                    case AiActionTypes.TrainUnit: CheckTrain(check, slot, player, queuedPop + planPop); break;
+                    case AiActionTypes.Build: CheckBuild(check, slot, player); break;
+                    case AiActionTypes.MoveGroup: CheckMove(check, slot); break;
+                    case AiActionTypes.Research: CheckResearch(check, slot, player, techsInPlan); break;
+                    default: Fail(check, ErrorCodes.UnknownAction, action.action_type); break;
+                }
+
+                // plan totals count every costed action; the running budget only the accepted ones
+                report.TotalCost += check.Cost;
+                report.TotalPop += check.Pop;
+                if (!check.Ok) continue;
+                if (!remaining.Covers(check.Cost))
+                {
+                    Fail(check, ErrorCodes.InsufficientResources, $"needs {Fmt(check.Cost)}, {Fmt(remaining)} left after earlier actions");
+                    continue;
+                }
+                remaining -= check.Cost;
+                planPop += check.Pop;
+                if (action.action_type == AiActionTypes.Research) techsInPlan.Add(action.tech_id);
+            }
+
+            if (player != null)
+            {
+                if (!player.Resources.Covers(report.TotalCost))
+                    report.PlanIssues.Add(new PlanIssue(-1, ErrorCodes.InsufficientResources,
+                        $"plan costs {Fmt(report.TotalCost)}, player has {Fmt(player.Resources)}"));
+                if (report.TotalPop > 0 && player.Population + queuedPop + report.TotalPop > player.PopCap)
+                    report.PlanIssues.Add(new PlanIssue(-1, ErrorCodes.PopCapExceeded,
+                        $"plan adds {report.TotalPop} pop, {player.Population + queuedPop}/{player.PopCap} used or queued"));
+            }
+            return report;
+        }
+
+        // ── per action ─────────────────────────────────────────────────────
+
+        static void CheckTrain(ActionCheck c, PlayerSlot slot, PlayerState player, int reservedPop)
+        {
+            var a = c.Action;
+            if (string.IsNullOrEmpty(a.unit_type)) { Fail(c, ErrorCodes.UnknownDefId, "unit_type is required for TRAIN_UNIT"); return; }
+            if (!GameDatabase.TryGetUnit(a.unit_type, out var def)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+            int count = a.CountOrOne;
+            c.Cost = GameRules.UnitCost(def, count);
+            c.Pop = def.pop * count;
+
+            if (AiWorldQuery.QueuesThatTrain(slot, def.id).Count == 0)
+                { Fail(c, ErrorCodes.MissingBuilding, $"no finished building that trains {def.id} (needs {def.trained_at})"); return; }
+            if (!GameRules.AgeAllows(player, def)) { Fail(c, ErrorCodes.AgeTooLow, $"{def.id} needs age {def.age}"); return; }
+            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}"); return; }
+            if (!GameRules.HasPopulationCapacity(player, def, count, reservedPop))
+                Fail(c, ErrorCodes.PopCapExceeded, $"{count}x {def.id} needs {c.Pop} pop, {player.Population + reservedPop}/{player.PopCap} used or queued");
+        }
+
+        static void CheckBuild(ActionCheck c, PlayerSlot slot, PlayerState player)
+        {
+            var a = c.Action;
+            if (string.IsNullOrEmpty(a.building_type)) { Fail(c, ErrorCodes.UnknownDefId, "building_type is required for BUILD"); return; }
+            if (!GameDatabase.TryGetBuilding(a.building_type, out var def)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown building '{a.building_type}'"); return; }
+            int count = a.CountOrOne;
+            c.Cost = BuildCost(def) * count;
+
+            if (player.Age < def.age) { Fail(c, ErrorCodes.AgeTooLow, $"{def.id} needs age {def.age}"); return; }
+            if (!GameRules.BuildPrereqMet(player, def)) { Fail(c, ErrorCodes.MissingBuilding, $"{def.id} requires {string.Join(", ", def.requires)}"); return; }
+            if (!string.IsNullOrEmpty(a.target_zone) && !IsZone(a.target_zone)) { Fail(c, ErrorCodes.InvalidZone, $"unknown zone '{a.target_zone}'"); return; }
+            if (BuildingPlacementManager.Instance != null && AiWorldQuery.FindPlacementEntry(def.id) == null)
+                { Fail(c, ErrorCodes.NoPlacement, $"{def.id} has no placeable prefab in this scene"); return; }
+            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}"); return; }
+            if (AiWorldQuery.Workers(slot).Count == 0) Fail(c, ErrorCodes.NoWorker, "no living worker to build it");
+        }
+
+        static void CheckMove(ActionCheck c, PlayerSlot slot)
+        {
+            var a = c.Action;
+            if (string.IsNullOrEmpty(a.target_zone)) { Fail(c, ErrorCodes.InvalidZone, "target_zone is required for MOVE_GROUP"); return; }
+            if (!IsZone(a.target_zone)) { Fail(c, ErrorCodes.InvalidZone, $"unknown zone '{a.target_zone}'"); return; }
+            if (!string.IsNullOrEmpty(a.unit_type) && !GameDatabase.TryGetUnit(a.unit_type, out _))
+                { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+            if (AiWorldQuery.UnitsForMove(slot, a.unit_type).Count == 0)
+                Fail(c, ErrorCodes.NoUnits, string.IsNullOrEmpty(a.unit_type) ? "no military units to move" : $"no own {a.unit_type} units");
+        }
+
+        static void CheckResearch(ActionCheck c, PlayerSlot slot, PlayerState player, HashSet<string> techsInPlan)
+        {
+            var a = c.Action;
+            if (string.IsNullOrEmpty(a.tech_id)) { Fail(c, ErrorCodes.UnknownDefId, "tech_id is required for RESEARCH"); return; }
+            if (!GameDatabase.TryGetTech(a.tech_id, out var def)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown tech '{a.tech_id}'"); return; }
+            c.Cost = def.CostBag;
+
+            if (AiWorldQuery.HasTech(slot, player, def.id)) { Fail(c, ErrorCodes.AlreadyResearched, $"{def.id} is already researched"); return; }
+            if (AiWorldQuery.IsTechQueued(slot, def.id) || techsInPlan.Contains(def.id)) { Fail(c, ErrorCodes.AlreadyResearched, $"{def.id} is already queued"); return; }
+            if (player.Age < def.requires_age) { Fail(c, ErrorCodes.AgeTooLow, $"{def.id} needs age {def.requires_age}"); return; }
+            if (AiWorldQuery.QueuesThatResearch(slot, def.id).Count == 0)
+                { Fail(c, ErrorCodes.MissingBuilding, $"no finished {def.researched_at} to research {def.id}"); return; }
+            if (def.requires != null)
+                foreach (var req in def.requires)
+                    if (!string.IsNullOrEmpty(req) && !AiWorldQuery.HasTech(slot, player, req) && !player.HasRequiredBuilding(req))
+                        { Fail(c, ErrorCodes.MissingPrerequisite, $"{def.id} requires {req}"); return; }
+            if (!GameRules.CanAfford(player, c.Cost)) Fail(c, ErrorCodes.InsufficientResources, $"{def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}");
+        }
+
+        // ── helpers ────────────────────────────────────────────────────────
+
+        /// <summary>What a BUILD really spends: the placement catalog's price when the scene has one, else GameData.</summary>
+        public static ResourceBag BuildCost(BuildingDef def)
+        {
+            var placement = BuildingPlacementManager.Instance;
+            if (placement != null)
+            {
+                if (!placement.DeductsResources) return ResourceBag.Zero;
+                var entry = AiWorldQuery.FindPlacementEntry(def.id);
+                if (entry != null) return entry.CostBag;
+            }
+            return def.CostBag;
+        }
+
+        public static bool IsZone(string zoneId)
+        {
+            var ids = ZoneMap.Ids;
+            for (int i = 0; i < ids.Count; i++) if (ids[i] == zoneId) return true;
+            return false;
+        }
+
+        static void Fail(ActionCheck c, string code, string message)
+        {
+            c.Ok = false;
+            c.ErrorCode = code;
+            c.Message = message;
+        }
+
+        static string Fmt(ResourceBag b) => $"{b.Food}f/{b.Wood}w/{b.Gold}g";
+    }
+}

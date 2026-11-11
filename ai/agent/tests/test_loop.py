@@ -1,0 +1,160 @@
+import json
+
+import pytest
+
+from agent.llm import LLMReply, LLMUnavailable
+from agent.llm.fake import FakeLLM, final_reply, tool_reply
+from agent.loop import extract_json, run_agent, validate_plan
+from agent.mcp_client import ToolResult, parse_call_result
+from agent.router import KNOWLEDGE, LIVE_STATE
+
+from .helpers import StubTools
+
+KNOWLEDGE_PLAN = {"summary": "Iron Weapons gives +2 melee attack (tech_iron_weapons).", "confidence": 0.9,
+                  "actions": [], "explanation": "Iron Weapons adds +2 melee attack. Source: tech_iron_weapons."}
+LIVE_PLAN = {"summary": "Train spearmen against the east cavalry.", "confidence": 0.8,
+             "actions": [{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 4,
+                          "reason": "Spearmen counter cavalry."},
+                         {"action_type": "RESEARCH", "tech_id": "age_2", "reason": "Affordable."}],
+             "explanation": "Three cavalry are visible in the east. Spearmen counter them."}
+
+
+async def test_knowledge_question_uses_only_search():
+    llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "iron weapons", "top_k": 3})),
+                   final_reply(KNOWLEDGE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("What does Iron Weapons do?", KNOWLEDGE, llm, tools)
+    assert [c[0] for c in tools.calls] == ["search_game_knowledge"]
+    assert res.plan_valid and validate_plan(res.plan) is None
+    assert res.evidence[0] == {"source_id": "tech_iron_weapons", "score": 0.91}
+    assert res.tool_trace[0]["status"] == "OK" and res.tool_trace[0]["result_count"] == 2
+    assert "knowledge question" in llm.calls[0]["messages"][1]["content"]
+    assert res.warnings == []
+
+
+async def test_live_question_uses_several_tools_and_cites():
+    llm = FakeLLM([
+        tool_reply(("get_visible_enemies", {}), ("get_player_resources", {})),
+        tool_reply(("estimate_plan_cost", {"items": [{"kind": "unit", "id": "spearman", "count": 4}]}),
+                   ("search_game_knowledge", {"query": "counter cavalry"})),
+        final_reply(LIVE_PLAN, prefix="```json\n") ,
+    ])
+    tools = StubTools()
+    res = await run_agent("Enemy cavalry is in the east. Can I defend?", LIVE_STATE, llm, tools)
+    assert [t["tool"] for t in res.tool_trace] == ["get_visible_enemies", "get_player_resources",
+                                                   "estimate_plan_cost", "search_game_knowledge"]
+    assert len(res.plan["actions"]) == 2 and res.plan_valid
+    assert res.explanation.startswith("Three cavalry")
+    assert all(set(t) == {"tool", "args", "duration_ms", "status", "result_count"} for t in res.tool_trace)
+    # tool results were fed back as tool messages with matching ids
+    msgs = llm.calls[1]["messages"]
+    assert msgs[-1]["role"] == "tool" and msgs[-2]["role"] == "tool"
+
+
+async def test_step_limit_forces_final_answer():
+    llm = FakeLLM([tool_reply(("get_army_status", {}))] * 6 + [final_reply(LIVE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("status?", LIVE_STATE, llm, tools, max_steps=6)
+    assert len(tools.calls) == 6
+    assert llm.calls[-1]["tools"] is None  # final turn offered no tools
+    assert any("step limit" in w for w in res.warnings)
+    assert res.plan_valid
+
+
+async def test_invalid_plan_retry_then_empty_plan():
+    bad = {"summary": "x", "confidence": 2, "actions": [{"action_type": "NUKE", "reason": "y"}]}
+    llm = FakeLLM([final_reply(bad), final_reply("still not json")])
+    res = await run_agent("help", LIVE_STATE, llm, StubTools())
+    assert llm.calls[-1]["messages"][-1]["content"].startswith("Your JSON is invalid")
+    assert len(llm.calls) == 2
+    assert res.plan == {"summary": "No valid plan could be produced.", "confidence": 0.0, "actions": []}
+    assert not res.plan_valid and any("valid ActionPlan" in w for w in res.warnings)
+
+
+async def test_invalid_plan_repaired_on_retry():
+    llm = FakeLLM([final_reply("I think you should train spearmen."), final_reply(LIVE_PLAN)])
+    res = await run_agent("help", LIVE_STATE, llm, StubTools())
+    assert res.plan_valid and len(llm.calls) == 2
+
+
+async def test_tool_failure_limits_confidence():
+    llm = FakeLLM([tool_reply(("get_visible_enemies", {})), final_reply(LIVE_PLAN)])
+    res = await run_agent("enemy?", LIVE_STATE, llm, StubTools(fail={"get_visible_enemies"}))
+    assert res.tool_trace[0]["status"] == "ERROR"
+    assert res.plan["confidence"] <= 0.5
+    assert any("confidence is limited" in w for w in res.warnings)
+
+
+async def test_unknown_ids_dropped_and_unknown_tool_rejected():
+    plan = dict(LIVE_PLAN, actions=[{"action_type": "TRAIN_UNIT", "unit_type": "dragon", "count": 1, "reason": "r"},
+                                    {"action_type": "MOVE_GROUP", "target_zone": "East", "reason": "r"}])
+    llm = FakeLLM([tool_reply(("delete_enemy_base", {})), final_reply(plan)])
+    tools = StubTools()
+    res = await run_agent("x", LIVE_STATE, llm, tools)
+    assert tools.calls == []  # not forwarded
+    assert res.tool_trace[0]["status"] == "ERROR"
+    assert res.plan["actions"] == [{"action_type": "MOVE_GROUP", "target_zone": "east", "reason": "r"}]
+    assert any("dragon" in w for w in res.warnings)
+
+
+async def test_inline_tool_call_text_is_understood():
+    llm = FakeLLM([LLMReply(content='{"name": "get_player_resources", "parameters": {}}'),
+                   final_reply(LIVE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("gold?", LIVE_STATE, llm, tools)
+    assert tools.calls == [("get_player_resources", {})]
+    assert res.plan_valid
+
+
+async def test_llm_unavailable_propagates():
+    class Down:
+        name = "down"
+
+        async def chat(self, m, t):
+            raise LLMUnavailable("down")
+    with pytest.raises(LLMUnavailable):
+        await run_agent("x", LIVE_STATE, Down(), StubTools())
+
+
+def test_extract_json_tolerates_fences_and_prose():
+    obj, prose = extract_json('Sure!\n```json\n{"summary": "a", "confidence": 0.5, "actions": []}\n```\nBye.')
+    assert obj["summary"] == "a" and "Sure!" in prose
+
+
+def test_parse_call_result_unwraps_and_flags_errors():
+    class R:
+        structuredContent = {"result": {"error": "UNKNOWN_DEF_ID", "message": "x"}}
+        isError = False
+        content = []
+    r = parse_call_result(R())
+    assert isinstance(r, ToolResult) and not r.ok and r.error == "UNKNOWN_DEF_ID"
+
+    class T:
+        structuredContent = None
+        isError = False
+        content = [type("C", (), {"type": "text", "text": json.dumps({"wood": 1})})()]
+    assert parse_call_result(T()).data == {"wood": 1}
+
+
+async def test_uncited_source_and_single_tool_lower_confidence():
+    plan = dict(LIVE_PLAN, confidence=1.0,
+                actions=[{"action_type": "BUILD", "building_type": "barracks", "reason": "search (source_id: 1)"}])
+    llm = FakeLLM([tool_reply(("get_army_status", {})), final_reply(plan)])
+    res = await run_agent("Can I defend?", LIVE_STATE, llm, StubTools())
+    assert res.plan["confidence"] <= 0.5
+    assert any("not retrieved (1)" in w for w in res.warnings)
+
+
+async def test_retrieved_citation_is_fine():
+    plan = dict(KNOWLEDGE_PLAN, confidence=0.9)
+    llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "iron"})), final_reply(plan)])
+    res = await run_agent("What does Iron Weapons do?", KNOWLEDGE, llm, StubTools())
+    assert res.plan["confidence"] == 0.9 and res.warnings == []
+
+
+async def test_plan_inside_tool_arguments_is_final_answer():
+    llm = FakeLLM([tool_reply(("search_game_knowledge", LIVE_PLAN))])
+    tools = StubTools()
+    res = await run_agent("Can I defend?", LIVE_STATE, llm, tools)
+    assert tools.calls == [] and res.plan_valid and len(llm.calls) == 1
+    assert res.plan["actions"][0]["unit_type"] == "spearman"
