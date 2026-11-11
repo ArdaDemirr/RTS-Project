@@ -253,7 +253,6 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
     """Raises LLMUnavailable if no provider answers (gateway -> 503)."""
     res = AgentResult(plan=dict(EMPTY_PLAN), explanation="")
     tool_failed: list[str] = []
-    stale = False
     evidence: dict[str, float] = {}
 
     try:
@@ -321,8 +320,6 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
             if result.ok:
                 if tc.name == SEARCH_TOOL:
                     collect_evidence(result.data, evidence)
-                if isinstance(result.data, dict) and result.data.get("stale"):
-                    stale = True
                 payload = json.dumps(result.data, ensure_ascii=False, default=str)[:TOOL_RESULT_CHARS]
             else:
                 tool_failed.append(tc.name)
@@ -359,9 +356,6 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
     if tool_failed:
         res.warnings.append(f"Some game data could not be read ({', '.join(sorted(set(tool_failed)))}); "
                             "confidence is limited.")
-        res.plan["confidence"] = min(res.plan["confidence"], 0.5)
-    if stale:
-        res.warnings.append("Game data is stale; confidence is limited.")
         res.plan["confidence"] = min(res.plan["confidence"], 0.5)
     state_ok = any(t["status"] == "OK" and t["tool"] != SEARCH_TOOL for t in res.tool_trace)
     if route == LIVE_STATE and res.plan_valid and not state_ok:
