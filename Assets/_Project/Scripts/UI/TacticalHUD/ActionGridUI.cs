@@ -267,7 +267,7 @@ namespace Emberfront.UI.TacticalHUD
                             CostColor = canTrain ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
                             OnClick = () =>
                             {
-                                queue.Enqueue(uDef.id);
+                                CommandBus.Submit(new TrainCommand { Building = EntityRegistry.IdOf(building), UnitDefId = uDef.id, Count = 1 });
                                 Refresh();
                             }
                         };
@@ -302,7 +302,7 @@ namespace Emberfront.UI.TacticalHUD
                             {
                                 if (!isResearched)
                                 {
-                                    queue.EnqueueResearch(tDef.id);
+                                    CommandBus.Submit(new ResearchCommand { Building = EntityRegistry.IdOf(building), TechId = tDef.id });
                                     Refresh();
                                 }
                             }
@@ -324,7 +324,7 @@ namespace Emberfront.UI.TacticalHUD
                 CostColor = new Color(1f, 0.35f, 0.35f),
                 OnClick = () =>
                 {
-                    building.Demolish();
+                    CommandBus.Submit(new DemolishCommand { Building = EntityRegistry.IdOf(building) });
                     SelectionManager.Instance?.DeselectAll();
                 }
             };

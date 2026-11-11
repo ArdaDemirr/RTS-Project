@@ -123,7 +123,7 @@ namespace Emberfront.Gameplay
                 GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f, 0.95f);
                 if (GUI.Button(new Rect(panelX + panelW - 74f, panelY + 8f, 62f, 22f), "💥 Yık"))
                 {
-                    building.Demolish();
+                    Emberfront.Core.CommandBus.Submit(new Emberfront.Core.DemolishCommand { Building = EntityRegistry.IdOf(building) });
                 }
                 GUI.backgroundColor = Color.white;
 
@@ -164,7 +164,7 @@ namespace Emberfront.Gameplay
             GUI.backgroundColor = new Color(0.9f, 0.25f, 0.25f, 0.95f);
             if (GUI.Button(new Rect(panelX + panelW - 74f, panelY + 6f, 62f, 22f), "💥 Yık"))
             {
-                building.Demolish();
+                Emberfront.Core.CommandBus.Submit(new Emberfront.Core.DemolishCommand { Building = EntityRegistry.IdOf(building) });
             }
             GUI.backgroundColor = Color.white;
 

@@ -128,10 +128,10 @@ namespace Emberfront.Gameplay
 
         void OnGUI()
         {
-            if (SuppressLegacyOnGui) return;
             var local = GameAuthority.LocalSlot;
             if (!IsOver)
             {
+                if (SuppressLegacyOnGui) return;   // new HUD has its own surrender button
                 bool armed = Time.unscaledTime < _surrenderArmedUntil;
                 if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Sure? Click again" : "Surrender"))
                 {

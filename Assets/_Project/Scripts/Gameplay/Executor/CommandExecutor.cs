@@ -18,8 +18,8 @@ namespace Emberfront.Gameplay
         public static CommandResult Execute(GameCommand cmd)
         {
             var result = ExecuteInternal(cmd);
-            if (result.Ok) GameLog.Info("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} ok");
-            else GameLog.Warn("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} rejected: {result.Code} {result.Message}");
+            if (result.Ok) { if (Debug.isDebugBuild) GameLog.Info("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} ok"); }
+            else if (Debug.isDebugBuild || cmd.Issuer == GameAuthority.LocalSlot) GameLog.Warn("CMD", $"{cmd.Issuer} #{cmd.ClientSeq} {cmd.Type} rejected: {result.Code} {result.Message}");
             return result;
         }
 
@@ -43,6 +43,7 @@ namespace Emberfront.Gameplay
                 case ResearchCommand c: return Research(c);
                 case CancelQueueCommand c: return CancelQueue(c);
                 case SetRallyCommand c: return SetRally(c);
+                case DemolishCommand c: return Demolish(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -206,6 +207,15 @@ namespace Emberfront.Gameplay
         {
             if (!OwnedQueue(c.Building, c.Issuer, out var queue, out var fail)) return fail;
             return queue.Cancel(c.QueueIndex) ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidCount, "no such queue slot");
+        }
+
+        static CommandResult Demolish(DemolishCommand c)
+        {
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null || building.IsDead) return CommandResult.Fail(ErrorCodes.EntityNotFound, "building");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner, "building");
+            building.Demolish();
+            return CommandResult.Success();
         }
 
         static CommandResult SetRally(SetRallyCommand c)
