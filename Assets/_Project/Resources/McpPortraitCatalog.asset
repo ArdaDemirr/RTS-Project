@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f37d8ee7ba56047923529650fb98b6, type: 3}
+  m_Name: McpPortraitCatalog
+  m_EditorClassIdentifier: Emberfront.UI::Emberfront.UI.TacticalHUD.McpPortraitCatalog
+  defaultUnitPrefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
+  mouthDecalMaterial: {fileID: 2100000, guid: 24bcb7a6d6ad8744182527b22959a45d, type: 2}
+  smileTexture: {fileID: 2800000, guid: 6c4eab479d69e1f4b9f2b5c591e2a490, type: 3}
+  grinTexture: {fileID: 2800000, guid: 9973cebf92e7ed042adb81c22a873737, type: 3}
+  snarlTexture: {fileID: 2800000, guid: 2ae27c0ac604c364dbed98bfb25d7fad, type: 3}
+  speechVisemeTextures:
+  - {fileID: 2800000, guid: 9c938eb5a6937b84db18ce87d013b30e, type: 3}
+  - {fileID: 2800000, guid: 64c5675b7bcd5f74b8e48282627ff602, type: 3}
+  - {fileID: 2800000, guid: 2f0734414a6c5e743b4dd836fada35a6, type: 3}
+  - {fileID: 2800000, guid: 41354422940adac4b865339326a07eb1, type: 3}
+  - {fileID: 2800000, guid: 7ba602be5cdef23448361817ae18649f, type: 3}
+  - {fileID: 2800000, guid: 0cd0873a2ff38f448a4e1729af57a967, type: 3}
+  - {fileID: 2800000, guid: a5f964368c5931549ad45d3997a0fca0, type: 3}
+  - {fileID: 2800000, guid: 2f122e2a82b32f9419a6680ca0761d0c, type: 3}
+  - {fileID: 2800000, guid: 26fd64e064c48c141be244fe7fcf45da, type: 3}
+  - {fileID: 2800000, guid: 9555090e5ac8e9548aababef82cd3b46, type: 3}
+  - {fileID: 2800000, guid: 0ea12115eb7183b4580650733abbee3b, type: 3}
+  - {fileID: 2800000, guid: bfc23f3f6776b7041ba2b510f5ef72ba, type: 3}
