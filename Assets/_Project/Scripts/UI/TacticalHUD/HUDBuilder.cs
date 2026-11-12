@@ -52,7 +52,6 @@ namespace Emberfront.UI.TacticalHUD
             var sNameBar = LoadSprite("name_bar2.png");             // Centered name banner
             var sRoundFrame = LoadSprite("big_roundframe.png");     // Minimap outer circle
             var sLilRoundBg = LoadSprite("lil_roundbackground.png");// Minimap radar disc
-            var sWarrior = LoadSprite("warrior_silhouette_man.png");// MCP avatar
 
             if (font == null)
             {
@@ -324,37 +323,52 @@ namespace Emberfront.UI.TacticalHUD
             minimapUI.EnsureMinimapContainers();
 
             // -------------------------------------------------------------
-            // G. MCP COMMANDER VIEWPORT (Placed Left of Minimap: (-400, 36), 340x300)
+            // G. MCP COMMANDER VIEWPORT (Top aligned with Minimap top at y=386: (-400, 0), 340x386)
             // -------------------------------------------------------------
-            var mcpGo = CreatePanel(canvasGo.transform, "McpViewportPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-400, 36), new Vector2(340, 300));
+            var mcpGo = CreatePanel(canvasGo.transform, "McpViewportPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-400, 0), new Vector2(340, 386));
             AddPanelBackground(mcpGo, sBgMid, null, 2.0f);
 
             var mcpUI = mcpGo.AddComponent<McpViewportUI>();
 
-            // Header & Toggle Button
-            var mcpHeader = CreatePanel(mcpGo.transform, "McpHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(310, 28));
-            var mcpHeaderTxt = CreateText(mcpHeader.transform, "Txt", "[MCP] Taktiksel Danışman", 13, font, TextAlignmentOptions.MidlineLeft, new Vector2(8, 0), new Vector2(260, 24), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
-            var mcpToggleBtn = CreateButton(mcpHeader.transform, "ToggleBtn", sButtonRed, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4, 0), new Vector2(26, 24));
-            CreateText(mcpToggleBtn.transform, "Txt", "▼", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(22, 20), Color.white);
+            // Header & Collapse Toggle Button (Remains visible along screen bottom when slid down)
+            var mcpHeader = CreatePanel(mcpGo.transform, "McpHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -10), new Vector2(312, 28));
+            var mcpHeaderTxt = CreateText(mcpHeader.transform, "Txt", "[MCP] Taktiksel Danışman", 13, font, TextAlignmentOptions.MidlineLeft, new Vector2(6, 0), new Vector2(266, 24), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
+            var mcpToggleBtn = CreateButton(mcpHeader.transform, "ToggleBtn", sButtonRed, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-2, 0), new Vector2(28, 24));
+            var mcpArrowTxt = CreateText(mcpToggleBtn.transform, "Txt", "▼", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(22, 20), Color.white, FontStyles.Bold);
 
-            var mcpContent = CreatePanel(mcpGo.transform, "McpContent", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -16), new Vector2(310, 220));
+            var mcpContent = CreatePanel(mcpGo.transform, "McpContent", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -44), new Vector2(312, 328));
 
-            // Commander Avatar / Silhouette
-            var avatarGo = CreatePanel(mcpContent.transform, "Avatar", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8, 0), new Vector2(86, 145));
-            var avatarImg = avatarGo.AddComponent<Image>();
-            avatarImg.sprite = sWarrior;
-            avatarImg.preserveAspect = true;
-            avatarImg.color = new Color(0.2f, 0.85f, 0.35f, 0.95f);
+            // Compact 3D Portrait Viewport in upper portion (lower area reserved for future advice text & Accept/Reject buttons)
+            var portraitFrameGo = CreatePanel(mcpContent.transform, "PortraitFrame", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -4), new Vector2(240, 160));
+            var frameBorderImg = portraitFrameGo.AddComponent<Image>();
+            frameBorderImg.color = new Color(0.24f, 0.32f, 0.22f, 0.95f);
+            frameBorderImg.raycastTarget = false;
 
-            // Advice & Status
-            var mcpStatusTxt = CreateText(mcpContent.transform, "Status", "Taktiksel Durum: Analiz Ediyor", 13, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(104, -6), new Vector2(200, 22), new Color(0.4f, 1f, 0.4f), FontStyles.Bold);
-            var mcpAdviceTxt = CreateText(mcpContent.transform, "Advice", "Doğu sınırında taş kaynakları tespit edildi. Maden kampı kurarak üretim hızınızı artırabilirsiniz.", 13, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(104, -32), new Vector2(200, 170), new Color(0.95f, 0.95f, 0.98f));
+            var viewportGo = CreatePanel(portraitFrameGo.transform, "CommanderViewport", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-4, -4));
+            var commanderRawImg = viewportGo.AddComponent<RawImage>();
+            commanderRawImg.color = Color.white;
+            commanderRawImg.raycastTarget = false;
 
+            // Optional dynamic advice container placed in reserved lower area (hidden unless PostAdvice is called)
+            var adviceBannerGo = CreatePanel(mcpContent.transform, "AdviceBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -172), new Vector2(300, 144));
+            var mcpStatusTxt = CreateText(adviceBannerGo.transform, "Status", "", 12, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -2), new Vector2(-8, 18), new Color(0.45f, 1f, 0.48f), FontStyles.Bold);
+            var mcpAdviceTxt = CreateText(adviceBannerGo.transform, "Advice", "", 12, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -22), new Vector2(-8, 114), new Color(0.94f, 0.95f, 0.97f));
+            adviceBannerGo.SetActive(false);
+
+            var catalog = Resources.Load<McpPortraitCatalog>("McpPortraitCatalog");
             SetPrivateField(mcpUI, "toggleButton", mcpToggleBtn);
+            SetPrivateField(mcpUI, "toggleArrowText", mcpArrowTxt);
             SetPrivateField(mcpUI, "headerText", mcpHeaderTxt);
             SetPrivateField(mcpUI, "contentPanel", mcpContent);
+            SetPrivateField(mcpUI, "commanderViewportImage", commanderRawImg);
+            SetPrivateField(mcpUI, "adviceBannerRoot", adviceBannerGo);
             SetPrivateField(mcpUI, "statusText", mcpStatusTxt);
             SetPrivateField(mcpUI, "adviceMessageText", mcpAdviceTxt);
+            SetPrivateField(mcpUI, "portraitCatalog", catalog);
+            SetPrivateField(mcpUI, "expandedAnchoredY", 0f);
+            SetPrivateField(mcpUI, "topBarVisibleHeight", 46f);
+            SetPrivateField(mcpUI, "renderWidth", 600);
+            SetPrivateField(mcpUI, "renderHeight", 400);
 
             // Bind Master Controller
             controller.BindAll(topBarUI, actionGridUI, prodQueueUI, unitInfoUI, minimapUI, mcpUI, chatUI);
