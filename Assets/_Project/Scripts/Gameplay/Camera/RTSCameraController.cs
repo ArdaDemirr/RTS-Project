@@ -94,6 +94,10 @@ namespace Emberfront.Gameplay
         [Tooltip("Northern safe margin from terrain edge")]
         [SerializeField] private float edgeMarginZMax = 48.0f;
 
+        [Header("Background")]
+        [Tooltip("Force solid black camera clear flags when looking past terrain edges (legacy void maps). Disable for room/skybox maps.")]
+        [SerializeField] private bool forceBlackBackground = true;
+
         // Internal state
         private Vector3 _targetPosition;
         private float _targetRotationY;
@@ -161,7 +165,7 @@ namespace Emberfront.Gameplay
             AlignRigToCameraFocalPoint();
 
             // Near the map edge (P2's base) the view looks past the terrain: show black like unexplored fog, not grey sky
-            if (targetCamera != null)
+            if (forceBlackBackground && targetCamera != null)
             {
                 targetCamera.clearFlags = CameraClearFlags.SolidColor;
                 targetCamera.backgroundColor = Color.black;
