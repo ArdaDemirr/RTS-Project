@@ -35,7 +35,7 @@ All endpoints except `/v1/health` need header `Authorization: Bearer <GATEWAY_TO
 
 ### Envelope (`envelope.example.json`)
 `plan_id` (uuid), `match_id`, `generated_at` (ISO UTC), `plan` (ActionPlan), `explanation` (2-3 sentences,
-natural language, for the player), `tool_trace[] {tool, args, duration_ms, status: OK|ERROR, result_count}`,
+natural language, for the player), `tool_trace[] {tool, args, duration_ms, status: OK|ERROR, result_count, origin?: "prefetch", cached?: true}`,
 `evidence[] {source_id, score}` (RAG hits used), `warnings[] str`, `route` (`knowledge|live_state|blocked`),
 `llm` (provider:model actually used), `latency_ms`.
 

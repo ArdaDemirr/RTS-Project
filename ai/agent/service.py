@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .config import env
 from .llm import make_llm
 from .loop import AgentResult, run_agent
 from .mcp_client import MCPConnection, MCPPool
@@ -20,7 +21,7 @@ class AgentService:
 
     async def ask(self, question: str, route: str, session_file: Path) -> AgentResult:
         conn = await self.pool.get(session_file)
-        result = await run_agent(question, route, self.llm, conn)
+        result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1")
         if conn.tool_count is not None:
             self.mcp_tools = conn.tool_count
         return result

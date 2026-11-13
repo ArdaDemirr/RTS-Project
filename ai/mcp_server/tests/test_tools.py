@@ -207,3 +207,16 @@ def test_logging(monkeypatch, _log):
     assert lines[1]["status"] == "ERROR" and lines[1]["error"] == "UNKNOWN_DEF_ID"
     for l in lines:
         assert set(l) == {"ts", "tool", "args", "duration_ms", "status", "error"}
+
+
+def test_estimate_accepts_flat_single_item(monkeypatch):
+    use(monkeypatch, "poor_economy.json")
+    flat = server.estimate_plan_cost(unit_type="archer", count=3)
+    assert flat == server.estimate_plan_cost([{"kind": "unit", "id": "archer", "count": 3}])
+    assert server.estimate_plan_cost(tech_id="age_2")["total"] == {"wood": 0, "food": 0, "gold": 0} | \
+        server.estimate_plan_cost([{"kind": "tech", "id": "age_2"}])["total"]
+    assert server.estimate_plan_cost(building_type="house")["total"]["wood"] > 0
+    # garbage stays an error: unknown id, two kinds at once, nothing usable
+    assert server.estimate_plan_cost(unit_type="dragon")["error"] == "UNKNOWN_DEF_ID"
+    assert server.estimate_plan_cost(unit_type="archer", tech_id="age_2")["error"] == "INVALID_ARGUMENT"
+    assert server.estimate_plan_cost()["error"] == "INVALID_ARGUMENT"

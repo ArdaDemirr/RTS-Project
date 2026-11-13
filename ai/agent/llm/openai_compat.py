@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 import uuid
 from typing import Any
 
@@ -36,8 +37,11 @@ def _retry_wait(resp: httpx.Response, attempt: int) -> float:
 
 class OpenAICompatLLM:
     def __init__(self, provider: str, base_url: str, model: str, api_key: str = "",
-                 timeout_s: float = 40.0, temperature: float = 0.2):
+                 timeout_s: float = 40.0, temperature: float = 0.2, extra_body: dict[str, Any] | None = None,
+                 max_tokens: int = 0):
         self.provider = provider
+        self.extra_body = dict(extra_body or {})  # provider-specific fields, e.g. Ollama keep_alive
+        self.max_tokens = max_tokens  # 0 = provider default (no cap)
         self.base_url = base_url.rstrip("/")
         self.model = model
         self._api_key = api_key  # never logged
@@ -57,10 +61,14 @@ class OpenAICompatLLM:
             log.info("%s rate limits: %s", self.name, found)
 
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> LLMReply:
-        body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature}
+        body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature,
+                                **self.extra_body}
+        if self.max_tokens:
+            body["max_tokens"] = self.max_tokens
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
+        t0 = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 attempt = 0
@@ -92,6 +100,10 @@ class OpenAICompatLLM:
             msg = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError):
             raise LLMUnavailable(f"{self.name} returned no choices") from None
+        usage = data.get("usage") if isinstance(data, dict) else None
+        if isinstance(usage, dict):
+            log.info("%s %.2fs prompt=%s completion=%s tools=%s", self.name, time.perf_counter() - t0,
+                     usage.get("prompt_tokens"), usage.get("completion_tokens"), bool(tools))
         calls = []
         for tc in msg.get("tool_calls") or []:
             fn = tc.get("function") or {}
