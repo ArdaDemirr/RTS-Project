@@ -426,7 +426,7 @@ namespace Emberfront.UI.TacticalHUD
                 if (b == null || b.IsDead) continue;
 
                 bool isFriendly = b.Owner == localSlot;
-                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsVisibleTo(localSlot, b.transform.position));
+                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsBuildingVisibleTo(localSlot, b));
                 if (!isVisible) continue;
 
                 var blip = GetBlip();

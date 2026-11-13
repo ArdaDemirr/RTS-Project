@@ -169,8 +169,30 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        private CanvasGroup _hideGroup;
+
+        // The match-end window is IMGUI and draws under this uGUI overlay canvas: hide the advisor box while it is shown.
+        private void UpdateHiddenWhenMatchOver()
+        {
+            var m = Emberfront.Gameplay.MatchController.Instance;
+            bool over = m != null && m.IsOver;
+            if (_hideGroup == null)
+            {
+                if (!over) return;
+                _hideGroup = GetComponent<CanvasGroup>();
+                if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+            _hideGroup.alpha = over ? 0f : 1f;
+            _hideGroup.blocksRaycasts = !over;
+            _hideGroup.interactable = !over;
+        }
+
         private void Update()
         {
+            UpdateHiddenWhenMatchOver();
+            // LocalSlot can change after the portrait spawned (online client becomes P2): respawn with the right team material
+            if (_unitPrefab != null && _unitInstance != null && Emberfront.Core.GameAuthority.LocalSlot != _spawnedSlot)
+                SpawnUnitVisual(_unitPrefab);
             UpdateSlideDrawer();
             UpdateTalkState();
         }
@@ -573,8 +595,13 @@ namespace Emberfront.UI.TacticalHUD
             l.shadows = LightShadows.None;
         }
 
+        private GameObject _unitPrefab;
+        private Emberfront.Core.PlayerSlot _spawnedSlot;
+
         private void SpawnUnitVisual(GameObject unitPrefab)
         {
+            _unitPrefab = unitPrefab;
+            _spawnedSlot = Emberfront.Core.GameAuthority.LocalSlot;
             if (_unitInstance != null)
             {
                 Destroy(_unitInstance);
@@ -587,7 +614,20 @@ namespace Emberfront.UI.TacticalHUD
 
             _unitInstance = Instantiate(unitPrefab, inactiveHolder.transform);
             _unitInstance.name = "PortraitCommanderVisual";
+            var teamColor = _unitInstance.GetComponent<Emberfront.Gameplay.TeamColor>();
+            Material teamMat = teamColor != null ? teamColor.MaterialFor(Emberfront.Core.GameAuthority.LocalSlot) : null;
             StripGameplayComponents(_unitInstance);
+            if (teamMat != null)
+            {
+                foreach (var r in _unitInstance.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    bool changed = false;
+                    for (int m = 0; m < mats.Length; m++)
+                        if (mats[m] != null && mats[m].name == "M_ToySoldier_Green") { mats[m] = teamMat; changed = true; }
+                    if (changed) r.sharedMaterials = mats;
+                }
+            }
 
             _unitInstance.transform.SetParent(_studioRoot.transform, false);
             _unitInstance.transform.localPosition = Vector3.zero;

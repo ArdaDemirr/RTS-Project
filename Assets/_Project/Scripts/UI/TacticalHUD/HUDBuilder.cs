@@ -142,6 +142,7 @@ namespace Emberfront.UI.TacticalHUD
 
                     var hkTxt = CreateText(slotBtn.transform, "Hotkey", "", 11, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(5, -3), new Vector2(28, 16), new Color(0.6f, 0.95f, 1f), FontStyles.Bold);
                     var titTxt = CreateText(slotBtn.transform, "Title", "", 13, font, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(btnW - 6, 24), Color.white, FontStyles.Bold);
+                    titTxt.enableAutoSizing = true; titTxt.fontSizeMin = 9f; titTxt.fontSizeMax = 13f; titTxt.textWrappingMode = TextWrappingModes.NoWrap;
                     var costTxt = CreateText(slotBtn.transform, "Cost", "", 11, font, TextAlignmentOptions.Bottom, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 4), new Vector2(btnW - 6, 18), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
 
                     actionGridUI.BindSlot(idx, slotBtn, slotBg, hkTxt, titTxt, costTxt);
@@ -168,7 +169,7 @@ namespace Emberfront.UI.TacticalHUD
                 slotBg.type = Image.Type.Sliced;
                 slotBg.color = new Color(0.95f, 0.95f, 0.95f, 0.92f);
 
-                var countTxt = CreateText(slotGo.transform, "Count", "Worker", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(80, 22), Color.white, FontStyles.Bold);
+                var countTxt = CreateText(slotGo.transform, "Count", "İşçi", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(80, 22), Color.white, FontStyles.Bold);
 
                 // Progress Bar at bottom of slot
                 var barBg = CreatePanel(slotGo.transform, "ProgBg", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 3), new Vector2(-6, 6));
@@ -202,10 +203,10 @@ namespace Emberfront.UI.TacticalHUD
             bannerImg.type = Image.Type.Sliced;
 
             // UnitTitle: Centered with bold 18pt
-            var titleTxt = CreateText(bannerGo.transform, "UnitTitle", "Knight", 18, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(320, 34), new Color(1f, 0.92f, 0.45f), FontStyles.Bold);
+            var titleTxt = CreateText(bannerGo.transform, "UnitTitle", "Şövalye", 18, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(320, 34), new Color(1f, 0.92f, 0.45f), FontStyles.Bold);
 
             // Subtitle (Left) & Owner (Right)
-            var subTitleTxt = CreateText(unitInfoGo.transform, "Subtitle", "Sınıf: Süvari (Cavalry)", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -62), new Vector2(240, 22), new Color(0.7f, 0.88f, 1f));
+            var subTitleTxt = CreateText(unitInfoGo.transform, "Subtitle", "Sınıf: Süvari", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -62), new Vector2(240, 22), new Color(0.7f, 0.88f, 1f));
             var ownerTxt = CreateText(unitInfoGo.transform, "Owner", "Oyuncu 1", 14, font, TextAlignmentOptions.TopRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28, -62), new Vector2(180, 22), new Color(0.4f, 1f, 0.4f), FontStyles.Bold);
 
             // Health Bar Group (Hp_frame outer frame with Hp_line fill: 440x22)

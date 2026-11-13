@@ -20,6 +20,10 @@ namespace Emberfront.Gameplay
         public PlayerSlot Winner { get; private set; } = PlayerSlot.None;
         public string EndReason { get; private set; } = "";
         public MatchStats Stats { get; } = new MatchStats();
+        /// <summary>Seconds since the match started on this machine (the host's value is replicated, see NetworkElapsed).</summary>
+        public float Elapsed => IsOver ? Stats.DurationSeconds : Time.time - _startTime;
+        /// <summary>Host match clock replicated to a client (set by PlayerStateNet each Render); negative = none received.</summary>
+        public float NetworkElapsed { get; set; } = -1f;
 
         readonly bool[] _hadTownCenter = new bool[2];
         readonly HashSet<Unit> _knownUnits = new HashSet<Unit>();
@@ -150,7 +154,7 @@ namespace Emberfront.Gameplay
             {
                 if (SuppressLegacyOnGui || _halted) return;   // new HUD has its own surrender button
                 bool armed = Time.unscaledTime < _surrenderArmedUntil;
-                if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Sure? Click again" : "Surrender"))
+                if (GUI.Button(new Rect(Screen.width - 130, 10, 120, 28), armed ? "Emin misin? Tekrar tıkla" : "Teslim Ol"))
                 {
                     if (armed) CommandBus.Submit(new SurrenderCommand());   // same command path as every other order
                     else _surrenderArmedUntil = Time.unscaledTime + 3f;
@@ -163,27 +167,27 @@ namespace Emberfront.Gameplay
             GUI.Box(r, GUIContent.none);
             GUI.Box(r, GUIContent.none);   // two layers: darker background
             var title = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            string headline = Winner == PlayerSlot.None ? "DRAW" : Winner == local ? "VICTORY" : "DEFEAT";
+            string headline = Winner == PlayerSlot.None ? "BERABERE" : Winner == local ? "ZAFER" : "YENİLGİ";
             title.normal.textColor = Winner == local ? new Color(1f, 0.85f, 0.3f) : Winner == PlayerSlot.None ? Color.white : new Color(0.9f, 0.3f, 0.3f);
             GUI.Label(new Rect(r.x, r.y + 12, w, 40), headline, title);
 
             var body = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.UpperCenter };
             int me = (int)local, them = 1 - me;
             string reason = EndReason == "opponent_left" ? (Winner == local ? "Rakip oyundan ayrıldı" : "Oyundan ayrıldın")
-                : EndReason == "surrender" ? (Winner == local ? "Opponent surrendered" : "You surrendered") : (Winner == local ? "Enemy Town Center destroyed" : "Your Town Center was destroyed");
+                : EndReason == "surrender" ? (Winner == local ? "Rakip teslim oldu" : "Teslim oldun") : (Winner == local ? "Düşman Ana Bina yıkıldı" : "Ana Binan yıkıldı");
             GUI.Label(new Rect(r.x, r.y + 60, w, 120),
-                $"{reason}\nTime: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +
-                $"Units produced: {Stats.UnitsProduced[me]}  (enemy {Stats.UnitsProduced[them]})\n" +
-                $"Units lost: {Stats.UnitsLost[me]}  (enemy {Stats.UnitsLost[them]})\n" +
-                $"Resources gathered: {Stats.ResourcesGathered[me]}", body);
+                $"{reason}\nSüre: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +
+                $"Üretilen birim: {Stats.UnitsProduced[me]}  (düşman {Stats.UnitsProduced[them]})\n" +
+                $"Kaybedilen birim: {Stats.UnitsLost[me]}  (düşman {Stats.UnitsLost[them]})\n" +
+                $"Toplanan kaynak: {Stats.ResourcesGathered[me]}", body);
 
             // online a scene reload would drop the session: offer Quit only
-            if (!GameAuthority.IsOnline && GUI.Button(new Rect(r.x + 30, r.y + h - 50, 140, 32), "Play again"))
+            if (!GameAuthority.IsOnline && GUI.Button(new Rect(r.x + 30, r.y + h - 50, 140, 32), "Tekrar oyna"))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
-            if (GUI.Button(new Rect(r.x + w - 170, r.y + h - 50, 140, 32), "Quit"))
+            if (GUI.Button(new Rect(r.x + w - 170, r.y + h - 50, 140, 32), "Çık"))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;

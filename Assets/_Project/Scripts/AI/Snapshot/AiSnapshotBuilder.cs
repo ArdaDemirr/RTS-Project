@@ -134,7 +134,7 @@ namespace Emberfront.AI.Snapshot
                 string def = b.CanonicalBuildingId;
                 if (string.IsNullOrEmpty(def)) continue;
                 Vector3 p = b.transform.position;
-                if (!vis.IsVisibleTo(slot, p)) continue;
+                if (!(vis is VisibilityService vs ? vs.IsBuildingVisibleTo(slot, b) : vis.IsVisibleTo(slot, p))) continue;
                 Add(counts, ("building", def, ZoneMap.ZoneOf(p)));
             }
 

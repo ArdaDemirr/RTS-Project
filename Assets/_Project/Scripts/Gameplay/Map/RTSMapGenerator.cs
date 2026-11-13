@@ -138,7 +138,7 @@ namespace Emberfront.Gameplay.Map
 
             if (workerPrefab == null)
             {
-                workerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab");
+                workerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Worker.prefab");
             }
 
             if (goldPrefabs == null || goldPrefabs.Count == 0)

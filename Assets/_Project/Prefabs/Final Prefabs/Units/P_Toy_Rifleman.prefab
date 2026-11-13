@@ -1285,6 +1285,7 @@ GameObject:
   - component: {fileID: 5224243517048975629}
   - component: {fileID: 4359821121793363222}
   - component: {fileID: 5267591506106212775}
+  - component: {fileID: 8206163517432748305}
   m_Layer: 7
   m_Name: P_Toy_Rifleman
   m_TagString: Untagged
@@ -1341,10 +1342,10 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.35
-  m_Speed: 4
-  m_Acceleration: 16
+  m_Speed: 6
+  m_Acceleration: 24
   avoidancePriority: 50
-  m_AngularSpeed: 540
+  m_AngularSpeed: 810
   m_StoppingDistance: 0.25
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
@@ -1379,6 +1380,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitAnimator
   animator: {fileID: 237375626321206615}
+  mountAnimator: {fileID: 0}
   speedDampTime: 0.1
   movingThreshold: 0.05
 --- !u!114 &3660169817991895582
@@ -1418,7 +1420,7 @@ MonoBehaviour:
   attackCooldown: 1.5
   armor: 1
   armorClass: 2
-  moveSpeed: 3.2
+  moveSpeed: 4.8
   selectable: {fileID: 3660169817991895582}
   movement: {fileID: 4978970272297274477}
   unitAnimator: {fileID: 4320245438520769625}
@@ -1534,8 +1536,25 @@ MonoBehaviour:
   _Owner: 0
   _Hp: 0
   _Speed: 0
+  _AttackCount: 0
+  _Activity: 0
   _Ready:
     RawValue: 0
+--- !u!114 &8206163517432748305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4903657987301870290}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0117bfc8bc7288545ae06c59d5a0069b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.TeamColor
+  p1Material: {fileID: 2100000, guid: aa45a932939789c45b5b8fe52ab26f06, type: 2}
+  p2Material: {fileID: 2100000, guid: 151a5da04eb79174fab08904ea5c17f2, type: 2}
+  sourceMaterialName: M_ToySoldier_Green
 --- !u!1 &5259097955748511091
 GameObject:
   m_ObjectHideFlags: 0

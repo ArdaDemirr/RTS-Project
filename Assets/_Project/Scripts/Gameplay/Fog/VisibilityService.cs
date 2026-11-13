@@ -139,6 +139,28 @@ namespace Emberfront.Gameplay
             return g != null && g.Get(worldPos) == FogCell.Visible;
         }
 
+        /// <summary>XZ half extents of the building footprint (size in tiles, 1 tile = 1 m, rotated by the building's yaw).</summary>
+        public static Vector2 FootprintHalfExtents(Building b)
+        {
+            var size = b.SizeInTiles;
+            float w = Mathf.Max(1, size.x) * 0.5f, d = Mathf.Max(1, size.y) * 0.5f;
+            float yaw = b.transform.eulerAngles.y * Mathf.Deg2Rad;
+            float c = Mathf.Abs(Mathf.Cos(yaw)), s = Mathf.Abs(Mathf.Sin(yaw));
+            return new Vector2(c * w + s * d, s * w + c * d);
+        }
+
+        /// <summary>True when any part of the building footprint lies in a cell of at least the given fog state.</summary>
+        public static bool FootprintSeen(FogGrid grid, Building b, FogCell min)
+        {
+            if (grid == null || b == null) return false;
+            var h = FootprintHalfExtents(b);
+            return grid.AnyCellAtLeast(b.transform.position, h.x, h.y, min);
+        }
+
+        /// <summary>Building visible right now: any part of its footprint is within vision (not just its centre).</summary>
+        public bool IsBuildingVisibleTo(PlayerSlot viewer, Building b) =>
+            b != null && (b.Owner == viewer || FootprintSeen(GridOf(viewer), b, FogCell.Visible));
+
         public bool IsEntityVisibleTo(PlayerSlot viewer, IEntityView entity) =>
             entity != null && (entity.Owner == viewer || IsVisibleTo(viewer, entity.Position));
 
@@ -151,7 +173,7 @@ namespace Emberfront.Gameplay
                 if (u != null && !u.IsDead && IsEnemy(u.Owner, viewer) && IsVisibleTo(viewer, u.transform.position))
                     _visibleBuffer.Add(new EntityView(u));
             foreach (var b in Building.Active)
-                if (b != null && !b.IsDead && IsEnemy(b.Owner, viewer) && IsVisibleTo(viewer, b.transform.position))
+                if (b != null && !b.IsDead && IsEnemy(b.Owner, viewer) && FootprintSeen(GridOf(viewer), b, FogCell.Visible))
                     _visibleBuffer.Add(new EntityView(b));
             return _visibleBuffer.ToArray();   // copy: callers (AI snapshot) keep the list after the next refresh
         }
@@ -181,7 +203,7 @@ namespace Emberfront.Gameplay
             foreach (var b in Building.Active)
             {
                 if (b == null) continue;
-                SetShown(b.gameObject, b.Owner == local || grid.Get(b.transform.position) != FogCell.Unexplored);
+                SetShown(b.gameObject, b.Owner == local || FootprintSeen(grid, b, FogCell.Explored));
             }
             // Trees/rocks/mines are taller than the ground overlay: hide them until explored, or they reveal the map
             var nodes = ResourceNode.AllNodes;

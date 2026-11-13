@@ -99,6 +99,14 @@ namespace Emberfront.UI.TacticalHUD
             UpdateSurrenderButton();
             RefreshIfStale();
             _matchTimer += Time.deltaTime;
+            var mc = MatchController.Instance;
+            if (mc != null)
+            {
+                // online client: the host's clock; host/offline: the match's own clock (same start as the host's replicated value)
+                bool client = GameAuthority.IsOnline && !GameAuthority.IsAuthority;
+                if (client) { if (mc.NetworkElapsed >= 0f) _matchTimer = mc.NetworkElapsed; }
+                else _matchTimer = mc.Elapsed;
+            }
             if (timerText != null)
             {
                 int minutes = Mathf.FloorToInt(_matchTimer / 60f);

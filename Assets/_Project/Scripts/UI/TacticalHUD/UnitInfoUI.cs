@@ -93,16 +93,16 @@ namespace Emberfront.UI.TacticalHUD
 
         private void PopulateUnit(Unit unit, AnimalAI animalAi)
         {
-            string unitName = !string.IsNullOrEmpty(unit.UnitName) ? unit.UnitName : unit.gameObject.name;
+            string unitName = UiNames.UnitTitle(unit);
             if (titleText != null) titleText.text = unitName;
 
             string roleStr = unit.Role switch
             {
-                UnitRole.Worker => "İşçi (Worker)",
-                UnitRole.Melee => "Piyade (Melee)",
-                UnitRole.Ranged => "Okçu (Ranged)",
-                UnitRole.Cavalry => "Süvari (Cavalry)",
-                UnitRole.Animal => "Doğal Hayvan (Wildlife)",
+                UnitRole.Worker => "İşçi",
+                UnitRole.Melee => "Piyade",
+                UnitRole.Ranged => "Okçu",
+                UnitRole.Cavalry => "Süvari",
+                UnitRole.Animal => "Doğal Hayvan",
                 _ => unit.Role.ToString()
             };
             if (subTitleText != null) subTitleText.text = $"Sınıf: {roleStr}";
@@ -119,9 +119,28 @@ namespace Emberfront.UI.TacticalHUD
         }
 
         // Own vs enemy relative to the local player (online client is P2), not hard-coded P1.
+        private static string FormationLabel(MilitaryFormation f) => f switch
+        {
+            MilitaryFormation.Line => "Çizgi",
+            MilitaryFormation.Box => "Kutu",
+            MilitaryFormation.Circle => "Daire",
+            MilitaryFormation.HollowSquare => "Boş Kare",
+            MilitaryFormation.Flank => "Kanat",
+            MilitaryFormation.Staggered => "Dağınık",
+            _ => f.ToString()
+        };
+
+        private static string ResourceLabel(ResourceType t) => t switch
+        {
+            ResourceType.Wood => "Odun",
+            ResourceType.Food => "Yiyecek",
+            ResourceType.Gold => "Altın",
+            _ => t.ToString()
+        };
+
         private static string OwnerLabel(PlayerSlot owner)
         {
-            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal (Neutral)</color>";
+            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal</color>";
             if (owner == GameAuthority.LocalSlot)
                 return owner == PlayerSlot.P2 ? "<color=#55ff55>Oyuncu 2</color>" : "<color=#55ff55>Oyuncu 1</color>";
             return "<color=#ff5555>Düşman</color>";
@@ -129,7 +148,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private void PopulateBuilding(Building building)
         {
-            if (titleText != null) titleText.text = building.BuildingName;
+            if (titleText != null) titleText.text = UiNames.BuildingTitle(building);
             if (subTitleText != null) subTitleText.text = building.IsConstructed ? "Bina (Tamamlandı)" : "İnşaat Sahası";
             if (ownerText != null)
             {
@@ -196,7 +215,7 @@ namespace Emberfront.UI.TacticalHUD
                     if (gatherer != null && gatherer.IsCarrying)
                     {
                         if (carriedResourceText != null)
-                            carriedResourceText.text = $"Taşınan: <color=#ffdd44>{gatherer.CarriedAmount}/{gatherer.MaxCarryCapacity} {gatherer.CarriedType}</color>";
+                            carriedResourceText.text = $"Taşınan: <color=#ffdd44>{gatherer.CarriedAmount}/{gatherer.MaxCarryCapacity} {ResourceLabel(gatherer.CarriedType)}</color>";
                     }
                     else
                     {
@@ -212,7 +231,7 @@ namespace Emberfront.UI.TacticalHUD
                         else if (builder != null && builder.IsActivelyRepairing)
                             stateText.text = "Durum: <color=#55ddff>Tamir Ediyor</color>";
                         else
-                            stateText.text = "Durum: <color=#cccccc>Boşta (Idle)</color>";
+                            stateText.text = "Durum: <color=#cccccc>Boşta</color>";
                     }
 
                     if (statsText1 != null) statsText1.text = $"Hız: {unit.MoveSpeed:F1}   |   Avcılık: {unit.AttackDamage}";
@@ -229,13 +248,13 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     // Military unit
-                    if (stateText != null) stateText.text = "Durum: <color=#55ff55>Teyakkuzda (Ready)</color>";
+                    if (stateText != null) stateText.text = "Durum: <color=#55ff55>Teyakkuzda</color>";
                     if (carriedResourceText != null) carriedResourceText.text = "";
                     if (statsText1 != null) statsText1.text = $"Saldırı: {unit.AttackDamage}   |   Menzil: {unit.AttackRange:F1}m";
                     if (statsText2 != null)
                     {
                         var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
-                        string form = selMgr != null ? selMgr.CurrentFormation.ToString() : "Line";
+                        string form = selMgr != null ? FormationLabel(selMgr.CurrentFormation) : "Çizgi";
                         statsText2.text = $"Hız: {unit.MoveSpeed:F1}   |   Zırh: {unit.Armor}   |   Formasyon: {form}";
                     }
                 }
@@ -256,7 +275,7 @@ namespace Emberfront.UI.TacticalHUD
                     if (queue != null && queue.IsTraining)
                     {
                         int qPct = Mathf.RoundToInt(queue.CurrentProgress * 100f);
-                        if (stateText != null) stateText.text = $"Üretim: {queue.CurrentItem.DisplayName} (%{qPct})";
+                        if (stateText != null) stateText.text = $"Üretim: {(queue.CurrentItem.IsTech ? UiNames.TechName(queue.CurrentItem.Id, queue.CurrentItem.DisplayName) : UiNames.UnitName(queue.CurrentItem.Id, queue.CurrentItem.DisplayName))} (%{qPct})";
                         if (carriedResourceText != null) carriedResourceText.text = $"Kuyrukta: {queue.QueueCount} birim";
                     }
                     else

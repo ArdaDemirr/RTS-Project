@@ -49,6 +49,22 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void FogGrid_AnyCellAtLeast_SeesBigFootprintWhoseCentreIsOutsideVision()
+        {
+            var g = NewGrid();
+            g.BeginRefresh();
+            g.Reveal(new Vector3(20f, 0f, 20f), 8f);   // visible up to x ~28
+            var centre = new Vector3(33f, 0f, 20f);    // 13 m from the source: centre in the dark
+            Assert.AreEqual(FogCell.Unexplored, g.Get(centre));
+            Assert.IsFalse(g.AnyCellAtLeast(centre, 2f, 2f, FogCell.Visible), "small footprint stays out of vision");
+            Assert.IsTrue(g.AnyCellAtLeast(centre, 6f, 6f, FogCell.Visible), "12 m wide footprint reaches into vision");
+            Assert.IsFalse(g.AnyCellAtLeast(new Vector3(90f, 0f, 90f), 3f, 3f, FogCell.Explored), "far away stays unexplored");
+            g.BeginRefresh();   // Visible -> Explored
+            Assert.IsTrue(g.AnyCellAtLeast(centre, 6f, 6f, FogCell.Explored));
+            Assert.IsFalse(g.AnyCellAtLeast(centre, 6f, 6f, FogCell.Visible));
+        }
+
+        [Test]
         public void MatchRules_LosingTownCenter_LosesTheMatch()
         {
             Assert.IsFalse(MatchRules.IsOver(true, true));

@@ -481,7 +481,7 @@ namespace Emberfront.Gameplay
                 }
                 if (prefab == null && (unitDefId.ToLowerInvariant() == "worker" || unitDefId.ToLowerInvariant() == "peasant"))
                 {
-                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab");
+                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Worker.prefab");
                 }
 #endif
                 if (prefab != null)
@@ -569,7 +569,7 @@ namespace Emberfront.Gameplay
             {
                 case "worker":
                 case "peasant":
-                    return "Assets/_Project/Prefabs/Units/P_Unit_Worker.prefab";
+                    return "Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Worker.prefab";
                 case "peasant_male":
                     return "Assets/_Project/Prefabs/Units/Peasants/P_Unit_PeasantMale.prefab";
                 case "peasant_female":

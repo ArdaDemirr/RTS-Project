@@ -9,7 +9,7 @@ namespace Emberfront.Network.Lobby
     {
         private LobbyController _controller;
         private string _sessionInput = "EmberfrontRoom";
-        private string _statusMessage = "Ready to connect";
+        private string _statusMessage = "Bağlanmaya hazır";
         private bool _open;   // collapsed to one button so the panel does not cover the game
 
         private void Awake()
@@ -35,7 +35,33 @@ namespace Emberfront.Network.Lobby
 
         private void HandleStateChanged(NetworkState state, string message)
         {
-            _statusMessage = $"[{state}] {message}";
+            _statusMessage = $"[{StateLabel(state)}] {TranslateMessage(message)}";
+        }
+
+        private static string StateLabel(NetworkState s) => s switch
+        {
+            NetworkState.Disconnected => "Bağlı değil",
+            NetworkState.Connecting => "Bağlanıyor",
+            NetworkState.Connected => "Bağlı",
+            NetworkState.Shutdown => "Kapandı",
+            _ => s.ToString()
+        };
+
+        // NetworkBootstrap messages are English (log-style); show them in Turkish to the player.
+        private static string TranslateMessage(string m)
+        {
+            if (string.IsNullOrEmpty(m)) return m;
+            if (m == "Starting Host session...") return "Oda kuruluyor...";
+            if (m == "Disconnected") return "Bağlantı kesildi";
+            if (m.StartsWith("Host connected to room: ")) return "Oda kuruldu: " + m.Substring(24);
+            if (m.StartsWith("Client connected to room: ")) return "Odaya katıldın: " + m.Substring(26);
+            if (m.StartsWith("Failed to start Host: ")) return "Oda kurulamadı: " + m.Substring(22);
+            if (m.StartsWith("Failed to connect: ")) return "Bağlanılamadı: " + m.Substring(19);
+            if (m.StartsWith("Connecting to room '")) return "Odaya bağlanılıyor: " + m.Substring(20).Replace("' as Client...", "");
+            if (m.StartsWith("Session shut down: ")) return "Oturum kapandı: " + m.Substring(19);
+            if (m.StartsWith("Disconnected: ")) return "Bağlantı kesildi: " + m.Substring(14);
+            if (m.StartsWith("Connect failed: ")) return "Bağlantı başarısız: " + m.Substring(16);
+            return m;
         }
 
         private void OnGUI()
@@ -43,12 +69,12 @@ namespace Emberfront.Network.Lobby
             // Simple, immediate-mode lobby UI for testing connection
             if (!_open)
             {
-                if (GUI.Button(new Rect(20, 90, 120, 26), "Multiplayer")) _open = true;   // below the resource bar
+                if (GUI.Button(new Rect(20, 90, 120, 26), "Çok Oyunculu")) _open = true;   // below the resource bar
                 return;
             }
             GUILayout.BeginArea(new Rect(20, 90, 320, 290), GUI.skin.box);
-            if (GUILayout.Button("Hide", GUILayout.Width(60))) _open = false;
-            GUILayout.Label("<b>Emberfront RTS - Network Lobby</b>", GUI.skin.label);
+            if (GUILayout.Button("Gizle", GUILayout.Width(60))) _open = false;
+            GUILayout.Label("<b>Emberfront - Çok Oyunculu Lobi</b>", GUI.skin.label);
             GUILayout.Space(8);
 
             var bootstrap = NetworkBootstrap.Instance;
@@ -57,38 +83,38 @@ namespace Emberfront.Network.Lobby
 
             if (!isConnected && !isConnecting)
             {
-                GUILayout.Label("Room / Session Name:");
+                GUILayout.Label("Oda / Oturum Adı:");
                 _sessionInput = GUILayout.TextField(_sessionInput, 30);
                 _controller.SessionName = _sessionInput;
                 GUILayout.Space(8);
 
-                if (GUILayout.Button("Host Match (Player 1)", GUILayout.Height(35)))
+                if (GUILayout.Button("Maçı Kur (Oyuncu 1)", GUILayout.Height(35)))
                 {
                     _controller.HostGame();
                 }
 
                 GUILayout.Space(4);
 
-                if (GUILayout.Button("Join Match (Player 2)", GUILayout.Height(35)))
+                if (GUILayout.Button("Maça Katıl (Oyuncu 2)", GUILayout.Height(35)))
                 {
                     _controller.JoinGame();
                 }
             }
             else
             {
-                GUILayout.Label($"Room: <b>{bootstrap?.CurrentSessionName}</b>");
-                GUILayout.Label($"Role: <b>{(GameAuthority.IsAuthority ? "Host (StateAuthority)" : "Client")}</b>");
-                GUILayout.Label($"Slot: <b>{GameAuthority.LocalSlot}</b>");
+                GUILayout.Label($"Oda: <b>{bootstrap?.CurrentSessionName}</b>");
+                GUILayout.Label($"Rol: <b>{(GameAuthority.IsAuthority ? "Ev Sahibi" : "Katılımcı")}</b>");
+                GUILayout.Label($"Oyuncu: <b>{GameAuthority.LocalSlot}</b>");
                 GUILayout.Space(8);
 
-                if (GUILayout.Button("Disconnect / Leave", GUILayout.Height(30)))
+                if (GUILayout.Button("Bağlantıyı Kes / Ayrıl", GUILayout.Height(30)))
                 {
                     _controller.LeaveGame();
                 }
             }
 
             GUILayout.Space(10);
-            GUILayout.Label($"Status: {_statusMessage}", GUI.skin.box);
+            GUILayout.Label($"Durum: {_statusMessage}", GUI.skin.box);
             GUILayout.EndArea();
         }
     }
