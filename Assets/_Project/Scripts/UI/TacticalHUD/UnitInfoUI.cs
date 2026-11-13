@@ -109,12 +109,7 @@ namespace Emberfront.UI.TacticalHUD
 
             if (ownerText != null)
             {
-                ownerText.text = unit.Owner switch
-                {
-                    PlayerSlot.P1 => "<color=#55ff55>Oyuncu 1</color>",
-                    PlayerSlot.None => "<color=#aaaaaa>Doğal (Neutral)</color>",
-                    _ => "<color=#ff5555>Düşman</color>"
-                };
+                ownerText.text = OwnerLabel(unit.Owner);
             }
 
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
@@ -123,13 +118,22 @@ namespace Emberfront.UI.TacticalHUD
             RefreshDynamicValues();
         }
 
+        // Own vs enemy relative to the local player (online client is P2), not hard-coded P1.
+        private static string OwnerLabel(PlayerSlot owner)
+        {
+            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal (Neutral)</color>";
+            if (owner == GameAuthority.LocalSlot)
+                return owner == PlayerSlot.P2 ? "<color=#55ff55>Oyuncu 2</color>" : "<color=#55ff55>Oyuncu 1</color>";
+            return "<color=#ff5555>Düşman</color>";
+        }
+
         private void PopulateBuilding(Building building)
         {
             if (titleText != null) titleText.text = building.BuildingName;
             if (subTitleText != null) subTitleText.text = building.IsConstructed ? "Bina (Tamamlandı)" : "İnşaat Sahası";
             if (ownerText != null)
             {
-                ownerText.text = building.Owner == PlayerSlot.P1 ? "<color=#55ff55>Oyuncu 1</color>" : "<color=#ff5555>Düşman</color>";
+                ownerText.text = OwnerLabel(building.Owner);
             }
 
             if (healthBarGroup != null) healthBarGroup.SetActive(true);

@@ -26,6 +26,12 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private RectTransform viewFrustumRect;
         [SerializeField] private Vector2 mapMin = new Vector2(0f, 0f);
         [SerializeField] private Vector2 mapMax = new Vector2(384f, 384f);
+        [Tooltip("Play mode: seconds between minimap camera renders (it is disabled in between). Fog refreshes every 0.25 s; blips/paths stay per-frame UI.")]
+        [SerializeField] private float renderInterval = 0.25f;
+
+        // What the radar shows: the fog overlay, trees and the table border live on Default
+        static readonly string[] MinimapLayers = { "Default", "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
+        private float _nextRenderTime;
 
         private Camera _minimapCamera;
         private RenderTexture _minimapTexture;
@@ -81,9 +87,26 @@ namespace Emberfront.UI.TacticalHUD
 
             if (Application.isPlaying)
             {
+                UpdateRenderSchedule();
                 EnsureMinimapContainers();
                 UpdateBlips();
                 UpdatePathLines();
+            }
+        }
+
+        // Perf (childroom profiling: every-frame minimap render cost ~5 ms GPU): the camera is enabled for exactly one
+        // frame per renderInterval; the render texture keeps the last image in between.
+        private void UpdateRenderSchedule()
+        {
+            if (_minimapCamera == null) return;
+            if (Time.unscaledTime >= _nextRenderTime)
+            {
+                _nextRenderTime = Time.unscaledTime + Mathf.Max(0.02f, renderInterval);
+                _minimapCamera.enabled = true;    // renders at the end of this frame
+            }
+            else if (_minimapCamera.enabled)
+            {
+                _minimapCamera.enabled = false;
             }
         }
 
@@ -119,8 +142,10 @@ namespace Emberfront.UI.TacticalHUD
             _minimapCamera.clearFlags = CameraClearFlags.SolidColor;
             _minimapCamera.backgroundColor = new Color(0.02f, 0.03f, 0.04f, 1f);
 
-            // Render ALL layers including FogOverlay so Fog of War covers unexplored terrain
-            _minimapCamera.cullingMask = -1;
+            // Terrain, fog overlay (Default), table border, units, buildings, resources; no projectiles/ghosts/UI/water
+            int mask = LayerMask.GetMask(MinimapLayers);
+            _minimapCamera.cullingMask = mask != 0 ? mask : -1;
+            DisableUrpShadows(_minimapCamera);
 
             // 512x512 Render Texture
             if (_minimapTexture == null)
@@ -135,6 +160,17 @@ namespace Emberfront.UI.TacticalHUD
             {
                 mapDisplay.texture = _minimapTexture;
             }
+        }
+
+        // UI has no URP assembly reference (same reflection approach as McpViewportUI): shadows are invisible at radar scale
+        private static void DisableUrpShadows(Camera cam)
+        {
+            var urpDataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+            if (urpDataType == null) return;
+            var data = cam.GetComponent(urpDataType);
+            if (data == null) data = cam.gameObject.AddComponent(urpDataType);
+            var prop = urpDataType.GetProperty("renderShadows");
+            if (prop != null && prop.CanWrite) prop.SetValue(data, false, null);
         }
 
         public void EnsureMinimapContainers()
