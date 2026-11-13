@@ -104,7 +104,7 @@ namespace Emberfront.UI.TacticalHUD
                     var item = items[i];
                     if (slotCountTexts[i] != null)
                     {
-                        slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : item.DisplayName;
+                        slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : (item.IsTech ? UiNames.TechName(item.Id, item.DisplayName) : UiNames.UnitName(item.Id, item.DisplayName));
                     }
                     if (slotProgressBars[i] != null)
                     {

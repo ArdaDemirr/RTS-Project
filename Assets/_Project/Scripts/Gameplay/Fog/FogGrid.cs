@@ -35,6 +35,22 @@ namespace Emberfront.Gameplay
 
         public FogCell Get(Vector3 world) => WorldToCell(world, out int x, out int z) ? (FogCell)_cells[z * Width + x] : FogCell.Unexplored;
 
+        /// <summary>
+        /// True when any cell overlapping the XZ rectangle (centre +- half extents) is at least `min`
+        /// (Explored &lt; Visible). Used for big objects (buildings): they count as seen when any part of the
+        /// footprint is in vision, not only their centre. Cheap: a building spans a few cells.
+        /// </summary>
+        public bool AnyCellAtLeast(Vector3 center, float halfX, float halfZ, FogCell min)
+        {
+            int x0 = Mathf.FloorToInt((center.x - halfX - Origin.x) / CellSize), x1 = Mathf.FloorToInt((center.x + halfX - Origin.x) / CellSize);
+            int z0 = Mathf.FloorToInt((center.z - halfZ - Origin.y) / CellSize), z1 = Mathf.FloorToInt((center.z + halfZ - Origin.y) / CellSize);
+            x0 = Mathf.Max(0, x0); z0 = Mathf.Max(0, z0); x1 = Mathf.Min(Width - 1, x1); z1 = Mathf.Min(Height - 1, z1);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                    if (_cells[z * Width + x] >= (byte)min) return true;
+            return false;
+        }
+
         public void BeginRefresh()
         {
             for (int i = 0; i < _cells.Length; i++)

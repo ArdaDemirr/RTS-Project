@@ -57,7 +57,11 @@ namespace Emberfront.Gameplay
         public string UnitName => unitName;
         public UnitRole Role => role;
         public PlayerSlot Owner => owner;
-        public void SetOwner(PlayerSlot newOwner) => owner = newOwner;
+        public void SetOwner(PlayerSlot newOwner)
+        {
+            owner = newOwner;
+            if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
+        }
         public int MaxHp => maxHp;
         public int CurrentHp => currentHp;
         public int AttackDamage => attackDamage;
@@ -203,6 +207,7 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+            if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
 
             if (range > 0f) attackRange = range;
             if (cooldown > 0f) attackCooldown = cooldown;

@@ -32,6 +32,7 @@ namespace Emberfront.Network.Sync
         [Networked] public Economy P1 { get; set; }
         [Networked] public Economy P2 { get; set; }
         [Networked] public Result Match { get; set; }
+        [Networked] public float Elapsed { get; set; }   // host match clock (seconds), so the client top bar shows the host time
 
         public override void FixedUpdateNetwork()
         {
@@ -39,6 +40,7 @@ namespace Emberfront.Network.Sync
             P1 = Read(PlayerSlot.P1);
             P2 = Read(PlayerSlot.P2);
             var mc = MatchController.Instance;
+            if (mc != null && !mc.IsOver) Elapsed = mc.Elapsed;
             if (mc != null && mc.IsOver && !Match.Over) Match = ReadResult(mc);
         }
 
@@ -48,6 +50,7 @@ namespace Emberfront.Network.Sync
             Apply(PlayerSlot.P1, P1);
             Apply(PlayerSlot.P2, P2);
             var mc = MatchController.Instance;
+            if (mc != null) mc.NetworkElapsed = Elapsed;
             var m = Match;
             if (m.Over && mc != null && !mc.IsOver)
                 mc.ApplyNetworkResult((PlayerSlot)m.Winner, Reasons[m.Reason < Reasons.Length ? m.Reason : 0], m.Duration,

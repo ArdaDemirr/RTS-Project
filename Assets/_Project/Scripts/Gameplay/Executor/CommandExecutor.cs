@@ -98,7 +98,7 @@ namespace Emberfront.Gameplay
             {
                 if (targetBuilding.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "target");
                 if (targetBuilding.Owner == c.Issuer) return CommandResult.Fail(ErrorCodes.InvalidTarget, "own building");
-                if (!SeenBy(c.Issuer, targetBuilding.transform.position, mustBeVisible: false)) return CommandResult.Fail(ErrorCodes.TargetNotVisible);
+                if (!BuildingSeenBy(c.Issuer, targetBuilding)) return CommandResult.Fail(ErrorCodes.TargetNotVisible);
             }
 
             foreach (var u in units)
@@ -277,6 +277,14 @@ namespace Emberfront.Gameplay
             if (grid == null) return true;   // no fog system in this scene (tests/sandbox)
             var cell = grid.Get(pos);
             return mustBeVisible ? cell == FogCell.Visible : cell != FogCell.Unexplored;
+        }
+
+        /// <summary>Buildings are big: seen (explored) when any part of the footprint is, not only the centre cell.</summary>
+        static bool BuildingSeenBy(PlayerSlot issuer, Building b)
+        {
+            var grid = VisibilityService.Instance != null ? VisibilityService.Instance.GridOf(issuer) : null;
+            if (grid == null) return true;   // no fog system in this scene (tests/sandbox)
+            return VisibilityService.FootprintSeen(grid, b, FogCell.Explored);
         }
 
         static string CodeFor(string reason)

@@ -24,7 +24,8 @@ namespace Emberfront.UI.AiCommander
     public class AiCommanderPanel : MonoBehaviour
     {
         const float Width = 540f;
-        const string WhyQuestion = "Why do you recommend this plan? Explain briefly.";
+        const float TopMargin = 50f;      // below the top bar
+        const float BottomMargin = 400f;  // keeps the panel above the minimap (top edge at 386 canvas units)
 
         static readonly Color BgColor = new Color(0.08f, 0.07f, 0.06f, 0.96f);
         static readonly Color Gold = new Color(0.90f, 0.70f, 0.30f);
@@ -66,6 +67,8 @@ namespace Emberfront.UI.AiCommander
         readonly List<(string text, Color color)> _resultLines = new List<(string, Color)>();
         string _notice;
         Color _noticeColor = Dim;
+        string _whyText;       // explanation of the CURRENT plan, shown inside the plan card (the card itself is kept)
+        bool _whyAsking;
 
         void Awake()
         {
@@ -139,7 +142,7 @@ namespace Emberfront.UI.AiCommander
         void Apply()
         {
             float t = 1f - Mathf.Pow(1f - _slide, 3f);
-            _rt.anchoredPosition = new Vector2((1f - t) * (Width + 20f), -20f);
+            _rt.anchoredPosition = new Vector2((1f - t) * (Width + 20f), (BottomMargin - TopMargin) * 0.5f);
             bool vis = _slide > 0.001f;
             foreach (Transform c in transform)
                 if (c.gameObject != null && c.gameObject.activeSelf != vis && (c != _cancelBtn.transform)) c.gameObject.SetActive(vis);
@@ -165,7 +168,7 @@ namespace Emberfront.UI.AiCommander
             OnSend();
         }
 
-        async void AskAsync(string question)
+        async void AskAsync(string question, bool why = false)
         {
             if (_busy) return;
             var slot = GameAuthority.LocalSlot;
@@ -186,6 +189,8 @@ namespace Emberfront.UI.AiCommander
 
             AiCommanderStats.Questions++;
             _busy = true;
+            _whyAsking = why;
+            if (why) RebuildContent();   // NEDEN? button greys out while waiting
             _askStart = Time.unscaledTime;
             _cancelBtn.gameObject.SetActive(true);
             _sendBtn.interactable = false;
@@ -201,6 +206,7 @@ namespace Emberfront.UI.AiCommander
             if (this == null) return;
 
             _busy = false;
+            _whyAsking = false;
             _cancelBtn.gameObject.SetActive(false);
             _sendBtn.interactable = true;
             if (_cts == cts) _cts = null;
@@ -211,6 +217,15 @@ namespace Emberfront.UI.AiCommander
                 _statusTxt.text = "";
                 if (result.Cancelled) SetNotice("İstek iptal edildi.", Dim);
                 else SetNotice(FriendlyError(result), Red);
+                return;
+            }
+            if (why)
+            {
+                // keep the plan card (and Approve/Reject); only attach the explanation to it
+                string ex = result.Envelope != null ? result.Envelope.explanation : null;
+                _whyText = string.IsNullOrWhiteSpace(ex) ? "(açıklama yok)" : ex.Trim();
+                _statusTxt.text = "";
+                RebuildContent();
                 return;
             }
             ShowAnswer(result.Envelope);
@@ -259,6 +274,7 @@ namespace Emberfront.UI.AiCommander
         void ShowAnswer(AiEnvelope env)
         {
             _env = env;
+            _whyText = null;
             _resultLines.Clear();
             _notice = null;
             _statusTxt.text = "";
@@ -324,13 +340,34 @@ namespace Emberfront.UI.AiCommander
 
         void OnWhy()
         {
-            if (_busy) return;
-            AskAsync(WhyQuestion);
+            if (_busy || _env == null || !_planPending) return;
+            AskAsync(BuildWhyQuestion(_env), true);
+        }
+
+        // The gateway contract has no field for the plan (ask = match_id, question, snapshot), so the plan summary
+        // and its actions go into the question text itself (question max 500 chars).
+        static string BuildWhyQuestion(AiEnvelope env)
+        {
+            var sb = new StringBuilder("Önerdiğin bu planı neden öneriyorsun? Kısaca açıkla. ");
+            var plan = env.plan;
+            if (plan != null && !string.IsNullOrWhiteSpace(plan.summary)) sb.Append("Plan: ").Append(plan.summary.Trim()).Append(". ");
+            if (plan != null && plan.actions != null && plan.actions.Count > 0)
+            {
+                sb.Append("Eylemler: ");
+                for (int i = 0; i < plan.actions.Count; i++)
+                {
+                    if (i > 0) sb.Append("; ");
+                    sb.Append(plan.actions[i]);
+                }
+            }
+            string q = sb.ToString().Replace("\n", " ");
+            return q.Length <= AiGatewayClient.MaxQuestionLength ? q : q.Substring(0, AiGatewayClient.MaxQuestionLength - 3) + "...";
         }
 
         void ClearCard()
         {
             _planPending = false;
+            _whyText = null;
             _report = null;
             RebuildContent();
             _scroll.verticalNormalizedPosition = 1f;
@@ -371,7 +408,7 @@ namespace Emberfront.UI.AiCommander
                     foreach (var w in env.warnings) Line("! " + w, 14, Yellow);
                 }
 
-                Header("Araç kullanımı (tool trace)");
+                Header("Araç kullanımı");
                 if (env.tool_trace == null || env.tool_trace.Count == 0) Line("Araç çağrılmadı.", 13, Dim);
                 else
                     foreach (var t in env.tool_trace)
@@ -388,7 +425,7 @@ namespace Emberfront.UI.AiCommander
                     Line(sb.ToString(), 13, Dim);
                 }
 
-                Line($"route: {env.route}   llm: {env.llm}   gecikme: {env.latency_ms / 1000.0:0.0} sn", 12, Dim);
+                Line($"yol: {env.route}   model: {env.llm}   gecikme: {env.latency_ms / 1000.0:0.0} sn", 12, Dim);
 
                 if (_planPending && _report != null) BuildPlanCard(env);
             }
@@ -439,8 +476,15 @@ namespace Emberfront.UI.AiCommander
             var reject = MakeButton(row.transform, "REDDET", new Color(0.6f, 0.17f, 0.15f));
             reject.onClick.AddListener(OnReject);
             var why = MakeButton(row.transform, "NEDEN?", new Color(0.25f, 0.33f, 0.5f));
-            why.interactable = !_busy;
+            why.interactable = !_busy && !_whyAsking;
             why.onClick.AddListener(OnWhy);
+
+            if (_whyAsking) Line("Neden öneriliyor? Cevap bekleniyor...", 13, Yellow);
+            else if (!string.IsNullOrEmpty(_whyText))
+            {
+                Header("Neden bu plan?");
+                Line(_whyText, 14, Color.white);
+            }
 
             if (!canApprove)
             {
@@ -534,14 +578,15 @@ namespace Emberfront.UI.AiCommander
         void BuildUi()
         {
             _rt.anchorMin = new Vector2(1, 0); _rt.anchorMax = new Vector2(1, 1); _rt.pivot = new Vector2(1, 0.5f);
-            _rt.sizeDelta = new Vector2(Width, -60f);
-            _rt.anchoredPosition = new Vector2(Width + 20f, -20f);
+            _rt.sizeDelta = new Vector2(Width, -(TopMargin + BottomMargin));
+            _rt.anchoredPosition = new Vector2(Width + 20f, (BottomMargin - TopMargin) * 0.5f);
             var bg = gameObject.AddComponent<Image>();
             bg.color = BgColor;
 
             var title = NewText(transform, "Title", 20, Gold, FontStyles.Bold);
             Strip(title.rectTransform, 6, 30, 12, 50);
             title.text = "AI KOMUTAN   <size=60%><color=#B5AE9E>[K] kapat</color></size>";
+            title.enableAutoSizing = true; title.fontSizeMin = 12f; title.fontSizeMax = 20f; title.textWrappingMode = TextWrappingModes.NoWrap;
 
             var closeBtn = MakeButton(transform, "X", new Color(0.35f, 0.15f, 0.12f));
             FixedRight((RectTransform)closeBtn.transform, 6, 30, 8, 36);
@@ -617,7 +662,8 @@ namespace Emberfront.UI.AiCommander
             var rt = _hintTxt.rectTransform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
             rt.anchoredPosition = new Vector2(-440f, 0f);   // left of the surrender button
-            rt.sizeDelta = new Vector2(80f, 32f);
+            rt.sizeDelta = new Vector2(96f, 32f);
+            _hintTxt.enableAutoSizing = true; _hintTxt.fontSizeMin = 9f; _hintTxt.fontSizeMax = 14f; _hintTxt.textWrappingMode = TextWrappingModes.NoWrap;
             _hintTxt.alignment = TextAlignmentOptions.Center;
             _hintTxt.text = "[AI: K]";
         }

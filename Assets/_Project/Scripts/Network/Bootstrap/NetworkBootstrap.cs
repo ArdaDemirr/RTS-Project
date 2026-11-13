@@ -345,18 +345,27 @@ namespace Emberfront.Network.Bootstrap
                 return;
             }
 
-            // N7 lost mid-session: freeze the half-torn-down world and offer the way back.
-            // After a finished match the result screen already offers Play again / Quit, so only log there.
+            ShowSessionLost(wasClient, shutdownReason.ToString(),
+                shutdownReason == ShutdownReason.ConnectionTimeout || shutdownReason == ShutdownReason.PhotonCloudTimeout);
+        }
+
+        // N7 lost mid-session: freeze the half-torn-down world and offer the way back (shown once per session).
+        // After a finished match the result screen already offers Play again / Quit, so only log there.
+        private bool _lostShown;
+        private void ShowSessionLost(bool wasClient, string reason, bool timeout)
+        {
+            if (_lostShown) return;
+            _lostShown = true;
             var mc = Emberfront.Gameplay.MatchController.Instance;
             if (mc != null && mc.IsOver) return;
             if (mc != null) mc.Halt();
-            SessionEndNotice.Show("Bağlantı koptu", LostText(wasClient, shutdownReason));
+            SessionEndNotice.Show("Bağlantı koptu", LostText(wasClient, reason, timeout));
         }
 
-        private string LostText(bool wasClient, ShutdownReason reason)
+        private string LostText(bool wasClient, string reason, bool timeout)
         {
             if (!wasClient) return $"Photon bağlantısı kesildi ({reason}). Maç devam edemiyor.";
-            if (_disconnectReason == NetDisconnectReason.Timeout || reason == ShutdownReason.ConnectionTimeout || reason == ShutdownReason.PhotonCloudTimeout)
+            if (timeout || _disconnectReason == NetDisconnectReason.Timeout)
                 return "Host yanıt vermiyor, bağlantı zaman aşımına uğradı.";
             return "Host oyundan ayrıldı. Maç sona erdi.";
         }
@@ -381,8 +390,24 @@ namespace Emberfront.Network.Bootstrap
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
             GameLog.Warn("NET", $"Disconnected from Fusion Server: {reason}");
-            _disconnectReason = reason;   // OnShutdown follows and shows the notice
+            _disconnectReason = reason;
             SetState(NetworkState.Disconnected, $"Disconnected: {reason}");
+            if (_leaving || !_wasConnected) return;   // our own Leave, or StartGame failed (its branch shows the notice)
+
+            // Host hard-killed / network lost: Fusion logs the timeout but may never call OnShutdown, so show the
+            // notice now and stop the runner ourselves. _leaving makes the following OnShutdown only clean up.
+            bool wasClient = !GameAuthority.IsAuthority;   // read before the shutdown resets authority
+            ShowSessionLost(wasClient, reason.ToString(), reason == NetDisconnectReason.Timeout);
+            _leaving = true;
+            StartCoroutine(ShutdownNextFrame(runner));
+        }
+
+        // not from inside the runner's own callback: let the current Fusion update finish first
+        private System.Collections.IEnumerator ShutdownNextFrame(NetworkRunner runner)
+        {
+            yield return null;
+            if (runner != null && runner.IsRunning) _ = runner.Shutdown();
+            else ResetAuthority();
         }
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)

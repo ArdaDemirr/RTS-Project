@@ -238,6 +238,7 @@ GameObject:
   - component: {fileID: 1392015792433170976}
   - component: {fileID: 6195665474679730736}
   - component: {fileID: 5571323201812641007}
+  - component: {fileID: 3396280192502700763}
   m_Layer: 7
   m_Name: P_Toy_Swordsman
   m_TagString: Untagged
@@ -294,10 +295,10 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.38
-  m_Speed: 4
-  m_Acceleration: 16
+  m_Speed: 6
+  m_Acceleration: 24
   avoidancePriority: 50
-  m_AngularSpeed: 540
+  m_AngularSpeed: 810
   m_StoppingDistance: 0.25
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
@@ -332,6 +333,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitAnimator
   animator: {fileID: 7900202076989263508}
+  mountAnimator: {fileID: 0}
   speedDampTime: 0.1
   movingThreshold: 0.05
 --- !u!114 &698651067095848276
@@ -371,7 +373,7 @@ MonoBehaviour:
   attackCooldown: 1.4
   armor: 2
   armorClass: 1
-  moveSpeed: 3
+  moveSpeed: 4.5
   selectable: {fileID: 698651067095848276}
   movement: {fileID: 5948833682486503985}
   unitAnimator: {fileID: 7813344333181988125}
@@ -487,8 +489,25 @@ MonoBehaviour:
   _Owner: 0
   _Hp: 0
   _Speed: 0
+  _AttackCount: 0
+  _Activity: 0
   _Ready:
     RawValue: 0
+--- !u!114 &3396280192502700763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 762049347960379227}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0117bfc8bc7288545ae06c59d5a0069b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.TeamColor
+  p1Material: {fileID: 2100000, guid: aa45a932939789c45b5b8fe52ab26f06, type: 2}
+  p2Material: {fileID: 2100000, guid: 151a5da04eb79174fab08904ea5c17f2, type: 2}
+  sourceMaterialName: M_ToySoldier_Green
 --- !u!1 &785079944926359931
 GameObject:
   m_ObjectHideFlags: 0

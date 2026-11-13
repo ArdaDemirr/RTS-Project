@@ -258,7 +258,7 @@ namespace Emberfront.UI.TacticalHUD
 
                         _slotData[slotIdx] = new ActionSlotData
                         {
-                            Title = uDef.name,
+                            Title = UiNames.UnitName(uDef.id, uDef.name),
                             Subtitle = costStr,
                             HotkeyText = GridKeyLabels[capturedSlot],
                             Hotkey = GridKeys[capturedSlot],
@@ -285,7 +285,7 @@ namespace Emberfront.UI.TacticalHUD
                         bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
                         bool canResearch = queue.CanResearch(techId, out string _);
 
-                        string title = isResearched ? $"✓ {tDef.name}" : tDef.name;
+                        string title = isResearched ? $"✓ {UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
                         string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
                         int capturedSlot = slotIdx;
 
@@ -315,7 +315,7 @@ namespace Emberfront.UI.TacticalHUD
             // Demolish Button at last slot (Slot 11 / V)
             _slotData[11] = new ActionSlotData
             {
-                Title = "Yık (Demolish)",
+                Title = "Yık",
                 Subtitle = "Binayı Kaldır",
                 HotkeyText = "V",
                 Hotkey = Key.V,
@@ -336,19 +336,19 @@ namespace Emberfront.UI.TacticalHUD
             if (selMgr == null) return;
 
             // Row 1: Line [Q], Box [W], Circle [E], Hollow [R]
-            AddFormationSlot(0, MilitaryFormation.Line, "Çizgi (Line)", Key.Q, "Q");
-            AddFormationSlot(1, MilitaryFormation.Box, "Kutu (Box)", Key.W, "W");
-            AddFormationSlot(2, MilitaryFormation.Circle, "Daire (Circle)", Key.E, "E");
+            AddFormationSlot(0, MilitaryFormation.Line, "Çizgi", Key.Q, "Q");
+            AddFormationSlot(1, MilitaryFormation.Box, "Kutu", Key.W, "W");
+            AddFormationSlot(2, MilitaryFormation.Circle, "Daire", Key.E, "E");
             AddFormationSlot(3, MilitaryFormation.HollowSquare, "Boş Kare", Key.R, "R");
 
             // Row 2: Flank [A], Staggered [S], Dur/Stop [D], Devriye/Patrol [F]
-            AddFormationSlot(4, MilitaryFormation.Flank, "Kanat (Flank)", Key.A, "A");
+            AddFormationSlot(4, MilitaryFormation.Flank, "Kanat", Key.A, "A");
             AddFormationSlot(5, MilitaryFormation.Staggered, "Dağınık", Key.S, "S");
 
             // Stop Command (Hotkey D to prevent S conflict with Staggered formation)
             _slotData[6] = new ActionSlotData
             {
-                Title = "Dur (Stop)",
+                Title = "Dur",
                 Subtitle = "Emirleri İptal Et",
                 HotkeyText = "D",
                 Hotkey = Key.D,

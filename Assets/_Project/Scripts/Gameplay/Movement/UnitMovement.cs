@@ -26,6 +26,18 @@ namespace Emberfront.Gameplay
             if (_agent != null)
             {
                 _agent.stoppingDistance = defaultStoppingDistance;
+                // We copy the agent position to the transform ourselves (LateUpdate). On an online host the network
+                // transform rewrites the transform with the last tick's state every rendered frame; with updatePosition
+                // on, the agent took that older position back, so at high FPS units walked ~4x slower.
+                _agent.updatePosition = false;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh)
+            {
+                transform.position = _agent.nextPosition;
             }
         }
 

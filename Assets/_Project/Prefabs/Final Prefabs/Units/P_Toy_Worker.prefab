@@ -2087,6 +2087,7 @@ GameObject:
   - component: {fileID: 594980559380958373}
   - component: {fileID: 3716868124158886934}
   - component: {fileID: 6391580085825482530}
+  - component: {fileID: 7410095711796411421}
   m_Layer: 7
   m_Name: P_Toy_Worker
   m_TagString: Untagged
@@ -2143,10 +2144,10 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.35
-  m_Speed: 4.5
-  m_Acceleration: 16
+  m_Speed: 6.75
+  m_Acceleration: 24
   avoidancePriority: 50
-  m_AngularSpeed: 540
+  m_AngularSpeed: 810
   m_StoppingDistance: 0.25
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
@@ -2181,6 +2182,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitAnimator
   animator: {fileID: 3539091286224620608}
+  mountAnimator: {fileID: 0}
   speedDampTime: 0.1
   movingThreshold: 0.05
 --- !u!114 &2317039617801284616
@@ -2220,7 +2222,7 @@ MonoBehaviour:
   attackCooldown: 1.5
   armor: 0
   armorClass: 0
-  moveSpeed: 3
+  moveSpeed: 4.5
   selectable: {fileID: 2317039617801284616}
   movement: {fileID: 2889705881964402941}
   unitAnimator: {fileID: 4245231494620412921}
@@ -2369,6 +2371,8 @@ MonoBehaviour:
   _Owner: 0
   _Hp: 0
   _Speed: 0
+  _AttackCount: 0
+  _Activity: 0
   _Ready:
     RawValue: 0
 --- !u!114 &6391580085825482530
@@ -2386,6 +2390,21 @@ MonoBehaviour:
   hammerObj: {fileID: 7023620523679861464}
   axeObj: {fileID: 7708158661553868725}
   pickaxeObj: {fileID: 1917131396240392842}
+--- !u!114 &7410095711796411421
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6850445565316659010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0117bfc8bc7288545ae06c59d5a0069b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.TeamColor
+  p1Material: {fileID: 2100000, guid: aa45a932939789c45b5b8fe52ab26f06, type: 2}
+  p2Material: {fileID: 2100000, guid: 151a5da04eb79174fab08904ea5c17f2, type: 2}
+  sourceMaterialName: M_ToySoldier_Green
 --- !u!1 &7023620523679861464
 GameObject:
   m_ObjectHideFlags: 0
