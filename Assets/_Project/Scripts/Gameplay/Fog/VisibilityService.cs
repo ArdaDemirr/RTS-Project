@@ -22,6 +22,9 @@ namespace Emberfront.Gameplay
         readonly List<Renderer> _rendererBuffer = new List<Renderer>();
         readonly List<Canvas> _canvasBuffer = new List<Canvas>();
         readonly List<IEntityView> _visibleBuffer = new List<IEntityView>();
+        // Perf: "is this node/selectable handled by another rule?" never changes for an object, but answering it with
+        // TryGetComponent for ~1000 trees + ~1100 selectables every refresh cost ~3.5 ms spikes (childroom). Cached per object.
+        readonly Dictionary<Component, bool> _skipByOtherRule = new Dictionary<Component, bool>(ReferenceComparer.Instance);
         float _interval = 0.25f, _nextRefresh;
         Texture2D _fogTexture;
         Color32[] _pixels;
@@ -185,7 +188,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < nodes.Count; i++)
             {
                 var n = nodes[i];
-                if (n == null || n.TryGetComponent<Unit>(out _)) continue;   // hunted animal carcasses follow the unit rule above
+                if (n == null || SkipNode(n)) continue;   // hunted animal carcasses follow the unit rule above
                 SetShown(n.gameObject, grid.Get(n.transform.position) != FogCell.Unexplored);
             }
             // Anything else selectable (e.g. leftover test capsules without a Unit) must not show inside black fog either
@@ -193,11 +196,34 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < selectables.Count; i++)
             {
                 var s = selectables[i];
-                if (s == null || s.TryGetComponent<Unit>(out _) || s.TryGetComponent<Building>(out _) || s.TryGetComponent<ResourceNode>(out _)) continue;
+                if (s == null || SkipSelectable(s)) continue;
                 SetShown(s.gameObject, grid.Get(s.transform.position) != FogCell.Unexplored);
             }
 
+            // destroyed objects stay as keys; drop the cache when it clearly outgrew the live lists
+            if (_skipByOtherRule.Count > 2 * (nodes.Count + selectables.Count) + 256) _skipByOtherRule.Clear();
+
             UpdateOverlayTexture(grid);
+        }
+
+        bool SkipNode(ResourceNode n)
+        {
+            if (!_skipByOtherRule.TryGetValue(n, out bool skip)) _skipByOtherRule[n] = skip = n.TryGetComponent<Unit>(out _);
+            return skip;
+        }
+
+        bool SkipSelectable(Selectable s)
+        {
+            if (!_skipByOtherRule.TryGetValue(s, out bool skip))
+                _skipByOtherRule[s] = skip = s.TryGetComponent<Unit>(out _) || s.TryGetComponent<Building>(out _) || s.TryGetComponent<ResourceNode>(out _);
+            return skip;
+        }
+
+        sealed class ReferenceComparer : IEqualityComparer<Component>
+        {
+            public static readonly ReferenceComparer Instance = new ReferenceComparer();
+            public bool Equals(Component a, Component b) => ReferenceEquals(a, b);
+            public int GetHashCode(Component c) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c);
         }
 
         /// <summary>

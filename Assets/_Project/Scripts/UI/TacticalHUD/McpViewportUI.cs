@@ -43,6 +43,8 @@ namespace Emberfront.UI.TacticalHUD
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly Vector3 StudioOrigin = new Vector3(-9500f, -5000f, -9500f);
+        // Dedicated layer (ProjectSettings/TagManager): the portrait camera culls only the stage, no other camera needs it
+        private const string StageLayerName = "PortraitStage";
 
         private RectTransform _panelRect;
         private bool _isExpanded = true;
@@ -59,6 +61,7 @@ namespace Emberfront.UI.TacticalHUD
         private Transform _headBone;
         private Renderer _mouthRenderer;
         private Material _mouthRuntimeMat;
+        private Material _backdropMat;
 
         // Mouth / talk animation state
         private readonly Dictionary<string, Texture2D> _mouthByName = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
@@ -151,6 +154,12 @@ namespace Emberfront.UI.TacticalHUD
             {
                 Destroy(_mouthRuntimeMat);
                 _mouthRuntimeMat = null;
+            }
+
+            if (_backdropMat != null)
+            {
+                Destroy(_backdropMat);
+                _backdropMat = null;
             }
 
             if (_studioRoot != null)
@@ -426,7 +435,7 @@ namespace Emberfront.UI.TacticalHUD
                 _portraitRT = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "MCP_CommanderPortrait_RT",
-                    antiAliasing = 4,
+                    antiAliasing = 2,   // perf: 4x -> 2x is not visible at this size
                     filterMode = FilterMode.Bilinear,
                     useMipMap = false,
                     autoGenerateMips = false
@@ -457,7 +466,7 @@ namespace Emberfront.UI.TacticalHUD
             _portraitCamera.fieldOfView = portraitFov;
             _portraitCamera.nearClipPlane = 0.25f;
             _portraitCamera.farClipPlane = 8f;
-            _portraitCamera.allowHDR = true;
+            _portraitCamera.allowHDR = false;   // no post-processing on this camera, so HDR only cost bandwidth
             _portraitCamera.allowMSAA = true;
             _portraitCamera.depth = -20f;
             _portraitCamera.targetTexture = _portraitRT;
@@ -473,7 +482,20 @@ namespace Emberfront.UI.TacticalHUD
             backdropGo.transform.localPosition = new Vector3(0.00f, 1.52f, -1.75f);
             backdropGo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             backdropGo.transform.localScale = new Vector3(5.2f, 3.6f, 1f);
-            var backdropMat = backdropGo.GetComponent<Renderer>().material;
+            // Build fix: the primitive's default material uses a non-URP shader (magenta in the player).
+            // Resources/ShaderRefs/URP_Lit.mat exists so the URP Lit shader is always included in builds.
+            var backdropRenderer = backdropGo.GetComponent<Renderer>();
+            Material backdropMat = null;
+            var urpLitRef = Resources.Load<Material>("ShaderRefs/URP_Lit");
+            if (urpLitRef != null) backdropMat = new Material(urpLitRef) { name = "StudioBackdrop_Mat" };
+            else
+            {
+                var litShader = Shader.Find("Universal Render Pipeline/Lit");
+                if (litShader != null) backdropMat = new Material(litShader) { name = "StudioBackdrop_Mat" };
+            }
+            if (backdropMat != null) backdropRenderer.sharedMaterial = backdropMat;
+            else backdropMat = backdropRenderer.material;
+            _backdropMat = backdropMat;
             if (backdropMat != null)
             {
                 backdropMat.color = new Color(0.038f, 0.062f, 0.045f, 1f);
@@ -487,6 +509,17 @@ namespace Emberfront.UI.TacticalHUD
             CreateStudioLight("RimLightLeft", new Vector3(-0.95f, 2.15f, -0.95f), new Color(0.48f, 1.0f, 0.56f), 2.4f, 2.6f);
             CreateStudioLight("RimLightRight", new Vector3(0.95f, 2.15f, -0.95f), new Color(0.48f, 1.0f, 0.56f), 2.2f, 2.6f);
             CreateStudioLight("BackdropGlow", new Vector3(0.00f, 1.56f, -1.35f), new Color(0.20f, 0.52f, 0.26f), 1.8f, 2.4f);
+
+            ApplyStageLayer();
+        }
+
+        // Perf: render only the stage (was Everything: the camera culled the whole map each frame)
+        private void ApplyStageLayer()
+        {
+            int layer = LayerMask.NameToLayer(StageLayerName);
+            if (layer < 0 || _studioRoot == null) return;
+            foreach (Transform t in _studioRoot.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+            if (_portraitCamera != null) _portraitCamera.cullingMask = 1 << layer;
         }
 
         private static void ConfigurePortraitCameraUrp(Camera cam)
@@ -573,6 +606,7 @@ namespace Emberfront.UI.TacticalHUD
             _headBone = FindChildByNameRecursive(_unitInstance.transform, "Head");
             HideNonPortraitExtras(_unitInstance.transform);
             SetupMouthRenderer(_unitInstance.transform);
+            ApplyStageLayer();
         }
 
         private static void StripGameplayComponents(GameObject root)
