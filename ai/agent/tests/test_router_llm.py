@@ -194,3 +194,23 @@ async def test_tool_use_failed_retried_once(monkeypatch):
     with pytest.raises(LLMUnavailable):
         await OpenAICompatLLM("groq", "http://x/v1", "m").chat([], None)
     assert len(calls) == 2
+
+
+async def test_ollama_sends_keep_alive_and_token_cap_groq_does_not(monkeypatch):
+    bodies = []
+
+    def handler(req):
+        import json as _json
+        bodies.append(_json.loads(req.content))
+        return httpx.Response(200, json=_OK)
+    monkeypatch.setattr(httpx, "AsyncClient", _transport(handler))
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.delenv("OLLAMA_KEEP_ALIVE", raising=False)
+    monkeypatch.delenv("OLLAMA_MAX_TOKENS", raising=False)
+    await make_llm().chat([{"role": "user", "content": "hi"}], None)
+    assert bodies[-1]["keep_alive"] == "30m" and bodies[-1]["max_tokens"] == 1024
+    monkeypatch.setenv("OLLAMA_KEEP_ALIVE", "-1")  # bare number = seconds, sent as a JSON number
+    await make_llm().chat([{"role": "user", "content": "hi"}], None)
+    assert bodies[-1]["keep_alive"] == -1
+    await OpenAICompatLLM("groq", "http://x/v1", "m", api_key="k").chat([{"role": "user", "content": "hi"}], None)
+    assert "keep_alive" not in bodies[-1] and "max_tokens" not in bodies[-1]

@@ -145,8 +145,17 @@ class PlanItem(BaseModel):
 
 @mcp.tool()
 @logged
-def estimate_plan_cost(items: list[PlanItem]) -> dict:
-    """Total cost of a proposed plan (max 10 items) versus current resources: affordable flag and shortage."""
+def estimate_plan_cost(items: list[PlanItem] | None = None, unit_type: str | None = None,
+                       building_type: str | None = None, tech_id: str | None = None, count: int = 1) -> dict:
+    """Total cost of a proposed plan (max 10 items) versus current resources: affordable flag and shortage.
+    Pass `items`; a single item may also be given flat as unit_type / building_type / tech_id (+ count)."""
+    if not items:
+        # small models often call it like a plan action ({"unit_type": "archer", "count": 3}): one flat item
+        flat = [(k, v) for k, v in (("unit", unit_type), ("building", building_type), ("tech", tech_id)) if v]
+        if len(flat) > 1:
+            raise ToolError("INVALID_ARGUMENT", "give one of unit_type, building_type, tech_id (or use items)")
+        if flat:
+            items = [{"kind": flat[0][0], "id": str(flat[0][1]), "count": count}]
     if not items:
         raise ToolError("INVALID_ARGUMENT", "items must not be empty")
     if len(items) > 10:

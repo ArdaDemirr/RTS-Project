@@ -222,3 +222,76 @@ async def test_knowledge_route_returns_no_actions():
                                           "reason": "Counters cavalry."}])
     res = await run_agent("Which unit counters archers?", KNOWLEDGE, FakeLLM([final_reply(plan)]), StubTools())
     assert res.plan_valid and res.plan["actions"] == []
+
+
+async def test_prefetch_runs_hinted_argument_free_tools_before_first_turn():
+    # "counter ... cavalry I can see" hints get_visible_enemies (prefetchable) and search_game_knowledge (needs a query)
+    llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "counter cavalry"})), final_reply(LIVE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, tools, prefetch=True)
+    first = llm.calls[0]["messages"]
+    assert "Already fetched for you" in first[1]["content"] and "get_visible_enemies" in first[1]["content"]
+    assert "search_game_knowledge" in first[1]["content"].split("likely needs:")[1]
+    assert "get_visible_enemies" not in first[1]["content"].split("likely needs:")[1].split("Already")[0]
+    # results ride inside the (last) user message, so Ollama's llama3.1 template still shows the tool schemas
+    assert len(first) == 2 and first[1]["role"] == "user" and '"def_id": "cavalry"' in first[1]["content"]
+    assert [(t["tool"], t.get("origin")) for t in res.tool_trace] == [("get_visible_enemies", "prefetch"),
+                                                                     ("search_game_knowledge", None)]
+    assert len(llm.calls) == 2 and res.plan_valid  # no coverage nudge needed
+
+
+async def test_prefetch_repeat_call_is_served_from_cache_and_off_by_default():
+    llm = FakeLLM([tool_reply(("get_visible_enemies", {}), ("search_game_knowledge", {"query": "x"})),
+                   final_reply(LIVE_PLAN)])
+    tools = StubTools()
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, tools, prefetch=True)
+    assert [c[0] for c in tools.calls] == ["get_visible_enemies", "search_game_knowledge"]  # enemies read once
+    assert res.tool_trace[1]["tool"] == "get_visible_enemies" and res.tool_trace[1]["cached"] is True
+    llm = FakeLLM([final_reply(LIVE_PLAN)])
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, StubTools())
+    assert "Already fetched" not in llm.calls[0]["messages"][1]["content"] and res.tool_trace == []
+
+
+async def test_prefetch_never_on_knowledge_route_and_failure_limits_confidence():
+    llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "counter"})), final_reply(KNOWLEDGE_PLAN)])
+    tools = StubTools()
+    await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, tools, prefetch=True)
+    assert [c[0] for c in tools.calls] == ["search_game_knowledge"]
+    llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "x"})), final_reply(LIVE_PLAN)])
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm,
+                          StubTools(fail={"get_visible_enemies"}), prefetch=True)
+    assert res.tool_trace[0]["status"] == "ERROR" and res.plan["confidence"] <= 0.5
+
+
+def test_coerce_args_parses_json_and_python_literal_strings():
+    from agent.loop import coerce_args
+    want = [{"kind": "unit", "id": "archer", "count": 3}]
+    assert coerce_args({"items": '[{"kind": "unit", "id": "archer", "count": 3}]'}) == {"items": want}
+    assert coerce_args({"items": "[{'kind': 'unit', 'id': 'archer', 'count': 3}]"}) == {"items": want}
+    assert coerce_args({"items": "[not valid", "query": "cavalry", "n": 2}) == {"items": "[not valid",
+                                                                                "query": "cavalry", "n": 2}
+    assert coerce_args({"items": "[__import__('os')]"})["items"] == "[__import__('os')]"  # never evaluated
+
+
+async def test_service_prefetch_is_opt_in(monkeypatch, tmp_path):
+    import agent.service as service
+
+    class Pool:
+        async def get(self, _):
+            t = StubTools()
+            t.tool_count = 8
+            return t
+
+    seen = []
+
+    async def fake_run_agent(*a, prefetch=False, **kw):
+        seen.append(prefetch)
+        from agent.loop import AgentResult
+        return AgentResult(plan={}, explanation="")
+    monkeypatch.setattr(service, "run_agent", fake_run_agent)
+    svc = service.AgentService(llm=FakeLLM(), pool=Pool())
+    monkeypatch.delenv("AGENT_PREFETCH", raising=False)
+    await svc.ask("q", LIVE_STATE, tmp_path / "s.json")
+    monkeypatch.setenv("AGENT_PREFETCH", "1")
+    await svc.ask("q", LIVE_STATE, tmp_path / "s.json")
+    assert seen == [False, True]

@@ -1,6 +1,8 @@
 """Tool-calling agent loop -> schema-valid ActionPlan + explanation + trace + evidence."""
 from __future__ import annotations
 
+import ast
+import asyncio
 import json
 import logging
 import re
@@ -79,12 +81,26 @@ def coverage_missing(question: str, called: set[str], names: set[str],
             and (route != KNOWLEDGE or tool == SEARCH_TOOL)]
 
 
-def coverage_hint(question: str, names: set[str], route: str) -> str:
-    """One line naming the tools the question likely needs ('' when nothing matches)."""
-    missing = coverage_missing(question, set(), names, route)
+def coverage_hint(question: str, names: set[str], route: str, skip: set[str] = frozenset()) -> str:
+    """One line naming the tools the question likely needs ('' when nothing matches). `skip`: already fetched."""
+    missing = coverage_missing(question, set(skip), names, route)
     if not missing:
         return ""
     return "\nTools this question likely needs: " + ", ".join(f"{t} ({why})" for t, why in missing) + "."
+
+
+# Prefetch (latency): every LLM round trip costs ~1-2 s with llama3.1:8b, and a coverage nudge costs a whole extra
+# final answer. Hinted tools that are read-only and take no arguments are therefore run before the
+# first LLM turn and their results are put into the question message. Tools that need arguments the model must choose
+# (search_game_knowledge query, estimate_plan_cost items) and any further checks stay real LLM tool calls.
+# Prefetched calls are marked origin="prefetch" in the tool trace so evaluation can count LLM-chosen calls apart.
+PREFETCH_TOOLS = {"get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
+                  "get_base_status", "get_recent_events"}
+
+
+def prefetch_plan(question: str, names: set[str], route: str) -> list[str]:
+    """Hinted tools that are safe to run before the first LLM turn (read-only, no arguments)."""
+    return [t for t, _ in coverage_missing(question, set(), names, route) if t in PREFETCH_TOOLS]
 
 
 @dataclass
@@ -248,9 +264,41 @@ def short_explanation(text: str, limit_sentences: int = 3) -> str:
 
 # ---------------------------------------------------------------- the loop
 
+def coerce_args(args: dict[str, Any]) -> dict[str, Any]:
+    """llama3.1 sometimes sends a list/object argument as a string, either JSON or a Python literal
+    ("[{'kind': 'unit', ...}]"). Turn such strings back into the list/dict; anything else is left as it is."""
+    out = {}
+    for k, v in args.items():
+        if isinstance(v, str) and v.strip()[:1] in ("[", "{"):
+            try:
+                v = json.loads(v)
+            except ValueError:
+                try:
+                    lit = ast.literal_eval(v.strip())
+                    if isinstance(lit, (list, dict)):
+                        v = lit
+                except (ValueError, SyntaxError, MemoryError, RecursionError):
+                    pass
+        out[k] = v
+    return out
+
+
+async def _timed_call(tools: ToolExecutor, names: set[str], name: str, args: dict[str, Any]) -> tuple[ToolResult, int]:
+    t0 = time.perf_counter()
+    if name not in names:
+        result = ToolResult(False, None, f"unknown tool '{name}'")
+    else:
+        try:
+            result = await tools.call(name, args)
+        except Exception as e:  # noqa: BLE001
+            result = ToolResult(False, None, f"{type(e).__name__}: {e}"[:300])
+    return result, int((time.perf_counter() - t0) * 1000)
+
+
 async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
-                    max_steps: int = MAX_STEPS) -> AgentResult:
-    """Raises LLMUnavailable if no provider answers (gateway -> 503)."""
+                    max_steps: int = MAX_STEPS, prefetch: bool = False) -> AgentResult:
+    """Raises LLMUnavailable if no provider answers (gateway -> 503).
+    prefetch=True runs the hinted argument-free tools before the first LLM turn (see PREFETCH_TOOLS)."""
     res = AgentResult(plan=dict(EMPTY_PLAN), explanation="")
     tool_failed: list[str] = []
     evidence: dict[str, float] = {}
@@ -263,11 +311,39 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         res.warnings.append("Game tools are unavailable; confidence is limited.")
     names = {s["function"]["name"] for s in schemas}
 
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}"
-                                      + coverage_hint(question, names, route)},
-    ]
+    pre = prefetch_plan(question, names, route) if prefetch else []
+    cache: dict[str, str] = {}  # tool name -> payload of an argument-free call already made in this request
+
+    def record(name: str, args: dict[str, Any], result: ToolResult, ms: int, extra: dict[str, Any]) -> str:
+        """Trace + evidence for one tool result; returns the payload for the model."""
+        res.tool_trace.append({"tool": name, "args": args, "duration_ms": ms,
+                               "status": "OK" if result.ok else "ERROR",
+                               "result_count": result_count(result.data) if result.ok else 0, **extra})
+        if result.ok:
+            if name == SEARCH_TOOL:
+                collect_evidence(result.data, evidence)
+            return json.dumps(result.data, ensure_ascii=False, default=str)[:TOOL_RESULT_CHARS]
+        tool_failed.append(name)
+        return json.dumps({"error": result.error, "note": "Tool failed. Say confidence is limited."})
+
+    user = (f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}"
+            + coverage_hint(question, names, route, skip=set(pre)))
+    if pre:
+        # The prefetched results go INSIDE the user message, not as tool messages after it: Ollama's llama3.1
+        # template shows the tool schemas only when a user message is the last message. With tool messages after
+        # the question the model never saw estimate_plan_cost's `items` schema and guessed flat arguments.
+        # (MCPConnection serializes calls with a lock, so gather() here runs them one after another; each takes
+        # ~5-10 ms, so that costs nothing noticeable.)
+        done = await asyncio.gather(*(_timed_call(tools, names, n, {}) for n in pre))
+        user += (f"\nAlready fetched for you (do not call these again): {', '.join(pre)}. Results:")
+        for name, (result, ms) in zip(pre, done):
+            payload = record(name, {}, result, ms, {"origin": "prefetch"})
+            if result.ok:
+                cache[name] = payload
+            user += f"\n{name}: {payload}"
+        user += "\nCall any other tool you still need, then reply with ONLY the final JSON; every action needs a reason."
+    messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT},
+                                      {"role": "user", "content": user}]
 
     async def ask(msgs, with_tools: bool) -> LLMReply:
         reply = await llm.chat(msgs, schemas if (with_tools and schemas) else None)
@@ -305,25 +381,16 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
                 messages.append({"role": "tool", "tool_call_id": tc.id,
                                  "content": json.dumps({"error": "too many tool calls in one step; skipped"})})
                 continue
-            t0 = time.perf_counter()
-            if tc.name not in names:
-                result = ToolResult(False, None, f"unknown tool '{tc.name}'")
+            if not tc.arguments and tc.name in cache:
+                # the model asked again for data it already has in this request: same snapshot, same answer
+                payload = cache[tc.name]
+                res.tool_trace.append({"tool": tc.name, "args": {}, "duration_ms": 0, "status": "OK",
+                                       "result_count": next(t["result_count"] for t in res.tool_trace
+                                                            if t["tool"] == tc.name), "cached": True})
             else:
-                try:
-                    result = await tools.call(tc.name, tc.arguments)
-                except Exception as e:  # noqa: BLE001
-                    result = ToolResult(False, None, f"{type(e).__name__}: {e}"[:300])
-            ms = int((time.perf_counter() - t0) * 1000)
-            res.tool_trace.append({"tool": tc.name, "args": tc.arguments, "duration_ms": ms,
-                                   "status": "OK" if result.ok else "ERROR",
-                                   "result_count": result_count(result.data) if result.ok else 0})
-            if result.ok:
-                if tc.name == SEARCH_TOOL:
-                    collect_evidence(result.data, evidence)
-                payload = json.dumps(result.data, ensure_ascii=False, default=str)[:TOOL_RESULT_CHARS]
-            else:
-                tool_failed.append(tc.name)
-                payload = json.dumps({"error": result.error, "note": "Tool failed. Say confidence is limited."})
+                tc.arguments = coerce_args(tc.arguments)
+                result, ms = await _timed_call(tools, names, tc.name, tc.arguments)
+                payload = record(tc.name, tc.arguments, result, ms, {})
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": payload})
     else:
         res.warnings.append(f"Tool step limit reached ({max_steps}); answer forced.")
