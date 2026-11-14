@@ -40,7 +40,8 @@ natural language, for the player), `tool_trace[] {tool, args, duration_ms, statu
 `llm` (provider:model actually used), `latency_ms`.
 
 ## LLM (provider-neutral, `ai/.env`)
-`LLM_PROVIDER=hybrid|ollama|groq|fake` (default `hybrid`: Ollama first, Groq if Ollama is unreachable or fails).
+`LLM_PROVIDER=groq-first|hybrid|ollama|groq|fake` (default `groq-first` when unset; `hybrid`: Ollama first, Groq if Ollama is unreachable or fails;
+`groq-first`: Groq first, Ollama on 429 / low token budget / failure; see `ai/README.md`).
 `OLLAMA_URL=http://127.0.0.1:11434`, `OLLAMA_MODEL=llama3.1:8b`, `GROQ_API_KEY=`, `GROQ_MODEL=openai/gpt-oss-20b`.
 `fake` = deterministic, no network, used by pytest. Both real providers via the OpenAI-compatible chat API.
 

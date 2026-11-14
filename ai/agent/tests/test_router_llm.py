@@ -208,7 +208,7 @@ async def test_ollama_sends_keep_alive_and_token_cap_groq_does_not(monkeypatch):
     monkeypatch.delenv("OLLAMA_KEEP_ALIVE", raising=False)
     monkeypatch.delenv("OLLAMA_MAX_TOKENS", raising=False)
     await make_llm().chat([{"role": "user", "content": "hi"}], None)
-    assert bodies[-1]["keep_alive"] == "30m" and bodies[-1]["max_tokens"] == 1024
+    assert bodies[-1]["keep_alive"] == "30m" and bodies[-1]["max_tokens"] == 300
     monkeypatch.setenv("OLLAMA_KEEP_ALIVE", "-1")  # bare number = seconds, sent as a JSON number
     await make_llm().chat([{"role": "user", "content": "hi"}], None)
     assert bodies[-1]["keep_alive"] == -1

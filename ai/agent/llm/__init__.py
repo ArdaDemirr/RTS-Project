@@ -1,15 +1,21 @@
-"""LLM adapters. make_llm() picks one from env LLM_PROVIDER=hybrid|ollama|groq|fake."""
+"""LLM adapters. make_llm() picks one from env LLM_PROVIDER=groq-first|hybrid|ollama|groq|fake
+(hybrid = Ollama first, Groq fallback; groq-first = Groq first, Ollama fallback)."""
 from __future__ import annotations
 
+import logging
+
 from ..config import env
-from .base import ChatLLM, LLMReply, LLMUnavailable, ToolCall
+from .base import ChatLLM, LLMRateLimited, LLMReply, LLMRequestRejected, LLMUnavailable, ToolCall
 from .fake import FakeLLM
 from .hybrid import HybridLLM
 from .openai_compat import OpenAICompatLLM
 
 GROQ_URL = "https://api.groq.com/openai/v1"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+DEFAULT_RESERVE = 3000  # tokens one question takes from the Groq budget (gpt-oss-20b: ~2.7k, evaluation/results/answer-time.md)
+log = logging.getLogger("agent.llm")
 
-__all__ = ["ChatLLM", "LLMReply", "LLMUnavailable", "ToolCall", "FakeLLM", "HybridLLM",
+__all__ = ["ChatLLM", "LLMRateLimited", "LLMReply", "LLMRequestRejected", "LLMUnavailable", "ToolCall", "FakeLLM", "HybridLLM",
            "OpenAICompatLLM", "make_llm"]
 
 
@@ -29,19 +35,34 @@ def _ollama() -> OpenAICompatLLM:
     return OpenAICompatLLM("ollama", base, env("OLLAMA_MODEL", "llama3.1:8b"),
                            timeout_s=float(env("OLLAMA_TIMEOUT_S", "30")),
                            extra_body={"keep_alive": _keep_alive(env("OLLAMA_KEEP_ALIVE", "30m"))},
-                           max_tokens=int(env("OLLAMA_MAX_TOKENS", "1024")))  # final plans use ~150-300 tokens
+                           max_tokens=int(env("OLLAMA_MAX_TOKENS", "300")))  # compact plans use ~60-150 tokens; caps a runaway
 
 
-def _groq() -> OpenAICompatLLM | None:
+def _groq_reasoning(model: str) -> dict:
+    """gpt-oss models think before answering; 'low' keeps that short (reasoning tokens count against max_tokens
+    and the per-minute token budget). GROQ_REASONING_EFFORT overrides it; 'off' sends nothing."""
+    effort = env("GROQ_REASONING_EFFORT", "low" if "gpt-oss" in model else "").strip().lower()
+    return {} if effort in ("", "off") else {"reasoning_effort": effort}
+
+
+def _groq(first: bool = False) -> OpenAICompatLLM | None:
+    """first=True (groq-first): a 429 is never retried and the token budget from the x-ratelimit-* headers is
+    checked before each call, so a rate-limited question goes to Ollama at once instead of waiting."""
     key = env("GROQ_API_KEY")
     if not key:
         return None
-    return OpenAICompatLLM("groq", env("GROQ_URL", GROQ_URL), env("GROQ_MODEL", "openai/gpt-oss-20b"),
-                           api_key=key, timeout_s=20.0)
+    model = env("GROQ_MODEL", DEFAULT_GROQ_MODEL)
+    return OpenAICompatLLM("groq", env("GROQ_URL", GROQ_URL), model, api_key=key,
+                           timeout_s=float(env("GROQ_TIMEOUT_S", "10")), extra_body=_groq_reasoning(model),
+                           max_tokens=int(env("GROQ_MAX_TOKENS", "600")),
+                           retry_429=not first, budget_guard=first,
+                           # groq-first: a dead / silent Groq costs one question at most this long, then Ollama
+                           # answers and Groq is skipped for 60 s (normal Groq calls take 0.5-1 s, slowest seen 4 s)
+                           total_deadline_s=float(env("GROQ_DEADLINE_S", "4")) if first else 0.0)
 
 
 def make_llm(provider: str | None = None) -> ChatLLM:
-    p = (provider or env("LLM_PROVIDER") or "hybrid").strip().lower()
+    p = (provider or env("LLM_PROVIDER") or "groq-first").strip().lower().replace("_", "-")
     if p == "fake":
         return FakeLLM()
     if p == "ollama":
@@ -51,6 +72,12 @@ def make_llm(provider: str | None = None) -> ChatLLM:
         if g is None:
             raise LLMUnavailable("LLM_PROVIDER=groq but GROQ_API_KEY is empty")
         return g
-    if p != "hybrid":
-        raise LLMUnavailable(f"unknown LLM_PROVIDER {p!r} (use ollama|groq|hybrid|fake)")
+    if p == "groq-first":
+        g = _groq(first=True)
+        if g is None:  # no key: local model only
+            log.warning("LLM_PROVIDER=groq-first but GROQ_API_KEY is empty; using Ollama only")
+            return _ollama()
+        return HybridLLM(g, _ollama(), reserve_tokens=int(env("GROQ_RESERVE_TOKENS", str(DEFAULT_RESERVE))))
+    if p not in ("hybrid", "ollama-first"):
+        raise LLMUnavailable(f"unknown LLM_PROVIDER {p!r} (use groq-first|hybrid|ollama|groq|fake)")
     return HybridLLM(_ollama(), _groq())

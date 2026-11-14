@@ -37,13 +37,53 @@ class ToolExecutor(Protocol):
     async def call(self, name: str, args: dict[str, Any]) -> ToolResult: ...
 
 
+# Parameters the server accepts but the model is not shown (shorter prompt). estimate_plan_cost: the flat single-item
+# form (unit_type/building_type/tech_id + count) stays accepted for models that send it anyway; search top_k keeps
+# its default (3). REQUIRED_PARAMS: shown as required so the model fills them.
+HIDDEN_PARAMS = {"estimate_plan_cost": {"unit_type", "building_type", "tech_id", "count"},
+                 "search_game_knowledge": {"top_k"}}
+REQUIRED_PARAMS = {"estimate_plan_cost": ["items"]}
+
+
+def compact_schema(node: Any, defs: dict[str, Any] | None = None) -> Any:
+    """Pydantic JSON schema -> the same schema with fewer tokens: $refs inlined, titles dropped,
+    `anyOf [X, null]` collapsed to X and `default: null` removed. Types, enums, required and descriptions stay."""
+    if isinstance(node, list):
+        return [compact_schema(n, defs) for n in node]
+    if not isinstance(node, dict):
+        return node
+    if defs is None:
+        defs = node.get("$defs", {})
+    ref = node.get("$ref")
+    if isinstance(ref, str) and ref.startswith("#/$defs/") and ref[8:] in defs:
+        return compact_schema(defs[ref[8:]], defs)
+    any_of = node.get("anyOf")
+    if isinstance(any_of, list):
+        rest = [a for a in any_of if a != {"type": "null"}]
+        if len(rest) == 1 and len(rest) < len(any_of):
+            merged = {k: v for k, v in node.items() if k != "anyOf"}
+            merged.update(rest[0])
+            node = merged
+    out = {}
+    for k, v in node.items():
+        if k in ("title", "$defs") or (k == "default" and v is None):
+            continue
+        out[k] = compact_schema(v, defs) if k != "properties" else {pk: compact_schema(pv, defs)
+                                                                     for pk, pv in v.items()}
+    return out
+
+
 def mcp_tool_to_openai(tool: Any) -> dict[str, Any]:
-    schema = dict(getattr(tool, "inputSchema", None) or {"type": "object", "properties": {}})
+    schema = compact_schema(dict(getattr(tool, "inputSchema", None) or {"type": "object", "properties": {}}))
     schema.setdefault("type", "object")
     schema.setdefault("properties", {})
-    schema.pop("title", None)
+    for hidden in HIDDEN_PARAMS.get(tool.name, ()):
+        schema["properties"].pop(hidden, None)
+    if tool.name in REQUIRED_PARAMS:
+        schema["required"] = list(REQUIRED_PARAMS[tool.name])
+    description = " ".join((tool.description or "").split())[:400]
     return {"type": "function",
-            "function": {"name": tool.name, "description": (tool.description or "")[:400], "parameters": schema}}
+            "function": {"name": tool.name, "description": description, "parameters": schema}}
 
 
 def parse_call_result(res: Any) -> ToolResult:

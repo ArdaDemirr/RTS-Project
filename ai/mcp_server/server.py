@@ -70,7 +70,7 @@ def _clamp(v: int, lo: int, hi: int) -> int:
 @mcp.tool()
 @logged
 def get_player_resources() -> dict:
-    """Current wood, food, gold and population (current/cap) of the asking player."""
+    """Own wood, food, gold and population (current/cap)."""
     s = load_snapshot()
     return {**s["resources"], "population": s["population"]}
 
@@ -78,7 +78,7 @@ def get_player_resources() -> dict:
 @mcp.tool()
 @logged
 def get_army_status() -> dict:
-    """Own military units: per unit type count, average HP percent and zones. Workers are excluded."""
+    """Own military units per type: count, average HP percent, zones (workers excluded)."""
     s = load_snapshot()
     units = [dict(u) for u in s["own_army"] if u["unit_id"] != "worker"]
     return {"units": units, "total_military": sum(u["count"] for u in units)}
@@ -87,7 +87,7 @@ def get_army_status() -> dict:
 @mcp.tool()
 @logged
 def get_visible_enemies() -> dict:
-    """Enemies currently visible to the player (kind, type, count, zone). Hidden enemies are never included."""
+    """Enemies visible now (kind, type, count, zone). Hidden enemies are never included."""
     s = load_snapshot()
     return {
         "enemies": list(s["visible_enemies"]),
@@ -98,7 +98,7 @@ def get_visible_enemies() -> dict:
 @mcp.tool()
 @logged
 def get_technology_status() -> dict:
-    """Current age, researched techs, techs in progress, and techs that could be researched next."""
+    """Current age, researched techs, techs in progress, techs available next."""
     s = load_snapshot()
     gd = get_gamedata()
     tech = s["tech"]
@@ -130,7 +130,7 @@ def get_base_status() -> dict:
 @mcp.tool()
 @logged
 def get_recent_events(seconds: int = 30) -> dict:
-    """Recent game events (attacks, losses, completions) from the last `seconds` seconds (clamped 1..120)."""
+    """Recent game events (attacks, losses, completions) of the last `seconds` (1..120)."""
     seconds = _clamp(seconds, 1, 120)
     s = load_snapshot()
     ev = [e for e in s["recent_events"] if e["seconds_ago"] <= seconds]
@@ -147,8 +147,9 @@ class PlanItem(BaseModel):
 @logged
 def estimate_plan_cost(items: list[PlanItem] | None = None, unit_type: str | None = None,
                        building_type: str | None = None, tech_id: str | None = None, count: int = 1) -> dict:
-    """Total cost of a proposed plan (max 10 items) versus current resources: affordable flag and shortage.
-    Pass `items`; a single item may also be given flat as unit_type / building_type / tech_id (+ count)."""
+    """Cost of planned items vs current resources: total, affordable, shortage. Max 10 items."""
+    # A single item may also be given flat as unit_type / building_type / tech_id (+ count); the agent hides these
+    # parameters from the model (shorter prompt) but they stay accepted because small models send them anyway.
     if not items:
         # small models often call it like a plan action ({"unit_type": "archer", "count": 3}): one flat item
         flat = [(k, v) for k, v in (("unit", unit_type), ("building", building_type), ("tech", tech_id)) if v]
@@ -184,7 +185,7 @@ def estimate_plan_cost(items: list[PlanItem] | None = None, unit_type: str | Non
 @mcp.tool()
 @logged
 def search_game_knowledge(query: str, top_k: int = 3) -> dict:
-    """Search the static game rules knowledge base (units, counters, techs). Query max 300 chars; top_k clamped 1..5."""
+    """Search the game rules knowledge base (units, counters, techs, buildings). Returns passages with source_id."""
     query = (query or "").strip()
     if not query:
         raise ToolError("INVALID_ARGUMENT", "query must not be empty")
