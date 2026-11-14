@@ -27,13 +27,16 @@ class FakeLLM:
     `script` items are LLMReply or callables(messages, tools) -> LLMReply.
     """
 
+    supports_response_schema = True
+
     def __init__(self, script: list[LLMReply | Callable[..., LLMReply]] | None = None, name: str = "fake:scripted"):
         self.script = list(script) if script else [final_reply(EMPTY_FINAL)]
         self.name = name
         self.calls: list[dict[str, Any]] = []
 
-    async def chat(self, messages, tools) -> LLMReply:
-        self.calls.append({"messages": [dict(m) for m in messages], "tools": tools})
+    async def chat(self, messages, tools, response_schema=None) -> LLMReply:
+        self.calls.append({"messages": [dict(m) for m in messages], "tools": tools,
+                           "response_schema": response_schema})
         item = self.script[min(len(self.calls) - 1, len(self.script) - 1)]
         reply = item(messages, tools) if callable(item) else item
         return LLMReply(content=reply.content, tool_calls=list(reply.tool_calls), provider=self.name)

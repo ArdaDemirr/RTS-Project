@@ -54,11 +54,15 @@ def get_service() -> AgentService:
 async def _warmup() -> None:
     """Load the local model into memory so the first question does not hit a cold start (runs as a background task,
     startup is not delayed). The real system prompt is sent so Ollama's prompt cache already holds it; Ollama
-    keep_alive (OLLAMA_KEEP_ALIVE, default 30m) then keeps the model loaded between questions."""
+    keep_alive (OLLAMA_KEEP_ALIVE, default 30m) then keeps the model loaded between questions.
+    Only Ollama is warmed, also when it is the fallback (groq-first): a cloud model needs no warm-up, and a warm-up
+    call would only spend its rate-limit budget."""
     try:
         llm = get_service().llm
-        await getattr(llm, "primary", llm).chat([{"role": "system", "content": agent.loop.SYSTEM_PROMPT},
-                                                 {"role": "user", "content": "Reply with OK."}], None)
+        for m in getattr(llm, "members", [llm]):
+            if getattr(m, "provider", "") == "ollama":
+                await m.chat([{"role": "system", "content": agent.loop.SYSTEM_PROMPT},
+                              {"role": "user", "content": "Reply with OK."}], None)
     except Exception as e:  # noqa: BLE001
         log.warning("LLM warm-up failed: %s", e)
 

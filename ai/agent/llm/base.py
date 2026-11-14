@@ -9,6 +9,19 @@ class LLMUnavailable(RuntimeError):
     """No LLM provider could be reached (gateway maps this to 503)."""
 
 
+class LLMRateLimited(LLMUnavailable):
+    """HTTP 429, or the provider's remaining token budget is too low for this request.
+    `retry_after_s`: when the budget is expected back (0 = unknown)."""
+
+    def __init__(self, msg: str, retry_after_s: float = 0.0):
+        super().__init__(msg)
+        self.retry_after_s = retry_after_s
+
+
+class LLMRequestRejected(LLMUnavailable):
+    """HTTP 4xx other than 429 (bad request for this conversation); the provider itself is up."""
+
+
 @dataclass
 class ToolCall:
     id: str
@@ -38,6 +51,8 @@ class LLMReply:
 class ChatLLM(Protocol):
     name: str  # "provider:model"
 
+    # response_schema (optional keyword, only for adapters with supports_response_schema = True): JSON schema the
+    # answer must follow (structured output). Only sent on turns without tools.
     async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> LLMReply: ...
 
     async def ping(self) -> bool: ...

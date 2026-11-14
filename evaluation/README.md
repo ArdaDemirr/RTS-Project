@@ -9,6 +9,7 @@ Repeatable test set for the AI Commander, following the project PDF §12. Everyt
 | `Assets/_Project/Tests/EditMode/AI/EvalBatchValidateTests.cs` | E3: real Unity `AiPlanValidator` over every AI plan |
 | `metrics.py` | builds `results/results.csv`, `results/metrics.json`, `results/metrics.md` |
 | `security-tests.md` | prompt-injection cases and verdicts |
+| `answer_time.py` | answer-time table (mean/median/p90/max, invalid, tool accuracy with errors wrong, fallback share, Groq tokens) over `results/answer-time-*/`; result: `results/answer-time.md` |
 | `results/summary.md` | E4: results table, failure case, improvement, before/after |
 
 ## Run

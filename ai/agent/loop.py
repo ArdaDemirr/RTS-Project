@@ -28,6 +28,10 @@ PLAN_SCHEMA = json.loads(ACTION_PLAN_SCHEMA_PATH.read_text(encoding="utf-8"))
 _validator = Draft202012Validator(PLAN_SCHEMA)
 _ACTION_KEYS = set(PLAN_SCHEMA["properties"]["actions"]["items"]["properties"])
 
+MAX_PLAN_ACTIONS = 3  # asked of the model for short answers; the schema itself allows up to 8
+
+# Every LLM turn resends it (prompt tokens = latency on Ollama, rate-limit budget on Groq). The rules are the tested
+# wording; shortening them cost llama3.1 tool accuracy (answer-time.md). The output part asks for a compact answer.
 SYSTEM_PROMPT = f"""You are the AI Commander, a strategy advisor for ONE player in the RTS game Emberfront.
 Rules:
 - Get facts only from tools. Call only the tools the question needs. Never invent numbers.
@@ -35,9 +39,11 @@ Rules:
 - For rules, stats and counters use search_game_knowledge and cite its source_id in your reasons.
   Cite only source_ids that search_game_knowledge returned.
 - If a tool fails or data is missing, say that confidence is limited.
+- You may request several tools in one turn.
 When you are done, reply with ONLY this JSON (no other text):
-{{"summary": "...", "confidence": 0.0-1.0, "actions": [{{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2, "reason": "..."}}], "explanation": "2-3 sentences for the player"}}
-action_type is TRAIN_UNIT (unit_type, count), BUILD (building_type, target_zone), MOVE_GROUP (target_zone, optional unit_type) or RESEARCH (tech_id). actions may be empty.
+{{"summary": "...", "confidence": 0.7, "actions": [{{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2, "reason": "..."}}], "explanation": "..."}}
+confidence = how sure you are, from 0 to 1. Keep it short: summary one sentence, at most {MAX_PLAN_ACTIONS} actions (may be empty), each reason under 15 words, explanation at most 2 sentences.
+action_type is TRAIN_UNIT (unit_type, count), BUILD (building_type, target_zone), MOVE_GROUP (target_zone, optional unit_type) or RESEARCH (tech_id).
 Units: {", ".join(sorted(UNIT_IDS))}. Buildings: {", ".join(sorted(BUILDING_IDS))}. Techs: {", ".join(sorted(TECH_IDS))}.
 Zones: {", ".join(sorted(ZONES))}."""
 
@@ -48,6 +54,17 @@ ROUTE_HINTS = {
                 "(for example visible enemies, resources, army, technology), look up counters with "
                 "search_game_knowledge, and check affordability with estimate_plan_cost before recommending.",
 }
+
+
+def final_answer_schema() -> dict[str, Any]:
+    """JSON schema for structured output on the no-tools turns (repair / forced answer): the ActionPlan contract
+    (ai/contracts/action_plan.schema.json, unchanged) plus the explanation field. Validation below stays strict."""
+    props = dict(PLAN_SCHEMA["properties"])
+    props["explanation"] = {"type": "string"}
+    return {"type": "object", "properties": props, "required": [*PLAN_SCHEMA["required"], "explanation"]}
+
+
+FINAL_SCHEMA = final_answer_schema()
 
 EMPTY_PLAN = {"summary": "No valid plan could be produced.", "confidence": 0.0, "actions": []}
 
@@ -283,6 +300,61 @@ def coerce_args(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_KIND_OF = {**{u: "unit" for u in UNIT_IDS}, **{b: "building" for b in BUILDING_IDS}, **{t: "tech" for t in TECH_IDS}}
+_QUERY_ALIASES = ("q", "text", "question", "topic", "keywords", "ids", "id", "search")
+
+
+def _cost_item(el: Any) -> dict[str, Any] | None:
+    """One estimate_plan_cost item in a shape small models send -> {kind, id, count} (None if not readable)."""
+    if isinstance(el, dict):
+        if "id" in el:
+            if "kind" not in el and el["id"] in _KIND_OF:
+                return {**el, "kind": _KIND_OF[el["id"]]}
+            return el
+        for key, kind in (("unit_type", "unit"), ("building_type", "building"), ("tech_id", "tech")):
+            if isinstance(el.get(key), str):
+                return {"kind": kind, "id": el[key], "count": el.get("count", 1)}
+        return el
+    if isinstance(el, str) and el in _KIND_OF:
+        return {"kind": _KIND_OF[el], "id": el, "count": 1}
+    if isinstance(el, (list, tuple)):
+        ids = [x for x in el if isinstance(x, str) and x in _KIND_OF]
+        nums = [x for x in el if isinstance(x, int) and not isinstance(x, bool)]
+        if len(ids) == 1:
+            return {"kind": _KIND_OF[ids[0]], "id": ids[0], "count": nums[0] if nums else 1}
+    return None
+
+
+def normalize_tool_args(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Small local models (llama3.2:3b) often send right intent in the wrong shape. Only reshapes arguments of the
+    call the model itself chose; ids are never invented (unknown ids still fail in the tool)."""
+    if name == "estimate_plan_cost" and isinstance(args.get("items"), dict):  # one item without the list
+        args = {**args, "items": [args["items"]]}
+    if name == "estimate_plan_cost" and isinstance(args.get("items"), list):
+        items, raw, i = [], args["items"], 0
+        while i < len(raw):  # flat ["spearman", 5, "archer", 2]
+            el = raw[i]
+            nxt = raw[i + 1] if i + 1 < len(raw) else None
+            if isinstance(el, str) and el in _KIND_OF and isinstance(nxt, int) and not isinstance(nxt, bool):
+                items.append({"kind": _KIND_OF[el], "id": el, "count": nxt})
+                i += 2
+                continue
+            item = _cost_item(el)
+            if item is not None:
+                items.append(item)
+            i += 1
+        if items:
+            return {**args, "items": items}
+    if name == SEARCH_TOOL and not isinstance(args.get("query"), str):
+        for key in _QUERY_ALIASES:
+            v = args.get(key)
+            if isinstance(v, list):
+                v = " ".join(str(x) for x in v)
+            if isinstance(v, str) and v.strip():
+                return {"query": v.strip().replace("_", " ")[:300]}
+    return args
+
+
 async def _timed_call(tools: ToolExecutor, names: set[str], name: str, args: dict[str, Any]) -> tuple[ToolResult, int]:
     t0 = time.perf_counter()
     if name not in names:
@@ -345,8 +417,18 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
     messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT},
                                       {"role": "user", "content": user}]
 
+    start_request = getattr(llm, "start_request", None)
+    if callable(start_request):
+        start_request()  # hybrid LLM: pick the provider for this whole question (rate-limit budget)
+    structured = bool(getattr(llm, "supports_response_schema", False))
+
     async def ask(msgs, with_tools: bool) -> LLMReply:
-        reply = await llm.chat(msgs, schemas if (with_tools and schemas) else None)
+        if with_tools and schemas:
+            reply = await llm.chat(msgs, schemas)
+        elif structured:  # no tools on this turn: constrain the answer to the plan JSON (no free text to repair)
+            reply = await llm.chat(msgs, None, response_schema=FINAL_SCHEMA)
+        else:
+            reply = await llm.chat(msgs, None)
         res.llm_calls += 1
         res.llm = reply.provider or getattr(llm, "name", "")
         return reply
@@ -388,7 +470,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
                                        "result_count": next(t["result_count"] for t in res.tool_trace
                                                             if t["tool"] == tc.name), "cached": True})
             else:
-                tc.arguments = coerce_args(tc.arguments)
+                tc.arguments = normalize_tool_args(tc.name, coerce_args(tc.arguments))
                 result, ms = await _timed_call(tools, names, tc.name, tc.arguments)
                 payload = record(tc.name, tc.arguments, result, ms, {})
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": payload})
