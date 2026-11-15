@@ -48,6 +48,7 @@ namespace Emberfront.Core
                 CommandType.Surrender => new SurrenderCommand(),
                 CommandType.Repair => new RepairCommand(),
                 CommandType.Demolish => new DemolishCommand(),
+                CommandType.Deposit => new DepositCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

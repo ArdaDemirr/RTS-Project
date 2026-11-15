@@ -18,7 +18,8 @@ namespace Emberfront.Core
         SetRally = 9,
         Surrender = 10,
         Repair = 11,  // workers help an unfinished construction site or repair a damaged own building
-        Demolish = 12
+        Demolish = 12,
+        Deposit = 13
     }
 
     public abstract class GameCommand
@@ -337,6 +338,32 @@ namespace Emberfront.Core
     public class RepairCommand : GameCommand
     {
         public override CommandType Type => CommandType.Repair;
+
+        public EntityId[] Workers = Array.Empty<EntityId>();
+        public EntityId Building;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            byte count = (byte)Math.Min(Workers?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Workers[i].Value);
+            writer.Write(Building.Value);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            byte count = reader.ReadByte();
+            Workers = new EntityId[count];
+            for (int i = 0; i < count; i++) Workers[i] = new EntityId(reader.ReadInt32());
+            Building = new EntityId(reader.ReadInt32());
+        }
+    }
+
+    public class DepositCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.Deposit;
 
         public EntityId[] Workers = Array.Empty<EntityId>();
         public EntityId Building;

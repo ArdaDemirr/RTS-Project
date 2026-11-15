@@ -179,6 +179,12 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<BuildingAgeVisuals>();
             }
+
+            if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp" || bId == "windmill")
+            {
+                var dropoff = GetComponent<DropoffPoint>() ?? gameObject.AddComponent<DropoffPoint>();
+                dropoff.ConfigureFromBuildingDef();
+            }
         }
 
         public void TakeDamage(int damage)

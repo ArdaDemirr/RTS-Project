@@ -44,6 +44,7 @@ namespace Emberfront.Gameplay
                 case CancelQueueCommand c: return CancelQueue(c);
                 case SetRallyCommand c: return SetRally(c);
                 case DemolishCommand c: return Demolish(c);
+                case DepositCommand c: return Deposit(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -155,6 +156,29 @@ namespace Emberfront.Gameplay
                 {
                     u.Movement.MoveTo(site.GetClosestBuildPosition(u.transform.position));   // soldiers escort the site
                 }
+            }
+            return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
+        }
+
+        static CommandResult Deposit(DepositCommand c)
+        {
+            if (!OwnedUnits(c.Workers, c.Issuer, out var units, out var fail)) return fail;
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "building");
+            if (building.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "building");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner, "building");
+            if (!building.IsConstructed) return CommandResult.Fail(ErrorCodes.InvalidTarget, "under construction");
+
+            var dropoff = building.GetComponent<DropoffPoint>() ?? building.GetComponentInChildren<DropoffPoint>();
+            if (dropoff == null) return CommandResult.Fail(ErrorCodes.InvalidTarget, "not a dropoff");
+
+            int assigned = 0;
+            foreach (var u in units)
+            {
+                if (u.Role != UnitRole.Worker) continue;
+                var gatherer = u.GetComponent<Gatherer>() ?? u.gameObject.AddComponent<Gatherer>();
+                gatherer.CommandDeliver(dropoff);
+                assigned++;
             }
             return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
         }

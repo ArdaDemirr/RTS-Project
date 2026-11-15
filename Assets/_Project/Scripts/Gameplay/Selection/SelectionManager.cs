@@ -699,22 +699,53 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1b. Check if clicked a building (friendly repair vs enemy attack)
+                // 1b. Check if clicked a building (friendly dropoff / repair vs enemy attack)
                 var buildingHit = objectHit.collider.GetComponentInParent<Building>();
                 if (buildingHit != null && !buildingHit.IsDead)
                 {
-                    // If Friendly Building: check for repair
+                    // If Friendly Building: check for dropoff or repair
                     if (buildingHit.Owner == GameAuthority.LocalSlot)
                     {
-                        if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
+                        if (buildingHit.IsConstructed)
                         {
-                            bool anyWorkerAssigned = HasWorker(controllableUnits);
-                            if (anyWorkerAssigned)
+                            var dropoff = buildingHit.GetComponent<DropoffPoint>() ?? buildingHit.GetComponentInChildren<DropoffPoint>();
+                            bool anyWorkerCanDeposit = false;
+                            if (dropoff != null)
                             {
-                                CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
-                                // Cyan/blue repair order marker
-                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                for (int i = 0; i < controllableUnits.Count; i++)
+                                {
+                                    var g = controllableUnits[i].GetComponent<Gatherer>();
+                                    if (g != null && g.IsCarrying && dropoff.Accepts(g.CarriedType))
+                                    {
+                                        anyWorkerCanDeposit = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if (dropoff != null && anyWorkerCanDeposit)
+                            {
+                                CommandBus.Submit(new DepositCommand
+                                {
+                                    Workers = UnitIds(controllableUnits, true),
+                                    Building = EntityRegistry.IdOf(buildingHit)
+                                });
+                                // Emerald green / gold resource deposit feedback marker
+                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.25f, 0.95f, 0.45f, 0.95f));
                                 return;
+                            }
+
+                            // If not depositing, check for repair
+                            if (buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
+                            {
+                                bool anyWorkerAssigned = HasWorker(controllableUnits);
+                                if (anyWorkerAssigned)
+                                {
+                                    CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
+                                    // Cyan/blue repair order marker
+                                    GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                    return;
+                                }
                             }
                         }
                     }

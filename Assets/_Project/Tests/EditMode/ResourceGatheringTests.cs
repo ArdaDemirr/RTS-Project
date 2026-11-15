@@ -44,7 +44,7 @@ namespace Emberfront.Tests.EditMode
             var building = go.AddComponent<Building>();
             building.Initialize(buildingId, buildingId, 1500, new Vector2Int(6, 6));
             building.SetConstructionProgress(1.0f); // fully constructed
-            var dropoff = go.AddComponent<DropoffPoint>();
+            var dropoff = go.GetComponent<DropoffPoint>() ?? go.AddComponent<DropoffPoint>();
             dropoff.Configure(owner, wood: true, food: true, gold: true);
             _spawnedObjects.Add(go);
             return dropoff;
@@ -226,6 +226,66 @@ namespace Emberfront.Tests.EditMode
 
             Assert.AreEqual(node, gatherer.TargetNode);
             Assert.AreEqual(GatherState.MovingToNode, gatherer.State);
+        }
+
+        [Test]
+        public void Gatherer_CommandDeliver_MovesToDropoffAndDeposits()
+        {
+            var pState = PlayerState.Get(PlayerSlot.P1);
+            pState.ResetForTest(new ResourceBag(200, 200, 100));
+            int initialGold = pState.Resources.Gold;
+
+            var dropoff = CreateTestDropoff("town_center", new Vector3(10, 0, 0), PlayerSlot.P1);
+            var worker = CreateTestWorker(Vector3.zero);
+            var gatherer = worker.GetComponent<Gatherer>();
+
+            gatherer.SetCarriedResourcesForTest(ResourceType.Gold, 5);
+            Assert.AreEqual(5, gatherer.CarriedAmount);
+            Assert.AreEqual(ResourceType.Gold, gatherer.CarriedType);
+
+            gatherer.CommandDeliver(dropoff);
+            Assert.AreEqual(GatherState.MovingToDropoff, gatherer.State);
+
+            gatherer.DepositResourcesForTest();
+            Assert.AreEqual(0, gatherer.CarriedAmount);
+            Assert.AreEqual(initialGold + 5, pState.Resources.Gold, "Player gold stockpile should increase by deposited amount.");
+        }
+
+        [Test]
+        public void CommandExecutor_DepositCommand_OrdersWorkerToDeliver()
+        {
+            var dropoff = CreateTestDropoff("town_center", new Vector3(10, 0, 0), PlayerSlot.P1);
+            var worker = CreateTestWorker(Vector3.zero);
+            var gatherer = worker.GetComponent<Gatherer>();
+            gatherer.SetCarriedResourcesForTest(ResourceType.Gold, 8);
+
+            var cmd = new DepositCommand
+            {
+                Issuer = PlayerSlot.P1,
+                Workers = new[] { EntityRegistry.IdOf(worker) },
+                Building = EntityRegistry.IdOf(dropoff.Building)
+            };
+
+            var res = CommandExecutor.Execute(cmd);
+            Assert.IsTrue(res.Ok, res.Message);
+            Assert.AreEqual(GatherState.MovingToDropoff, gatherer.State);
+        }
+
+        [Test]
+        public void DropoffPoint_AcceptsOnlyConfiguredResources()
+        {
+            var go = new GameObject("TestMiningCamp");
+            go.transform.position = new Vector3(5, 0, 0);
+            var building = go.AddComponent<Building>();
+            building.Initialize("minecamp", "Maden Kampı", 1500, new Vector2Int(4, 4));
+            building.SetConstructionProgress(1.0f);
+            var miningCamp = go.GetComponent<DropoffPoint>();
+            _spawnedObjects.Add(go);
+
+            Assert.IsNotNull(miningCamp);
+            Assert.IsTrue(miningCamp.Accepts(ResourceType.Gold));
+            Assert.IsFalse(miningCamp.Accepts(ResourceType.Wood));
+            Assert.IsFalse(miningCamp.Accepts(ResourceType.Food));
         }
     }
 }
