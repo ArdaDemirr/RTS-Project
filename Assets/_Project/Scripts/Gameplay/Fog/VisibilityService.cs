@@ -197,6 +197,8 @@ namespace Emberfront.Gameplay
             foreach (var u in Unit.Active)
             {
                 if (u == null) continue;
+                // Hunted animal carcasses converted to ResourceNode follow the ResourceNode visibility rule below
+                if (u.IsDead && u.GetComponent<ResourceNode>() != null) continue;
                 SetShown(u.gameObject, u.Owner == local || grid.Get(u.transform.position) == FogCell.Visible);
             }
             // Enemy buildings stay drawn once their cell has been explored (buildings do not move)
@@ -230,7 +232,18 @@ namespace Emberfront.Gameplay
 
         bool SkipNode(ResourceNode n)
         {
-            if (!_skipByOtherRule.TryGetValue(n, out bool skip)) _skipByOtherRule[n] = skip = n.TryGetComponent<Unit>(out _);
+            if (!_skipByOtherRule.TryGetValue(n, out bool skip))
+            {
+                if (n.TryGetComponent<Unit>(out var u) && u.IsDead)
+                {
+                    skip = false;
+                }
+                else
+                {
+                    skip = n.TryGetComponent<Unit>(out _);
+                }
+                _skipByOtherRule[n] = skip;
+            }
             return skip;
         }
 
@@ -294,6 +307,9 @@ namespace Emberfront.Gameplay
             quad.transform.position = new Vector3(origin.x + size.x * 0.5f, OverlayHeight, origin.y + size.y * 0.5f);
             quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer != -1) quad.layer = groundLayer;
 
             var mr = quad.GetComponent<MeshRenderer>();
             mr.sharedMaterial = new Material(shader) { mainTexture = _fogTexture };

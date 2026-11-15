@@ -44,7 +44,7 @@ namespace Emberfront.Tests.EditMode
             var building = go.AddComponent<Building>();
             building.Initialize(buildingId, buildingId, 1500, new Vector2Int(6, 6));
             building.SetConstructionProgress(1.0f); // fully constructed
-            var dropoff = go.AddComponent<DropoffPoint>();
+            var dropoff = go.GetComponent<DropoffPoint>() ?? go.AddComponent<DropoffPoint>();
             dropoff.Configure(owner, wood: true, food: true, gold: true);
             _spawnedObjects.Add(go);
             return dropoff;
@@ -172,6 +172,120 @@ namespace Emberfront.Tests.EditMode
             gatherer.SetCarriedResourcesForTest(ResourceType.Food, 100);
             Assert.AreEqual(gatherer.MaxCarryCapacity, gatherer.CarriedAmount, "Carried amount should be clamped to max capacity.");
             Assert.IsTrue(gatherer.IsCarrying);
+        }
+
+        [Test]
+        public void AnimalCarcass_ConvertsToHarvestableNode_WithHorizontalCollider()
+        {
+            var go = new GameObject("TestDeer");
+            _spawnedObjects.Add(go);
+            go.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            go.AddComponent<UnitMovement>();
+            go.AddComponent<UnitAnimator>();
+            go.AddComponent<Selectable>();
+            var col = go.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.925f, 0);
+            col.direction = 1; // Y-axis vertical initially
+            col.radius = 0.5f;
+            col.height = 1.85f;
+
+            var unit = go.AddComponent<Unit>();
+            unit.Initialize("deer", "Deer", UnitRole.Animal, hp: 50, damage: 0, speed: 4f, PlayerSlot.None);
+
+            var animalAi = go.AddComponent<AnimalAI>();
+            animalAi.InitializeForTest();
+
+            // Kill animal
+            unit.TakeDamage(100);
+            Assert.IsTrue(unit.IsDead, "unit.IsDead should be true");
+            Assert.IsTrue(animalAi.IsCarcass, "animalAi.IsCarcass should be true");
+
+            var node = go.GetComponent<ResourceNode>();
+            Assert.IsNotNull(node, "Animal carcass must have ResourceNode component attached.");
+            Assert.AreEqual(ResourceType.Food, node.ResourceType);
+            Assert.AreEqual("food_carcass", node.NodeDefId);
+            Assert.IsFalse(node.IsDepleted);
+
+            // Verify collider adjusted horizontally
+            Assert.IsTrue(col.enabled, "Collider must remain enabled.");
+            Assert.AreEqual(2, col.direction, "Capsule direction should be horizontal (Z-axis).");
+            Assert.AreEqual(0.35f, col.center.y, 0.01f, "Capsule center should be lowered to ground level.");
+
+            // Verify NavMeshObstacle is disabled/not carving
+            var obs = go.GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (obs != null)
+            {
+                Assert.IsFalse(obs.carving, "NavMeshObstacle carving must be false on carcass.");
+                Assert.IsFalse(obs.enabled, "NavMeshObstacle must be disabled on carcass.");
+            }
+
+            // Worker can command gather the carcass
+            var worker = CreateTestWorker(new Vector3(5, 0, 0));
+            var gatherer = worker.GetComponent<Gatherer>();
+            gatherer.CommandGather(node);
+
+            Assert.AreEqual(node, gatherer.TargetNode);
+            Assert.AreEqual(GatherState.MovingToNode, gatherer.State);
+        }
+
+        [Test]
+        public void Gatherer_CommandDeliver_MovesToDropoffAndDeposits()
+        {
+            var pState = PlayerState.Get(PlayerSlot.P1);
+            pState.ResetForTest(new ResourceBag(200, 200, 100));
+            int initialGold = pState.Resources.Gold;
+
+            var dropoff = CreateTestDropoff("town_center", new Vector3(10, 0, 0), PlayerSlot.P1);
+            var worker = CreateTestWorker(Vector3.zero);
+            var gatherer = worker.GetComponent<Gatherer>();
+
+            gatherer.SetCarriedResourcesForTest(ResourceType.Gold, 5);
+            Assert.AreEqual(5, gatherer.CarriedAmount);
+            Assert.AreEqual(ResourceType.Gold, gatherer.CarriedType);
+
+            gatherer.CommandDeliver(dropoff);
+            Assert.AreEqual(GatherState.MovingToDropoff, gatherer.State);
+
+            gatherer.DepositResourcesForTest();
+            Assert.AreEqual(0, gatherer.CarriedAmount);
+            Assert.AreEqual(initialGold + 5, pState.Resources.Gold, "Player gold stockpile should increase by deposited amount.");
+        }
+
+        [Test]
+        public void CommandExecutor_DepositCommand_OrdersWorkerToDeliver()
+        {
+            var dropoff = CreateTestDropoff("town_center", new Vector3(10, 0, 0), PlayerSlot.P1);
+            var worker = CreateTestWorker(Vector3.zero);
+            var gatherer = worker.GetComponent<Gatherer>();
+            gatherer.SetCarriedResourcesForTest(ResourceType.Gold, 8);
+
+            var cmd = new DepositCommand
+            {
+                Issuer = PlayerSlot.P1,
+                Workers = new[] { EntityRegistry.IdOf(worker) },
+                Building = EntityRegistry.IdOf(dropoff.Building)
+            };
+
+            var res = CommandExecutor.Execute(cmd);
+            Assert.IsTrue(res.Ok, res.Message);
+            Assert.AreEqual(GatherState.MovingToDropoff, gatherer.State);
+        }
+
+        [Test]
+        public void DropoffPoint_AcceptsOnlyConfiguredResources()
+        {
+            var go = new GameObject("TestMiningCamp");
+            go.transform.position = new Vector3(5, 0, 0);
+            var building = go.AddComponent<Building>();
+            building.Initialize("minecamp", "Maden Kampı", 1500, new Vector2Int(4, 4));
+            building.SetConstructionProgress(1.0f);
+            var miningCamp = go.GetComponent<DropoffPoint>();
+            _spawnedObjects.Add(go);
+
+            Assert.IsNotNull(miningCamp);
+            Assert.IsTrue(miningCamp.Accepts(ResourceType.Gold));
+            Assert.IsFalse(miningCamp.Accepts(ResourceType.Wood));
+            Assert.IsFalse(miningCamp.Accepts(ResourceType.Food));
         }
     }
 }

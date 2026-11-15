@@ -47,29 +47,7 @@ namespace Emberfront.Gameplay
         public Selectable Selectable => selectable;
         public NavMeshObstacle Obstacle => obstacle;
 
-        public static string NormalizeBuildingId(string rawId)
-        {
-            if (string.IsNullOrEmpty(rawId)) return string.Empty;
-            string lower = rawId.ToLowerInvariant();
-            if (lower.Contains("town_center") || lower.Contains("towncenter") || lower == "uf_tc_age2" || lower.Contains("_tc") || lower.Contains("home tower") || lower.Contains("home_tower") || lower.Contains("bell_tower")) return "town_center";
-            if (lower.Contains("barrack")) return "barracks";
-            if (lower.Contains("archery")) return "archery_range";
-            if (lower.Contains("stable")) return "stable";
-            if (lower.Contains("house") || lower.Contains("home")) return "house";
-            if (lower.Contains("farm")) return "farm";
-            if (lower.Contains("lumber")) return "lumber_camp";
-            if (lower.Contains("mining") || lower.Contains("mine")) return "mining_camp";
-            if (lower.Contains("watch_tower") || lower.Contains("watchtower") || lower.Contains("tower")) return "watch_tower";
-            if (lower.Contains("market")) return "market";
-            if (lower.Contains("blacksmith")) return "blacksmith";
-            if (lower.Contains("windmill") || lower.Contains("mill") || lower.Contains("degirmen")) return "windmill";
-            if (lower.Contains("church")) return "church";
-            if (lower.Contains("castle")) return "castle";
-            if (lower.Contains("wonder")) return "wonder";
-            if (lower.Contains("walldoor") || lower.Contains("wall_door") || lower.Contains("door") || lower.Contains("gate")) return "wall_door";
-            if (lower.Contains("wall")) return "wall";
-            return lower;
-        }
+        public static string NormalizeBuildingId(string rawId) => BuildingDef.NormalizeId(rawId);
 
         public string CanonicalBuildingId => NormalizeBuildingId(buildingId);
 
@@ -82,6 +60,7 @@ namespace Emberfront.Gameplay
         private void OnDisable() { _active.Remove(this); }
         public event Action<int, int> OnHpChanged;
         public event Action<float> OnConstructionProgressChanged;
+        public static event Action<Building, int> OnAnyBuildingDamaged;
 
         private void Awake()
         {
@@ -201,6 +180,14 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<BuildingAgeVisuals>();
             }
+
+            if (bId == "town_center" || bId == "lumber_camp" || bId == "mining_camp" || bId == "windmill")
+            {
+                var dropoff = GetComponent<DropoffPoint>() ?? gameObject.AddComponent<DropoffPoint>();
+                dropoff.ConfigureFromBuildingDef();
+            }
+
+            if (!_active.Contains(this)) _active.Add(this);
         }
 
         public void TakeDamage(int damage)
@@ -209,6 +196,7 @@ namespace Emberfront.Gameplay
 
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
+            OnAnyBuildingDamaged?.Invoke(this, damage);
 
             if (currentHp <= 0)
             {

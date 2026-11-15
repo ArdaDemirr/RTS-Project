@@ -227,6 +227,7 @@ namespace Emberfront.Gameplay
 
         public void ResetForTest(PlayerSlot slot)
         {
+            Instance = this;
             InitializePlayerEffects();
             if (_playerEffects.TryGetValue(slot, out var effects))
             {

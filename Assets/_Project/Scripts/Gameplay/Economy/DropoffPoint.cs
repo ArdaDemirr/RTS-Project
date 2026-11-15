@@ -23,6 +23,7 @@ namespace Emberfront.Gameplay
 
         private Building _building;
         private Collider _collider;
+        private bool _isCustomConfigured = false;
         private readonly List<Gatherer> _approachingWorkers = new List<Gatherer>();
 
         public PlayerSlot Owner => _building != null ? _building.Owner : owner;
@@ -83,6 +84,7 @@ namespace Emberfront.Gameplay
 
         public void Configure(PlayerSlot playerOwner, bool wood, bool food, bool gold, float distance = 3.5f)
         {
+            _isCustomConfigured = true;
             owner = playerOwner;
             acceptsWood = wood;
             acceptsFood = food;
@@ -98,33 +100,37 @@ namespace Emberfront.Gameplay
             }
         }
 
-        private void ConfigureFromBuildingDef()
+        public void ConfigureFromBuildingDef()
         {
+            if (_building == null) _building = GetComponent<Building>();
             if (_building == null) return;
 
             string id = _building.CanonicalBuildingId?.ToLowerInvariant();
-            if (id == "town_center")
+            if (string.IsNullOrEmpty(id)) id = _building.BuildingId?.ToLowerInvariant();
+            if (string.IsNullOrEmpty(id)) return;
+
+            if (id == "town_center" || id == "towncenter" || id.Contains("town") || id.Contains("center"))
             {
                 acceptsWood = true;
                 acceptsFood = true;
                 acceptsGold = true;
                 dropoffDistance = 4.2f;
             }
-            else if (id == "lumber_camp")
+            else if (id == "lumber_camp" || id == "lumbermill" || id.Contains("lumber"))
             {
                 acceptsWood = true;
                 acceptsFood = false;
                 acceptsGold = false;
                 dropoffDistance = 2.8f;
             }
-            else if (id == "mining_camp")
+            else if (id == "mining_camp" || id == "minecamp" || id.Contains("mine"))
             {
                 acceptsWood = false;
                 acceptsFood = false;
                 acceptsGold = true;
                 dropoffDistance = 2.8f;
             }
-            else if (id == "windmill")
+            else if (id == "windmill" || id == "mill" || id.Contains("mill") || id.Contains("farm"))
             {
                 acceptsWood = false;
                 acceptsFood = true;
@@ -140,6 +146,11 @@ namespace Emberfront.Gameplay
             if (_building != null && !_building.IsConstructed)
             {
                 return false;
+            }
+
+            if (!_isCustomConfigured)
+            {
+                ConfigureFromBuildingDef();
             }
 
             switch (type)

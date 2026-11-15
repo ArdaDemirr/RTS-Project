@@ -155,8 +155,14 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            // 1. Worker Selected -> Building Placement
-            if (selMgr.HasWorkerSelected)
+            var activeSelectable = selMgr.ActiveSelectedUnit ?? selMgr.PrimarySelected;
+            if (activeSelectable == null) return;
+
+            var activeUnit = activeSelectable.GetComponent<Unit>();
+            var activeBuilding = activeSelectable.GetComponent<Building>();
+
+            // 1. Worker Active -> Building Placement (Economy & Military tabs)
+            if (activeUnit != null && activeUnit.Role == UnitRole.Worker && activeUnit.Owner == GameAuthority.LocalSlot)
             {
                 if (tabHeaderRow != null) tabHeaderRow.SetActive(true);
                 PopulateWorkerSlots();
@@ -167,16 +173,15 @@ namespace Emberfront.UI.TacticalHUD
             if (tabHeaderRow != null) tabHeaderRow.SetActive(false);
 
             // 2. Production / Tech Building Selected
-            var firstBuilding = selMgr.SelectedUnits[0]?.GetComponent<Building>();
-            if (firstBuilding != null)
+            if (activeBuilding != null)
             {
-                PopulateBuildingSlots(firstBuilding);
+                PopulateBuildingSlots(activeBuilding);
                 ApplySlotDataToUI();
                 return;
             }
 
-            // 3. Military Units Selected -> Formations & Tactics
-            if (selMgr.HasMilitarySelected)
+            // 3. Military Units Active -> Formations & Tactics
+            if (activeUnit != null && activeUnit.Role != UnitRole.Worker && activeUnit.Role != UnitRole.Animal && activeUnit.Owner == GameAuthority.LocalSlot)
             {
                 PopulateMilitarySlots();
                 ApplySlotDataToUI();
@@ -285,7 +290,7 @@ namespace Emberfront.UI.TacticalHUD
                         bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
                         bool canResearch = queue.CanResearch(techId, out string _);
 
-                        string title = isResearched ? $"✓ {UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
+                        string title = isResearched ? $"{UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
                         string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
                         int capturedSlot = slotIdx;
 

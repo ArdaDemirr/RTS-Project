@@ -417,8 +417,19 @@ namespace Emberfront.Gameplay
 
         public BuildingPlacementEntry FindEntry(string buildingId)
         {
+            if (string.IsNullOrEmpty(buildingId)) return null;
+            string norm = Building.NormalizeBuildingId(buildingId);
             foreach (var e in availableBuildings)
-                if (e != null && e.prefab != null && string.Equals(e.buildingId, buildingId, StringComparison.OrdinalIgnoreCase)) return e;
+            {
+                if (e != null && e.prefab != null)
+                {
+                    if (string.Equals(e.buildingId, buildingId, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Building.NormalizeBuildingId(e.buildingId), norm, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return e;
+                    }
+                }
+            }
             return null;
         }
 
@@ -749,15 +760,15 @@ namespace Emberfront.Gameplay
                 string bannerText;
                 if (!canAfford)
                 {
-                    bannerText = $"✗ Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
+                    bannerText = $"Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
                 }
                 else if (_isCurrentPositionValid)
                 {
-                    bannerText = "✓ [Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa";
+                    bannerText = "[Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa";
                 }
                 else
                 {
-                    bannerText = "✗ Geçersiz Konum (Engel var veya alan uygun değil)";
+                    bannerText = "Geçersiz Konum (Engel var veya alan uygun değil)";
                 }
                 GUI.Box(bannerRect, GUIContent.none, _bannerBoxStyle);
                 GUI.Label(bannerRect, bannerText, _isCurrentPositionValid && canAfford ? _bannerValidStyle : _bannerInvalidStyle);

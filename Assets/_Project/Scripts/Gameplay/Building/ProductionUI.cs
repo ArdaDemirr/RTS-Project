@@ -239,7 +239,7 @@ namespace Emberfront.Gameplay
                     if (isResearched)
                     {
                         GUI.enabled = false;
-                        GUI.Button(btnRect, $"<b>✓ {tDef.name}</b>\n<size=8><color=#88ff88>Araştırıldı</color></size>", _techButtonStyle);
+                        GUI.Button(btnRect, $"<b>{tDef.name}</b>\n<size=8><color=#88ff88>Araştırıldı</color></size>", _techButtonStyle);
                         GUI.enabled = true;
                     }
                     else if (isQueued)

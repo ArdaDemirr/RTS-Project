@@ -79,7 +79,7 @@ namespace Emberfront.UI.TacticalHUD
                 rt.anchorMin = Vector2.zero;
                 rt.anchorMax = Vector2.one;
                 rt.offsetMin = new Vector2(-24f, -4f);
-                rt.offsetMax = new Vector2(24f, 20f);
+                rt.offsetMax = new Vector2(24f, 36f);
             }
 
             var topBarUI = topBarGo.AddComponent<TopBarUI>();
@@ -106,7 +106,15 @@ namespace Emberfront.UI.TacticalHUD
             // B. ACTION GRID (EXACTLY 500x300, Docked to (0, 0), 4x3 Buttons Sized 104x62)
             // -------------------------------------------------------------
             var actionGridGo = CreatePanel(canvasGo.transform, "ActionGridPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), Vector2.zero, new Vector2(500, 300));
-            AddPanelBackground(actionGridGo, sBgMid, null, 2.0f);
+            var actionBgImg = AddPanelBackground(actionGridGo, sBgMid, null, 2.0f);
+            if (actionBgImg != null)
+            {
+                var rt = actionBgImg.rectTransform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(-12f, -12f);
+                rt.offsetMax = new Vector2(12f, 12f);
+            }
 
             var actionGridUI = actionGridGo.AddComponent<ActionGridUI>();
 
@@ -189,12 +197,38 @@ namespace Emberfront.UI.TacticalHUD
             prodQueueGo.SetActive(false);
 
             // -------------------------------------------------------------
-            // D. UNIT INFO PANEL (EXACTLY 500x300, Flush next to Action Grid: (500, 0))
+            // D. UNIT INFO PANEL (EXACTLY 500x300, Flush next to Action Grid: (512, 0))
             // -------------------------------------------------------------
-            var unitInfoGo = CreatePanel(canvasGo.transform, "UnitInfoPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(500, 0), new Vector2(500, 300));
-            AddPanelBackground(unitInfoGo, sBgMid, null, 2.0f);
+            var unitInfoGo = CreatePanel(canvasGo.transform, "UnitInfoPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(512, 0), new Vector2(500, 300));
+            var infoBgImg = AddPanelBackground(unitInfoGo, sBgMid, null, 2.0f);
+            if (infoBgImg != null)
+            {
+                var rt = infoBgImg.rectTransform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(-6f, -12f);
+                rt.offsetMax = new Vector2(12f, 12f);
+            }
 
             var unitInfoUI = unitInfoGo.AddComponent<UnitInfoUI>();
+
+            // Sub-Group Selector Bar (AoE3 style: [ < ] [ İşçi (5) ] [ Okçu (3) ] [ > ])
+            var subBarGo = CreatePanel(unitInfoGo.transform, "SubGroupSelectorBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -10), new Vector2(460, 28));
+            var leftArrowBtn = CreateButton(subBarGo.transform, "LeftArrowBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8, 0), new Vector2(26, 24));
+            CreateText(leftArrowBtn.transform, "Txt", "<", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(24, 22), Color.white, FontStyles.Bold);
+
+            var rightArrowBtn = CreateButton(subBarGo.transform, "RightArrowBtn", sButtonRed, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8, 0), new Vector2(26, 24));
+            CreateText(rightArrowBtn.transform, "Txt", ">", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(24, 22), Color.white, FontStyles.Bold);
+
+            var tabsGo = CreatePanel(subBarGo.transform, "TabsContainer", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-76, 0));
+            var hlg = tabsGo.AddComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 6f;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+            subBarGo.SetActive(false);
 
             // Title Banner (name_bar2: centered)
             var bannerGo = CreatePanel(unitInfoGo.transform, "NameBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -18), new Vector2(340, 40));
@@ -220,7 +254,7 @@ namespace Emberfront.UI.TacticalHUD
             hpFillImg.sprite = sHpLine;
             hpFillImg.type = Image.Type.Filled;
             hpFillImg.fillMethod = Image.FillMethod.Horizontal;
-            hpFillImg.color = new Color(0.22f, 0.88f, 0.35f);
+            hpFillImg.color = Color.white; // Pure white tint preserves the authentic crimson red texture of Hp_line.png
 
             var hpText = CreateText(hpGroup.transform, "HpText", "160 / 160", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(380, 20), Color.white, FontStyles.Bold);
 
@@ -230,6 +264,11 @@ namespace Emberfront.UI.TacticalHUD
             var stats1Txt = CreateText(unitInfoGo.transform, "Stats1", "Saldırı: 16   |   Menzil: 1.8m", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -178), new Vector2(440, 22), new Color(1f, 0.65f, 0.65f), FontStyles.Bold);
             var stats2Txt = CreateText(unitInfoGo.transform, "Stats2", "Hız: 5.0   |   Zırh: 3   |   Formasyon: Line", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -206), new Vector2(440, 22), new Color(0.6f, 0.90f, 1f), FontStyles.Bold);
 
+            SetPrivateField(unitInfoUI, "bannerTransform", bannerGo.GetComponent<RectTransform>());
+            SetPrivateField(unitInfoUI, "subGroupBar", subBarGo);
+            SetPrivateField(unitInfoUI, "subGroupLeftArrow", leftArrowBtn);
+            SetPrivateField(unitInfoUI, "subGroupRightArrow", rightArrowBtn);
+            SetPrivateField(unitInfoUI, "subGroupTabsContainer", tabsGo.GetComponent<RectTransform>());
             SetPrivateField(unitInfoUI, "titleText", titleTxt);
             SetPrivateField(unitInfoUI, "subTitleText", subTitleTxt);
             SetPrivateField(unitInfoUI, "ownerText", ownerTxt);
@@ -240,6 +279,7 @@ namespace Emberfront.UI.TacticalHUD
             SetPrivateField(unitInfoUI, "carriedResourceText", carriedTxt);
             SetPrivateField(unitInfoUI, "statsText1", stats1Txt);
             SetPrivateField(unitInfoUI, "statsText2", stats2Txt);
+            SetPrivateField(unitInfoUI, "cardBackgroundSprite", sButtonRed);
 
             unitInfoGo.SetActive(false);
 
@@ -279,9 +319,9 @@ namespace Emberfront.UI.TacticalHUD
             SetPrivateField(chatUI, "inputField", inputField);
 
             // -------------------------------------------------------------
-            // F. MINIMAP (350x350, Sits at (-40, 36) so it NEVER touches or overflows screen boundaries)
+            // F. MINIMAP (350x350, Docked flush to Bottom-Right (0, 0))
             // -------------------------------------------------------------
-            var minimapGo = CreatePanel(canvasGo.transform, "MinimapPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40, 36), new Vector2(350, 350));
+            var minimapGo = CreatePanel(canvasGo.transform, "MinimapPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(350, 350));
 
             // Solid black backing disc (350x350)
             var blackDiscGo = CreatePanel(minimapGo.transform, "BlackBackingDisc", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350, 350));
@@ -324,10 +364,18 @@ namespace Emberfront.UI.TacticalHUD
             minimapUI.EnsureMinimapContainers();
 
             // -------------------------------------------------------------
-            // G. MCP COMMANDER VIEWPORT (Top aligned with Minimap top at y=386: (-400, 0), 340x386)
+            // G. MCP COMMANDER VIEWPORT (Docked flush to bottom, adjacent to Minimap: (-358, 0))
             // -------------------------------------------------------------
-            var mcpGo = CreatePanel(canvasGo.transform, "McpViewportPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-400, 0), new Vector2(340, 386));
-            AddPanelBackground(mcpGo, sBgMid, null, 2.0f);
+            var mcpGo = CreatePanel(canvasGo.transform, "McpViewportPanel", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-358, 0), new Vector2(340, 386));
+            var mcpBgImg = AddPanelBackground(mcpGo, sBgMid, null, 2.0f);
+            if (mcpBgImg != null)
+            {
+                var rt = mcpBgImg.rectTransform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(-10f, -12f); // Flush to bottom edge
+                rt.offsetMax = new Vector2(10f, 12f);
+            }
 
             var mcpUI = mcpGo.AddComponent<McpViewportUI>();
 

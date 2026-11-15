@@ -12,6 +12,7 @@ namespace Emberfront.Gameplay
     /// building assault, auto-aggro, and Age of Empires hunting transitions.
     /// Strictly separated from Fusion networking.
     /// </summary>
+    [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Unit))]
     public class UnitCombat : MonoBehaviour
@@ -29,6 +30,7 @@ namespace Emberfront.Gameplay
         private UnitMovement _movement;
         private UnitAnimator _animator;
         private float _attackCooldownTimer;
+        private float _attackLockTimer;
         private float _repathTimer;
         private float _aggroScanTimer;
         private Vector3 _leashOriginPos;
@@ -37,25 +39,78 @@ namespace Emberfront.Gameplay
         public Unit TargetUnit => targetUnit;
         public Building TargetBuilding => targetBuilding;
         public bool IsAttacking => isAttacking;
+        public bool IsAttackLocked => _attackLockTimer > 0f;
+
+        private void EnsureReferences()
+        {
+            if (_unit == null)
+            {
+                _unit = GetComponent<Unit>();
+                if (_unit != null)
+                {
+                    _unit.OnDamaged -= HandleDamaged;
+                    _unit.OnDamaged += HandleDamaged;
+                }
+            }
+            if (_movement == null) _movement = GetComponent<UnitMovement>();
+            if (_animator == null) _animator = GetComponent<UnitAnimator>();
+        }
 
         private void Awake()
         {
-            _unit = GetComponent<Unit>();
-            _movement = GetComponent<UnitMovement>();
-            _animator = GetComponent<UnitAnimator>();
+            EnsureReferences();
             _leashOriginPos = transform.position;
             _aggroScanTimer = UnityEngine.Random.value * 0.45f; // stagger: units spawned together must not all scan in the same frame
 
             ConfigureAggroRange();
         }
 
-        private void ConfigureAggroRange()
+        private void OnEnable()
         {
+            EnsureReferences();
+        }
+
+        private void OnDisable()
+        {
+            if (_unit != null)
+            {
+                _unit.OnDamaged -= HandleDamaged;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_unit != null)
+            {
+                _unit.OnDamaged -= HandleDamaged;
+            }
+        }
+
+        private void HandleDamaged(int damage, Unit attacker)
+        {
+            EnsureReferences();
+            if (attacker == null || attacker.IsDead || _unit == null || _unit.IsDead) return;
+            if (attacker.Owner == _unit.Owner || attacker.Owner == PlayerSlot.None) return;
+
+            // Retaliate if idle or if current target is dead or no target
+            if (!isAttacking || targetUnit == null || targetUnit.IsDead)
+            {
+                CommandAttack(attacker, false);
+            }
+        }
+
+        public void ConfigureAggroRange()
+        {
+            EnsureReferences();
             if (_unit == null) return;
 
-            if (_unit.Role == UnitRole.Worker || _unit.Role == UnitRole.Animal)
+            if (_unit.Role == UnitRole.Animal)
             {
-                aggroRange = 0f; // Workers and peaceful wildlife do not auto-seek combat
+                aggroRange = 0f; // Peaceful wildlife do not auto-seek combat
+            }
+            else if (_unit.Role == UnitRole.Worker)
+            {
+                aggroRange = 7.0f; // Workers auto-defend and engage enemies entering their radius
             }
             else if (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)
             {
@@ -93,6 +148,24 @@ namespace Emberfront.Gameplay
             }
 
             _attackCooldownTimer -= Time.deltaTime;
+
+            // Attack Lock-in: while committed to an attack swing or projectile release,
+            // hold position and complete the attack animation before resuming chase.
+            // Completely prevents "moonwalking" (sliding on ground while swinging).
+            if (_attackLockTimer > 0f)
+            {
+                _attackLockTimer -= Time.deltaTime;
+                if (_movement != null && _movement.IsMoving)
+                {
+                    _movement.Stop();
+                }
+
+                Vector3 targetFacePos = targetUnit != null
+                    ? (targetUnit.Collider != null ? targetUnit.Collider.bounds.center : targetUnit.transform.position)
+                    : (targetBuilding != null ? targetBuilding.transform.position : transform.position + transform.forward);
+                FaceTarget(targetFacePos);
+                return;
+            }
 
             // Check leash distance (ONLY constrain auto-aggro behavior, never player commands or hunting)
             bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
@@ -138,12 +211,15 @@ namespace Emberfront.Gameplay
                     : Vector3.Distance(transform.position, targetBuilding.transform.position);
             }
 
-            // Range tolerance (0.4m for melee contact, exact for ranged)
+            // Range tolerance: Ranged uses exact attackRange, Melee uses tight contact range (attackRange + 0.15m)
             float effectiveRange = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
                 ? attackRange
-                : attackRange + 0.45f;
+                : Mathf.Min(attackRange, 1.4f) + 0.15f;
 
-            if (dist <= effectiveRange)
+            // Hysteresis buffer (0.35m) prevents jitter on the boundary between attack and chase
+            float chaseThreshold = effectiveRange + 0.35f;
+
+            if (dist <= effectiveRange || (dist <= chaseThreshold && _attackCooldownTimer > 0f))
             {
                 // In Attack Range
                 if (_movement != null && _movement.IsMoving)
@@ -194,6 +270,7 @@ namespace Emberfront.Gameplay
             _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
+            _attackLockTimer = 0f;
 
             if (_movement != null)
             {
@@ -219,6 +296,7 @@ namespace Emberfront.Gameplay
             _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
+            _attackLockTimer = 0f;
 
             if (_movement != null)
             {
@@ -234,11 +312,21 @@ namespace Emberfront.Gameplay
             targetBuilding = null;
             isAttacking = false;
             _isPlayerCommanded = false;
+            _attackLockTimer = 0f;
         }
 
         private void PerformAttack()
         {
             if (_unit == null || _unit.IsDead) return;
+
+            // Lock unit in place for attack swing duration (prevents sliding/moonwalking)
+            float lockDuration = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)) ? 0.38f : 0.48f;
+            _attackLockTimer = lockDuration;
+
+            if (_movement != null)
+            {
+                _movement.Stop();
+            }
 
             // Trigger animation
             if (_animator != null)
@@ -374,10 +462,11 @@ namespace Emberfront.Gameplay
 
         private void HandleAutoAggroScan()
         {
+            EnsureReferences();
             if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
 
-            // Workers and animals do not auto-acquire targets
-            if (_unit.Role == UnitRole.Worker || _unit.Role == UnitRole.Animal) return;
+            // Peaceful wildlife do not auto-acquire targets
+            if (_unit.Role == UnitRole.Animal) return;
 
             // Only scan if not currently moving
             if (_movement != null && _movement.IsMoving) return;
@@ -391,12 +480,13 @@ namespace Emberfront.Gameplay
 
         private void ScanAndEngageNextEnemy()
         {
+            EnsureReferences();
             if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
 
             Unit closestEnemy = null;
             float closestDistSqr = aggroRange * aggroRange;
 
-            // Find closest hostile unit in scene
+            // 1. Find closest hostile unit in scene
             var units = Unit.Active;
             for (int i = 0; i < units.Count; i++)
             {
@@ -420,6 +510,32 @@ namespace Emberfront.Gameplay
             if (closestEnemy != null)
             {
                 CommandAttack(closestEnemy, false);
+                return;
+            }
+
+            // 2. If no enemy units in range, military units can auto-target enemy buildings
+            if (_unit.Role != UnitRole.Worker && _unit.Role != UnitRole.Animal)
+            {
+                Building closestBuilding = null;
+                float closestBldDistSqr = aggroRange * aggroRange;
+                var buildings = Building.Active;
+                for (int i = 0; i < buildings.Count; i++)
+                {
+                    var b = buildings[i];
+                    if (b == null || b.IsDead || b.Owner == _unit.Owner || b.Owner == PlayerSlot.None) continue;
+
+                    float dSqr = (b.transform.position - transform.position).sqrMagnitude;
+                    if (dSqr <= closestBldDistSqr)
+                    {
+                        closestBldDistSqr = dSqr;
+                        closestBuilding = b;
+                    }
+                }
+
+                if (closestBuilding != null)
+                {
+                    CommandAttack(closestBuilding, false);
+                }
             }
         }
 

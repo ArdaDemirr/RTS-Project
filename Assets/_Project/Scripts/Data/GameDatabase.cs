@@ -223,14 +223,17 @@ namespace Emberfront.Data
         public static BuildingDef Building(string id)
         {
             if (!_isLoaded) LoadAll();
-            if (_buildings.TryGetValue(id, out var def)) return def;
+            if (TryGetBuilding(id, out var def)) return def;
             throw new KeyNotFoundException($"BuildingDef with id '{id}' not found.");
         }
 
         public static bool TryGetBuilding(string id, out BuildingDef def)
         {
             if (!_isLoaded) LoadAll();
-            return _buildings.TryGetValue(id, out def);
+            if (string.IsNullOrEmpty(id)) { def = null; return false; }
+            if (_buildings.TryGetValue(id, out def)) return true;
+            string norm = BuildingDef.NormalizeId(id);
+            return _buildings.TryGetValue(norm, out def);
         }
 
         public static TechDef Tech(string id)

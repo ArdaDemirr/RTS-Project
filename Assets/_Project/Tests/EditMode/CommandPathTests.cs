@@ -68,6 +68,11 @@ namespace Emberfront.Tests.EditMode
             var demolish = RoundTrip(new DemolishCommand { Building = new EntityId(8) });
             Assert.AreEqual(CommandType.Demolish, demolish.Type);
             Assert.AreEqual(8, demolish.Building.Value);
+
+            var deposit = RoundTrip(new DepositCommand { Workers = new[] { new EntityId(3) }, Building = new EntityId(11) });
+            Assert.AreEqual(CommandType.Deposit, deposit.Type);
+            Assert.AreEqual(3, deposit.Workers[0].Value);
+            Assert.AreEqual(11, deposit.Building.Value);
         }
 
         [Test]

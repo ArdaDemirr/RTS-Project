@@ -25,7 +25,7 @@ namespace Emberfront.Gameplay
     {
         [Header("Tuning")]
         [SerializeField] private int maxCarryCapacity = 15;
-        [SerializeField] private float harvestRange = 2.4f;
+        [SerializeField] private float harvestRange = 0.85f;
         [SerializeField] private float depositRange = 3.5f;
 
         [Header("Runtime State")]
@@ -152,6 +152,67 @@ namespace Emberfront.Gameplay
             _gatherProgressAcc = 0f;
         }
 
+        public void CommandDeliver(DropoffPoint dropoff = null)
+        {
+            if (_workerBuilder != null && _workerBuilder.State != WorkerBuildState.Idle)
+            {
+                _workerBuilder.CancelTask();
+            }
+
+            if (_animator != null)
+            {
+                _animator.SetWorking(false);
+                _animator.SetGatheringActivity(_lastGatheredType, false);
+            }
+
+            if (dropoff == null)
+            {
+                dropoff = DropoffLocator.FindClosest(transform.position, carriedType, Owner);
+                if (dropoff == null)
+                {
+                    state = GatherState.Idle;
+                    return;
+                }
+            }
+
+            if (carriedAmount == 0)
+            {
+                // Nothing to drop off; simply move to building
+                Vector3 movePos = dropoff.GetClosestDropoffPosition(transform.position, this);
+                if (_movement != null) _movement.MoveTo(movePos);
+                return;
+            }
+
+            if (!dropoff.Accepts(carriedType))
+            {
+                // This dropoff does not accept this resource (e.g. wood to mining camp)
+                var alternative = DropoffLocator.FindClosest(transform.position, carriedType, Owner);
+                if (alternative != null)
+                {
+                    dropoff = alternative;
+                }
+                else
+                {
+                    Vector3 movePos = dropoff.GetClosestDropoffPosition(transform.position, this);
+                    if (_movement != null) _movement.MoveTo(movePos);
+                    return;
+                }
+            }
+
+            _targetDropoff = dropoff;
+            _stuckTimer = 0f;
+            _orbitAngleOffset = 0f;
+            _repathTimer = 0f;
+
+            Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
+            if (_movement != null)
+            {
+                _movement.MoveTo(dropoffPos);
+            }
+
+            state = GatherState.MovingToDropoff;
+        }
+
         private void HandleMovingToNode()
         {
             if (_targetNode == null || _targetNode.IsDepleted)
@@ -165,11 +226,11 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            bool arrived = surfaceDist <= harvestRange + 0.8f;
+            bool arrived = surfaceDist <= harvestRange + 0.15f;
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= harvestRange + 2.2f)
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.35f && surfaceDist <= harvestRange + 0.35f)
                 {
                     arrived = true;
                 }
@@ -179,7 +240,7 @@ namespace Emberfront.Gameplay
                     if (_stuckTimer >= 0.8f)
                     {
                         _stuckTimer = 0f;
-                        if (surfaceDist <= harvestRange + 1.8f)
+                        if (surfaceDist <= harvestRange + 0.5f)
                         {
                             arrived = true;
                         }
@@ -251,6 +312,24 @@ namespace Emberfront.Gameplay
                 return;
             }
 
+            // Hysteresis buffer: only abort harvesting if pushed significantly away (> 1.85m)
+            Collider hCol = _targetNode.GetComponent<Collider>();
+            float hDist = hCol != null
+                ? Vector3.Distance(transform.position, hCol.ClosestPoint(transform.position))
+                : Vector3.Distance(transform.position, _targetNode.transform.position);
+
+            if (hDist > harvestRange + 1.0f)
+            {
+                if (_animator != null)
+                {
+                    _animator.SetGatheringActivity(_lastGatheredType, false);
+                }
+                state = GatherState.MovingToNode;
+                Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                if (_movement != null) _movement.MoveTo(dest);
+                return;
+            }
+
             FaceTarget(_targetNode.transform.position);
 
             // Tick gather progress
@@ -263,6 +342,14 @@ namespace Emberfront.Gameplay
 
                 if (toHarvest > 0)
                 {
+                    // If switching to a different resource type without dropping off, discard previous resources (AoE2 mechanic)
+                    if (carriedAmount > 0 && carriedType != _targetNode.ResourceType)
+                    {
+                        carriedAmount = 0;
+                        spaceLeft = MaxCarryCapacity;
+                        toHarvest = Mathf.Min(ticks, spaceLeft);
+                    }
+
                     int gathered = _targetNode.Harvest(toHarvest);
                     carriedAmount += gathered;
                     carriedType = _targetNode.ResourceType;
@@ -414,15 +501,23 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // Node was depleted while delivering; search for closest same type
-                var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType);
-                if (nextNode != null)
+                if (_targetNode != null)
                 {
-                    CommandGather(nextNode);
+                    // Node was depleted while delivering; search for closest same type
+                    var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode);
+                    if (nextNode != null)
+                    {
+                        CommandGather(nextNode);
+                        return;
+                    }
+                    _targetNode.UnregisterWorker(this);
+                    _targetNode = null;
                 }
-                else
+
+                state = GatherState.Idle;
+                if (_animator != null)
                 {
-                    state = GatherState.Idle;
+                    _animator.SetGatheringActivity(_lastGatheredType, false);
                 }
             }
         }
@@ -491,6 +586,11 @@ namespace Emberfront.Gameplay
             carriedType = type;
             carriedAmount = Mathf.Clamp(amount, 0, maxCarryCapacity);
             _lastGatheredType = type;
+        }
+
+        public void DepositResourcesForTest()
+        {
+            DepositResources();
         }
 
         private void OnDisable()

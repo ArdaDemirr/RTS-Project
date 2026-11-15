@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Emberfront.Core;
 using UnityEngine;
@@ -87,6 +88,248 @@ namespace Emberfront.Gameplay
         public int SelectedCount => _selectedUnits.Count;
         public Selectable PrimarySelected => _selectedUnits.Count > 0 ? _selectedUnits[0] : null;
 
+        private string _activeUnitTypeId = null;
+        public string ActiveUnitTypeId => _activeUnitTypeId;
+        public event Action OnActiveSubGroupChanged;
+
+        /// <summary>
+        /// Gets the currently active representative unit within the current selection.
+        /// Age of Empires 3 style: in multi-selection, one unit type is active (focused),
+        /// driving the detailed info panel and action grid commands while all units remain selected.
+        /// </summary>
+        public Selectable ActiveSelectedUnit
+        {
+            get
+            {
+                if (_selectedUnits.Count == 0) return null;
+
+                if (!string.IsNullOrEmpty(_activeUnitTypeId))
+                {
+                    for (int i = 0; i < _selectedUnits.Count; i++)
+                    {
+                        var sel = _selectedUnits[i];
+                        if (sel == null) continue;
+                        var u = sel.GetComponent<Unit>();
+                        if (u != null && !u.IsDead)
+                        {
+                            if (string.Equals(GetUnitTypeId(u), _activeUnitTypeId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                return sel;
+                            }
+                        }
+                    }
+                }
+
+                // Fallback: first living unit
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    var sel = _selectedUnits[i];
+                    if (sel == null) continue;
+                    var u = sel.GetComponent<Unit>();
+                    if (u != null && !u.IsDead) return sel;
+                }
+                return _selectedUnits[0];
+            }
+        }
+
+        public bool IsActiveUnitWorker
+        {
+            get
+            {
+                var active = ActiveSelectedUnit;
+                if (active == null) return false;
+                var u = active.GetComponent<Unit>();
+                return u != null && u.Role == UnitRole.Worker && u.Owner == GameAuthority.LocalSlot;
+            }
+        }
+
+        public bool IsActiveUnitMilitary
+        {
+            get
+            {
+                var active = ActiveSelectedUnit;
+                if (active == null) return false;
+                var u = active.GetComponent<Unit>();
+                return u != null && u.Role != UnitRole.Worker && u.Role != UnitRole.Animal && u.Owner == GameAuthority.LocalSlot;
+            }
+        }
+
+        public bool IsActiveUnitBuilding
+        {
+            get
+            {
+                var active = ActiveSelectedUnit;
+                if (active == null) return false;
+                return active.GetComponent<Building>() != null;
+            }
+        }
+
+        public static string GetUnitTypeId(Unit unit)
+        {
+            if (unit == null) return "unknown";
+            if (!string.IsNullOrEmpty(unit.UnitId)) return unit.UnitId.ToLowerInvariant();
+            return unit.Role.ToString().ToLowerInvariant();
+        }
+
+        public static string ResolveUnitDisplayName(Unit u)
+        {
+            if (u == null) return "Birim";
+            if (!string.IsNullOrEmpty(u.UnitId))
+            {
+                switch (u.UnitId.ToLowerInvariant())
+                {
+                    case "worker": return "İşçi";
+                    case "spearman": return "Mızrakçı";
+                    case "archer": return "Okçu";
+                    case "knight":
+                    case "cavalry": return "Süvari";
+                }
+            }
+            return u.Role switch
+            {
+                UnitRole.Worker => "İşçi",
+                UnitRole.Melee => "Piyade",
+                UnitRole.Ranged => "Okçu",
+                UnitRole.Cavalry => "Süvari",
+                UnitRole.Animal => "Doğal Hayvan",
+                _ => u.Role.ToString()
+            };
+        }
+
+        public struct SelectedUnitGroup
+        {
+            public string UnitId;
+            public string DisplayName;
+            public UnitRole Role;
+            public int Count;
+        }
+
+        /// <summary>
+        /// Returns all distinct living unit types present in the current selection with their counts and names.
+        /// </summary>
+        public List<SelectedUnitGroup> GetDistinctSelectedUnitTypes()
+        {
+            var result = new List<SelectedUnitGroup>();
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < _selectedUnits.Count; i++)
+            {
+                var sel = _selectedUnits[i];
+                if (sel == null) continue;
+                var u = sel.GetComponent<Unit>();
+                if (u == null || u.IsDead) continue;
+
+                string uid = GetUnitTypeId(u);
+                if (map.TryGetValue(uid, out int index))
+                {
+                    var g = result[index];
+                    g.Count++;
+                    result[index] = g;
+                }
+                else
+                {
+                    map[uid] = result.Count;
+                    result.Add(new SelectedUnitGroup
+                    {
+                        UnitId = uid,
+                        DisplayName = ResolveUnitDisplayName(u),
+                        Role = u.Role,
+                        Count = 1
+                    });
+                }
+            }
+
+            return result;
+        }
+
+        public void SetActiveSubGroup(string unitTypeId)
+        {
+            if (string.IsNullOrEmpty(unitTypeId)) return;
+            string normalized = unitTypeId.ToLowerInvariant();
+            if (string.Equals(_activeUnitTypeId, normalized, StringComparison.OrdinalIgnoreCase)) return;
+
+            _activeUnitTypeId = normalized;
+            OnActiveSubGroupChanged?.Invoke();
+        }
+
+        public void CycleActiveSubGroup(int direction)
+        {
+            var groups = GetDistinctSelectedUnitTypes();
+            if (groups.Count <= 1) return;
+
+            int currentIndex = -1;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                if (string.Equals(groups[i].UnitId, _activeUnitTypeId, StringComparison.OrdinalIgnoreCase))
+                {
+                    currentIndex = i;
+                    break;
+                }
+            }
+
+            if (currentIndex == -1) currentIndex = 0;
+
+            int nextIndex = (currentIndex + direction) % groups.Count;
+            if (nextIndex < 0) nextIndex += groups.Count;
+
+            SetActiveSubGroup(groups[nextIndex].UnitId);
+        }
+
+        private void EnsureValidActiveSubGroup()
+        {
+            if (_selectedUnits.Count == 0)
+            {
+                if (_activeUnitTypeId != null)
+                {
+                    _activeUnitTypeId = null;
+                    OnActiveSubGroupChanged?.Invoke();
+                }
+                return;
+            }
+
+            bool stillPresent = false;
+            if (!string.IsNullOrEmpty(_activeUnitTypeId))
+            {
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    var sel = _selectedUnits[i];
+                    if (sel == null) continue;
+                    var u = sel.GetComponent<Unit>();
+                    if (u != null && !u.IsDead)
+                    {
+                        string uid = GetUnitTypeId(u);
+                        if (string.Equals(uid, _activeUnitTypeId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            stillPresent = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!stillPresent)
+            {
+                string newTypeId = null;
+                for (int i = 0; i < _selectedUnits.Count; i++)
+                {
+                    var sel = _selectedUnits[i];
+                    if (sel == null) continue;
+                    var u = sel.GetComponent<Unit>();
+                    if (u != null && !u.IsDead)
+                    {
+                        newTypeId = GetUnitTypeId(u);
+                        break;
+                    }
+                }
+
+                if (_activeUnitTypeId != newTypeId)
+                {
+                    _activeUnitTypeId = newTypeId;
+                    OnActiveSubGroupChanged?.Invoke();
+                }
+            }
+        }
+
         public bool HasWorkerSelected
         {
             get
@@ -145,6 +388,7 @@ namespace Emberfront.Gameplay
                 if (Instance != null && Instance._selectedUnits.Contains(selectable))
                 {
                     Instance._selectedUnits.Remove(selectable);
+                    Instance.EnsureValidActiveSubGroup();
                 }
             }
         }
@@ -483,6 +727,38 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>
+        /// Filters the current multi-selection to only units matching the given unit definition ID
+        /// (Age of Empires 3 style: clicking a unit type badge keeps only those units selected).
+        /// </summary>
+        public void FilterSelectionToType(string unitDefId)
+        {
+            if (string.IsNullOrEmpty(unitDefId) || _selectedUnits.Count == 0) return;
+
+            string targetId = unitDefId.ToLowerInvariant();
+            var matches = new List<Selectable>();
+
+            for (int i = 0; i < _selectedUnits.Count; i++)
+            {
+                var sel = _selectedUnits[i];
+                if (sel == null) continue;
+                var u = sel.GetComponent<Unit>();
+                if (u != null && !u.IsDead && string.Equals(u.UnitId, targetId, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches.Add(sel);
+                }
+            }
+
+            if (matches.Count > 0)
+            {
+                DeselectAll();
+                for (int i = 0; i < matches.Count; i++)
+                {
+                    SelectUnit(matches[i]);
+                }
+            }
+        }
+
         private void ApplyBoxSelection(Vector2 startPos, Vector2 endPos, bool isShiftHeld)
         {
             Rect screenRect = GetScreenRect(startPos, endPos);
@@ -666,22 +942,53 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1b. Check if clicked a building (friendly repair vs enemy attack)
+                // 1b. Check if clicked a building (friendly dropoff / repair vs enemy attack)
                 var buildingHit = objectHit.collider.GetComponentInParent<Building>();
                 if (buildingHit != null && !buildingHit.IsDead)
                 {
-                    // If Friendly Building: check for repair
+                    // If Friendly Building: check for dropoff or repair
                     if (buildingHit.Owner == GameAuthority.LocalSlot)
                     {
-                        if (buildingHit.IsConstructed && buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
+                        if (buildingHit.IsConstructed)
                         {
-                            bool anyWorkerAssigned = HasWorker(controllableUnits);
-                            if (anyWorkerAssigned)
+                            var dropoff = buildingHit.GetComponent<DropoffPoint>() ?? buildingHit.GetComponentInChildren<DropoffPoint>();
+                            bool anyWorkerCanDeposit = false;
+                            if (dropoff != null)
                             {
-                                CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
-                                // Cyan/blue repair order marker
-                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                for (int i = 0; i < controllableUnits.Count; i++)
+                                {
+                                    var g = controllableUnits[i].GetComponent<Gatherer>();
+                                    if (g != null && g.IsCarrying && dropoff.Accepts(g.CarriedType))
+                                    {
+                                        anyWorkerCanDeposit = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if (dropoff != null && anyWorkerCanDeposit)
+                            {
+                                CommandBus.Submit(new DepositCommand
+                                {
+                                    Workers = UnitIds(controllableUnits, true),
+                                    Building = EntityRegistry.IdOf(buildingHit)
+                                });
+                                // Emerald green / gold resource deposit feedback marker
+                                GroundMarker.Spawn(buildingHit.transform.position, new Color(0.25f, 0.95f, 0.45f, 0.95f));
                                 return;
+                            }
+
+                            // If not depositing, check for repair
+                            if (buildingHit.CurrentHp < buildingHit.MaxHp && buildingHit.CurrentHp > 0)
+                            {
+                                bool anyWorkerAssigned = HasWorker(controllableUnits);
+                                if (anyWorkerAssigned)
+                                {
+                                    CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
+                                    // Cyan/blue repair order marker
+                                    GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                    return;
+                                }
                             }
                         }
                     }
@@ -699,8 +1006,29 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1c. Check if clicked a resource node
+                // 1c. Check if clicked a resource node (including fallen animal carcasses)
                 var node = objectHit.collider.GetComponentInParent<ResourceNode>();
+                if (node == null)
+                {
+                    var deadUnit = objectHit.collider.GetComponentInParent<Unit>();
+                    if (deadUnit != null && deadUnit.IsDead)
+                    {
+                        node = deadUnit.GetComponent<ResourceNode>();
+                    }
+                }
+                if (node == null)
+                {
+                    if (Physics.SphereCast(ray, 0.75f, out RaycastHit hitNode, 1000f) && !VisibilityService.IsHiddenFromLocal(hitNode.collider))
+                    {
+                        node = hitNode.collider.GetComponentInParent<ResourceNode>();
+                        if (node == null)
+                        {
+                            var deadUnit = hitNode.collider.GetComponentInParent<Unit>();
+                            if (deadUnit != null && deadUnit.IsDead) node = deadUnit.GetComponent<ResourceNode>();
+                        }
+                    }
+                }
+
                 if (node != null && !node.IsDepleted)
                 {
                     bool anyWorkerAssigned = HasWorker(controllableUnits);
@@ -1045,6 +1373,7 @@ namespace Emberfront.Gameplay
 
             _selectedUnits.Add(unit);
             unit.Select();
+            EnsureValidActiveSubGroup();
         }
 
         public void DeselectUnit(Selectable unit)
@@ -1053,6 +1382,7 @@ namespace Emberfront.Gameplay
 
             _selectedUnits.Remove(unit);
             unit.Deselect();
+            EnsureValidActiveSubGroup();
         }
 
         public void DeselectAll()
@@ -1066,6 +1396,8 @@ namespace Emberfront.Gameplay
                 }
             }
             _selectedUnits.Clear();
+            _activeUnitTypeId = null;
+            OnActiveSubGroupChanged?.Invoke();
         }
 
         public void StopSelectedUnits()
@@ -1328,7 +1660,7 @@ namespace Emberfront.Gameplay
                     DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
                     contentY += 22;
 
-                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"✓ Tamamlandı (%100)", labelStyle);
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"Tamamlandı (%100)", labelStyle);
                     contentY += 18;
                 }
 

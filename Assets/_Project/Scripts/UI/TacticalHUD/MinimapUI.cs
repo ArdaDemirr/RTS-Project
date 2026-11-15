@@ -29,9 +29,38 @@ namespace Emberfront.UI.TacticalHUD
         [Tooltip("Play mode: seconds between minimap camera renders (it is disabled in between). Fog refreshes every 0.25 s; blips/paths stay per-frame UI.")]
         [SerializeField] private float renderInterval = 0.25f;
 
-        // What the radar shows: the fog overlay, trees and the table border live on Default
-        static readonly string[] MinimapLayers = { "Default", "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
+        [Header("Player & Entity Colors")]
+        [SerializeField] private Color p1Color = new Color(0.18f, 0.58f, 1.0f, 1.0f); // Toy Soldier Blue (P1)
+        [SerializeField] private Color p2Color = new Color(0.95f, 0.22f, 0.22f, 1.0f); // Toy Soldier Red (P2)
+        [SerializeField] private Color selectedColor = Color.white; // Gleaming white for all selected entities
+        [SerializeField] private Color goldColor = new Color(1.0f, 0.88f, 0.15f, 1.0f); // Yellow for Gold nodes
+        [SerializeField] private Color woodColor = new Color(0.12f, 0.45f, 0.15f, 1.0f); // Dark Green for Trees
+        [SerializeField] private Color animalColor = new Color(0.45f, 0.26f, 0.12f, 1.0f); // Dark Brown for Animal Herds
+        [SerializeField] private Color berryColor = new Color(0.85f, 0.35f, 0.20f, 1.0f); // Warm Red-Orange for Berry Bushes
+
+        public Color P1Color { get => p1Color; set => p1Color = value; }
+        public Color P2Color { get => p2Color; set => p2Color = value; }
+        public Color SelectedColor { get => selectedColor; set => selectedColor = value; }
+        public Color GoldColor { get => goldColor; set => goldColor = value; }
+        public Color WoodColor { get => woodColor; set => woodColor = value; }
+        public Color AnimalColor { get => animalColor; set => animalColor = value; }
+        public Color BerryColor { get => berryColor; set => berryColor = value; }
+
+        public Color GetPlayerColor(PlayerSlot slot)
+        {
+            switch (slot)
+            {
+                case PlayerSlot.P1: return p1Color;
+                case PlayerSlot.P2: return p2Color;
+                default: return new Color(0.75f, 0.75f, 0.75f, 1f);
+            }
+        }
+
+        // What the radar shows: ground terrain, fog overlay (on Ground), units, buildings, resources; room and table on Default are culled
+        static readonly string[] MinimapLayers = { "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
         private float _nextRenderTime;
+
+        public static MinimapUI Instance { get; private set; }
 
         private Camera _minimapCamera;
         private RenderTexture _minimapTexture;
@@ -39,6 +68,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private RectTransform _pathsContainer;
         private RectTransform _blipsContainer;
+        private RectTransform _pingsContainer;
 
         private readonly List<Image> _blipPool = new List<Image>();
         private int _activeBlipCount = 0;
@@ -47,8 +77,29 @@ namespace Emberfront.UI.TacticalHUD
         private int _activeLineCount = 0;
         private Image _destinationMarker;
 
+        public class PingItem
+        {
+            public GameObject Root;
+            public RectTransform RootRect;
+            public Image CenterDot;
+            public Image[] Rings = new Image[3];
+            public Vector3 WorldPos;
+            public float StartTime;
+            public float Duration = 2.2f;
+            public bool IsActive;
+        }
+
+        private readonly List<PingItem> _pingPool = new List<PingItem>();
+        private readonly List<PingItem> _activePings = new List<PingItem>();
+
+        public IReadOnlyList<PingItem> ActivePings => _activePings;
+
+        private static Sprite _ringSprite;
+        private static Sprite _dotSprite;
+
         private void Awake()
         {
+            if (Instance == null) Instance = this;
             _rectTransform = GetComponent<RectTransform>();
             EnsureMinimapCamera();
             EnsureMinimapContainers();
@@ -56,12 +107,29 @@ namespace Emberfront.UI.TacticalHUD
 
         private void OnEnable()
         {
+            if (Instance == null) Instance = this;
             EnsureMinimapCamera();
             EnsureMinimapContainers();
+            TacticalAlertService.OnAlertTriggered += HandleTacticalAlert;
+        }
+
+        private void OnDisable()
+        {
+            TacticalAlertService.OnAlertTriggered -= HandleTacticalAlert;
+        }
+
+        private void HandleTacticalAlert(Vector3 worldPos, AlertType type)
+        {
+            TriggerAttackPing(worldPos);
         }
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
+            _blipPool.Clear();
+            _linePool.Clear();
+            _pingPool.Clear();
+            _activePings.Clear();
             if (_minimapTexture != null)
             {
                 // unbind first: releasing a render texture that is still a camera's active target logs an error on scene reload
@@ -92,6 +160,8 @@ namespace Emberfront.UI.TacticalHUD
                 UpdateBlips();
                 UpdatePathLines();
             }
+
+            UpdatePings();
         }
 
         // Perf (childroom profiling: every-frame minimap render cost ~5 ms GPU): the camera is enabled for exactly one
@@ -218,9 +288,31 @@ namespace Emberfront.UI.TacticalHUD
                 }
             }
 
+            if (_pingsContainer == null && maskTrans != null)
+            {
+                var p = maskTrans.Find("PingsContainer");
+                if (p == null)
+                {
+                    var go = new GameObject("PingsContainer", typeof(RectTransform));
+                    go.transform.SetParent(maskTrans, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
+                    rt.anchoredPosition = Vector2.zero;
+                    _pingsContainer = rt;
+                }
+                else
+                {
+                    _pingsContainer = p.GetComponent<RectTransform>();
+                }
+            }
+
             if (mapDisplay != null) mapDisplay.transform.SetAsFirstSibling();
             if (_pathsContainer != null) _pathsContainer.SetSiblingIndex(1);
             if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(2);
+            if (_pingsContainer != null) _pingsContainer.SetSiblingIndex(3);
             if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
         }
 
@@ -375,14 +467,19 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // ── Blips: Units and Buildings ─────────────────────────────────────
+        // ── Blips: Resources, Buildings, Units & Animals ──────────────────
 
         private Image GetBlip()
         {
+            while (_activeBlipCount < _blipPool.Count && _blipPool[_activeBlipCount] == null)
+            {
+                _blipPool.RemoveAt(_activeBlipCount);
+            }
+
             if (_activeBlipCount < _blipPool.Count)
             {
                 var img = _blipPool[_activeBlipCount++];
-                img.gameObject.SetActive(true);
+                if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
                 return img;
             }
 
@@ -401,97 +498,169 @@ namespace Emberfront.UI.TacticalHUD
             return imgComp;
         }
 
-        private void ResetBlips()
+        private void BeginBlipUpdate()
         {
-            for (int i = 0; i < _blipPool.Count; i++)
-            {
-                _blipPool[i].gameObject.SetActive(false);
-            }
             _activeBlipCount = 0;
+        }
+
+        private void EndBlipUpdate()
+        {
+            for (int i = _activeBlipCount; i < _blipPool.Count; i++)
+            {
+                if (_blipPool[i] != null && _blipPool[i].gameObject.activeSelf)
+                {
+                    _blipPool[i].gameObject.SetActive(false);
+                }
+            }
         }
 
         private void UpdateBlips()
         {
-            ResetBlips();
+            BeginBlipUpdate();
 
             var localSlot = GameAuthority.LocalSlot;
             var selMgr = SelectionManager.Instance;
-            var selectedList = selMgr != null ? selMgr.SelectedUnits : null;
+            var visService = VisibilityService.Instance;
+            var fogGrid = visService != null ? visService.GridOf(localSlot) : null;
 
-            // 1. Draw Buildings
+            // 1. Draw Resource Nodes (Trees = dark green, Gold = yellow, Carcass = dark brown, Berries = warm red)
+            var nodes = ResourceNode.AllNodes;
+            if (nodes != null)
+            {
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    var node = nodes[i];
+                    if (node == null || node.IsDepleted || node.CurrentAmount <= 0) continue;
+
+                    Vector3 pos = node.transform.position;
+                    bool isVisible = fogGrid == null || fogGrid.Get(pos) >= FogCell.Explored;
+                    if (!isVisible) continue;
+
+                    bool isSelected = (node.TryGetComponent<Selectable>(out var nSel) && nSel.IsSelected);
+
+                    var blip = GetBlip();
+                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(pos);
+                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
+
+                    if (isSelected)
+                    {
+                        blip.color = selectedColor;
+                        blip.rectTransform.sizeDelta = new Vector2(9f, 9f);
+                        blip.transform.SetAsLastSibling();
+                    }
+                    else if (node.ResourceType == ResourceType.Gold)
+                    {
+                        blip.color = goldColor;
+                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
+                    }
+                    else if (node.ResourceType == ResourceType.Wood)
+                    {
+                        blip.color = woodColor;
+                        blip.rectTransform.sizeDelta = new Vector2(5.0f, 5.0f);
+                    }
+                    else if (node.NodeDefId == "food_carcass" || node.GetComponent<AnimalAI>() != null)
+                    {
+                        blip.color = animalColor;
+                        blip.rectTransform.sizeDelta = new Vector2(6f, 6f);
+                    }
+                    else
+                    {
+                        blip.color = berryColor;
+                        blip.rectTransform.sizeDelta = new Vector2(5.5f, 5.5f);
+                    }
+                }
+            }
+
+            // 2. Draw Buildings (Friendly = player color, Enemy = their player color, Selected = white)
             var buildings = Building.Active;
-            for (int i = 0; i < buildings.Count; i++)
+            if (buildings != null)
             {
-                var b = buildings[i];
-                if (b == null || b.IsDead) continue;
-
-                bool isFriendly = b.Owner == localSlot;
-                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsBuildingVisibleTo(localSlot, b));
-                if (!isVisible) continue;
-
-                var blip = GetBlip();
-                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(b.transform.position);
-
-                bool isTownCenter = b.CanonicalBuildingId == "town_center";
-                if (isFriendly)
+                for (int i = 0; i < buildings.Count; i++)
                 {
-                    blip.color = isTownCenter ? new Color(1.0f, 0.85f, 0.25f, 1f) : new Color(0.25f, 0.75f, 1.0f, 1f);
-                    blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(11f, 11f) : new Vector2(9f, 9f);
-                }
-                else
-                {
-                    blip.color = new Color(0.9f, 0.25f, 0.25f, 1f);
-                    blip.rectTransform.sizeDelta = new Vector2(9f, 9f);
+                    var b = buildings[i];
+                    if (b == null || b.IsDead) continue;
+
+                    bool isFriendly = b.Owner == localSlot;
+                    bool isVisible = isFriendly || visService == null || visService.IsBuildingVisibleTo(localSlot, b);
+                    if (!isVisible) continue;
+
+                    bool isSelected = (b.TryGetComponent<Selectable>(out var bSel) && bSel.IsSelected);
+
+                    var blip = GetBlip();
+                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(b.transform.position);
+                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
+
+                    bool isTownCenter = string.Equals(b.CanonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase);
+                    if (isSelected)
+                    {
+                        blip.color = selectedColor;
+                        blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(13f, 13f) : new Vector2(11f, 11f);
+                        blip.transform.SetAsLastSibling();
+                    }
+                    else
+                    {
+                        blip.color = GetPlayerColor(b.Owner);
+                        blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(11f, 11f) : new Vector2(8.5f, 8.5f);
+                    }
                 }
             }
 
-            // 2. Draw Units
+            // 3. Draw Units (Animals = dark brown, Friendly = player color, Enemy = their player color, Selected = white)
             var units = Unit.Active;
-            for (int i = 0; i < units.Count; i++)
+            if (units != null)
             {
-                var u = units[i];
-                if (u == null || u.IsDead) continue;
-
-                bool isFriendly = u.Owner == localSlot;
-                bool isVisible = isFriendly || (VisibilityService.Instance != null && VisibilityService.Instance.IsVisibleTo(localSlot, u.transform.position));
-                if (!isVisible) continue;
-
-                bool isSelected = (u.Selectable != null && u.Selectable.IsSelected) ||
-                                  (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected);
-
-                var blip = GetBlip();
-                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(u.transform.position);
-
-                if (isSelected)
+                for (int i = 0; i < units.Count; i++)
                 {
-                    // Selected units: Prominent, gleaming WHITE dot (Age of Empires style!)
-                    blip.color = Color.white;
-                    blip.rectTransform.sizeDelta = new Vector2(9.5f, 9.5f);
-                    blip.transform.SetAsLastSibling();
-                }
-                else if (isFriendly)
-                {
-                    // Friendly units: Bright green / cyan dot
-                    blip.color = new Color(0.2f, 0.95f, 0.35f, 1f);
-                    blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
-                }
-                else
-                {
-                    // Enemy units: Red dot
-                    blip.color = new Color(1f, 0.22f, 0.22f, 1f);
-                    blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                    var u = units[i];
+                    if (u == null || u.IsDead) continue;
+
+                    bool isAnimal = u.Role == UnitRole.Animal || u.GetComponent<AnimalAI>() != null;
+                    bool isFriendly = !isAnimal && u.Owner == localSlot;
+                    bool isVisible = isFriendly || visService == null || visService.IsVisibleTo(localSlot, u.transform.position);
+                    if (!isVisible) continue;
+
+                    bool isSelected = (u.Selectable != null && u.Selectable.IsSelected) ||
+                                      (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected);
+
+                    var blip = GetBlip();
+                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(u.transform.position);
+                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
+
+                    if (isSelected)
+                    {
+                        blip.color = selectedColor;
+                        blip.rectTransform.sizeDelta = new Vector2(9.5f, 9.5f);
+                        blip.transform.SetAsLastSibling();
+                    }
+                    else if (isAnimal)
+                    {
+                        blip.color = animalColor;
+                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
+                    }
+                    else
+                    {
+                        blip.color = GetPlayerColor(u.Owner);
+                        blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                    }
                 }
             }
+
+            EndBlipUpdate();
         }
 
         // ── Movement Path Lines: Current Pos -> Destination ────────────────
 
         private Image GetLine()
         {
+            while (_activeLineCount < _linePool.Count && _linePool[_activeLineCount] == null)
+            {
+                _linePool.RemoveAt(_activeLineCount);
+            }
+
             if (_activeLineCount < _linePool.Count)
             {
                 var img = _linePool[_activeLineCount++];
-                img.gameObject.SetActive(true);
+                if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
                 return img;
             }
 
@@ -591,6 +760,237 @@ namespace Emberfront.UI.TacticalHUD
                 _destinationMarker.color = new Color(1.0f, 0.95f, 0.35f, 0.95f); // bright yellow diamond
                 _destinationMarker.transform.SetAsLastSibling();
             }
+        }
+
+        // ── Tactical Under Attack Pings (Expanding Radar Shockwaves) ──────
+
+        /// <summary>
+        /// Triggers an expanding tactical red shockwave ripple ping on the minimap at the given world coordinate.
+        /// </summary>
+        public void TriggerAttackPing(Vector3 worldPos)
+        {
+            EnsureMinimapContainers();
+
+            // 1. Proximity check: If an ongoing ping is already close (within 18m), refresh its ripple
+            for (int i = 0; i < _activePings.Count; i++)
+            {
+                var existing = _activePings[i];
+                if (existing != null && existing.IsActive && Vector3.Distance(existing.WorldPos, worldPos) < 18f)
+                {
+                    existing.StartTime = Application.isPlaying ? Time.time : 0f;
+                    existing.WorldPos = worldPos;
+                    UpdatePingVisual(existing, 0f);
+                    return;
+                }
+            }
+
+            // 2. Allocate or reuse from pool
+            var ping = GetPingFromPool();
+            ping.WorldPos = worldPos;
+            ping.StartTime = Application.isPlaying ? Time.time : 0f;
+            ping.Duration = 2.2f;
+            ping.IsActive = true;
+            ping.Root.SetActive(true);
+            _activePings.Add(ping);
+
+            UpdatePingVisual(ping, 0f);
+        }
+
+        public void UpdatePings()
+        {
+            if (_activePings.Count == 0) return;
+
+            float now = Application.isPlaying ? Time.time : 0f;
+            for (int i = _activePings.Count - 1; i >= 0; i--)
+            {
+                var p = _activePings[i];
+                if (p == null || !p.IsActive)
+                {
+                    _activePings.RemoveAt(i);
+                    continue;
+                }
+
+                float elapsed = now - p.StartTime;
+                if (elapsed >= p.Duration)
+                {
+                    p.IsActive = false;
+                    if (p.Root != null) p.Root.SetActive(false);
+                    _activePings.RemoveAt(i);
+                }
+                else
+                {
+                    UpdatePingVisual(p, elapsed);
+                }
+            }
+        }
+
+        private void UpdatePingVisual(PingItem p, float elapsed)
+        {
+            if (p == null || p.RootRect == null) return;
+
+            Vector2 minimapLocal = WorldToMinimapLocal(p.WorldPos);
+            p.RootRect.anchoredPosition = minimapLocal;
+
+            // Epicenter core dot
+            if (p.CenterDot != null)
+            {
+                float dotAlpha = Mathf.Lerp(0.4f, 1.0f, Mathf.PingPong(elapsed * 9f, 1f));
+                p.CenterDot.color = new Color(1.0f, 0.2f, 0.2f, dotAlpha);
+            }
+
+            // 3 Concentric shockwave ripple rings
+            for (int w = 0; w < p.Rings.Length; w++)
+            {
+                var ring = p.Rings[w];
+                if (ring == null) continue;
+
+                float waveStart = w * 0.38f;
+                float waveElapsed = elapsed - waveStart;
+                if (waveElapsed >= 0f && waveElapsed <= 0.85f)
+                {
+                    float t = waveElapsed / 0.85f;
+                    float radius = Mathf.Lerp(6f, 44f, Mathf.Sqrt(t));
+                    ring.rectTransform.sizeDelta = new Vector2(radius * 2f, radius * 2f);
+                    float alpha = Mathf.Clamp01(1f - t);
+                    ring.color = new Color(1.0f, 0.15f, 0.15f, alpha * 0.9f);
+                    if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
+                }
+                else
+                {
+                    if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private PingItem GetPingFromPool()
+        {
+            for (int i = 0; i < _pingPool.Count; i++)
+            {
+                if (!_pingPool[i].IsActive && _pingPool[i].Root != null)
+                {
+                    return _pingPool[i];
+                }
+            }
+
+            if (_pingsContainer == null) EnsureMinimapContainers();
+
+            var pingGo = new GameObject($"Ping_{_pingPool.Count}", typeof(RectTransform));
+            pingGo.transform.SetParent(_pingsContainer, false);
+            var rootRt = pingGo.GetComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rootRt.pivot = new Vector2(0.5f, 0.5f);
+            rootRt.sizeDelta = new Vector2(50f, 50f);
+
+            // Center dot
+            var dotGo = new GameObject("CenterDot", typeof(RectTransform), typeof(Image));
+            dotGo.transform.SetParent(pingGo.transform, false);
+            var dotRt = dotGo.GetComponent<RectTransform>();
+            dotRt.anchorMin = new Vector2(0.5f, 0.5f);
+            dotRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRt.pivot = new Vector2(0.5f, 0.5f);
+            dotRt.sizeDelta = new Vector2(7f, 7f);
+            var dotImg = dotGo.GetComponent<Image>();
+            dotImg.sprite = GetOrCreateDotSprite();
+            dotImg.raycastTarget = false;
+            dotImg.color = new Color(1f, 0.2f, 0.2f, 1f);
+
+            // 3 Concentric rings
+            var rings = new Image[3];
+            var ringSprite = GetOrCreateRingSprite();
+            for (int w = 0; w < 3; w++)
+            {
+                var ringGo = new GameObject($"Ring_{w}", typeof(RectTransform), typeof(Image));
+                ringGo.transform.SetParent(pingGo.transform, false);
+                var rRt = ringGo.GetComponent<RectTransform>();
+                rRt.anchorMin = new Vector2(0.5f, 0.5f);
+                rRt.anchorMax = new Vector2(0.5f, 0.5f);
+                rRt.pivot = new Vector2(0.5f, 0.5f);
+                rRt.sizeDelta = new Vector2(10f, 10f);
+                var rImg = ringGo.GetComponent<Image>();
+                rImg.sprite = ringSprite;
+                rImg.raycastTarget = false;
+                rImg.color = new Color(1f, 0.15f, 0.15f, 0f);
+                rings[w] = rImg;
+            }
+
+            var item = new PingItem
+            {
+                Root = pingGo,
+                RootRect = rootRt,
+                CenterDot = dotImg,
+                Rings = rings,
+                IsActive = false
+            };
+            _pingPool.Add(item);
+            return item;
+        }
+
+        private static Sprite GetOrCreateRingSprite()
+        {
+            if (_ringSprite != null) return _ringSprite;
+
+            int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "MinimapPingRing";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float center = (size - 1) * 0.5f;
+            float outerRadius = center - 1f;
+            float innerRadius = outerRadius * 0.70f;
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                    float alpha = 0f;
+                    if (dist >= innerRadius - 1.5f && dist <= outerRadius + 1.5f)
+                    {
+                        float aInner = Mathf.Clamp01((dist - innerRadius) / 1.5f);
+                        float aOuter = Mathf.Clamp01((outerRadius - dist) / 1.5f);
+                        alpha = Mathf.Min(aInner, aOuter);
+                    }
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _ringSprite;
+        }
+
+        private static Sprite GetOrCreateDotSprite()
+        {
+            if (_dotSprite != null) return _dotSprite;
+
+            int size = 32;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "MinimapPingDot";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float center = (size - 1) * 0.5f;
+            float radius = center - 1f;
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                    float alpha = Mathf.Clamp01((radius - dist) / 1.5f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _dotSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _dotSprite;
         }
     }
 }

@@ -31,7 +31,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private bool isInfinite = false;
 
         [Header("Interaction & Pathing")]
-        [SerializeField] private float harvestRadius = 2.0f;
+        [SerializeField] private float harvestRadius = 1.2f;
         [SerializeField] private NavMeshObstacle obstacle;
         [SerializeField] private Collider nodeCollider;
         [SerializeField] private int maxWorkers = 10;
@@ -64,6 +64,15 @@ namespace Emberfront.Gameplay
 
         private void OnEnable()
         {
+            if (nodeDefId == "food_carcass" || GetComponent<AnimalAI>() != null)
+            {
+                if (obstacle != null)
+                {
+                    obstacle.carving = false;
+                    obstacle.enabled = false;
+                }
+            }
+
             if (!_allNodes.Contains(this))
             {
                 _allNodes.Add(this);
@@ -97,10 +106,12 @@ namespace Emberfront.Gameplay
                 nodeCollider = sphere;
             }
 
+            bool isAnimalCarcass = GetComponent<AnimalAI>() != null || nodeDefId == "food_carcass";
+
             if (obstacle == null)
             {
                 obstacle = gameObject.AddComponent<NavMeshObstacle>();
-                obstacle.carving = true;
+                obstacle.carving = !isAnimalCarcass;
                 obstacle.carveOnlyStationary = true;
                 obstacle.shape = NavMeshObstacleShape.Box;
 
@@ -113,6 +124,16 @@ namespace Emberfront.Gameplay
                 {
                     obstacle.size = new Vector3(1.5f, 2.0f, 1.5f);
                 }
+
+                if (isAnimalCarcass)
+                {
+                    obstacle.enabled = false;
+                }
+            }
+            else if (isAnimalCarcass)
+            {
+                obstacle.carving = false;
+                obstacle.enabled = false;
             }
         }
 
@@ -146,6 +167,15 @@ namespace Emberfront.Gameplay
             currentAmount = amount;
             gatherRate = rate;
             isInfinite = infinite;
+
+            if (defId == "food_carcass" || GetComponent<AnimalAI>() != null)
+            {
+                if (obstacle != null)
+                {
+                    obstacle.carving = false;
+                    obstacle.enabled = false;
+                }
+            }
 
             if (!_allNodes.Contains(this))
             {
@@ -220,7 +250,7 @@ namespace Emberfront.Gameplay
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + offsetDir * 15f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.85f;
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.15f;
             }
 
             Vector3 candidatePos = center + offsetDir * offsetDist;
@@ -254,7 +284,7 @@ namespace Emberfront.Gameplay
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + dir * 15f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.85f;
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.15f;
             }
 
             Vector3 candidatePos = center + dir * offsetDist;

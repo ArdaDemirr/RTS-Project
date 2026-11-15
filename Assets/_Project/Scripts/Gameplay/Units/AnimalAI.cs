@@ -53,6 +53,11 @@ namespace Emberfront.Gameplay
         public bool IsCarcass => _isCarcass;
         public AnimalState CurrentState => currentState;
 
+        public void InitializeForTest()
+        {
+            Awake();
+        }
+
         private void Awake()
         {
             _instanceIndex = _nextInstanceIndex++;
@@ -227,7 +232,7 @@ namespace Emberfront.Gameplay
 
             // Play death animation if available, or smoothly tilt onto terrain
             bool playedAnim = TryPlayDeathAnimation();
-            if (!playedAnim)
+            if (!playedAnim && Application.isPlaying)
             {
                 StartCoroutine(TiltToSideCarcassRoutine());
             }
@@ -239,9 +244,17 @@ namespace Emberfront.Gameplay
             // Subscribe to node depletion so the carcass despawns once all meat is collected
             node.OnDepleted += HandleCarcassDepleted;
 
-            // Ensure collider is active for worker interaction
+            // Ensure collider covers the fallen carcass at ground level for easy raycast/selection
             var col = GetComponent<Collider>();
-            if (col != null)
+            if (col is CapsuleCollider cap)
+            {
+                cap.enabled = true;
+                cap.direction = 2; // Z-axis horizontal along the animal's length
+                cap.center = new Vector3(0f, 0.35f, 0f);
+                cap.radius = 0.85f;
+                cap.height = 2.2f;
+            }
+            else if (col != null)
             {
                 col.enabled = true;
             }
@@ -250,6 +263,14 @@ namespace Emberfront.Gameplay
                 var sphere = gameObject.AddComponent<SphereCollider>();
                 sphere.radius = 1.2f;
                 sphere.center = new Vector3(0, 0.4f, 0);
+            }
+
+            // Disable NavMeshObstacle carving so workers can path right up to the carcass without getting blocked
+            var obs = GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (obs != null)
+            {
+                obs.carving = false;
+                obs.enabled = false;
             }
 
             // Update layer to ResourceNode for gathering interaction
@@ -314,7 +335,14 @@ namespace Emberfront.Gameplay
 
         private void HandleCarcassDepleted(ResourceNode node)
         {
-            StartCoroutine(CarcassDespawnRoutine());
+            if (Application.isPlaying)
+            {
+                StartCoroutine(CarcassDespawnRoutine());
+            }
+            else
+            {
+                EntitySpawner.Destroy(gameObject);
+            }
         }
 
         private IEnumerator CarcassDespawnRoutine()

@@ -28,6 +28,9 @@ namespace Emberfront.Gameplay
 
         private NavMeshAgent _agent;
         private UnitMovement _movement;
+        private UnitCombat _combat;
+        private Gatherer _gatherer;
+        private WorkerBuilder _builder;
 
         // Cached Animator Parameter Hashes
         private static readonly int SpeedParam = Animator.StringToHash("Speed");
@@ -134,6 +137,9 @@ namespace Emberfront.Gameplay
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();
             _toolVisuals = GetComponent<WorkerToolVisuals>();
+            _combat = GetComponent<UnitCombat>();
+            _gatherer = GetComponent<Gatherer>();
+            _builder = GetComponent<WorkerBuilder>();
 
             CacheParameterPresence();
         }
@@ -226,9 +232,21 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            bool isActionCommitted = (_combat != null && _combat.IsAttackLocked) ||
+                                     (_gatherer != null && _gatherer.State == GatherState.Harvesting) ||
+                                     (_builder != null && (_builder.State == WorkerBuildState.Building || _builder.State == WorkerBuildState.Repairing));
+
+            if (isActionCommitted)
+            {
+                currentSpeed = 0f;
+                isMoving = false;
+            }
+
+            float damp = isActionCommitted ? 0f : speedDampTime;
+
             if (_hasSpeedParam)
             {
-                animator.SetFloat(SpeedParam, currentSpeed, speedDampTime, Time.deltaTime);
+                animator.SetFloat(SpeedParam, currentSpeed, damp, Time.deltaTime);
             }
 
             if (_hasIsMovingParam)
@@ -242,12 +260,12 @@ namespace Emberfront.Gameplay
             }
             else if (_hasIsWalkingFloat)
             {
-                animator.SetFloat(IsWalkingParam, isMoving ? (currentSpeed > 0.05f ? currentSpeed : 1f) : 0f, speedDampTime, Time.deltaTime);
+                animator.SetFloat(IsWalkingParam, isMoving ? (currentSpeed > 0.05f ? currentSpeed : 1f) : 0f, damp, Time.deltaTime);
             }
 
             if (mountAnimator != null)
             {
-                mountAnimator.SetFloat(SpeedParam, currentSpeed, speedDampTime, Time.deltaTime);
+                mountAnimator.SetFloat(SpeedParam, currentSpeed, damp, Time.deltaTime);
                 mountAnimator.SetBool(IsMovingParam, isMoving);
             }
         }
@@ -314,6 +332,12 @@ namespace Emberfront.Gameplay
 
             if (animator != null)
             {
+                if (isHarvesting)
+                {
+                    if (_hasSpeedParam) animator.SetFloat(SpeedParam, 0f);
+                    if (_hasIsMovingParam) animator.SetBool(IsMovingParam, false);
+                    if (_hasIsWalkingBool) animator.SetBool(IsWalkingParam, false);
+                }
                 if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, workType);
                 if (_hasWorkParam) animator.SetBool(WorkBool, isHarvesting);
                 if (_hasGatheringParam) animator.SetBool(GatheringBool, isHarvesting && workType == 3);
@@ -342,6 +366,12 @@ namespace Emberfront.Gameplay
 
             if (animator != null)
             {
+                if (isBuilding)
+                {
+                    if (_hasSpeedParam) animator.SetFloat(SpeedParam, 0f);
+                    if (_hasIsMovingParam) animator.SetBool(IsMovingParam, false);
+                    if (_hasIsWalkingBool) animator.SetBool(IsWalkingParam, false);
+                }
                 if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, 0);
                 if (_hasWorkParam) animator.SetBool(WorkBool, isBuilding);
                 if (_hasBuildingParam) animator.SetBool(BuildingBool, isBuilding);

@@ -3,10 +3,10 @@
   "techs": [
     { "id": "age_2", "name": "Age II", "researched_at": "town_center", "cost": { "food": 300, "gold": 150 }, "time": 30,
       "requires": ["barracks"], "requires_age": 1,
-      "effects": [ { "type": "set_age", "value": 2 }, { "type": "unlock_units", "units": ["swordsman", "knight"] },
+      "effects": [ { "type": "set_age", "value": 2 }, { "type": "unlock_units", "units": ["swordsman", "knight", "rifleman", "horse_archer", "horse_rifleman"] },
                    { "type": "building_hp_bonus", "building": "town_center", "value": 200 },
                    { "type": "vision_bonus", "building": "town_center", "value": 2 } ],
-      "description": "Advances to Age II. Unlocks Swordsman and Knight, and strengthens the Town Center." },
+      "description": "Advances to Age II. Unlocks Swordsman, Knight, Rifleman, Horse Archer and Dragoon, and strengthens the Town Center." },
     { "id": "iron_weapons", "name": "Iron Weapons", "researched_at": "barracks", "cost": { "food": 150, "gold": 100 }, "time": 25,
       "requires": ["age_2"], "requires_age": 2,
       "effects": [ { "type": "damage_bonus", "classes": ["infantry", "cavalry"], "value": 2, "melee_only": true } ],

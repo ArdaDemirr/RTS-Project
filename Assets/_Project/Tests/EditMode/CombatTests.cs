@@ -120,7 +120,41 @@ namespace Emberfront.Tests.EditMode
 
                 combat.CancelAttack();
                 Assert.IsFalse(combat.IsAttacking);
+                Assert.IsFalse(combat.IsAttackLocked);
                 Assert.IsNull(combat.TargetUnit);
+            }
+            finally
+            {
+                Object.DestroyImmediate(attackerGo);
+                Object.DestroyImmediate(defenderGo);
+            }
+        }
+
+        [Test]
+        public void UnitCombat_AttackLock_PreventsSlidingDuringSwing_AndClearsOnCancel()
+        {
+            var attackerGo = new GameObject("Attacker");
+            var defenderGo = new GameObject("Defender");
+            try
+            {
+                var attacker = attackerGo.AddComponent<Unit>();
+                attacker.Initialize("knight", "Knight", UnitRole.Melee, 100, 15, 4.0f, PlayerSlot.P1);
+                var combat = attackerGo.GetComponent<UnitCombat>() ?? attackerGo.AddComponent<UnitCombat>();
+
+                var defender = defenderGo.AddComponent<Unit>();
+                defender.Initialize("peasant", "Peasant", UnitRole.Worker, 40, 2, 3.0f, PlayerSlot.P2);
+
+                // Initially not locked
+                Assert.IsFalse(combat.IsAttackLocked);
+
+                // Command attack engages target
+                combat.CommandAttack(defender);
+                Assert.IsTrue(combat.IsAttacking);
+
+                // Cancelling attack clears both attacking state and attack lock
+                combat.CancelAttack();
+                Assert.IsFalse(combat.IsAttacking);
+                Assert.IsFalse(combat.IsAttackLocked);
             }
             finally
             {
@@ -361,6 +395,86 @@ namespace Emberfront.Tests.EditMode
             {
                 Object.DestroyImmediate(attackerGo);
                 Object.DestroyImmediate(buildingGo);
+            }
+        }
+
+        [Test]
+        public void Worker_AutoAcquiresHostileEnemy_WhenInAggroRadius()
+        {
+            var workerGo = new GameObject("Worker", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Unit), typeof(UnitCombat));
+            var enemyGo = new GameObject("EnemySoldier", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Unit));
+            try
+            {
+                var worker = workerGo.GetComponent<Unit>();
+                worker.SetOwner(PlayerSlot.P2);
+                var roleField = typeof(Unit).GetField("role", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (roleField != null) roleField.SetValue(worker, UnitRole.Worker);
+
+                var combat = workerGo.GetComponent<UnitCombat>();
+                combat.ConfigureAggroRange();
+
+                var aggroField = typeof(UnitCombat).GetField("aggroRange", BindingFlags.NonPublic | BindingFlags.Instance);
+                float aggro = (float)aggroField.GetValue(combat);
+                Assert.Greater(aggro, 0.1f, "Worker should have positive aggro range for self-defense.");
+
+                var enemy = enemyGo.GetComponent<Unit>();
+                enemy.SetOwner(PlayerSlot.P1);
+
+                Unit.RegisterActive(worker);
+                Unit.RegisterActive(enemy);
+
+                workerGo.transform.position = Vector3.zero;
+                enemyGo.transform.position = new Vector3(3f, 0f, 0f); // 3m away, well within aggro
+
+                var scanMethod = typeof(UnitCombat).GetMethod("ScanAndEngageNextEnemy", BindingFlags.NonPublic | BindingFlags.Instance);
+                scanMethod.Invoke(combat, null);
+
+                Assert.IsTrue(combat.IsAttacking, "Worker should auto-attack enemy within aggro radius.");
+                Assert.AreEqual(enemy, combat.TargetUnit);
+            }
+            finally
+            {
+                var w = workerGo.GetComponent<Unit>();
+                if (w != null) Unit.UnregisterActive(w);
+                var e = enemyGo.GetComponent<Unit>();
+                if (e != null) Unit.UnregisterActive(e);
+
+                Object.DestroyImmediate(workerGo);
+                Object.DestroyImmediate(enemyGo);
+            }
+        }
+
+        [Test]
+        public void Unit_WhenDamagedByEnemy_RetaliatesAgainstAttacker()
+        {
+            var defenderGo = new GameObject("Defender", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Unit), typeof(UnitCombat));
+            var attackerGo = new GameObject("Attacker", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Unit));
+            try
+            {
+                var defender = defenderGo.GetComponent<Unit>();
+                defender.SetOwner(PlayerSlot.P1);
+                var combat = defenderGo.GetComponent<UnitCombat>();
+
+                var attacker = attackerGo.GetComponent<Unit>();
+                attacker.SetOwner(PlayerSlot.P2);
+
+                Unit.RegisterActive(defender);
+                Unit.RegisterActive(attacker);
+
+                defender.TakeDamage(10, attacker);
+
+                Assert.IsTrue(combat.IsAttacking, "Defender should retaliate when attacked.");
+                Assert.AreEqual(attacker, combat.TargetUnit);
+            }
+            finally
+            {
+                var d = defenderGo.GetComponent<Unit>();
+                if (d != null) Unit.UnregisterActive(d);
+                var a = attackerGo.GetComponent<Unit>();
+                if (a != null) Unit.UnregisterActive(a);
+
+                Object.DestroyImmediate(defenderGo);
+                Object.DestroyImmediate(attackerGo);
             }
         }
     }

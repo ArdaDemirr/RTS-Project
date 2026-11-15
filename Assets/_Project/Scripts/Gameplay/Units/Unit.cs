@@ -93,11 +93,14 @@ namespace Emberfront.Gameplay
         public event Action<Unit> OnUnitDestroyed;
         public event Action<int, int> OnHpChanged;
         public event Action<int, Unit> OnDamaged;
+        public static event Action<Unit, int, Unit> OnAnyUnitDamaged;
         public event Action<Unit> OnKilledBy;
 
         // Enabled units only: lets per-unit scans skip the ~1000 trees/rocks in SelectionManager.AllSelectables.
         private static readonly System.Collections.Generic.List<Unit> _active = new System.Collections.Generic.List<Unit>();
         public static System.Collections.Generic.IReadOnlyList<Unit> Active => _active;
+        public static void RegisterActive(Unit u) { if (u != null && !_active.Contains(u)) _active.Add(u); }
+        public static void UnregisterActive(Unit u) { if (u != null) _active.Remove(u); }
         private void OnEnable() { _active.Add(this); }
         private void OnDisable() { _active.Remove(this); }
 
@@ -207,6 +210,7 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+            if (!_active.Contains(this)) _active.Add(this);
             if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
 
             if (range > 0f) attackRange = range;
@@ -248,6 +252,7 @@ namespace Emberfront.Gameplay
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
             OnDamaged?.Invoke(damage, attacker);
+            OnAnyUnitDamaged?.Invoke(this, damage, attacker);
 
             if (unitAnimator != null)
             {
