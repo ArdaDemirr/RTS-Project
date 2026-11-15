@@ -174,27 +174,46 @@ namespace Emberfront.UI.TacticalHUD
             var unit = active.GetComponent<Unit>();
             var queue = building != null ? building.GetComponent<ProductionQueue>() : null;
 
+            // Determine if the selected target has available actions for the local player
+            bool showActions = true;
+            if (resNode != null)
+            {
+                showActions = false;
+            }
+            else if (unit != null)
+            {
+                bool isAnimal = unit.Role == UnitRole.Animal || unit.GetComponent<AnimalAI>() != null;
+                bool isFriendly = unit.Owner == GameAuthority.LocalSlot;
+                if (isAnimal || !isFriendly)
+                {
+                    showActions = false;
+                }
+            }
+            else if (building != null)
+            {
+                bool isFriendly = building.Owner == GameAuthority.LocalSlot;
+                if (!isFriendly)
+                {
+                    showActions = false;
+                }
+            }
+
             // 1. Info Panel: Always show if anything is selected
             if (unitInfo != null)
             {
                 var rt = unitInfo.GetComponent<RectTransform>();
                 if (rt != null)
                 {
-                    // If Resource Node is selected (no action grid), dock Info to bottom-left (0, 0)
-                    // If Unit or Building is selected, place Info flush next to Action Grid with 12px gap (512, 0)
-                    rt.anchoredPosition = resNode != null ? Vector2.zero : new Vector2(512, 0);
+                    // If target has no actions (Resource Node, Animal, Enemy unit/building), dock Info flush to bottom-left (0, 0).
+                    // If target has actions (Worker, Military, Friendly Building), place Info flush next to Action Grid (512, 0).
+                    rt.anchoredPosition = showActions ? new Vector2(512, 0) : Vector2.zero;
                 }
                 unitInfo.BindTarget(active);
             }
 
-            // 2. Action Grid: Show for units and buildings, HIDE for resource nodes and neutral animals
+            // 2. Action Grid: Show only if target has actions for local player
             if (actionGrid != null)
             {
-                bool showActions = resNode == null;
-                if (unit != null && (unit.Owner == PlayerSlot.None || unit.Role == UnitRole.Animal))
-                {
-                    showActions = false;
-                }
                 actionGrid.gameObject.SetActive(showActions);
                 if (showActions)
                 {
@@ -205,7 +224,7 @@ namespace Emberfront.UI.TacticalHUD
             // 3. Production Queue: ONLY show if building is selected AND queue is actively training!
             if (productionQueue != null)
             {
-                bool showQueue = building != null && queue != null && queue.IsTraining;
+                bool showQueue = building != null && queue != null && queue.IsTraining && showActions;
                 productionQueue.gameObject.SetActive(showQueue);
                 if (showQueue)
                 {

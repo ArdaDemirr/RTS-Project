@@ -56,8 +56,8 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // What the radar shows: the fog overlay, trees and the table border live on Default
-        static readonly string[] MinimapLayers = { "Default", "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
+        // What the radar shows: ground terrain, fog overlay (on Ground), units, buildings, resources; room and table on Default are culled
+        static readonly string[] MinimapLayers = { "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
         private float _nextRenderTime;
 
         private Camera _minimapCamera;

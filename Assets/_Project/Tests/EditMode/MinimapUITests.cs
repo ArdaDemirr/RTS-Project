@@ -214,5 +214,73 @@ namespace Emberfront.Tests.EditMode
 
             Assert.IsTrue(hasAnimalBrown, "Minimap should render animal herds in dark brown");
         }
+
+        [Test]
+        public void MinimapUI_CullingMask_ExcludesDefaultLayer_EliminatesRoomAndTable()
+        {
+            _minimap.EnsureMinimapCamera();
+            var camField = typeof(MinimapUI).GetField("_minimapCamera", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var cam = (Camera)camField.GetValue(_minimap);
+            Assert.IsNotNull(cam);
+
+            int mask = cam.cullingMask;
+            int defaultBit = 1 << 0; // Layer 0: Default
+            int groundBit = 1 << LayerMask.NameToLayer("Ground");
+
+            Assert.AreEqual(0, mask & defaultBit, "Minimap camera cullingMask must NOT include Layer 0 (Default) to eliminate table frame and room floor");
+            Assert.AreNotEqual(0, mask & groundBit, "Minimap camera cullingMask must include Ground layer for terrain and fog overlay");
+        }
+
+        [Test]
+        public void TacticalHUDController_TargetWithoutActions_DocksInfoPanelToBottomLeft()
+        {
+            var hudGo = new GameObject("HUD", typeof(TacticalHUDController));
+            _createdObjects.Add(hudGo);
+            var hud = hudGo.GetComponent<TacticalHUDController>();
+
+            var actionGridGo = new GameObject("ActionGrid", typeof(RectTransform), typeof(ActionGridUI));
+            actionGridGo.transform.SetParent(hudGo.transform);
+            var actionGrid = actionGridGo.GetComponent<ActionGridUI>();
+
+            var unitInfoGo = new GameObject("UnitInfo", typeof(RectTransform), typeof(UnitInfoUI));
+            unitInfoGo.transform.SetParent(hudGo.transform);
+            var unitInfo = unitInfoGo.GetComponent<UnitInfoUI>();
+            var infoRt = unitInfoGo.GetComponent<RectTransform>();
+            infoRt.anchoredPosition = new Vector2(512, 0);
+
+            hud.BindAll(null, actionGrid, null, unitInfo, _minimap, null, null);
+
+            var selMgrGo = new GameObject("SelectionManager", typeof(SelectionManager));
+            _createdObjects.Add(selMgrGo);
+            var selMgr = selMgrGo.GetComponent<SelectionManager>();
+
+            // 1. Select animal (Cow) -> No actions -> Info bar docked at (0, 0)
+            var cowGo = new GameObject("Cow", typeof(Unit), typeof(Selectable), typeof(AnimalAI));
+            _createdObjects.Add(cowGo);
+            var cowUnit = cowGo.GetComponent<Unit>();
+            cowUnit.Initialize("cow", "Cow", UnitRole.Animal, 80, 0, 3.5f, PlayerSlot.None);
+            var cowSel = cowGo.GetComponent<Selectable>();
+            selMgr.SelectUnit(cowSel);
+
+            hud.RefreshHUD();
+
+            Assert.IsFalse(actionGrid.gameObject.activeSelf, "Action grid should be hidden for animals");
+            Assert.AreEqual(Vector2.zero, infoRt.anchoredPosition, "Info bar must dock to bottom-left (0, 0) when selected unit has no actions");
+
+            // 2. Select friendly worker -> Has actions -> Info bar docked at (512, 0)
+            var workerGo = new GameObject("Worker", typeof(Unit), typeof(Selectable));
+            _createdObjects.Add(workerGo);
+            var workerUnit = workerGo.GetComponent<Unit>();
+            workerUnit.Initialize("worker", "Worker", UnitRole.Worker, 40, 3, 3f, PlayerSlot.P1);
+            var workerSel = workerGo.GetComponent<Selectable>();
+
+            selMgr.DeselectAll();
+            selMgr.SelectUnit(workerSel);
+
+            hud.RefreshHUD();
+
+            Assert.IsTrue(actionGrid.gameObject.activeSelf, "Action grid should be visible for friendly worker");
+            Assert.AreEqual(new Vector2(512, 0), infoRt.anchoredPosition, "Info bar must be positioned next to Action Grid (512, 0) when actions exist");
+        }
     }
 }

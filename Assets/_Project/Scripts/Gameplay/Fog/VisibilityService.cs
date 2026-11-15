@@ -308,6 +308,9 @@ namespace Emberfront.Gameplay
             quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             quad.transform.localScale = new Vector3(size.x, size.y, 1f);
 
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            if (groundLayer != -1) quad.layer = groundLayer;
+
             var mr = quad.GetComponent<MeshRenderer>();
             mr.sharedMaterial = new Material(shader) { mainTexture = _fogTexture };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
