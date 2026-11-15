@@ -1,0 +1,3 @@
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK BUILD archery_range in south_east"]}
+{"id":"R01","fixture":"cavalry_north","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["AGE_TOO_LOW"],"details":["#0 AGE_TOO_LOW RESEARCH iron_weapons: iron_weapons needs age 2"]}

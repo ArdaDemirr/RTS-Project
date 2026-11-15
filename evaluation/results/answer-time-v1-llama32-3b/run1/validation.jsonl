@@ -1,0 +1,4 @@
+{"id":"T02","fixture":"poor_economy","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["INSUFFICIENT_RESOURCES","INSUFFICIENT_RESOURCES"],"details":["#0 INSUFFICIENT_RESOURCES BUILD farm in center: 1x farm costs 0f/60w/0g, have 20f/10w/0g","plan costs 0f/60w/0g, player has 20f/10w/0g"]}
+{"id":"T03","fixture":"knowledge_only","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK BUILD farm in center"]}
+{"id":"C04","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK MOVE_GROUP army -> north","#1 OK TRAIN_UNIT spearman x2"]}
+{"id":"R02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK RESEARCH age_2"]}

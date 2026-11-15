@@ -1,0 +1,6 @@
+{"id":"T01","fixture":"poor_economy","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["INSUFFICIENT_RESOURCES","INSUFFICIENT_RESOURCES"],"details":["#0 INSUFFICIENT_RESOURCES TRAIN_UNIT worker x2: 2x worker costs 100f/0w/0g, have 20f/10w/0g","plan costs 100f/0w/0g, player has 20f/10w/0g"]}
+{"id":"T03","fixture":"knowledge_only","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK BUILD lumber_camp in north","#1 OK BUILD farm in south"]}
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x2"]}
+{"id":"C03","fixture":"cavalry_north","schema_ok":true,"plan_valid":false,"actions_total":1,"actions_ok":0,"codes":["AGE_TOO_LOW"],"details":["#0 AGE_TOO_LOW RESEARCH iron_weapons: iron_weapons needs age 2"]}
+{"id":"C04","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK MOVE_GROUP army -> north"]}
