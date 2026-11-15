@@ -1660,7 +1660,7 @@ namespace Emberfront.Gameplay
                     DrawHealthBar(contentX, contentY, contentW, 14, building.CurrentHp, building.MaxHp);
                     contentY += 22;
 
-                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"✓ Tamamlandı (%100)", labelStyle);
+                    GUI.Label(new Rect(contentX, contentY, contentW, 18), $"Tamamlandı (%100)", labelStyle);
                     contentY += 18;
                 }
 

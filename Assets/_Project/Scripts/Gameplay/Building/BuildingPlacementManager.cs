@@ -760,15 +760,15 @@ namespace Emberfront.Gameplay
                 string bannerText;
                 if (!canAfford)
                 {
-                    bannerText = $"✗ Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
+                    bannerText = $"Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
                 }
                 else if (_isCurrentPositionValid)
                 {
-                    bannerText = "✓ [Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa";
+                    bannerText = "[Sol Tık] İnşa Et  |  [Sağ Tık / Esc] İptal  |  [Shift] Seri İnşa";
                 }
                 else
                 {
-                    bannerText = "✗ Geçersiz Konum (Engel var veya alan uygun değil)";
+                    bannerText = "Geçersiz Konum (Engel var veya alan uygun değil)";
                 }
                 GUI.Box(bannerRect, GUIContent.none, _bannerBoxStyle);
                 GUI.Label(bannerRect, bannerText, _isCurrentPositionValid && canAfford ? _bannerValidStyle : _bannerInvalidStyle);
