@@ -185,6 +185,8 @@ namespace Emberfront.Gameplay
                 var dropoff = GetComponent<DropoffPoint>() ?? gameObject.AddComponent<DropoffPoint>();
                 dropoff.ConfigureFromBuildingDef();
             }
+
+            if (!_active.Contains(this)) _active.Add(this);
         }
 
         public void TakeDamage(int damage)

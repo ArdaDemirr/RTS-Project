@@ -207,6 +207,7 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+            if (!_active.Contains(this)) _active.Add(this);
             if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
 
             if (range > 0f) attackRange = range;
