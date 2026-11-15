@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Emberfront.Core;
 using Emberfront.Gameplay;
 using TMPro;
@@ -11,14 +10,16 @@ using Selectable = Emberfront.Gameplay.Selectable;
 namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
-    /// Displays selected entity details (Unit, Building, Animal, or Resource Node),
-    /// or Age of Empires 3 style Multi-Selection unit summary when multiple units are selected.
-    /// Uses GUI Parts name banner, health bar frame/fill, stats grid, and live state/backpack carrying tracker.
+    /// Displays selected entity details (Unit, Building, Animal, or Resource Node).
+    /// In Age of Empires 3 style Multi-Selection, a top sub-group navigation bar [ < ] [ İşçi (5) ] [ Okçu (3) ] [ > ]
+    /// allows cycling and switching focus, while the main panel continues to display the complete single-unit stats
+    /// (single HP, status, carried resources, speed, hunting/combat attack, and armor) for the active representative unit.
     /// Hides automatically when nothing is selected.
     /// </summary>
     public class UnitInfoUI : MonoBehaviour
     {
         [Header("Banner & Title")]
+        [SerializeField] private RectTransform bannerTransform;
         [SerializeField] private TextMeshProUGUI titleText;
         [SerializeField] private TextMeshProUGUI subTitleText;
         [SerializeField] private TextMeshProUGUI ownerText;
@@ -34,18 +35,24 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private TextMeshProUGUI statsText1;
         [SerializeField] private TextMeshProUGUI statsText2;
 
-        [Header("Multi-Selection (AoE3 Style)")]
+        [Header("Sub-Group Selector Bar (AoE3 Style)")]
+        [SerializeField] private GameObject subGroupBar;
+        [SerializeField] private Button subGroupLeftArrow;
+        [SerializeField] private Button subGroupRightArrow;
+        [SerializeField] private RectTransform subGroupTabsContainer;
         [SerializeField] private Sprite cardBackgroundSprite;
 
-        private GameObject _multiSelectionRoot;
-        private readonly List<GameObject> _multiCardInstances = new List<GameObject>();
-        private bool _isMultiSelected = false;
-
+        private readonly List<GameObject> _tabInstances = new List<GameObject>();
         private Selectable _currentTarget;
 
         private SelectionManager GetSelectionManager()
         {
             return SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
+        }
+
+        private void Awake()
+        {
+            EnsureSubGroupBar();
         }
 
         private void Update()
@@ -72,8 +79,7 @@ namespace Emberfront.UI.TacticalHUD
         public void ClearTarget()
         {
             _currentTarget = null;
-            _isMultiSelected = false;
-            if (_multiSelectionRoot != null) _multiSelectionRoot.SetActive(false);
+            if (subGroupBar != null) subGroupBar.SetActive(false);
             if (gameObject.activeSelf) gameObject.SetActive(false);
         }
 
@@ -82,33 +88,28 @@ namespace Emberfront.UI.TacticalHUD
             var selMgr = GetSelectionManager();
             int selCount = selMgr != null ? selMgr.SelectedCount : (_currentTarget != null ? 1 : 0);
 
-            if (selCount > 1 && selMgr != null)
+            if (_currentTarget == null && selCount == 0)
             {
-                PopulateMultiSelection(selMgr.SelectedUnits);
+                ClearTarget();
                 return;
             }
 
-            // Single entity selected:
-            if (_isMultiSelected)
+            // 1. Update Sub-Group Navigation Bar (visible if >1 unit is selected)
+            RefreshSubGroupTabs(selCount);
+
+            // 2. Resolve active target
+            Selectable activeTarget = null;
+            if (selMgr != null && selCount > 0)
             {
-                _isMultiSelected = false;
-                if (_multiSelectionRoot != null) _multiSelectionRoot.SetActive(false);
-                if (carriedResourceText != null) carriedResourceText.gameObject.SetActive(true);
-                if (statsText1 != null) statsText1.gameObject.SetActive(true);
-                if (statsText2 != null) statsText2.gameObject.SetActive(true);
+                activeTarget = selMgr.ActiveSelectedUnit ?? selMgr.PrimarySelected;
             }
+            if (activeTarget == null) activeTarget = _currentTarget;
+            _currentTarget = activeTarget;
 
             if (_currentTarget == null)
             {
-                if (selMgr != null && selMgr.SelectedCount > 0)
-                {
-                    _currentTarget = selMgr.SelectedUnits[0];
-                }
-                else
-                {
-                    ClearTarget();
-                    return;
-                }
+                ClearTarget();
+                return;
             }
 
             var unit = _currentTarget.GetComponent<Unit>();
@@ -118,7 +119,7 @@ namespace Emberfront.UI.TacticalHUD
 
             if (unit != null)
             {
-                PopulateUnit(unit, animalAi);
+                PopulateUnit(unit, animalAi, selCount);
             }
             else if (building != null)
             {
@@ -134,10 +135,253 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        private void PopulateUnit(Unit unit, AnimalAI animalAi)
+        private void EnsureSubGroupBar()
         {
+            if (bannerTransform == null)
+            {
+                var banner = transform.Find("NameBanner");
+                if (banner != null) bannerTransform = (RectTransform)banner;
+            }
+
+            if (subGroupBar != null && subGroupTabsContainer != null) return;
+
+            var existing = transform.Find("SubGroupSelectorBar");
+            if (existing != null)
+            {
+                subGroupBar = existing.gameObject;
+                var ltr = subGroupBar.transform.Find("LeftArrowBtn");
+                if (ltr != null) subGroupLeftArrow = ltr.GetComponent<Button>();
+                var rtr = subGroupBar.transform.Find("RightArrowBtn");
+                if (rtr != null) subGroupRightArrow = rtr.GetComponent<Button>();
+                var tabs = subGroupBar.transform.Find("TabsContainer");
+                if (tabs != null) subGroupTabsContainer = (RectTransform)tabs;
+                HookArrowButtons();
+                return;
+            }
+
+            // Create dynamically if not baked into canvas
+            var barGo = new GameObject("SubGroupSelectorBar", typeof(RectTransform));
+            barGo.transform.SetParent(transform, false);
+            var rt = (RectTransform)barGo.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -10f);
+            rt.sizeDelta = new Vector2(460f, 28f);
+            subGroupBar = barGo;
+
+            var font = titleText != null ? titleText.font : null;
+            var sprite = cardBackgroundSprite;
+
+            // Left Arrow Button
+            var leftGo = new GameObject("LeftArrowBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            leftGo.transform.SetParent(barGo.transform, false);
+            var leftRt = (RectTransform)leftGo.transform;
+            leftRt.anchorMin = new Vector2(0f, 0.5f);
+            leftRt.anchorMax = new Vector2(0f, 0.5f);
+            leftRt.pivot = new Vector2(0f, 0.5f);
+            leftRt.anchoredPosition = new Vector2(8f, 0f);
+            leftRt.sizeDelta = new Vector2(26f, 24f);
+            var leftImg = leftGo.GetComponent<Image>();
+            if (sprite != null) { leftImg.sprite = sprite; leftImg.type = Image.Type.Sliced; }
+            leftImg.color = new Color(0.95f, 0.95f, 0.95f, 0.95f);
+            subGroupLeftArrow = leftGo.GetComponent<Button>();
+
+            var lTxtGo = new GameObject("Txt", typeof(RectTransform));
+            lTxtGo.transform.SetParent(leftGo.transform, false);
+            var lTxtRt = (RectTransform)lTxtGo.transform;
+            lTxtRt.anchorMin = Vector2.zero; lTxtRt.anchorMax = Vector2.one;
+            lTxtRt.offsetMin = Vector2.zero; lTxtRt.offsetMax = Vector2.zero;
+            var lTxt = lTxtGo.AddComponent<TextMeshProUGUI>();
+            if (font != null) lTxt.font = font;
+            lTxt.fontSize = 13; lTxt.fontStyle = FontStyles.Bold;
+            lTxt.alignment = TextAlignmentOptions.Center;
+            lTxt.text = "<"; lTxt.color = Color.white; lTxt.raycastTarget = false;
+
+            // Right Arrow Button
+            var rightGo = new GameObject("RightArrowBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            rightGo.transform.SetParent(barGo.transform, false);
+            var rightRt = (RectTransform)rightGo.transform;
+            rightRt.anchorMin = new Vector2(1f, 0.5f);
+            rightRt.anchorMax = new Vector2(1f, 0.5f);
+            rightRt.pivot = new Vector2(1f, 0.5f);
+            rightRt.anchoredPosition = new Vector2(-8f, 0f);
+            rightRt.sizeDelta = new Vector2(26f, 24f);
+            var rightImg = rightGo.GetComponent<Image>();
+            if (sprite != null) { rightImg.sprite = sprite; rightImg.type = Image.Type.Sliced; }
+            rightImg.color = new Color(0.95f, 0.95f, 0.95f, 0.95f);
+            subGroupRightArrow = rightGo.GetComponent<Button>();
+
+            var rTxtGo = new GameObject("Txt", typeof(RectTransform));
+            rTxtGo.transform.SetParent(rightGo.transform, false);
+            var rTxtRt = (RectTransform)rTxtGo.transform;
+            rTxtRt.anchorMin = Vector2.zero; rTxtRt.anchorMax = Vector2.one;
+            rTxtRt.offsetMin = Vector2.zero; rTxtRt.offsetMax = Vector2.zero;
+            var rTxt = rTxtGo.AddComponent<TextMeshProUGUI>();
+            if (font != null) rTxt.font = font;
+            rTxt.fontSize = 13; rTxt.fontStyle = FontStyles.Bold;
+            rTxt.alignment = TextAlignmentOptions.Center;
+            rTxt.text = ">"; rTxt.color = Color.white; rTxt.raycastTarget = false;
+
+            // Tabs Container
+            var tabsGo = new GameObject("TabsContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            tabsGo.transform.SetParent(barGo.transform, false);
+            subGroupTabsContainer = (RectTransform)tabsGo.transform;
+            subGroupTabsContainer.anchorMin = new Vector2(0f, 0f);
+            subGroupTabsContainer.anchorMax = new Vector2(1f, 1f);
+            subGroupTabsContainer.pivot = new Vector2(0.5f, 0.5f);
+            subGroupTabsContainer.offsetMin = new Vector2(38f, 0f);
+            subGroupTabsContainer.offsetMax = new Vector2(-38f, 0f);
+
+            var hlg = tabsGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 6f;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            HookArrowButtons();
+        }
+
+        private void HookArrowButtons()
+        {
+            if (subGroupLeftArrow != null)
+            {
+                subGroupLeftArrow.onClick.RemoveAllListeners();
+                subGroupLeftArrow.onClick.AddListener(() =>
+                {
+                    var sm = GetSelectionManager();
+                    if (sm != null) sm.CycleActiveSubGroup(-1);
+                });
+            }
+
+            if (subGroupRightArrow != null)
+            {
+                subGroupRightArrow.onClick.RemoveAllListeners();
+                subGroupRightArrow.onClick.AddListener(() =>
+                {
+                    var sm = GetSelectionManager();
+                    if (sm != null) sm.CycleActiveSubGroup(1);
+                });
+            }
+        }
+
+        private void RefreshSubGroupTabs(int totalSelectedCount)
+        {
+            EnsureSubGroupBar();
+
+            var selMgr = GetSelectionManager();
+            if (selMgr == null || totalSelectedCount <= 1)
+            {
+                if (subGroupBar != null) subGroupBar.SetActive(false);
+                UpdateLayoutPositions(false);
+                return;
+            }
+
+            var distinctGroups = selMgr.GetDistinctSelectedUnitTypes();
+            if (distinctGroups.Count == 0)
+            {
+                if (subGroupBar != null) subGroupBar.SetActive(false);
+                UpdateLayoutPositions(false);
+                return;
+            }
+
+            if (subGroupBar != null) subGroupBar.SetActive(true);
+            UpdateLayoutPositions(true);
+
+            bool canCycle = distinctGroups.Count > 1;
+            if (subGroupLeftArrow != null) subGroupLeftArrow.interactable = canCycle;
+            if (subGroupRightArrow != null) subGroupRightArrow.interactable = canCycle;
+
+            // Clear old tab instances
+            for (int i = 0; i < _tabInstances.Count; i++)
+            {
+                if (_tabInstances[i] != null) Destroy(_tabInstances[i]);
+            }
+            _tabInstances.Clear();
+
+            var font = titleText != null ? titleText.font : null;
+            var sprite = cardBackgroundSprite;
+
+            for (int i = 0; i < distinctGroups.Count; i++)
+            {
+                var group = distinctGroups[i];
+                bool isActive = string.Equals(group.UnitId, selMgr.ActiveUnitTypeId, StringComparison.OrdinalIgnoreCase);
+
+                var tabGo = new GameObject($"Tab_{group.UnitId}", typeof(RectTransform), typeof(Image), typeof(Button));
+                tabGo.transform.SetParent(subGroupTabsContainer, false);
+                _tabInstances.Add(tabGo);
+
+                var rt = (RectTransform)tabGo.transform;
+                string labelText = $"{group.DisplayName} ({group.Count})";
+                float btnW = Mathf.Clamp(labelText.Length * 9.5f + 24f, 85f, 150f);
+                rt.sizeDelta = new Vector2(btnW, 26f);
+
+                var img = tabGo.GetComponent<Image>();
+                if (sprite != null) { img.sprite = sprite; img.type = Image.Type.Sliced; }
+                img.color = isActive ? new Color(1f, 0.88f, 0.35f, 1f) : new Color(0.45f, 0.45f, 0.48f, 0.85f);
+
+                var btn = tabGo.GetComponent<Button>();
+                btn.targetGraphic = img;
+                string capturedId = group.UnitId;
+                btn.onClick.AddListener(() =>
+                {
+                    var sm = GetSelectionManager();
+                    if (sm != null) sm.SetActiveSubGroup(capturedId);
+                });
+
+                var txtGo = new GameObject("Txt", typeof(RectTransform));
+                txtGo.transform.SetParent(tabGo.transform, false);
+                var txtRt = (RectTransform)txtGo.transform;
+                txtRt.anchorMin = Vector2.zero; txtRt.anchorMax = Vector2.one;
+                txtRt.offsetMin = new Vector2(4f, 0f); txtRt.offsetMax = new Vector2(-4f, 0f);
+
+                var txt = txtGo.AddComponent<TextMeshProUGUI>();
+                if (font != null) txt.font = font;
+                txt.fontSize = 12;
+                txt.fontStyle = FontStyles.Bold;
+                txt.alignment = TextAlignmentOptions.Center;
+                txt.text = labelText;
+                txt.color = isActive ? new Color(0.12f, 0.1f, 0.05f) : new Color(0.9f, 0.9f, 0.9f);
+                txt.raycastTarget = false;
+            }
+        }
+
+        private void UpdateLayoutPositions(bool isMulti)
+        {
+            float shiftY = isMulti ? -28f : 0f;
+
+            if (bannerTransform != null) bannerTransform.anchoredPosition = new Vector2(0f, -20f + shiftY);
+            if (subTitleText != null) subTitleText.rectTransform.anchoredPosition = new Vector2(28f, -62f + shiftY);
+            if (ownerText != null) ownerText.rectTransform.anchoredPosition = new Vector2(-28f, -62f + shiftY);
+            if (healthBarGroup != null) ((RectTransform)healthBarGroup.transform).anchoredPosition = new Vector2(0f, -90f + shiftY);
+            if (stateText != null) stateText.rectTransform.anchoredPosition = new Vector2(28f, -122f + shiftY);
+            if (carriedResourceText != null) carriedResourceText.rectTransform.anchoredPosition = new Vector2(28f, -150f + shiftY);
+            if (statsText1 != null) statsText1.rectTransform.anchoredPosition = new Vector2(28f, -178f + shiftY);
+            if (statsText2 != null) statsText2.rectTransform.anchoredPosition = new Vector2(28f, -206f + shiftY);
+        }
+
+        private void PopulateUnit(Unit unit, AnimalAI animalAi, int totalSelectedCount)
+        {
+            var selMgr = GetSelectionManager();
             string unitName = UiNames.UnitTitle(unit);
-            if (titleText != null) titleText.text = unitName;
+
+            // Banner Title:
+            // When multiple units are selected, show active sub-group with its count in parentheses: "İşçi (5)"
+            if (totalSelectedCount > 1 && selMgr != null)
+            {
+                var groups = selMgr.GetDistinctSelectedUnitTypes();
+                string activeId = SelectionManager.GetUnitTypeId(unit);
+                var activeGrp = groups.Find(g => string.Equals(g.UnitId, activeId, StringComparison.OrdinalIgnoreCase));
+                int groupCount = activeGrp.Count > 0 ? activeGrp.Count : 1;
+                string grpName = !string.IsNullOrEmpty(activeGrp.DisplayName) ? activeGrp.DisplayName : unitName;
+                if (titleText != null) titleText.text = $"{grpName} ({groupCount})";
+            }
+            else
+            {
+                if (titleText != null) titleText.text = unitName;
+            }
 
             string roleStr = unit.Role switch
             {
@@ -155,38 +399,11 @@ namespace Emberfront.UI.TacticalHUD
                 ownerText.text = OwnerLabel(unit.Owner);
             }
 
+            // Health Bar: Age of Empires 3 displays the individual HP of the active unit (e.g. 40/40)
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
             UpdateHpBar(unit.CurrentHp, unit.MaxHp);
 
             RefreshDynamicValues();
-        }
-
-        // Own vs enemy relative to the local player (online client is P2), not hard-coded P1.
-        private static string FormationLabel(MilitaryFormation f) => f switch
-        {
-            MilitaryFormation.Line => "Çizgi",
-            MilitaryFormation.Box => "Kutu",
-            MilitaryFormation.Circle => "Daire",
-            MilitaryFormation.HollowSquare => "Boş Kare",
-            MilitaryFormation.Flank => "Kanat",
-            MilitaryFormation.Staggered => "Dağınık",
-            _ => f.ToString()
-        };
-
-        private static string ResourceLabel(ResourceType t) => t switch
-        {
-            ResourceType.Wood => "Odun",
-            ResourceType.Food => "Yiyecek",
-            ResourceType.Gold => "Altın",
-            _ => t.ToString()
-        };
-
-        private static string OwnerLabel(PlayerSlot owner)
-        {
-            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal</color>";
-            if (owner == GameAuthority.LocalSlot)
-                return owner == PlayerSlot.P2 ? "<color=#55ff55>Oyuncu 2</color>" : "<color=#55ff55>Oyuncu 1</color>";
-            return "<color=#ff5555>Düşman</color>";
         }
 
         private void PopulateBuilding(Building building)
@@ -218,13 +435,12 @@ namespace Emberfront.UI.TacticalHUD
             if (subTitleText != null) subTitleText.text = "Doğal Kaynak";
             if (ownerText != null) ownerText.text = "<color=#aaaaaa>Tarafsız Bölge</color>";
 
-            // Resource nodes show resource amount instead of HP bar
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
             float fill = node.MaxAmount > 0 ? (float)node.CurrentAmount / node.MaxAmount : 0f;
             if (healthBarFill != null)
             {
                 healthBarFill.fillAmount = fill;
-                healthBarFill.color = new Color(1f, 0.85f, 0.25f); // Resource Gold
+                healthBarFill.color = new Color(1f, 0.85f, 0.25f);
             }
             if (healthBarText != null)
             {
@@ -237,304 +453,16 @@ namespace Emberfront.UI.TacticalHUD
             if (statsText2 != null) statsText2.text = "";
         }
 
-        private class MultiUnitGroup
-        {
-            public string UnitId;
-            public string DisplayName;
-            public UnitRole Role;
-            public int Count;
-            public int CurrentHp;
-            public int MaxHp;
-        }
-
-        private void EnsureMultiSelectionRoot()
-        {
-            if (_multiSelectionRoot != null) return;
-
-            var existing = transform.Find("MultiSelectionContainer");
-            if (existing != null)
-            {
-                _multiSelectionRoot = existing.gameObject;
-                return;
-            }
-
-            _multiSelectionRoot = new GameObject("MultiSelectionContainer", typeof(RectTransform));
-            _multiSelectionRoot.transform.SetParent(transform, false);
-            var rt = (RectTransform)_multiSelectionRoot.transform;
-            rt.anchorMin = new Vector2(0f, 0f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            // Sits in lower panel area below state text
-            rt.offsetMin = new Vector2(24f, 16f);
-            rt.offsetMax = new Vector2(-24f, -145f);
-        }
-
-        private void PopulateMultiSelection(IReadOnlyList<Selectable> selectedList)
-        {
-            _isMultiSelected = true;
-            EnsureMultiSelectionRoot();
-            if (_multiSelectionRoot != null) _multiSelectionRoot.SetActive(true);
-
-            // Hide single-unit specific texts
-            if (carriedResourceText != null) carriedResourceText.gameObject.SetActive(false);
-            if (statsText1 != null) statsText1.gameObject.SetActive(false);
-            if (statsText2 != null) statsText2.gameObject.SetActive(false);
-
-            var groups = new Dictionary<string, MultiUnitGroup>(StringComparer.OrdinalIgnoreCase);
-            int totalCurrentHp = 0;
-            int totalMaxHp = 0;
-            int totalAliveCount = 0;
-            int workerHarvesting = 0;
-            int workerBuilding = 0;
-            int workerIdle = 0;
-            PlayerSlot groupOwner = PlayerSlot.None;
-
-            for (int i = 0; i < selectedList.Count; i++)
-            {
-                var sel = selectedList[i];
-                if (sel == null) continue;
-                var u = sel.GetComponent<Unit>();
-                if (u == null || u.IsDead) continue;
-
-                totalAliveCount++;
-                totalCurrentHp += u.CurrentHp;
-                totalMaxHp += u.MaxHp;
-                if (groupOwner == PlayerSlot.None) groupOwner = u.Owner;
-
-                string uid = string.IsNullOrEmpty(u.UnitId) ? "unit" : u.UnitId;
-                if (!groups.TryGetValue(uid, out var grp))
-                {
-                    grp = new MultiUnitGroup
-                    {
-                        UnitId = uid,
-                        DisplayName = UiNames.UnitTitle(u),
-                        Role = u.Role,
-                        Count = 0,
-                        CurrentHp = 0,
-                        MaxHp = 0
-                    };
-                    groups[uid] = grp;
-                }
-
-                grp.Count++;
-                grp.CurrentHp += u.CurrentHp;
-                grp.MaxHp += u.MaxHp;
-
-                if (u.Role == UnitRole.Worker)
-                {
-                    var g = u.GetComponent<Gatherer>();
-                    var b = u.GetComponent<WorkerBuilder>();
-                    if (g != null && (g.State == GatherState.Harvesting || g.State == GatherState.MovingToNode)) workerHarvesting++;
-                    else if (b != null && (b.IsActivelyBuilding || b.IsActivelyRepairing)) workerBuilding++;
-                    else workerIdle++;
-                }
-            }
-
-            if (totalAliveCount == 0)
-            {
-                ClearTarget();
-                return;
-            }
-
-            // Banner Title & Subtitle (AoE3 style)
-            if (groups.Count == 1)
-            {
-                MultiUnitGroup singleGroup = null;
-                foreach (var g in groups.Values) { singleGroup = g; break; }
-                if (titleText != null) titleText.text = $"{singleGroup.DisplayName} ({totalAliveCount})";
-                if (subTitleText != null) subTitleText.text = $"{totalAliveCount}x {singleGroup.DisplayName}";
-            }
-            else
-            {
-                if (titleText != null) titleText.text = $"Seçili Birlikler ({totalAliveCount})";
-                if (subTitleText != null) subTitleText.text = $"{groups.Count} Farklı Sınıf ({totalAliveCount} Asker)";
-            }
-
-            if (ownerText != null)
-            {
-                ownerText.text = OwnerLabel(groupOwner);
-            }
-
-            // Health Bar: group total HP with red bar
-            if (healthBarGroup != null) healthBarGroup.SetActive(true);
-            UpdateHpBar(totalCurrentHp, totalMaxHp);
-
-            // State Text
-            if (stateText != null)
-            {
-                stateText.gameObject.SetActive(true);
-                if (workerHarvesting > 0 || workerBuilding > 0 || workerIdle > 0)
-                {
-                    stateText.text = $"Durum: <color=#88ff88>{workerHarvesting} Topluyor</color>   |   <color=#ffdd44>{workerBuilding} İnşa Ediyor</color>   |   <color=#cccccc>{workerIdle} Boşta</color>";
-                }
-                else
-                {
-                    stateText.text = $"Durum: <color=#55ff55>{totalAliveCount} Birim Teyakkuzda</color>";
-                }
-            }
-
-            // Render Group Badges / Cards
-            RenderGroupCards(groups);
-        }
-
-        private void RenderGroupCards(Dictionary<string, MultiUnitGroup> groups)
-        {
-            if (_multiSelectionRoot == null) return;
-
-            // Clear previous card instances
-            for (int i = 0; i < _multiCardInstances.Count; i++)
-            {
-                if (_multiCardInstances[i] != null) Destroy(_multiCardInstances[i]);
-            }
-            _multiCardInstances.Clear();
-
-            var font = (titleText != null && titleText.font != null) ? titleText.font : null;
-            var sprite = cardBackgroundSprite;
-            if (sprite == null)
-            {
-#if UNITY_EDITOR
-                sprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/button2.png");
-#endif
-            }
-
-            int idx = 0;
-            const float cardW = 104f;
-            const float cardH = 68f;
-            const float spacingX = 8f;
-            const float spacingY = 6f;
-
-            foreach (var kvp in groups)
-            {
-                var group = kvp.Value;
-                int row = idx / 4;
-                int col = idx % 4;
-
-                var cardGo = new GameObject($"Card_{group.UnitId}", typeof(RectTransform), typeof(Image), typeof(Button));
-                cardGo.transform.SetParent(_multiSelectionRoot.transform, false);
-                _multiCardInstances.Add(cardGo);
-
-                var rt = (RectTransform)cardGo.transform;
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.sizeDelta = new Vector2(cardW, cardH);
-                rt.anchoredPosition = new Vector2(col * (cardW + spacingX), -row * (cardH + spacingY));
-
-                var img = cardGo.GetComponent<Image>();
-                if (sprite != null)
-                {
-                    img.sprite = sprite;
-                    img.type = Image.Type.Sliced;
-                }
-                img.color = new Color(0.95f, 0.95f, 0.95f, 0.95f);
-
-                var btn = cardGo.GetComponent<Button>();
-                btn.targetGraphic = img;
-
-                string capturedId = group.UnitId;
-                btn.onClick.AddListener(() =>
-                {
-                    var selMgr = GetSelectionManager();
-                    if (selMgr != null)
-                    {
-                        selMgr.FilterSelectionToType(capturedId);
-                    }
-                });
-
-                // Unit Name Text (Top)
-                var nameGo = new GameObject("NameText", typeof(RectTransform));
-                nameGo.transform.SetParent(cardGo.transform, false);
-                var nameRt = (RectTransform)nameGo.transform;
-                nameRt.anchorMin = new Vector2(0f, 0.5f);
-                nameRt.anchorMax = new Vector2(1f, 1f);
-                nameRt.offsetMin = new Vector2(6f, 0f);
-                nameRt.offsetMax = new Vector2(-6f, -4f);
-                var nameTxt = nameGo.AddComponent<TextMeshProUGUI>();
-                if (font != null) nameTxt.font = font;
-                nameTxt.fontSize = 11;
-                nameTxt.fontStyle = FontStyles.Bold;
-                nameTxt.color = Color.white;
-                nameTxt.alignment = TextAlignmentOptions.TopLeft;
-                nameTxt.text = group.DisplayName;
-                nameTxt.enableAutoSizing = true;
-                nameTxt.fontSizeMin = 9;
-                nameTxt.fontSizeMax = 12;
-                nameTxt.raycastTarget = false;
-
-                // Count Badge Text (Center-Right: bold yellow x5)
-                var countGo = new GameObject("CountText", typeof(RectTransform));
-                countGo.transform.SetParent(cardGo.transform, false);
-                var countRt = (RectTransform)countGo.transform;
-                countRt.anchorMin = new Vector2(0.3f, 0.25f);
-                countRt.anchorMax = new Vector2(1f, 0.75f);
-                countRt.offsetMin = Vector2.zero;
-                countRt.offsetMax = new Vector2(-8f, 0f);
-                var countTxt = countGo.AddComponent<TextMeshProUGUI>();
-                if (font != null) countTxt.font = font;
-                countTxt.fontSize = 15;
-                countTxt.fontStyle = FontStyles.Bold;
-                countTxt.color = new Color(1f, 0.88f, 0.25f);
-                countTxt.alignment = TextAlignmentOptions.MidlineRight;
-                countTxt.text = $"x{group.Count}";
-                countTxt.raycastTarget = false;
-
-                // HP Bar line (Mini red hp bar at bottom)
-                var miniHpBg = new GameObject("MiniHpBg", typeof(RectTransform), typeof(Image));
-                miniHpBg.transform.SetParent(cardGo.transform, false);
-                var hpBgRt = (RectTransform)miniHpBg.transform;
-                hpBgRt.anchorMin = new Vector2(0f, 0f);
-                hpBgRt.anchorMax = new Vector2(1f, 0f);
-                hpBgRt.pivot = new Vector2(0.5f, 0f);
-                hpBgRt.anchoredPosition = new Vector2(0f, 5f);
-                hpBgRt.sizeDelta = new Vector2(-12f, 5f);
-                var hpBgImg = miniHpBg.GetComponent<Image>();
-                hpBgImg.color = new Color(0.1f, 0.1f, 0.1f, 0.9f);
-                hpBgImg.raycastTarget = false;
-
-                var miniHpFill = new GameObject("MiniHpFill", typeof(RectTransform), typeof(Image));
-                miniHpFill.transform.SetParent(miniHpBg.transform, false);
-                var hpFillRt = (RectTransform)miniHpFill.transform;
-                hpFillRt.anchorMin = Vector2.zero;
-                hpFillRt.anchorMax = Vector2.one;
-                hpFillRt.offsetMin = Vector2.zero;
-                hpFillRt.offsetMax = Vector2.zero;
-                var hpFillImg = miniHpFill.GetComponent<Image>();
-                hpFillImg.type = Image.Type.Filled;
-                hpFillImg.fillMethod = Image.FillMethod.Horizontal;
-                hpFillImg.fillAmount = group.MaxHp > 0 ? Mathf.Clamp01((float)group.CurrentHp / group.MaxHp) : 1f;
-                hpFillImg.color = new Color(0.85f, 0.18f, 0.18f); // Red
-                hpFillImg.raycastTarget = false;
-
-                idx++;
-            }
-        }
-
         private void RefreshDynamicValues()
         {
             var selMgr = GetSelectionManager();
-            if (selMgr != null && selMgr.SelectedCount > 1)
-            {
-                if (!_isMultiSelected)
-                {
-                    RefreshAll();
-                    return;
-                }
-                RefreshMultiDynamicValues(selMgr.SelectedUnits);
-                return;
-            }
+            Selectable active = (selMgr != null && selMgr.SelectedCount > 0) ? (selMgr.ActiveSelectedUnit ?? selMgr.PrimarySelected) : _currentTarget;
+            if (active == null) return;
 
-            if (_isMultiSelected)
-            {
-                RefreshAll();
-                return;
-            }
-
-            if (_currentTarget == null) return;
-
-            var unit = _currentTarget.GetComponent<Unit>();
-            var building = _currentTarget.GetComponent<Building>();
-            var node = _currentTarget.GetComponent<ResourceNode>();
-            var animalAi = _currentTarget.GetComponent<AnimalAI>();
+            var unit = active.GetComponent<Unit>();
+            var building = active.GetComponent<Building>();
+            var node = active.GetComponent<ResourceNode>();
+            var animalAi = active.GetComponent<AnimalAI>();
 
             if (unit != null)
             {
@@ -630,34 +558,6 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        private void RefreshMultiDynamicValues(IReadOnlyList<Selectable> selectedList)
-        {
-            int totalCurrentHp = 0;
-            int totalMaxHp = 0;
-            int aliveCount = 0;
-
-            for (int i = 0; i < selectedList.Count; i++)
-            {
-                var sel = selectedList[i];
-                if (sel == null) continue;
-                var u = sel.GetComponent<Unit>();
-                if (u != null && !u.IsDead)
-                {
-                    aliveCount++;
-                    totalCurrentHp += u.CurrentHp;
-                    totalMaxHp += u.MaxHp;
-                }
-            }
-
-            if (aliveCount == 0)
-            {
-                ClearTarget();
-                return;
-            }
-
-            UpdateHpBar(totalCurrentHp, totalMaxHp);
-        }
-
         private void UpdateHpBar(int current, int max)
         {
             if (max <= 0) return;
@@ -665,13 +565,39 @@ namespace Emberfront.UI.TacticalHUD
             if (healthBarFill != null)
             {
                 healthBarFill.fillAmount = fill;
-                // Pure white tint preserves the authentic crimson red texture of Hp_line.png
                 healthBarFill.color = Color.white;
             }
             if (healthBarText != null)
             {
                 healthBarText.text = $"{current} / {max}";
             }
+        }
+
+        private static string FormationLabel(MilitaryFormation f) => f switch
+        {
+            MilitaryFormation.Line => "Çizgi",
+            MilitaryFormation.Box => "Kutu",
+            MilitaryFormation.Circle => "Daire",
+            MilitaryFormation.HollowSquare => "Boş Kare",
+            MilitaryFormation.Flank => "Kanat",
+            MilitaryFormation.Staggered => "Dağınık",
+            _ => f.ToString()
+        };
+
+        private static string ResourceLabel(ResourceType t) => t switch
+        {
+            ResourceType.Wood => "Odun",
+            ResourceType.Food => "Yiyecek",
+            ResourceType.Gold => "Altın",
+            _ => t.ToString()
+        };
+
+        private static string OwnerLabel(PlayerSlot owner)
+        {
+            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal</color>";
+            if (owner == GameAuthority.LocalSlot)
+                return owner == PlayerSlot.P2 ? "<color=#55ff55>Oyuncu 2</color>" : "<color=#55ff55>Oyuncu 1</color>";
+            return "<color=#ff5555>Düşman</color>";
         }
     }
 }

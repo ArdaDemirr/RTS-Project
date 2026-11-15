@@ -212,6 +212,24 @@ namespace Emberfront.UI.TacticalHUD
 
             var unitInfoUI = unitInfoGo.AddComponent<UnitInfoUI>();
 
+            // Sub-Group Selector Bar (AoE3 style: [ < ] [ İşçi (5) ] [ Okçu (3) ] [ > ])
+            var subBarGo = CreatePanel(unitInfoGo.transform, "SubGroupSelectorBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -10), new Vector2(460, 28));
+            var leftArrowBtn = CreateButton(subBarGo.transform, "LeftArrowBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8, 0), new Vector2(26, 24));
+            CreateText(leftArrowBtn.transform, "Txt", "<", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(24, 22), Color.white, FontStyles.Bold);
+
+            var rightArrowBtn = CreateButton(subBarGo.transform, "RightArrowBtn", sButtonRed, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8, 0), new Vector2(26, 24));
+            CreateText(rightArrowBtn.transform, "Txt", ">", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(24, 22), Color.white, FontStyles.Bold);
+
+            var tabsGo = CreatePanel(subBarGo.transform, "TabsContainer", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-76, 0));
+            var hlg = tabsGo.AddComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.spacing = 6f;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+            subBarGo.SetActive(false);
+
             // Title Banner (name_bar2: centered)
             var bannerGo = CreatePanel(unitInfoGo.transform, "NameBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -18), new Vector2(340, 40));
             var bannerImg = bannerGo.AddComponent<Image>();
@@ -246,6 +264,11 @@ namespace Emberfront.UI.TacticalHUD
             var stats1Txt = CreateText(unitInfoGo.transform, "Stats1", "Saldırı: 16   |   Menzil: 1.8m", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -178), new Vector2(440, 22), new Color(1f, 0.65f, 0.65f), FontStyles.Bold);
             var stats2Txt = CreateText(unitInfoGo.transform, "Stats2", "Hız: 5.0   |   Zırh: 3   |   Formasyon: Line", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -206), new Vector2(440, 22), new Color(0.6f, 0.90f, 1f), FontStyles.Bold);
 
+            SetPrivateField(unitInfoUI, "bannerTransform", bannerGo.GetComponent<RectTransform>());
+            SetPrivateField(unitInfoUI, "subGroupBar", subBarGo);
+            SetPrivateField(unitInfoUI, "subGroupLeftArrow", leftArrowBtn);
+            SetPrivateField(unitInfoUI, "subGroupRightArrow", rightArrowBtn);
+            SetPrivateField(unitInfoUI, "subGroupTabsContainer", tabsGo.GetComponent<RectTransform>());
             SetPrivateField(unitInfoUI, "titleText", titleTxt);
             SetPrivateField(unitInfoUI, "subTitleText", subTitleTxt);
             SetPrivateField(unitInfoUI, "ownerText", ownerTxt);

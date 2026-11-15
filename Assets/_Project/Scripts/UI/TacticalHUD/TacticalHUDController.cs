@@ -39,6 +39,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private Selectable _lastSelectedPrimary;
         private int _lastSelectedCount = -1;
+        private string _lastActiveSubGroup = null;
         private ProductionQueue _lastWatchedQueue;
 
         private void Awake()
@@ -60,11 +61,23 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (Instance == null) Instance = this;
             ApplySuppression(true);
+
+            var selMgr = GetSelectionManager();
+            if (selMgr != null)
+            {
+                selMgr.OnActiveSubGroupChanged += RefreshHUD;
+            }
         }
 
         private void OnDisable()
         {
             if (Instance == this) ApplySuppression(false);
+
+            var selMgr = GetSelectionManager();
+            if (selMgr != null)
+            {
+                selMgr.OnActiveSubGroupChanged -= RefreshHUD;
+            }
         }
 
         private void OnDestroy()
@@ -99,15 +112,16 @@ namespace Emberfront.UI.TacticalHUD
         {
             var selMgr = GetSelectionManager();
             int currentCount = selMgr != null ? selMgr.SelectedCount : 0;
-            Selectable primary = (selMgr != null && currentCount > 0) ? selMgr.SelectedUnits[0] : null;
+            Selectable active = (selMgr != null && currentCount > 0) ? (selMgr.ActiveSelectedUnit ?? selMgr.SelectedUnits[0]) : null;
+            string activeSubGroup = selMgr != null ? selMgr.ActiveUnitTypeId : null;
 
-            // Check if selection changed (primary unit or count of selected units) or if watched queue status changed
-            bool selectionChanged = primary != _lastSelectedPrimary || currentCount != _lastSelectedCount;
+            // Check if selection changed (active unit, count of selected units, or active sub-group) or if watched queue status changed
+            bool selectionChanged = active != _lastSelectedPrimary || currentCount != _lastSelectedCount || activeSubGroup != _lastActiveSubGroup;
             bool queueStatusChanged = false;
 
-            if (primary != null)
+            if (active != null)
             {
-                var queue = primary.GetComponent<ProductionQueue>();
+                var queue = active.GetComponent<ProductionQueue>();
                 if (queue != _lastWatchedQueue)
                 {
                     _lastWatchedQueue = queue;
@@ -133,8 +147,9 @@ namespace Emberfront.UI.TacticalHUD
 
             if (selectionChanged || queueStatusChanged)
             {
-                _lastSelectedPrimary = primary;
+                _lastSelectedPrimary = active;
                 _lastSelectedCount = currentCount;
+                _lastActiveSubGroup = activeSubGroup;
                 RefreshHUD();
             }
         }
@@ -143,9 +158,9 @@ namespace Emberfront.UI.TacticalHUD
         {
             var selMgr = GetSelectionManager();
             int currentCount = selMgr != null ? selMgr.SelectedCount : 0;
-            Selectable primary = (selMgr != null && currentCount > 0) ? selMgr.SelectedUnits[0] : null;
+            Selectable active = (selMgr != null && currentCount > 0) ? (selMgr.ActiveSelectedUnit ?? selMgr.SelectedUnits[0]) : null;
 
-            if (primary == null)
+            if (active == null)
             {
                 // Nothing selected: Hide ActionGrid, Info, and ProductionQueue
                 if (actionGrid != null) actionGrid.gameObject.SetActive(false);
@@ -154,8 +169,9 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            var resNode = primary.GetComponent<ResourceNode>();
-            var building = primary.GetComponent<Building>();
+            var resNode = active.GetComponent<ResourceNode>();
+            var building = active.GetComponent<Building>();
+            var unit = active.GetComponent<Unit>();
             var queue = building != null ? building.GetComponent<ProductionQueue>() : null;
 
             // 1. Info Panel: Always show if anything is selected
@@ -168,13 +184,17 @@ namespace Emberfront.UI.TacticalHUD
                     // If Unit or Building is selected, place Info flush next to Action Grid with 12px gap (512, 0)
                     rt.anchoredPosition = resNode != null ? Vector2.zero : new Vector2(512, 0);
                 }
-                unitInfo.BindTarget(primary);
+                unitInfo.BindTarget(active);
             }
 
-            // 2. Action Grid: Show for units and buildings, HIDE for resource nodes
+            // 2. Action Grid: Show for units and buildings, HIDE for resource nodes and neutral animals
             if (actionGrid != null)
             {
                 bool showActions = resNode == null;
+                if (unit != null && (unit.Owner == PlayerSlot.None || unit.Role == UnitRole.Animal))
+                {
+                    showActions = false;
+                }
                 actionGrid.gameObject.SetActive(showActions);
                 if (showActions)
                 {
