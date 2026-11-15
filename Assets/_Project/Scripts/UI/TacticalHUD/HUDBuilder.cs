@@ -50,6 +50,7 @@ namespace Emberfront.UI.TacticalHUD
             var sHpFrame = LoadSprite("Hp_frame.png");              // Health bar frame
             var sHpLine = LoadSprite("Hp_line.png");                // Health bar fill
             var sNameBar = LoadSprite("name_bar2.png");             // Centered name banner
+            var sNameBarPointed = LoadSprite("name_bar.png");      // Pointed banner for idle villager & control groups
             var sRoundFrame = LoadSprite("big_roundframe.png");     // Minimap outer circle
             var sLilRoundBg = LoadSprite("lil_roundbackground.png");// Minimap radar disc
 
@@ -419,8 +420,15 @@ namespace Emberfront.UI.TacticalHUD
             SetPrivateField(mcpUI, "renderWidth", 600);
             SetPrivateField(mcpUI, "renderHeight", 400);
 
+            // -------------------------------------------------------------
+            // H. TOP BAR BANNERS (Idle Villager & Control Groups 4..9)
+            // -------------------------------------------------------------
+            var bannersGo = CreatePanel(canvasGo.transform, "TopBarBanners", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(230f, -46f), new Vector2(400f, 110f));
+            var bannersUI = bannersGo.AddComponent<TopBarBannersUI>();
+            bannersUI.Initialize(sNameBarPointed, font);
+
             // Bind Master Controller
-            controller.BindAll(topBarUI, actionGridUI, prodQueueUI, unitInfoUI, minimapUI, mcpUI, chatUI);
+            controller.BindAll(topBarUI, actionGridUI, prodQueueUI, unitInfoUI, minimapUI, mcpUI, chatUI, bannersUI);
 
             return canvasGo;
         }

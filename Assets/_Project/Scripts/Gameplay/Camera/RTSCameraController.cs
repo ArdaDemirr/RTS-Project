@@ -103,6 +103,9 @@ namespace Emberfront.Gameplay
         private float _targetRotationY;
         private bool _isRotationInitialized;
         private Vector3 _targetCameraLocalPos;
+        private float _initialRotationY;
+        private Vector3 _initialCameraLocalPos;
+        private float _initialHeight;
 
         // Public properties
         public Camera TargetCamera
@@ -148,6 +151,8 @@ namespace Emberfront.Gameplay
             }
         }
         public Vector3 TargetCameraLocalPos => _targetCameraLocalPos;
+        public float InitialRotationY => _initialRotationY;
+        public Vector3 InitialCameraLocalPos => _initialCameraLocalPos;
 
         private void Awake()
         {
@@ -173,11 +178,17 @@ namespace Emberfront.Gameplay
 
             _targetPosition = transform.position;
             _targetRotationY = transform.eulerAngles.y;
+            _initialRotationY = _targetRotationY;
             _isRotationInitialized = true;
 
             if (IsRigMode)
             {
                 _targetCameraLocalPos = targetCamera.transform.localPosition;
+                _initialCameraLocalPos = _targetCameraLocalPos;
+            }
+            else
+            {
+                _initialHeight = transform.position.y;
             }
 
             ClampTargetHeight();
@@ -391,10 +402,45 @@ namespace Emberfront.Gameplay
                 RotateStep(-1f);
             }
 
+            // 2 Key (Digit 2 or Numpad 2) -> Reset to initial rotation and zoom level
+            if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
+            {
+                ResetCameraView();
+            }
+
             // 3 Key (Digit 3 or Numpad 3) -> Rotate Right (clockwise)
             if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
             {
                 RotateStep(1f);
+            }
+        }
+
+        /// <summary>
+        /// Resets the camera orientation and zoom level back to their initial values recorded at startup.
+        /// </summary>
+        public void ResetCameraView()
+        {
+            _targetRotationY = _initialRotationY;
+            if (IsRigMode)
+            {
+                _targetCameraLocalPos = _initialCameraLocalPos;
+            }
+            else
+            {
+                _targetPosition.y = _initialHeight;
+            }
+        }
+
+        /// <summary>
+        /// Centers camera on a given world position, clamped to map boundaries.
+        /// </summary>
+        public void FocusOn(Vector3 worldPos, bool smooth = true)
+        {
+            Vector3 target = new Vector3(worldPos.x, transform.position.y, worldPos.z);
+            _targetPosition = clampToMapBounds ? ClampPositionToMapBounds(target) : target;
+            if (!smooth)
+            {
+                transform.position = _targetPosition;
             }
         }
 

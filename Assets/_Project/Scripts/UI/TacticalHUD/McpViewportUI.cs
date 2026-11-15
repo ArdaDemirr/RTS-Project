@@ -195,6 +195,32 @@ namespace Emberfront.UI.TacticalHUD
                 SpawnUnitVisual(_unitPrefab);
             UpdateSlideDrawer();
             UpdateTalkState();
+            UpdatePortraitCameraSchedule();
+        }
+
+        private float _nextPortraitRenderTime;
+
+        private void UpdatePortraitCameraSchedule()
+        {
+            if (_portraitCamera == null) return;
+            var m = Emberfront.Gameplay.MatchController.Instance;
+            bool over = m != null && m.IsOver;
+            if (!_isExpanded || over || contentPanel == null || !contentPanel.activeInHierarchy || _slideProgress < 0.05f)
+            {
+                if (_portraitCamera.enabled) _portraitCamera.enabled = false;
+                return;
+            }
+
+            float interval = _isTalking ? 0.033f : 0.066f;
+            if (Time.unscaledTime >= _nextPortraitRenderTime)
+            {
+                _nextPortraitRenderTime = Time.unscaledTime + interval;
+                _portraitCamera.enabled = true;
+            }
+            else if (_portraitCamera.enabled)
+            {
+                _portraitCamera.enabled = false;
+            }
         }
 
         private void LateUpdate()
@@ -221,7 +247,11 @@ namespace Emberfront.UI.TacticalHUD
             if (_isExpanded)
             {
                 if (contentPanel != null) contentPanel.SetActive(true);
-                if (_portraitCamera != null) _portraitCamera.enabled = true;
+                _nextPortraitRenderTime = 0f;
+            }
+            else
+            {
+                if (_portraitCamera != null) _portraitCamera.enabled = false;
             }
         }
 
@@ -237,7 +267,8 @@ namespace Emberfront.UI.TacticalHUD
             ApplyArrowGlyph();
 
             if (contentPanel != null) contentPanel.SetActive(expanded);
-            if (_portraitCamera != null) _portraitCamera.enabled = expanded;
+            if (!expanded && _portraitCamera != null) _portraitCamera.enabled = false;
+            else _nextPortraitRenderTime = 0f;
         }
 
         /// <summary>

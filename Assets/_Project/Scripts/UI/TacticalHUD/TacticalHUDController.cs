@@ -28,6 +28,7 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private MinimapUI minimap;
         [SerializeField] private McpViewportUI mcpViewport;
         [SerializeField] private ChatUI chat;
+        [SerializeField] private TopBarBannersUI topBarBanners;
 
         public TopBarUI TopBar => topBar;
         public ActionGridUI ActionGrid => actionGrid;
@@ -36,6 +37,7 @@ namespace Emberfront.UI.TacticalHUD
         public MinimapUI Minimap => minimap;
         public McpViewportUI McpViewport => mcpViewport;
         public ChatUI Chat => chat;
+        public TopBarBannersUI TopBarBanners => topBarBanners;
 
         private Selectable _lastSelectedPrimary;
         private int _lastSelectedCount = -1;
@@ -55,6 +57,46 @@ namespace Emberfront.UI.TacticalHUD
             // Ensure TopBar & Minimap are always visible
             if (topBar != null) topBar.gameObject.SetActive(true);
             if (minimap != null) minimap.gameObject.SetActive(true);
+            EnsureTopBarBanners();
+        }
+
+        private void EnsureTopBarBanners()
+        {
+            if (topBarBanners == null)
+            {
+                topBarBanners = GetComponentInChildren<TopBarBannersUI>(true);
+            }
+            if (topBarBanners == null)
+            {
+                var bannersGo = new GameObject("TopBarBanners", typeof(RectTransform));
+                bannersGo.transform.SetParent(transform, false);
+                var rt = bannersGo.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(230f, -46f);
+                rt.sizeDelta = new Vector2(400f, 110f);
+
+                topBarBanners = bannersGo.AddComponent<TopBarBannersUI>();
+
+                Sprite nameBarSprite = null;
+#if UNITY_EDITOR
+                nameBarSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/name_bar.png");
+#endif
+                if (nameBarSprite == null)
+                {
+                    nameBarSprite = Resources.Load<Sprite>("name_bar");
+                }
+
+                TMPro.TMP_FontAsset font = null;
+                if (topBar != null)
+                {
+                    var tmp = topBar.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                    if (tmp != null) font = tmp.font;
+                }
+
+                topBarBanners.Initialize(nameBarSprite, font);
+            }
         }
 
         private void OnEnable()
@@ -233,7 +275,7 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        public void BindAll(TopBarUI tb, ActionGridUI ag, ProductionQueueUI pq, UnitInfoUI ui, MinimapUI mm, McpViewportUI mcp, ChatUI ch)
+        public void BindAll(TopBarUI tb, ActionGridUI ag, ProductionQueueUI pq, UnitInfoUI ui, MinimapUI mm, McpViewportUI mcp, ChatUI ch, TopBarBannersUI banners = null)
         {
             topBar = tb;
             actionGrid = ag;
@@ -242,6 +284,7 @@ namespace Emberfront.UI.TacticalHUD
             minimap = mm;
             mcpViewport = mcp;
             chat = ch;
+            topBarBanners = banners;
         }
     }
 }

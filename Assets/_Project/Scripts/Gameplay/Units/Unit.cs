@@ -98,10 +98,36 @@ namespace Emberfront.Gameplay
 
         // Enabled units only: lets per-unit scans skip the ~1000 trees/rocks in SelectionManager.AllSelectables.
         private static readonly System.Collections.Generic.List<Unit> _active = new System.Collections.Generic.List<Unit>();
-        public static System.Collections.Generic.IReadOnlyList<Unit> Active => _active;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _active.Clear();
+        }
+
+        public static System.Collections.Generic.IReadOnlyList<Unit> Active
+        {
+            get
+            {
+                _active.RemoveAll(u => u == null);
+                if (_active.Count == 0 && Application.isPlaying)
+                {
+                    var found = UnityEngine.Object.FindObjectsByType<Unit>(FindObjectsInactive.Exclude);
+                    for (int i = 0; i < found.Length; i++)
+                    {
+                        if (found[i] != null && found[i].isActiveAndEnabled && !_active.Contains(found[i]))
+                        {
+                            _active.Add(found[i]);
+                        }
+                    }
+                }
+                return _active;
+            }
+        }
+
         public static void RegisterActive(Unit u) { if (u != null && !_active.Contains(u)) _active.Add(u); }
         public static void UnregisterActive(Unit u) { if (u != null) _active.Remove(u); }
-        private void OnEnable() { _active.Add(this); }
+        private void OnEnable() { if (!_active.Contains(this)) _active.Add(this); }
         private void OnDisable() { _active.Remove(this); }
 
         private void Awake()
@@ -152,6 +178,7 @@ namespace Emberfront.Gameplay
 
         private void OnDestroy()
         {
+            _active.Remove(this);
             TechManager.OnTechResearched -= HandleTechResearched;
         }
 

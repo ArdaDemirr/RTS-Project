@@ -55,9 +55,36 @@ namespace Emberfront.Gameplay
 
         // Enabled buildings only (fog + win check iterate this instead of scanning the scene).
         private static readonly System.Collections.Generic.List<Building> _active = new System.Collections.Generic.List<Building>();
-        public static System.Collections.Generic.IReadOnlyList<Building> Active => _active;
-        private void OnEnable() { _active.Add(this); }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _active.Clear();
+        }
+
+        public static System.Collections.Generic.IReadOnlyList<Building> Active
+        {
+            get
+            {
+                _active.RemoveAll(b => b == null);
+                if (_active.Count == 0 && Application.isPlaying)
+                {
+                    var found = UnityEngine.Object.FindObjectsByType<Building>(FindObjectsInactive.Exclude);
+                    for (int i = 0; i < found.Length; i++)
+                    {
+                        if (found[i] != null && found[i].isActiveAndEnabled && !_active.Contains(found[i]))
+                        {
+                            _active.Add(found[i]);
+                        }
+                    }
+                }
+                return _active;
+            }
+        }
+
+        private void OnEnable() { if (!_active.Contains(this)) _active.Add(this); }
         private void OnDisable() { _active.Remove(this); }
+        private void OnDestroy() { _active.Remove(this); }
         public event Action<int, int> OnHpChanged;
         public event Action<float> OnConstructionProgressChanged;
         public static event Action<Building, int> OnAnyBuildingDamaged;

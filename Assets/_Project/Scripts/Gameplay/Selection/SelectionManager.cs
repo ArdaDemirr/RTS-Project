@@ -91,6 +91,13 @@ namespace Emberfront.Gameplay
         private string _activeUnitTypeId = null;
         public string ActiveUnitTypeId => _activeUnitTypeId;
         public event Action OnActiveSubGroupChanged;
+        public event Action OnControlGroupsChanged;
+        public event Action OnIdleWorkersChanged;
+
+        private readonly Dictionary<int, List<Selectable>> _controlGroups = new Dictionary<int, List<Selectable>>();
+        private float _lastGroupSelectTime = 0f;
+        private int _lastSelectedGroupNum = -1;
+        private int _lastIdleWorkerIdx = -1;
 
         /// <summary>
         /// Gets the currently active representative unit within the current selection.
@@ -372,6 +379,314 @@ namespace Emberfront.Gameplay
 
         public static IReadOnlyList<Selectable> AllSelectables => _allSelectables;
 
+        #region Control Groups & Idle Workers
+
+        public List<Selectable> GetControlGroup(int groupNum)
+        {
+            if (!_controlGroups.TryGetValue(groupNum, out var list)) return new List<Selectable>();
+            list.RemoveAll(s => s == null || (s.TryGetComponent<Unit>(out var u) && u.IsDead) || (s.TryGetComponent<Building>(out var b) && b.IsDead));
+            return list;
+        }
+
+        public bool HasControlGroup(int groupNum) => GetControlGroup(groupNum).Count > 0;
+        public int GetControlGroupCount(int groupNum) => GetControlGroup(groupNum).Count;
+
+        public void AssignControlGroup(int groupNum, IReadOnlyList<Selectable> units)
+        {
+            var validUnits = new List<Selectable>();
+            if (units != null)
+            {
+                for (int i = 0; i < units.Count; i++)
+                {
+                    var s = units[i];
+                    if (s == null) continue;
+                    var u = s.GetComponent<Unit>();
+                    var b = s.GetComponent<Building>();
+                    if (u != null && u.Owner == GameAuthority.LocalSlot && !u.IsDead && u.Role != UnitRole.Animal)
+                    {
+                        validUnits.Add(s);
+                    }
+                    else if (b != null && b.Owner == GameAuthority.LocalSlot && !b.IsDead)
+                    {
+                        validUnits.Add(s);
+                    }
+                }
+            }
+            _controlGroups[groupNum] = validUnits;
+            OnControlGroupsChanged?.Invoke();
+        }
+
+        public void AddToControlGroup(int groupNum, IReadOnlyList<Selectable> units)
+        {
+            var current = GetControlGroup(groupNum);
+            if (units != null)
+            {
+                for (int i = 0; i < units.Count; i++)
+                {
+                    var s = units[i];
+                    if (s == null || current.Contains(s)) continue;
+                    var u = s.GetComponent<Unit>();
+                    var b = s.GetComponent<Building>();
+                    if (u != null && u.Owner == GameAuthority.LocalSlot && !u.IsDead && u.Role != UnitRole.Animal)
+                    {
+                        current.Add(s);
+                    }
+                    else if (b != null && b.Owner == GameAuthority.LocalSlot && !b.IsDead)
+                    {
+                        current.Add(s);
+                    }
+                }
+            }
+            _controlGroups[groupNum] = current;
+            OnControlGroupsChanged?.Invoke();
+        }
+
+        public void ClearControlGroup(int groupNum)
+        {
+            if (_controlGroups.ContainsKey(groupNum))
+            {
+                _controlGroups[groupNum].Clear();
+                _controlGroups.Remove(groupNum);
+            }
+            if (_lastSelectedGroupNum == groupNum)
+            {
+                _lastSelectedGroupNum = -1;
+            }
+            OnControlGroupsChanged?.Invoke();
+        }
+
+        public bool IsGroupCurrentlySelected(int groupNum)
+        {
+            var group = GetControlGroup(groupNum);
+            if (group.Count == 0 || _selectedUnits.Count != group.Count) return false;
+            for (int i = 0; i < group.Count; i++)
+            {
+                if (!_selectedUnits.Contains(group[i])) return false;
+            }
+            return true;
+        }
+
+        public int GetActiveSelectedGroupNumber()
+        {
+            if (_selectedUnits.Count > 0)
+            {
+                for (int g = 4; g <= 9; g++)
+                {
+                    var group = GetControlGroup(g);
+                    if (group.Count > 0 && group.Count == _selectedUnits.Count)
+                    {
+                        bool allMatch = true;
+                        for (int i = 0; i < group.Count; i++)
+                        {
+                            if (!_selectedUnits.Contains(group[i]))
+                            {
+                                allMatch = false;
+                                break;
+                            }
+                        }
+                        if (allMatch) return g;
+                    }
+                }
+            }
+
+            if (_lastSelectedGroupNum >= 4 && _lastSelectedGroupNum <= 9 && GetControlGroupCount(_lastSelectedGroupNum) > 0)
+            {
+                return _lastSelectedGroupNum;
+            }
+
+            return -1;
+        }
+
+        public void SelectControlGroup(int groupNum)
+        {
+            var group = GetControlGroup(groupNum);
+            if (group.Count == 0) return;
+
+            bool isAlreadySelected = IsGroupCurrentlySelected(groupNum);
+            SelectMultiple(group);
+
+            float now = Time.unscaledTime;
+            if (isAlreadySelected || (_lastSelectedGroupNum == groupNum && (now - _lastGroupSelectTime) < 0.55f))
+            {
+                FocusCameraOnGroup(groupNum);
+            }
+            _lastGroupSelectTime = now;
+            _lastSelectedGroupNum = groupNum;
+
+            OnControlGroupsChanged?.Invoke();
+        }
+
+        public void FocusCameraOnGroup(int groupNum)
+        {
+            var group = GetControlGroup(groupNum);
+            if (group.Count == 0) return;
+
+            Vector3 sum = Vector3.zero;
+            int valid = 0;
+            for (int i = 0; i < group.Count; i++)
+            {
+                if (group[i] != null)
+                {
+                    sum += group[i].transform.position;
+                    valid++;
+                }
+            }
+            if (valid > 0)
+            {
+                Vector3 center = sum / valid;
+                var cam = UnityEngine.Object.FindAnyObjectByType<RTSCameraController>();
+                if (cam != null)
+                {
+                    cam.FocusOn(center);
+                }
+            }
+        }
+
+        public List<Unit> GetIdleWorkers()
+        {
+            var result = new List<Unit>();
+            var activeUnits = Unit.Active;
+            var mySlot = GameAuthority.LocalSlot;
+
+            for (int i = 0; i < activeUnits.Count; i++)
+            {
+                var u = activeUnits[i];
+                if (u == null || u.IsDead) continue;
+                if (u.Role != UnitRole.Worker) continue;
+                if (u.Owner != mySlot) continue;
+
+                var gatherer = u.GetComponent<Gatherer>();
+                if (gatherer != null && gatherer.State != GatherState.Idle) continue;
+
+                var builder = u.GetComponent<WorkerBuilder>();
+                if (builder != null && (builder.IsActivelyBuilding || builder.IsActivelyRepairing || builder.State != WorkerBuildState.Idle)) continue;
+
+                result.Add(u);
+            }
+            return result;
+        }
+
+        public int GetIdleWorkerCount() => GetIdleWorkers().Count;
+
+        public void SelectNextIdleWorker()
+        {
+            var idleList = GetIdleWorkers();
+            if (idleList.Count == 0) return;
+
+            _lastIdleWorkerIdx = (_lastIdleWorkerIdx + 1) % idleList.Count;
+            var worker = idleList[_lastIdleWorkerIdx];
+
+            var sel = worker.GetComponent<Selectable>();
+            if (sel != null)
+            {
+                DeselectAll();
+                SelectUnit(sel);
+                OnActiveSubGroupChanged?.Invoke();
+                var cam = UnityEngine.Object.FindAnyObjectByType<RTSCameraController>();
+                if (cam != null)
+                {
+                    cam.FocusOn(worker.transform.position);
+                }
+            }
+            OnIdleWorkersChanged?.Invoke();
+        }
+
+        public void SelectMultiple(IReadOnlyList<Selectable> units)
+        {
+            DeselectAll();
+            if (units == null) return;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var s = units[i];
+                if (s != null && !_selectedUnits.Contains(s))
+                {
+                    _selectedUnits.Add(s);
+                    s.Select();
+                }
+            }
+            EnsureValidActiveSubGroup();
+            OnActiveSubGroupChanged?.Invoke();
+        }
+
+        public void SelectAllIdleWorkers()
+        {
+            var idleList = GetIdleWorkers();
+            if (idleList.Count == 0) return;
+
+            var selectables = new List<Selectable>();
+            for (int i = 0; i < idleList.Count; i++)
+            {
+                var s = idleList[i].GetComponent<Selectable>();
+                if (s != null) selectables.Add(s);
+            }
+            SelectMultiple(selectables);
+            OnIdleWorkersChanged?.Invoke();
+        }
+
+        private void HandleControlGroupInput(Keyboard keyboard)
+        {
+            if (keyboard == null) return;
+
+            if (UnityEngine.EventSystems.EventSystem.current != null &&
+                UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject != null)
+            {
+                var currentObj = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+                if (currentObj.GetComponent<UnityEngine.UI.InputField>() != null ||
+                    currentObj.GetComponent("TMP_InputField") != null)
+                {
+                    return;
+                }
+            }
+
+            // Delete / Ctrl+Delete: clears active control group
+            if (keyboard.deleteKey.wasPressedThisFrame)
+            {
+                int activeGroup = GetActiveSelectedGroupNumber();
+                if (activeGroup != -1)
+                {
+                    ClearControlGroup(activeGroup);
+                    return;
+                }
+            }
+
+            // 0 key / period key: Select next idle worker (shows/cycles idle workers only - no add/remove/delete)
+            if (keyboard.digit0Key.wasPressedThisFrame || keyboard.numpad0Key.wasPressedThisFrame ||
+                keyboard.periodKey.wasPressedThisFrame || keyboard.commaKey.wasPressedThisFrame || keyboard.backquoteKey.wasPressedThisFrame)
+            {
+                SelectNextIdleWorker();
+                return;
+            }
+
+            bool isCtrl = keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed;
+            bool isShift = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+
+            int pressedGroup = -1;
+            if (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame) pressedGroup = 4;
+            else if (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame) pressedGroup = 5;
+            else if (keyboard.digit6Key.wasPressedThisFrame || keyboard.numpad6Key.wasPressedThisFrame) pressedGroup = 6;
+            else if (keyboard.digit7Key.wasPressedThisFrame || keyboard.numpad7Key.wasPressedThisFrame) pressedGroup = 7;
+            else if (keyboard.digit8Key.wasPressedThisFrame || keyboard.numpad8Key.wasPressedThisFrame) pressedGroup = 8;
+            else if (keyboard.digit9Key.wasPressedThisFrame || keyboard.numpad9Key.wasPressedThisFrame) pressedGroup = 9;
+
+            if (pressedGroup != -1)
+            {
+                if (isCtrl)
+                {
+                    AssignControlGroup(pressedGroup, _selectedUnits);
+                }
+                else if (isShift)
+                {
+                    AddToControlGroup(pressedGroup, _selectedUnits);
+                }
+                else
+                {
+                    SelectControlGroup(pressedGroup);
+                }
+            }
+        }
+
+        #endregion
+
         public static void Register(Selectable selectable)
         {
             if (selectable != null && !_allSelectables.Contains(selectable))
@@ -493,21 +808,24 @@ namespace Emberfront.Gameplay
             var keyboard = Keyboard.current;
             bool isShiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
 
-            // Hotkeys for Tactical Military Formations (1-6 or Z/X/C/V/B/N)
+            // Hotkeys for Tactical Military Formations (Z/X/C/V/B/N)
             if (keyboard != null)
             {
-                if (keyboard.digit1Key.wasPressedThisFrame || keyboard.zKey.wasPressedThisFrame)
+                if (keyboard.zKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.Line;
-                else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame)
+                else if (keyboard.xKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.Box;
-                else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.cKey.wasPressedThisFrame)
+                else if (keyboard.cKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.Circle;
-                else if (keyboard.digit4Key.wasPressedThisFrame || keyboard.vKey.wasPressedThisFrame)
+                else if (keyboard.vKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.HollowSquare;
-                else if (keyboard.digit5Key.wasPressedThisFrame || keyboard.bKey.wasPressedThisFrame)
+                else if (keyboard.bKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.Flank;
-                else if (keyboard.digit6Key.wasPressedThisFrame || keyboard.nKey.wasPressedThisFrame)
+                else if (keyboard.nKey.wasPressedThisFrame)
                     CurrentFormation = MilitaryFormation.Staggered;
+
+                // Hotkeys for Control Groups (Ctrl + 4..9, Shift + 4..9, 4..9) & Idle Worker (. or ,)
+                HandleControlGroupInput(keyboard);
 
                 // Hotkey to Demolish selected building (Delete key)
                 if (keyboard.deleteKey.wasPressedThisFrame)
