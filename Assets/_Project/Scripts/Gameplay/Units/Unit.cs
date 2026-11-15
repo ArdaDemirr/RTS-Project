@@ -99,6 +99,8 @@ namespace Emberfront.Gameplay
         // Enabled units only: lets per-unit scans skip the ~1000 trees/rocks in SelectionManager.AllSelectables.
         private static readonly System.Collections.Generic.List<Unit> _active = new System.Collections.Generic.List<Unit>();
         public static System.Collections.Generic.IReadOnlyList<Unit> Active => _active;
+        public static void RegisterActive(Unit u) { if (u != null && !_active.Contains(u)) _active.Add(u); }
+        public static void UnregisterActive(Unit u) { if (u != null) _active.Remove(u); }
         private void OnEnable() { _active.Add(this); }
         private void OnDisable() { _active.Remove(this); }
 
