@@ -34,6 +34,13 @@ namespace Emberfront.Gameplay
         static readonly Color32 FogExplored = new Color32(150, 150, 155, 120);
         static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
+        // FOW Snapshots for neutral wildlife (AoE standard): remembers discovery so animals remain visible under explored fog
+        sealed class AnimalSnapshot
+        {
+            public bool WasEverSeen;
+        }
+        readonly Dictionary<GameObject, AnimalSnapshot> _animalSnapshots = new Dictionary<GameObject, AnimalSnapshot>();
+
         public FogGrid GridOf(PlayerSlot slot) => slot == PlayerSlot.P1 || slot == PlayerSlot.P2 ? _grids[(int)slot] : null;
 
         void Awake()
@@ -54,6 +61,18 @@ namespace Emberfront.Gameplay
             Refresh();
         }
 
+        void Start()
+        {
+            Refresh();
+        }
+
+        public void InitializeForTest(Vector2 origin, Vector2 size, float cell = 2f)
+        {
+            Instance = this;
+            for (int i = 0; i < _grids.Length; i++) _grids[i] = new FogGrid(origin, size, cell);
+            GameServices.Visibility = this;
+        }
+
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -72,7 +91,11 @@ namespace Emberfront.Gameplay
         public void Refresh()
         {
             if (_grids == null) return;
-            foreach (var g in _grids) if (g != null) g.BeginRefresh();
+            for (int i = 0; i < _grids.Length; i++)
+            {
+                var g = _grids[i];
+                if (g != null) g.BeginRefresh();
+            }
 
             var units = Unit.Active;
             for (int i = 0; i < units.Count; i++)
@@ -103,8 +126,10 @@ namespace Emberfront.Gameplay
             if (grid == null) { Debug.Log($"[FOG] local={local} has no grid"); return; }
             int own = 0, ownSources = 0, enemies = 0, enemyInVision = 0, enemyShown = 0, enemyRendering = 0;
             float nearest = float.MaxValue; string nearestInfo = "-";
-            foreach (var u in Unit.Active)
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
             {
+                var u = units[i];
                 if (u == null) continue;
                 if (u.Owner == local) { own++; if (!u.IsDead) ownSources++; continue; }
                 if (u.Owner != PlayerSlot.P1 && u.Owner != PlayerSlot.P2) continue;
@@ -114,14 +139,15 @@ namespace Emberfront.Gameplay
                 if (_shown.TryGetValue(u.gameObject, out bool s) && s) enemyShown++;
                 var r = u.GetComponentInChildren<Renderer>(true);
                 if (r != null && !r.forceRenderingOff && r.enabled && r.gameObject.activeInHierarchy) enemyRendering++;
-                foreach (var o in Unit.Active)
+                for (int j = 0; j < units.Count; j++)
                 {
+                    var o = units[j];
                     if (o == null || o.Owner != local) continue;
                     float d = Vector3.Distance(o.transform.position, u.transform.position);
                     if (d < nearest) { nearest = d; nearestInfo = $"{u.name}@{u.transform.position:F0} cell={cell} vs own {o.name}@{o.transform.position:F0} dead={o.IsDead}"; }
                 }
             }
-            Debug.Log($"[FOG] local={local} authority={GameAuthority.IsAuthority} units={Unit.Active.Count} own={own} ownAlive={ownSources} " +
+            Debug.Log($"[FOG] local={local} authority={GameAuthority.IsAuthority} units={units.Count} own={own} ownAlive={ownSources} " +
                       $"enemies={enemies} inVision={enemyInVision} shownFlag={enemyShown} rendering={enemyRendering} nearest={nearest:F1}m {nearestInfo}");
         }
 
@@ -169,12 +195,20 @@ namespace Emberfront.Gameplay
         {
             _visibleBuffer.Clear();
             if (GridOf(viewer) == null) return _visibleBuffer.ToArray();
-            foreach (var u in Unit.Active)
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
                 if (u != null && !u.IsDead && IsEnemy(u.Owner, viewer) && IsVisibleTo(viewer, u.transform.position))
                     _visibleBuffer.Add(new EntityView(u));
-            foreach (var b in Building.Active)
+            }
+            var buildings = Building.Active;
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
                 if (b != null && !b.IsDead && IsEnemy(b.Owner, viewer) && FootprintSeen(GridOf(viewer), b, FogCell.Visible))
                     _visibleBuffer.Add(new EntityView(b));
+            }
             return _visibleBuffer.ToArray();   // copy: callers (AI snapshot) keep the list after the next refresh
         }
 
@@ -191,31 +225,78 @@ namespace Emberfront.Gameplay
             var grid = GridOf(local);
             if (grid == null) return;
 
-            // Units: anything not ours is only drawn inside current vision (plan §7.9: enemy units disappear in fog).
-            // Our own are always shown explicitly: an online client starts as P1 and becomes P2 when it joins, and P2's
-            // units hidden before that would otherwise stay invisible while still revealing the fog around them.
-            foreach (var u in Unit.Active)
+            // 1. Units: local player's units always visible. Animals follow FOW Snapshot (stay visible as static once explored).
+            // Enemy military and workers are only drawn inside current direct vision (plan §7.9: enemy units disappear in fog).
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
             {
+                var u = units[i];
                 if (u == null) continue;
                 // Hunted animal carcasses converted to ResourceNode follow the ResourceNode visibility rule below
                 if (u.IsDead && u.GetComponent<ResourceNode>() != null) continue;
-                SetShown(u.gameObject, u.Owner == local || grid.Get(u.transform.position) == FogCell.Visible);
+
+                if (u.Role == UnitRole.Animal)
+                {
+                    if (!_animalSnapshots.TryGetValue(u.gameObject, out var snap))
+                    {
+                        snap = new AnimalSnapshot();
+                        _animalSnapshots[u.gameObject] = snap;
+                    }
+
+                    var cell = grid.Get(u.transform.position);
+                    if (cell == FogCell.Visible)
+                    {
+                        snap.WasEverSeen = true;
+                        SetShown(u.gameObject, true);
+                        SetAnimalAnimation(u.gameObject, true);
+                    }
+                    else if (snap.WasEverSeen)
+                    {
+                        // FOW Snapshot: keep explored animals visible as a static snapshot under explored fog
+                        SetShown(u.gameObject, true);
+                        SetAnimalAnimation(u.gameObject, false);
+                        if (SelectionManager.Instance != null && u.TryGetComponent<Selectable>(out var sel) && sel.IsSelected)
+                        {
+                            SelectionManager.Instance.DeselectUnit(sel);
+                        }
+                    }
+                    else
+                    {
+                        SetShown(u.gameObject, false);
+                    }
+                }
+                else if (u.Owner == local)
+                {
+                    SetShown(u.gameObject, true);
+                }
+                else
+                {
+                    SetShown(u.gameObject, grid.Get(u.transform.position) == FogCell.Visible);
+                }
             }
-            // Enemy buildings stay drawn once their cell has been explored (buildings do not move)
-            foreach (var b in Building.Active)
+
+            // 2. Enemy buildings stay drawn once their cell has been explored (FOW Snapshot)
+            var buildings = Building.Active;
+            for (int i = 0; i < buildings.Count; i++)
             {
+                var b = buildings[i];
                 if (b == null) continue;
-                SetShown(b.gameObject, b.Owner == local || FootprintSeen(grid, b, FogCell.Explored));
+                bool isOwn = b.Owner == local;
+                bool inVis = FootprintSeen(grid, b, FogCell.Visible);
+                bool inExp = inVis || FootprintSeen(grid, b, FogCell.Explored);
+                SetShown(b.gameObject, isOwn || inExp);
             }
-            // Trees/rocks/mines are taller than the ground overlay: hide them until explored, or they reveal the map
+
+            // 3. Trees/rocks/mines/carcasses: hide until explored, remain shown once explored
             var nodes = ResourceNode.AllNodes;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var n = nodes[i];
-                if (n == null || SkipNode(n)) continue;   // hunted animal carcasses follow the unit rule above
+                if (n == null || SkipNode(n)) continue;
                 SetShown(n.gameObject, grid.Get(n.transform.position) != FogCell.Unexplored);
             }
-            // Anything else selectable (e.g. leftover test capsules without a Unit) must not show inside black fog either
+
+            // 4. Anything else selectable (e.g. leftover test capsules without a Unit) must not show inside black fog either
             var selectables = SelectionManager.AllSelectables;
             for (int i = 0; i < selectables.Count; i++)
             {
@@ -225,9 +306,18 @@ namespace Emberfront.Gameplay
             }
 
             // destroyed objects stay as keys; drop the cache when it clearly outgrew the live lists
-            if (_skipByOtherRule.Count > 2 * (nodes.Count + selectables.Count) + 256) _skipByOtherRule.Clear();
+            if (_skipByOtherRule.Count > 2 * (nodes.Count + selectables.Count) + 256)
+            {
+                _skipByOtherRule.Clear();
+            }
 
             UpdateOverlayTexture(grid);
+        }
+
+        static void SetAnimalAnimation(GameObject go, bool enabled)
+        {
+            var anim = go.GetComponentInChildren<Animator>();
+            if (anim != null) anim.enabled = enabled;
         }
 
         bool SkipNode(ResourceNode n)
@@ -279,9 +369,21 @@ namespace Emberfront.Gameplay
             _shown[go] = shown;
 
             go.GetComponentsInChildren(true, _rendererBuffer);
-            foreach (var r in _rendererBuffer) r.forceRenderingOff = !shown;   // forceRenderingOff leaves 'enabled' to the owning scripts
+            for (int i = 0; i < _rendererBuffer.Count; i++)
+            {
+                var r = _rendererBuffer[i];
+                if (r != null)
+                {
+                    r.forceRenderingOff = !shown;   // forceRenderingOff leaves 'enabled' to the owning scripts
+                    r.SetPropertyBlock(null);
+                }
+            }
             go.GetComponentsInChildren(true, _canvasBuffer);
-            foreach (var c in _canvasBuffer) c.enabled = shown;                // world-space health bars
+            for (int i = 0; i < _canvasBuffer.Count; i++)
+            {
+                var c = _canvasBuffer[i];
+                if (c != null) c.enabled = shown;                // world-space health bars
+            }
             // a selected enemy that walks into fog must not keep showing its HP/info panel
             if (!shown && SelectionManager.Instance != null && go.TryGetComponent<Selectable>(out var sel)) SelectionManager.Instance.DeselectUnit(sel);
         }

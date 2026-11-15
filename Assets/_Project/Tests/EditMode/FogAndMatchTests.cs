@@ -82,5 +82,121 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(PlayerSlot.P1, MatchRules.Opponent(PlayerSlot.P2));
             Assert.AreEqual(PlayerSlot.None, MatchRules.Opponent(PlayerSlot.None));
         }
+
+        [Test]
+        public void FogOverlay_Shader_LoadsSuccessfullyAndHasRequiredProperties()
+        {
+            var shader = Resources.Load<Shader>("Shaders/FogOverlay");
+            Assert.IsNotNull(shader, "FogOverlay shader must exist in Resources/Shaders");
+            Assert.IsTrue(shader.isSupported, "FogOverlay shader must be supported by the current graphics device");
+            Assert.AreEqual("Emberfront/FogOverlay", shader.name);
+        }
+
+        [Test]
+        public void VisibilityService_FowSnapshot_AnimalRevealedAndRemainsShownInExploredFog()
+        {
+            var go = new GameObject("TestVisibilityService_Snapshot");
+            var service = go.AddComponent<VisibilityService>();
+            service.InitializeForTest(Vector2.zero, new Vector2(384f, 384f), 2f);
+
+            var animalGo = new GameObject("TestAnimal");
+            var unit = animalGo.AddComponent<Unit>();
+            unit.Initialize("animal", "Animal", UnitRole.Animal, 50, 0, 3f, PlayerSlot.None);
+            animalGo.transform.position = new Vector3(50f, 0f, 50f);
+
+            // 1. Initial: animal in unexplored fog -> hidden
+            service.Refresh();
+            Assert.IsTrue(VisibilityService.IsHiddenFromLocal(unit), "Animal in unexplored fog must be hidden");
+
+            // 2. Friendly scout visits: reveals area -> animal becomes Visible
+            var scoutGo = new GameObject("TestScout");
+            var scout = scoutGo.AddComponent<Unit>();
+            scout.Initialize("scout", "Scout", UnitRole.Cavalry, 100, 5, 5f, PlayerSlot.P1);
+            scoutGo.transform.position = new Vector3(50f, 0f, 50f);
+
+            service.Refresh();
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(unit), "Animal in visible vision must be shown");
+
+            // 3. Scout leaves: area becomes Explored
+            scoutGo.transform.position = new Vector3(200f, 0f, 200f);
+            service.Refresh();
+            // FOW Snapshot requirement: discovered animal must REMAIN SHOWN under explored fog!
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(unit), "Explored animal must remain shown as a FOW Snapshot");
+
+            Object.DestroyImmediate(scoutGo);
+            Object.DestroyImmediate(animalGo);
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void VisibilityService_ResourceNodeInExploredFog_RemainsShown()
+        {
+            var go = new GameObject("TestVisibilityService_Resource");
+            var service = go.AddComponent<VisibilityService>();
+            service.InitializeForTest(Vector2.zero, new Vector2(384f, 384f), 2f);
+
+            var nodeGo = new GameObject("TestNode");
+            var node = nodeGo.AddComponent<ResourceNode>();
+            node.Initialize("gold_mine", ResourceType.Gold, 800, 1.5f, false);
+            nodeGo.transform.position = new Vector3(60f, 0f, 60f);
+
+            // 1. Initial: unexplored fog -> hidden
+            service.Refresh();
+            Assert.IsTrue(VisibilityService.IsHiddenFromLocal(node), "Node in unexplored fog must be hidden");
+
+            // 2. Scout visits -> visible
+            var scoutGo = new GameObject("TestScoutNode");
+            var scout = scoutGo.AddComponent<Unit>();
+            scout.Initialize("scout", "Scout", UnitRole.Cavalry, 100, 5, 5f, PlayerSlot.P1);
+            scoutGo.transform.position = new Vector3(60f, 0f, 60f);
+
+            service.Refresh();
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(node), "Node in visible vision must be shown");
+
+            // 3. Scout moves away -> cell becomes Explored -> remains shown
+            scoutGo.transform.position = new Vector3(200f, 0f, 200f);
+            service.Refresh();
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(node), "Node in explored fog must remain shown");
+
+            Object.DestroyImmediate(scoutGo);
+            Object.DestroyImmediate(nodeGo);
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void VisibilityService_EnemyBuildingInUnexploredFog_IsHidden()
+        {
+            var go = new GameObject("TestVisibilityService_Building");
+            var service = go.AddComponent<VisibilityService>();
+            service.InitializeForTest(Vector2.zero, new Vector2(384f, 384f), 2f);
+
+            var bGo = new GameObject("TestEnemyBuilding");
+            var b = bGo.AddComponent<Building>();
+            b.Initialize("barracks", "Barracks", 500, new Vector2Int(2, 2));
+            b.SetOwner(PlayerSlot.P2);
+            bGo.transform.position = new Vector3(60f, 0f, 60f);
+
+            // 1. Initial: unexplored fog -> hidden
+            service.Refresh();
+            Assert.IsTrue(VisibilityService.IsHiddenFromLocal(b), "Enemy building in unexplored fog must be hidden");
+
+            // 2. Scout reveals -> visible
+            var scoutGo = new GameObject("TestScoutBuilding");
+            var scout = scoutGo.AddComponent<Unit>();
+            scout.Initialize("scout", "Scout", UnitRole.Cavalry, 100, 5, 5f, PlayerSlot.P1);
+            scoutGo.transform.position = new Vector3(60f, 0f, 60f);
+
+            service.Refresh();
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(b), "Enemy building in direct vision must be shown");
+
+            // 3. Scout leaves -> cell becomes Explored -> FOW snapshot remains shown
+            scoutGo.transform.position = new Vector3(200f, 0f, 200f);
+            service.Refresh();
+            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(b), "Discovered enemy building remains shown in explored fog");
+
+            Object.DestroyImmediate(scoutGo);
+            Object.DestroyImmediate(bGo);
+            Object.DestroyImmediate(go);
+        }
     }
 }
