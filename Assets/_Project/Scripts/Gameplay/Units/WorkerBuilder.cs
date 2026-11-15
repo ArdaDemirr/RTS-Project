@@ -28,7 +28,7 @@ namespace Emberfront.Gameplay
     {
         [Header("Tuning")]
         [Tooltip("Maximum distance from building surface to begin hammering")]
-        [SerializeField] private float buildRange = 1.4f;
+        [SerializeField] private float buildRange = 1.0f;
 
         [Tooltip("Seconds between hammer spark VFX")]
         [SerializeField] private float hammerEffectInterval = 1.2f;
@@ -280,7 +280,7 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, center);
 
-            if (dist <= buildRange + 0.6f)
+            if (dist <= buildRange + 0.35f)
             {
                 if (_state != WorkerBuildState.Repairing)
                 {

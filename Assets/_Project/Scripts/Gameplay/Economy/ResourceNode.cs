@@ -250,7 +250,7 @@ namespace Emberfront.Gameplay
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + offsetDir * 15f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.3f;
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.15f;
             }
 
             Vector3 candidatePos = center + offsetDir * offsetDist;
@@ -284,7 +284,7 @@ namespace Emberfront.Gameplay
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + dir * 15f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.3f;
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.15f;
             }
 
             Vector3 candidatePos = center + dir * offsetDist;

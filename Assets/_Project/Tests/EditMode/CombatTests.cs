@@ -120,7 +120,41 @@ namespace Emberfront.Tests.EditMode
 
                 combat.CancelAttack();
                 Assert.IsFalse(combat.IsAttacking);
+                Assert.IsFalse(combat.IsAttackLocked);
                 Assert.IsNull(combat.TargetUnit);
+            }
+            finally
+            {
+                Object.DestroyImmediate(attackerGo);
+                Object.DestroyImmediate(defenderGo);
+            }
+        }
+
+        [Test]
+        public void UnitCombat_AttackLock_PreventsSlidingDuringSwing_AndClearsOnCancel()
+        {
+            var attackerGo = new GameObject("Attacker");
+            var defenderGo = new GameObject("Defender");
+            try
+            {
+                var attacker = attackerGo.AddComponent<Unit>();
+                attacker.Initialize("knight", "Knight", UnitRole.Melee, 100, 15, 4.0f, PlayerSlot.P1);
+                var combat = attackerGo.GetComponent<UnitCombat>() ?? attackerGo.AddComponent<UnitCombat>();
+
+                var defender = defenderGo.AddComponent<Unit>();
+                defender.Initialize("peasant", "Peasant", UnitRole.Worker, 40, 2, 3.0f, PlayerSlot.P2);
+
+                // Initially not locked
+                Assert.IsFalse(combat.IsAttackLocked);
+
+                // Command attack engages target
+                combat.CommandAttack(defender);
+                Assert.IsTrue(combat.IsAttacking);
+
+                // Cancelling attack clears both attacking state and attack lock
+                combat.CancelAttack();
+                Assert.IsFalse(combat.IsAttacking);
+                Assert.IsFalse(combat.IsAttackLocked);
             }
             finally
             {

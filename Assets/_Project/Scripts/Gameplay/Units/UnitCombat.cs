@@ -29,6 +29,7 @@ namespace Emberfront.Gameplay
         private UnitMovement _movement;
         private UnitAnimator _animator;
         private float _attackCooldownTimer;
+        private float _attackLockTimer;
         private float _repathTimer;
         private float _aggroScanTimer;
         private Vector3 _leashOriginPos;
@@ -37,6 +38,7 @@ namespace Emberfront.Gameplay
         public Unit TargetUnit => targetUnit;
         public Building TargetBuilding => targetBuilding;
         public bool IsAttacking => isAttacking;
+        public bool IsAttackLocked => _attackLockTimer > 0f;
 
         private void Awake()
         {
@@ -94,6 +96,24 @@ namespace Emberfront.Gameplay
 
             _attackCooldownTimer -= Time.deltaTime;
 
+            // Attack Lock-in: while committed to an attack swing or projectile release,
+            // hold position and complete the attack animation before resuming chase.
+            // Completely prevents "moonwalking" (sliding on ground while swinging).
+            if (_attackLockTimer > 0f)
+            {
+                _attackLockTimer -= Time.deltaTime;
+                if (_movement != null && _movement.IsMoving)
+                {
+                    _movement.Stop();
+                }
+
+                Vector3 targetFacePos = targetUnit != null
+                    ? (targetUnit.Collider != null ? targetUnit.Collider.bounds.center : targetUnit.transform.position)
+                    : (targetBuilding != null ? targetBuilding.transform.position : transform.position + transform.forward);
+                FaceTarget(targetFacePos);
+                return;
+            }
+
             // Check leash distance (ONLY constrain auto-aggro behavior, never player commands or hunting)
             bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
             if (!_isPlayerCommanded && !isHuntingAnimal)
@@ -138,12 +158,15 @@ namespace Emberfront.Gameplay
                     : Vector3.Distance(transform.position, targetBuilding.transform.position);
             }
 
-            // Range tolerance (0.4m for melee contact, exact for ranged)
+            // Range tolerance: Ranged uses exact attackRange, Melee uses tight contact range (attackRange + 0.15m)
             float effectiveRange = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
                 ? attackRange
-                : attackRange + 0.45f;
+                : Mathf.Min(attackRange, 1.4f) + 0.15f;
 
-            if (dist <= effectiveRange)
+            // Hysteresis buffer (0.35m) prevents jitter on the boundary between attack and chase
+            float chaseThreshold = effectiveRange + 0.35f;
+
+            if (dist <= effectiveRange || (dist <= chaseThreshold && _attackCooldownTimer > 0f))
             {
                 // In Attack Range
                 if (_movement != null && _movement.IsMoving)
@@ -194,6 +217,7 @@ namespace Emberfront.Gameplay
             _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
+            _attackLockTimer = 0f;
 
             if (_movement != null)
             {
@@ -219,6 +243,7 @@ namespace Emberfront.Gameplay
             _isPlayerCommanded = isPlayerCommand;
             _leashOriginPos = transform.position;
             _repathTimer = 0f;
+            _attackLockTimer = 0f;
 
             if (_movement != null)
             {
@@ -234,11 +259,21 @@ namespace Emberfront.Gameplay
             targetBuilding = null;
             isAttacking = false;
             _isPlayerCommanded = false;
+            _attackLockTimer = 0f;
         }
 
         private void PerformAttack()
         {
             if (_unit == null || _unit.IsDead) return;
+
+            // Lock unit in place for attack swing duration (prevents sliding/moonwalking)
+            float lockDuration = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)) ? 0.38f : 0.48f;
+            _attackLockTimer = lockDuration;
+
+            if (_movement != null)
+            {
+                _movement.Stop();
+            }
 
             // Trigger animation
             if (_animator != null)
