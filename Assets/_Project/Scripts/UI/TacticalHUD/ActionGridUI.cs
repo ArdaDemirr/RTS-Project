@@ -290,7 +290,7 @@ namespace Emberfront.UI.TacticalHUD
                         bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
                         bool canResearch = queue.CanResearch(techId, out string _);
 
-                        string title = isResearched ? $"✓ {UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
+                        string title = isResearched ? $"{UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
                         string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
                         int capturedSlot = slotIdx;
 

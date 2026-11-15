@@ -541,7 +541,7 @@ namespace Emberfront.UI.TacticalHUD
                     }
                     else
                     {
-                        if (stateText != null) stateText.text = "✓ Tamamlandı (%100)";
+                        if (stateText != null) stateText.text = "Durum: <color=#55ff55>Tamamlandı (%100)</color>";
                         if (carriedResourceText != null) carriedResourceText.text = "Üretim Kuyruğu Boş";
                     }
                 }
