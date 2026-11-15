@@ -42,8 +42,15 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private RectTransform subGroupTabsContainer;
         [SerializeField] private Sprite cardBackgroundSprite;
 
+        private const int MaxVisibleTabs = 3;
+        private int _windowStartIndex = 0;
+        private string _lastActiveUnitTypeId;
         private readonly List<GameObject> _tabInstances = new List<GameObject>();
         private Selectable _currentTarget;
+
+        public int WindowStartIndex => _windowStartIndex;
+        public int VisibleTabCount => _tabInstances.Count;
+        public GameObject SubGroupBar => subGroupBar;
 
         private SelectionManager GetSelectionManager()
         {
@@ -184,7 +191,7 @@ namespace Emberfront.UI.TacticalHUD
             leftRt.sizeDelta = new Vector2(26f, 24f);
             var leftImg = leftGo.GetComponent<Image>();
             if (sprite != null) { leftImg.sprite = sprite; leftImg.type = Image.Type.Sliced; }
-            leftImg.color = new Color(0.95f, 0.95f, 0.95f, 0.95f);
+            leftImg.color = new Color(0.45f, 0.45f, 0.48f, 0.95f);
             subGroupLeftArrow = leftGo.GetComponent<Button>();
 
             var lTxtGo = new GameObject("Txt", typeof(RectTransform));
@@ -209,7 +216,7 @@ namespace Emberfront.UI.TacticalHUD
             rightRt.sizeDelta = new Vector2(26f, 24f);
             var rightImg = rightGo.GetComponent<Image>();
             if (sprite != null) { rightImg.sprite = sprite; rightImg.type = Image.Type.Sliced; }
-            rightImg.color = new Color(0.95f, 0.95f, 0.95f, 0.95f);
+            rightImg.color = new Color(0.45f, 0.45f, 0.48f, 0.95f);
             subGroupRightArrow = rightGo.GetComponent<Button>();
 
             var rTxtGo = new GameObject("Txt", typeof(RectTransform));
@@ -223,8 +230,8 @@ namespace Emberfront.UI.TacticalHUD
             rTxt.alignment = TextAlignmentOptions.Center;
             rTxt.text = ">"; rTxt.color = Color.white; rTxt.raycastTarget = false;
 
-            // Tabs Container
-            var tabsGo = new GameObject("TabsContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            // Tabs Container with RectMask2D to prevent any pixel clipping outside
+            var tabsGo = new GameObject("TabsContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(RectMask2D));
             tabsGo.transform.SetParent(barGo.transform, false);
             subGroupTabsContainer = (RectTransform)tabsGo.transform;
             subGroupTabsContainer.anchorMin = new Vector2(0f, 0f);
@@ -249,21 +256,51 @@ namespace Emberfront.UI.TacticalHUD
             if (subGroupLeftArrow != null)
             {
                 subGroupLeftArrow.onClick.RemoveAllListeners();
-                subGroupLeftArrow.onClick.AddListener(() =>
-                {
-                    var sm = GetSelectionManager();
-                    if (sm != null) sm.CycleActiveSubGroup(-1);
-                });
+                subGroupLeftArrow.onClick.AddListener(SlideWindowLeft);
             }
 
             if (subGroupRightArrow != null)
             {
                 subGroupRightArrow.onClick.RemoveAllListeners();
-                subGroupRightArrow.onClick.AddListener(() =>
-                {
-                    var sm = GetSelectionManager();
-                    if (sm != null) sm.CycleActiveSubGroup(1);
-                });
+                subGroupRightArrow.onClick.AddListener(SlideWindowRight);
+            }
+        }
+
+        public void SlideWindowLeft()
+        {
+            var selMgr = GetSelectionManager();
+            if (selMgr == null) return;
+            var groups = selMgr.GetDistinctSelectedUnitTypes();
+            int maxStart = Mathf.Max(0, groups.Count - MaxVisibleTabs);
+            if (maxStart <= 0)
+            {
+                selMgr.CycleActiveSubGroup(-1);
+                return;
+            }
+
+            if (_windowStartIndex > 0)
+            {
+                _windowStartIndex--;
+                RefreshSubGroupTabs(selMgr.SelectedCount);
+            }
+        }
+
+        public void SlideWindowRight()
+        {
+            var selMgr = GetSelectionManager();
+            if (selMgr == null) return;
+            var groups = selMgr.GetDistinctSelectedUnitTypes();
+            int maxStart = Mathf.Max(0, groups.Count - MaxVisibleTabs);
+            if (maxStart <= 0)
+            {
+                selMgr.CycleActiveSubGroup(1);
+                return;
+            }
+
+            if (_windowStartIndex < maxStart)
+            {
+                _windowStartIndex++;
+                RefreshSubGroupTabs(selMgr.SelectedCount);
             }
         }
 
@@ -280,7 +317,7 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             var distinctGroups = selMgr.GetDistinctSelectedUnitTypes();
-            if (distinctGroups.Count == 0)
+            if (distinctGroups.Count <= 1)
             {
                 if (subGroupBar != null) subGroupBar.SetActive(false);
                 UpdateLayoutPositions(false);
@@ -290,21 +327,95 @@ namespace Emberfront.UI.TacticalHUD
             if (subGroupBar != null) subGroupBar.SetActive(true);
             UpdateLayoutPositions(true);
 
-            bool canCycle = distinctGroups.Count > 1;
-            if (subGroupLeftArrow != null) subGroupLeftArrow.interactable = canCycle;
-            if (subGroupRightArrow != null) subGroupRightArrow.interactable = canCycle;
+            // 1. Resolve active sub-group index in distinct groups
+            int activeGroupIndex = -1;
+            for (int i = 0; i < distinctGroups.Count; i++)
+            {
+                if (string.Equals(distinctGroups[i].UnitId, selMgr.ActiveUnitTypeId, StringComparison.OrdinalIgnoreCase))
+                {
+                    activeGroupIndex = i;
+                    break;
+                }
+            }
+            if (activeGroupIndex == -1) activeGroupIndex = 0;
 
-            // Clear old tab instances
+            int maxStart = Mathf.Max(0, distinctGroups.Count - MaxVisibleTabs);
+
+            // 2. If active sub-group changed externally (e.g. via keyboard Tab cycle or new selection),
+            // ensure the active tab is visible inside the sliding window!
+            bool activeGroupChanged = !string.Equals(_lastActiveUnitTypeId, selMgr.ActiveUnitTypeId, StringComparison.OrdinalIgnoreCase);
+            _lastActiveUnitTypeId = selMgr.ActiveUnitTypeId;
+
+            if (activeGroupChanged)
+            {
+                if (activeGroupIndex < _windowStartIndex)
+                {
+                    _windowStartIndex = activeGroupIndex;
+                }
+                else if (activeGroupIndex >= _windowStartIndex + MaxVisibleTabs)
+                {
+                    _windowStartIndex = activeGroupIndex - MaxVisibleTabs + 1;
+                }
+            }
+
+            _windowStartIndex = Mathf.Clamp(_windowStartIndex, 0, maxStart);
+
+            // 3. Arrow button states and navigation
+            bool canSlideLeft = distinctGroups.Count > MaxVisibleTabs ? (_windowStartIndex > 0) : (distinctGroups.Count > 1);
+            bool canSlideRight = distinctGroups.Count > MaxVisibleTabs ? (_windowStartIndex < maxStart) : (distinctGroups.Count > 1);
+
+            if (subGroupLeftArrow != null)
+            {
+                subGroupLeftArrow.interactable = canSlideLeft;
+                var img = subGroupLeftArrow.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = canSlideLeft ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
+                }
+                var txt = subGroupLeftArrow.GetComponentInChildren<TextMeshProUGUI>();
+                if (txt != null)
+                {
+                    txt.color = canSlideLeft ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
+                }
+            }
+
+            if (subGroupRightArrow != null)
+            {
+                subGroupRightArrow.interactable = canSlideRight;
+                var img = subGroupRightArrow.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.color = canSlideRight ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
+                }
+                var txt = subGroupRightArrow.GetComponentInChildren<TextMeshProUGUI>();
+                if (txt != null)
+                {
+                    txt.color = canSlideRight ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
+                }
+            }
+
+            // 4. Clear old tab instances safely
             for (int i = 0; i < _tabInstances.Count; i++)
             {
-                if (_tabInstances[i] != null) Destroy(_tabInstances[i]);
+                if (_tabInstances[i] != null) SafeDestroy(_tabInstances[i]);
             }
             _tabInstances.Clear();
 
             var font = titleText != null ? titleText.font : null;
             var sprite = cardBackgroundSprite;
 
-            for (int i = 0; i < distinctGroups.Count; i++)
+            // 5. Render visible tabs in sliding window
+            int visibleCount = Mathf.Min(distinctGroups.Count, MaxVisibleTabs);
+            float totalAvailableW = 384f;
+            float spacing = 6f;
+            float tabW = (totalAvailableW - (visibleCount - 1) * spacing) / visibleCount;
+            if (visibleCount < MaxVisibleTabs)
+            {
+                tabW = Mathf.Min(tabW, 140f);
+            }
+
+            int endIndex = Mathf.Min(_windowStartIndex + visibleCount, distinctGroups.Count);
+            for (int i = _windowStartIndex; i < endIndex; i++)
             {
                 var group = distinctGroups[i];
                 bool isActive = string.Equals(group.UnitId, selMgr.ActiveUnitTypeId, StringComparison.OrdinalIgnoreCase);
@@ -314,9 +425,7 @@ namespace Emberfront.UI.TacticalHUD
                 _tabInstances.Add(tabGo);
 
                 var rt = (RectTransform)tabGo.transform;
-                string labelText = $"{group.DisplayName} ({group.Count})";
-                float btnW = Mathf.Clamp(labelText.Length * 9.5f + 24f, 85f, 150f);
-                rt.sizeDelta = new Vector2(btnW, 26f);
+                rt.sizeDelta = new Vector2(tabW, 24f);
 
                 var img = tabGo.GetComponent<Image>();
                 if (sprite != null) { img.sprite = sprite; img.type = Image.Type.Sliced; }
@@ -339,13 +448,23 @@ namespace Emberfront.UI.TacticalHUD
 
                 var txt = txtGo.AddComponent<TextMeshProUGUI>();
                 if (font != null) txt.font = font;
-                txt.fontSize = 12;
+                txt.fontSize = 11.5f;
                 txt.fontStyle = FontStyles.Bold;
                 txt.alignment = TextAlignmentOptions.Center;
-                txt.text = labelText;
+                txt.enableAutoSizing = true;
+                txt.fontSizeMin = 9f;
+                txt.fontSizeMax = 12f;
+                txt.text = $"{group.DisplayName} ({group.Count})";
                 txt.color = isActive ? new Color(0.12f, 0.1f, 0.05f) : new Color(0.9f, 0.9f, 0.9f);
                 txt.raycastTarget = false;
             }
+        }
+
+        private static void SafeDestroy(GameObject go)
+        {
+            if (go == null) return;
+            if (Application.isPlaying) Destroy(go);
+            else DestroyImmediate(go);
         }
 
         private void UpdateLayoutPositions(bool isMulti)
