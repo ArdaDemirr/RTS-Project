@@ -177,28 +177,40 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private bool _checkedMountAnimator;
+        private bool _parametersChecked;
+
         private void EnsureAnimator()
         {
             if (animator == null)
             {
                 animator = GetComponentInChildren<Animator>();
-                CacheParameterPresence();
-            }
-            if (mountAnimator == null)
-            {
-                var allAnimators = GetComponentsInChildren<Animator>();
-                foreach (var a in allAnimators)
+                if (animator != null)
                 {
-                    if (a != animator)
+                    CacheParameterPresence();
+                    _parametersChecked = true;
+                }
+            }
+            if (!_checkedMountAnimator)
+            {
+                _checkedMountAnimator = true;
+                if (mountAnimator == null)
+                {
+                    var allAnimators = GetComponentsInChildren<Animator>();
+                    for (int i = 0; i < allAnimators.Length; i++)
                     {
-                        mountAnimator = a;
-                        break;
+                        if (allAnimators[i] != animator)
+                        {
+                            mountAnimator = allAnimators[i];
+                            break;
+                        }
                     }
                 }
             }
-            else if (!_hasSpeedParam && !_hasIsMovingParam && !_hasWorkParam)
+            if (!_parametersChecked && animator != null)
             {
                 CacheParameterPresence();
+                _parametersChecked = true;
             }
         }
 
@@ -208,7 +220,7 @@ namespace Emberfront.Gameplay
         private void Update()
         {
             EnsureAnimator();
-            if (animator == null) return;
+            if (animator == null || animator.runtimeAnimatorController == null) return;
 
             float currentSpeed = 0f;
             bool isMoving = false;
@@ -263,7 +275,7 @@ namespace Emberfront.Gameplay
                 animator.SetFloat(IsWalkingParam, isMoving ? (currentSpeed > 0.05f ? currentSpeed : 1f) : 0f, damp, Time.deltaTime);
             }
 
-            if (mountAnimator != null)
+            if (mountAnimator != null && mountAnimator.runtimeAnimatorController != null)
             {
                 mountAnimator.SetFloat(SpeedParam, currentSpeed, damp, Time.deltaTime);
                 mountAnimator.SetBool(IsMovingParam, isMoving);

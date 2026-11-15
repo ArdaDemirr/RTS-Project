@@ -144,6 +144,8 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        private float _nextBlipUpdateTime;
+
         private void Update()
         {
             if (_minimapCamera == null)
@@ -157,8 +159,13 @@ namespace Emberfront.UI.TacticalHUD
             {
                 UpdateRenderSchedule();
                 EnsureMinimapContainers();
-                UpdateBlips();
-                UpdatePathLines();
+
+                if (Time.unscaledTime >= _nextBlipUpdateTime)
+                {
+                    _nextBlipUpdateTime = Time.unscaledTime + 0.04f; // 25 Hz minimap refresh
+                    UpdateBlips();
+                    UpdatePathLines();
+                }
             }
 
             UpdatePings();
@@ -243,15 +250,19 @@ namespace Emberfront.UI.TacticalHUD
             if (prop != null && prop.CanWrite) prop.SetValue(data, false, null);
         }
 
+        private Camera _mainCam;
+        private bool _containersInitialized;
+
         public void EnsureMinimapContainers()
         {
+            if (_containersInitialized && _pathsContainer != null && _blipsContainer != null && _pingsContainer != null) return;
             Transform maskTrans = mapDisplay != null ? mapDisplay.transform.parent : transform;
             if (_pathsContainer == null && maskTrans != null)
             {
                 var p = maskTrans.Find("PathsContainer");
                 if (p == null)
                 {
-                    var go = new GameObject("PathsContainer", typeof(RectTransform));
+                    var go = new GameObject("PathsContainer", typeof(RectTransform), typeof(Canvas));
                     go.transform.SetParent(maskTrans, false);
                     var rt = go.GetComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -264,6 +275,7 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     _pathsContainer = p.GetComponent<RectTransform>();
+                    if (_pathsContainer.GetComponent<Canvas>() == null) _pathsContainer.gameObject.AddComponent<Canvas>();
                 }
             }
 
@@ -272,7 +284,7 @@ namespace Emberfront.UI.TacticalHUD
                 var b = maskTrans.Find("BlipsContainer");
                 if (b == null)
                 {
-                    var go = new GameObject("BlipsContainer", typeof(RectTransform));
+                    var go = new GameObject("BlipsContainer", typeof(RectTransform), typeof(Canvas));
                     go.transform.SetParent(maskTrans, false);
                     var rt = go.GetComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -285,6 +297,7 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     _blipsContainer = b.GetComponent<RectTransform>();
+                    if (_blipsContainer.GetComponent<Canvas>() == null) _blipsContainer.gameObject.AddComponent<Canvas>();
                 }
             }
 
@@ -293,7 +306,7 @@ namespace Emberfront.UI.TacticalHUD
                 var p = maskTrans.Find("PingsContainer");
                 if (p == null)
                 {
-                    var go = new GameObject("PingsContainer", typeof(RectTransform));
+                    var go = new GameObject("PingsContainer", typeof(RectTransform), typeof(Canvas));
                     go.transform.SetParent(maskTrans, false);
                     var rt = go.GetComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -306,6 +319,7 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     _pingsContainer = p.GetComponent<RectTransform>();
+                    if (_pingsContainer.GetComponent<Canvas>() == null) _pingsContainer.gameObject.AddComponent<Canvas>();
                 }
             }
 
@@ -314,6 +328,7 @@ namespace Emberfront.UI.TacticalHUD
             if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(2);
             if (_pingsContainer != null) _pingsContainer.SetSiblingIndex(3);
             if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
+            _containersInitialized = true;
         }
 
         private void GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ)
@@ -423,12 +438,12 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (viewFrustumRect == null || mapDisplay == null) return;
 
-            var mainCam = Camera.main;
-            if (mainCam == null) return;
+            if (_mainCam == null) _mainCam = Camera.main;
+            if (_mainCam == null) return;
 
             Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-            Ray centerRay = mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            Vector3 groundFocalPoint = mainCam.transform.position;
+            Ray centerRay = _mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 groundFocalPoint = _mainCam.transform.position;
             if (groundPlane.Raycast(centerRay, out float hitDist))
             {
                 groundFocalPoint = centerRay.GetPoint(hitDist);
@@ -450,8 +465,8 @@ namespace Emberfront.UI.TacticalHUD
             }
             viewFrustumRect.anchoredPosition = targetPos;
 
-            Ray blRay = mainCam.ViewportPointToRay(new Vector3(0.15f, 0.15f, 0f));
-            Ray trRay = mainCam.ViewportPointToRay(new Vector3(0.85f, 0.85f, 0f));
+            Ray blRay = _mainCam.ViewportPointToRay(new Vector3(0.15f, 0.15f, 0f));
+            Ray trRay = _mainCam.ViewportPointToRay(new Vector3(0.85f, 0.85f, 0f));
             if (groundPlane.Raycast(blRay, out float blDist) && groundPlane.Raycast(trRay, out float trDist))
             {
                 Vector3 blPt = blRay.GetPoint(blDist);
@@ -522,6 +537,7 @@ namespace Emberfront.UI.TacticalHUD
             var selMgr = SelectionManager.Instance;
             var visService = VisibilityService.Instance;
             var fogGrid = visService != null ? visService.GridOf(localSlot) : null;
+            bool hasSelection = selMgr == null || selMgr.SelectedCount > 0;
 
             // 1. Draw Resource Nodes (Trees = dark green, Gold = yellow, Carcass = dark brown, Berries = warm red)
             var nodes = ResourceNode.AllNodes;
@@ -536,17 +552,16 @@ namespace Emberfront.UI.TacticalHUD
                     bool isVisible = fogGrid == null || fogGrid.Get(pos) >= FogCell.Explored;
                     if (!isVisible) continue;
 
-                    bool isSelected = (node.TryGetComponent<Selectable>(out var nSel) && nSel.IsSelected);
+                    bool isSelected = hasSelection && (node.TryGetComponent<Selectable>(out var nSel) && nSel.IsSelected);
 
                     var blip = GetBlip();
                     blip.rectTransform.anchoredPosition = WorldToMinimapLocal(pos);
-                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
 
                     if (isSelected)
                     {
                         blip.color = selectedColor;
                         blip.rectTransform.sizeDelta = new Vector2(9f, 9f);
-                        blip.transform.SetAsLastSibling();
+                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
                     }
                     else if (node.ResourceType == ResourceType.Gold)
                     {
@@ -584,18 +599,17 @@ namespace Emberfront.UI.TacticalHUD
                     bool isVisible = isFriendly || visService == null || visService.IsBuildingVisibleTo(localSlot, b);
                     if (!isVisible) continue;
 
-                    bool isSelected = (b.TryGetComponent<Selectable>(out var bSel) && bSel.IsSelected);
+                    bool isSelected = hasSelection && (b.TryGetComponent<Selectable>(out var bSel) && bSel.IsSelected);
 
                     var blip = GetBlip();
                     blip.rectTransform.anchoredPosition = WorldToMinimapLocal(b.transform.position);
-                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
 
                     bool isTownCenter = string.Equals(b.CanonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase);
                     if (isSelected)
                     {
                         blip.color = selectedColor;
                         blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(13f, 13f) : new Vector2(11f, 11f);
-                        blip.transform.SetAsLastSibling();
+                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
                     }
                     else
                     {
@@ -619,18 +633,17 @@ namespace Emberfront.UI.TacticalHUD
                     bool isVisible = isFriendly || visService == null || visService.IsVisibleTo(localSlot, u.transform.position);
                     if (!isVisible) continue;
 
-                    bool isSelected = (u.Selectable != null && u.Selectable.IsSelected) ||
-                                      (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected);
+                    bool isSelected = hasSelection && ((u.Selectable != null && u.Selectable.IsSelected) ||
+                                      (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected));
 
                     var blip = GetBlip();
                     blip.rectTransform.anchoredPosition = WorldToMinimapLocal(u.transform.position);
-                    blip.transform.SetSiblingIndex(_activeBlipCount - 1);
 
                     if (isSelected)
                     {
                         blip.color = selectedColor;
                         blip.rectTransform.sizeDelta = new Vector2(9.5f, 9.5f);
-                        blip.transform.SetAsLastSibling();
+                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
                     }
                     else if (isAnimal)
                     {
