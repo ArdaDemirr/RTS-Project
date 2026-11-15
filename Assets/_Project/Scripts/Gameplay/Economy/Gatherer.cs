@@ -25,7 +25,7 @@ namespace Emberfront.Gameplay
     {
         [Header("Tuning")]
         [SerializeField] private int maxCarryCapacity = 15;
-        [SerializeField] private float harvestRange = 2.4f;
+        [SerializeField] private float harvestRange = 1.2f;
         [SerializeField] private float depositRange = 3.5f;
 
         [Header("Runtime State")]
@@ -165,11 +165,11 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            bool arrived = surfaceDist <= harvestRange + 0.8f;
+            bool arrived = surfaceDist <= harvestRange + 0.25f;
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= harvestRange + 2.2f)
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.6f && surfaceDist <= harvestRange + 0.45f)
                 {
                     arrived = true;
                 }
@@ -179,7 +179,7 @@ namespace Emberfront.Gameplay
                     if (_stuckTimer >= 0.8f)
                     {
                         _stuckTimer = 0f;
-                        if (surfaceDist <= harvestRange + 1.8f)
+                        if (surfaceDist <= harvestRange + 0.6f)
                         {
                             arrived = true;
                         }

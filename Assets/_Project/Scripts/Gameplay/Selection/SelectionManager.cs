@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Emberfront.Core;
 using UnityEngine;
@@ -479,6 +480,38 @@ namespace Emberfront.Gameplay
                     {
                         SelectUnit(sel);
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Filters the current multi-selection to only units matching the given unit definition ID
+        /// (Age of Empires 3 style: clicking a unit type badge keeps only those units selected).
+        /// </summary>
+        public void FilterSelectionToType(string unitDefId)
+        {
+            if (string.IsNullOrEmpty(unitDefId) || _selectedUnits.Count == 0) return;
+
+            string targetId = unitDefId.ToLowerInvariant();
+            var matches = new List<Selectable>();
+
+            for (int i = 0; i < _selectedUnits.Count; i++)
+            {
+                var sel = _selectedUnits[i];
+                if (sel == null) continue;
+                var u = sel.GetComponent<Unit>();
+                if (u != null && !u.IsDead && string.Equals(u.UnitId, targetId, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches.Add(sel);
+                }
+            }
+
+            if (matches.Count > 0)
+            {
+                DeselectAll();
+                for (int i = 0; i < matches.Count; i++)
+                {
+                    SelectUnit(matches[i]);
                 }
             }
         }

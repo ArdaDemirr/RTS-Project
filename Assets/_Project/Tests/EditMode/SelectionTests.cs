@@ -1,3 +1,4 @@
+using Emberfront.Core;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -35,10 +36,15 @@ namespace Emberfront.Tests.EditMode
             }
         }
 
-        private Selectable CreateTestUnit(string name = "TestUnit")
+        private Selectable CreateTestUnit(string name = "TestUnit", string unitId = null)
         {
             var go = new GameObject(name);
             var selectable = go.AddComponent<Selectable>();
+            if (!string.IsNullOrEmpty(unitId))
+            {
+                var unit = go.AddComponent<Unit>();
+                unit.Initialize(unitId, name, UnitRole.Melee, 100, 10, 4f, PlayerSlot.P1);
+            }
             _unitObjects.Add(go);
             return selectable;
         }
@@ -137,6 +143,65 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(1, _manager.SelectedCount);
             Assert.IsFalse(unit1.IsSelected);
             Assert.IsTrue(unit2.IsSelected);
+        }
+
+        [Test]
+        public void SelectionManager_FilterSelectionToType_RetainsOnlyMatchingUnitTypes()
+        {
+            var worker1 = CreateTestUnit("Worker1", "worker");
+            var worker2 = CreateTestUnit("Worker2", "worker");
+            var archer1 = CreateTestUnit("Archer1", "archer");
+            var archer2 = CreateTestUnit("Archer2", "archer");
+
+            _manager.SelectUnit(worker1);
+            _manager.SelectUnit(worker2);
+            _manager.SelectUnit(archer1);
+            _manager.SelectUnit(archer2);
+
+            Assert.AreEqual(4, _manager.SelectedCount);
+
+            _manager.FilterSelectionToType("worker");
+
+            Assert.AreEqual(2, _manager.SelectedCount);
+            Assert.IsTrue(worker1.IsSelected);
+            Assert.IsTrue(worker2.IsSelected);
+            Assert.IsFalse(archer1.IsSelected);
+            Assert.IsFalse(archer2.IsSelected);
+        }
+
+        [Test]
+        public void SelectionManager_FilterSelectionToType_IgnoresDeadUnits()
+        {
+            var worker1 = CreateTestUnit("Worker1", "worker");
+            var worker2 = CreateTestUnit("Worker2", "worker");
+
+            _manager.SelectUnit(worker1);
+            _manager.SelectUnit(worker2);
+
+            var u2 = worker2.GetComponent<Unit>();
+            u2.TakeDamage(200);
+
+            _manager.FilterSelectionToType("worker");
+
+            Assert.AreEqual(1, _manager.SelectedCount);
+            Assert.IsTrue(worker1.IsSelected);
+            Assert.IsFalse(worker2.IsSelected);
+        }
+
+        [Test]
+        public void SelectionManager_FilterSelectionToType_NonExistentType_LeavesSelectionUnchanged()
+        {
+            var worker1 = CreateTestUnit("Worker1", "worker");
+            var worker2 = CreateTestUnit("Worker2", "worker");
+
+            _manager.SelectUnit(worker1);
+            _manager.SelectUnit(worker2);
+
+            _manager.FilterSelectionToType("cavalry");
+
+            Assert.AreEqual(2, _manager.SelectedCount);
+            Assert.IsTrue(worker1.IsSelected);
+            Assert.IsTrue(worker2.IsSelected);
         }
     }
 }

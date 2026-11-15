@@ -38,6 +38,7 @@ namespace Emberfront.UI.TacticalHUD
         public ChatUI Chat => chat;
 
         private Selectable _lastSelectedPrimary;
+        private int _lastSelectedCount = -1;
         private ProductionQueue _lastWatchedQueue;
 
         private void Awake()
@@ -97,10 +98,11 @@ namespace Emberfront.UI.TacticalHUD
         private void Update()
         {
             var selMgr = GetSelectionManager();
-            Selectable primary = (selMgr != null && selMgr.SelectedCount > 0) ? selMgr.SelectedUnits[0] : null;
+            int currentCount = selMgr != null ? selMgr.SelectedCount : 0;
+            Selectable primary = (selMgr != null && currentCount > 0) ? selMgr.SelectedUnits[0] : null;
 
-            // Check if selection changed or if watched queue status changed
-            bool selectionChanged = primary != _lastSelectedPrimary;
+            // Check if selection changed (primary unit or count of selected units) or if watched queue status changed
+            bool selectionChanged = primary != _lastSelectedPrimary || currentCount != _lastSelectedCount;
             bool queueStatusChanged = false;
 
             if (primary != null)
@@ -132,6 +134,7 @@ namespace Emberfront.UI.TacticalHUD
             if (selectionChanged || queueStatusChanged)
             {
                 _lastSelectedPrimary = primary;
+                _lastSelectedCount = currentCount;
                 RefreshHUD();
             }
         }
@@ -139,7 +142,8 @@ namespace Emberfront.UI.TacticalHUD
         public void RefreshHUD()
         {
             var selMgr = GetSelectionManager();
-            Selectable primary = (selMgr != null && selMgr.SelectedCount > 0) ? selMgr.SelectedUnits[0] : null;
+            int currentCount = selMgr != null ? selMgr.SelectedCount : 0;
+            Selectable primary = (selMgr != null && currentCount > 0) ? selMgr.SelectedUnits[0] : null;
 
             if (primary == null)
             {
@@ -161,8 +165,8 @@ namespace Emberfront.UI.TacticalHUD
                 if (rt != null)
                 {
                     // If Resource Node is selected (no action grid), dock Info to bottom-left (0, 0)
-                    // If Unit or Building is selected, place Info flush next to Action Grid (500, 0)
-                    rt.anchoredPosition = resNode != null ? Vector2.zero : new Vector2(500, 0);
+                    // If Unit or Building is selected, place Info flush next to Action Grid with 12px gap (512, 0)
+                    rt.anchoredPosition = resNode != null ? Vector2.zero : new Vector2(512, 0);
                 }
                 unitInfo.BindTarget(primary);
             }

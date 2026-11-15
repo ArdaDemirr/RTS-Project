@@ -314,6 +314,12 @@ namespace Emberfront.Gameplay
 
             if (animator != null)
             {
+                if (isHarvesting)
+                {
+                    if (_hasSpeedParam) animator.SetFloat(SpeedParam, 0f);
+                    if (_hasIsMovingParam) animator.SetBool(IsMovingParam, false);
+                    if (_hasIsWalkingBool) animator.SetBool(IsWalkingParam, false);
+                }
                 if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, workType);
                 if (_hasWorkParam) animator.SetBool(WorkBool, isHarvesting);
                 if (_hasGatheringParam) animator.SetBool(GatheringBool, isHarvesting && workType == 3);
@@ -342,6 +348,12 @@ namespace Emberfront.Gameplay
 
             if (animator != null)
             {
+                if (isBuilding)
+                {
+                    if (_hasSpeedParam) animator.SetFloat(SpeedParam, 0f);
+                    if (_hasIsMovingParam) animator.SetBool(IsMovingParam, false);
+                    if (_hasIsWalkingBool) animator.SetBool(IsWalkingParam, false);
+                }
                 if (_hasWorkTypeParam) animator.SetInteger(WorkTypeParam, 0);
                 if (_hasWorkParam) animator.SetBool(WorkBool, isBuilding);
                 if (_hasBuildingParam) animator.SetBool(BuildingBool, isBuilding);
