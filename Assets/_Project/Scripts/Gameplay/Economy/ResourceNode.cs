@@ -64,6 +64,15 @@ namespace Emberfront.Gameplay
 
         private void OnEnable()
         {
+            if (nodeDefId == "food_carcass" || GetComponent<AnimalAI>() != null)
+            {
+                if (obstacle != null)
+                {
+                    obstacle.carving = false;
+                    obstacle.enabled = false;
+                }
+            }
+
             if (!_allNodes.Contains(this))
             {
                 _allNodes.Add(this);
@@ -97,10 +106,12 @@ namespace Emberfront.Gameplay
                 nodeCollider = sphere;
             }
 
+            bool isAnimalCarcass = GetComponent<AnimalAI>() != null || nodeDefId == "food_carcass";
+
             if (obstacle == null)
             {
                 obstacle = gameObject.AddComponent<NavMeshObstacle>();
-                obstacle.carving = true;
+                obstacle.carving = !isAnimalCarcass;
                 obstacle.carveOnlyStationary = true;
                 obstacle.shape = NavMeshObstacleShape.Box;
 
@@ -113,6 +124,16 @@ namespace Emberfront.Gameplay
                 {
                     obstacle.size = new Vector3(1.5f, 2.0f, 1.5f);
                 }
+
+                if (isAnimalCarcass)
+                {
+                    obstacle.enabled = false;
+                }
+            }
+            else if (isAnimalCarcass)
+            {
+                obstacle.carving = false;
+                obstacle.enabled = false;
             }
         }
 
@@ -146,6 +167,15 @@ namespace Emberfront.Gameplay
             currentAmount = amount;
             gatherRate = rate;
             isInfinite = infinite;
+
+            if (defId == "food_carcass" || GetComponent<AnimalAI>() != null)
+            {
+                if (obstacle != null)
+                {
+                    obstacle.carving = false;
+                    obstacle.enabled = false;
+                }
+            }
 
             if (!_allNodes.Contains(this))
             {

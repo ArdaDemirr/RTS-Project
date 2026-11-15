@@ -699,8 +699,29 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1c. Check if clicked a resource node
+                // 1c. Check if clicked a resource node (including fallen animal carcasses)
                 var node = objectHit.collider.GetComponentInParent<ResourceNode>();
+                if (node == null)
+                {
+                    var deadUnit = objectHit.collider.GetComponentInParent<Unit>();
+                    if (deadUnit != null && deadUnit.IsDead)
+                    {
+                        node = deadUnit.GetComponent<ResourceNode>();
+                    }
+                }
+                if (node == null)
+                {
+                    if (Physics.SphereCast(ray, 0.75f, out RaycastHit hitNode, 1000f) && !VisibilityService.IsHiddenFromLocal(hitNode.collider))
+                    {
+                        node = hitNode.collider.GetComponentInParent<ResourceNode>();
+                        if (node == null)
+                        {
+                            var deadUnit = hitNode.collider.GetComponentInParent<Unit>();
+                            if (deadUnit != null && deadUnit.IsDead) node = deadUnit.GetComponent<ResourceNode>();
+                        }
+                    }
+                }
+
                 if (node != null && !node.IsDepleted)
                 {
                     bool anyWorkerAssigned = HasWorker(controllableUnits);

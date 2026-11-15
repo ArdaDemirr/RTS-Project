@@ -39,7 +39,6 @@ namespace Emberfront.Core
 
         public ResourceBag CostBag => cost?.ToResourceBag() ?? ResourceBag.Zero;
     }
-
     [Serializable]
     public class BuildingDef
     {
@@ -61,8 +60,31 @@ namespace Emberfront.Core
         public string description;
 
         public ResourceBag CostBag => cost?.ToResourceBag() ?? ResourceBag.Zero;
-    }
 
+        public static string NormalizeId(string rawId)
+        {
+            if (string.IsNullOrEmpty(rawId)) return string.Empty;
+            string lower = rawId.ToLowerInvariant();
+            if (lower.Contains("town_center") || lower.Contains("towncenter") || lower == "uf_tc_age2" || lower.Contains("_tc") || lower.Contains("home tower") || lower.Contains("home_tower") || lower.Contains("bell_tower")) return "town_center";
+            if (lower.Contains("barrack")) return "barracks";
+            if (lower.Contains("archery")) return "archery_range";
+            if (lower.Contains("stable")) return "stable";
+            if (lower.Contains("house") || lower.Contains("home")) return "house";
+            if (lower.Contains("farm")) return "farm";
+            if (lower.Contains("lumber")) return "lumber_camp";
+            if (lower.Contains("mining") || lower.Contains("mine")) return "mining_camp";
+            if (lower.Contains("watch_tower") || lower.Contains("watchtower") || lower.Contains("tower")) return "watch_tower";
+            if (lower.Contains("market")) return "market";
+            if (lower.Contains("blacksmith")) return "blacksmith";
+            if (lower.Contains("windmill") || lower.Contains("mill") || lower.Contains("degirmen")) return "windmill";
+            if (lower.Contains("church")) return "church";
+            if (lower.Contains("castle")) return "castle";
+            if (lower.Contains("wonder")) return "wonder";
+            if (lower.Contains("walldoor") || lower.Contains("wall_door") || lower.Contains("door") || lower.Contains("gate")) return "wall_door";
+            if (lower.Contains("wall")) return "wall";
+            return lower;
+        }
+    }
     [Serializable]
     public class TechEffectDef
     {
@@ -89,7 +111,6 @@ namespace Emberfront.Core
 
         public ResourceBag CostBag => cost?.ToResourceBag() ?? ResourceBag.Zero;
     }
-
     [Serializable]
     public class ResourceNodeTypeDef
     {

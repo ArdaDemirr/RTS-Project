@@ -173,5 +173,59 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(gatherer.MaxCarryCapacity, gatherer.CarriedAmount, "Carried amount should be clamped to max capacity.");
             Assert.IsTrue(gatherer.IsCarrying);
         }
+
+        [Test]
+        public void AnimalCarcass_ConvertsToHarvestableNode_WithHorizontalCollider()
+        {
+            var go = new GameObject("TestDeer");
+            _spawnedObjects.Add(go);
+            go.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            go.AddComponent<UnitMovement>();
+            go.AddComponent<UnitAnimator>();
+            go.AddComponent<Selectable>();
+            var col = go.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.925f, 0);
+            col.direction = 1; // Y-axis vertical initially
+            col.radius = 0.5f;
+            col.height = 1.85f;
+
+            var unit = go.AddComponent<Unit>();
+            unit.Initialize("deer", "Deer", UnitRole.Animal, hp: 50, damage: 0, speed: 4f, PlayerSlot.None);
+
+            var animalAi = go.AddComponent<AnimalAI>();
+            animalAi.InitializeForTest();
+
+            // Kill animal
+            unit.TakeDamage(100);
+            Assert.IsTrue(unit.IsDead, "unit.IsDead should be true");
+            Assert.IsTrue(animalAi.IsCarcass, "animalAi.IsCarcass should be true");
+
+            var node = go.GetComponent<ResourceNode>();
+            Assert.IsNotNull(node, "Animal carcass must have ResourceNode component attached.");
+            Assert.AreEqual(ResourceType.Food, node.ResourceType);
+            Assert.AreEqual("food_carcass", node.NodeDefId);
+            Assert.IsFalse(node.IsDepleted);
+
+            // Verify collider adjusted horizontally
+            Assert.IsTrue(col.enabled, "Collider must remain enabled.");
+            Assert.AreEqual(2, col.direction, "Capsule direction should be horizontal (Z-axis).");
+            Assert.AreEqual(0.35f, col.center.y, 0.01f, "Capsule center should be lowered to ground level.");
+
+            // Verify NavMeshObstacle is disabled/not carving
+            var obs = go.GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (obs != null)
+            {
+                Assert.IsFalse(obs.carving, "NavMeshObstacle carving must be false on carcass.");
+                Assert.IsFalse(obs.enabled, "NavMeshObstacle must be disabled on carcass.");
+            }
+
+            // Worker can command gather the carcass
+            var worker = CreateTestWorker(new Vector3(5, 0, 0));
+            var gatherer = worker.GetComponent<Gatherer>();
+            gatherer.CommandGather(node);
+
+            Assert.AreEqual(node, gatherer.TargetNode);
+            Assert.AreEqual(GatherState.MovingToNode, gatherer.State);
+        }
     }
 }

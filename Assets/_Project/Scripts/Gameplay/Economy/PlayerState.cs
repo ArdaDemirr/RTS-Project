@@ -307,15 +307,16 @@ namespace Emberfront.Gameplay
         public bool HasRequiredBuilding(string buildingDefId)
         {
             if (string.IsNullOrEmpty(buildingDefId)) return true;
-            if (_completedBuildings.Contains(buildingDefId)) return true;
+            string norm = Building.NormalizeBuildingId(buildingDefId);
+            if (_completedBuildings.Contains(norm) || _completedBuildings.Contains(buildingDefId)) return true;
 
             var allBuildings = FindObjectsByType<Building>();
             for (int i = 0; i < allBuildings.Length; i++)
             {
                 var b = allBuildings[i];
-                if (b != null && b.Owner == slot && b.IsConstructed && b.CanonicalBuildingId == buildingDefId)
+                if (b != null && b.Owner == slot && b.IsConstructed && (b.CanonicalBuildingId == norm || b.BuildingId == buildingDefId))
                 {
-                    _completedBuildings.Add(buildingDefId);
+                    _completedBuildings.Add(norm);
                     return true;
                 }
             }
@@ -327,6 +328,8 @@ namespace Emberfront.Gameplay
             if (!string.IsNullOrEmpty(buildingDefId))
             {
                 _completedBuildings.Add(buildingDefId);
+                string norm = Building.NormalizeBuildingId(buildingDefId);
+                if (!string.IsNullOrEmpty(norm)) _completedBuildings.Add(norm);
             }
         }
 

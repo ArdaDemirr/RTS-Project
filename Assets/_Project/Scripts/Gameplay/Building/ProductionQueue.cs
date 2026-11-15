@@ -175,12 +175,15 @@ namespace Emberfront.Gameplay
                 else if (bId == "archery_range")
                 {
                     trainableUnits.Add("archer");
+                    trainableUnits.Add("rifleman");
                     researchableTechs.Add("fletching");
                 }
                 else if (bId == "stable")
                 {
                     trainableUnits.Add("cavalry");
                     trainableUnits.Add("knight");
+                    trainableUnits.Add("horse_archer");
+                    trainableUnits.Add("horse_rifleman");
                 }
             }
         }

@@ -69,7 +69,7 @@ namespace Emberfront.Gameplay
         {
             if (currentAge < requiredAge) return false;
             if (_unlockedUnits.Contains(unitId)) return true;
-            return requiredAge <= 1; // Age 1 units are unlocked by default
+            return requiredAge <= currentAge;
         }
 
         public int GetDamageBonus(string unitId, UnitRole role)

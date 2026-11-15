@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Emberfront.Core;
+using Emberfront.Data;
 using Emberfront.Gameplay;
 
 namespace Emberfront.Tests.EditMode
@@ -15,6 +17,8 @@ namespace Emberfront.Tests.EditMode
         [SetUp]
         public void SetUp()
         {
+            if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
+
             _spawnedObjects = new List<GameObject>();
 
             var playerGo = new GameObject("TestPlayerState");
@@ -160,6 +164,81 @@ namespace Emberfront.Tests.EditMode
 
             rally.ClearRallyPoint();
             Assert.IsFalse(rally.HasCustomRally);
+        }
+
+        [Test]
+        public void ProductionQueue_ArcheryRange_CanTrainRiflemanInAge2()
+        {
+            var tmGo = new GameObject("TestTechManager");
+            var tm = tmGo.AddComponent<TechManager>();
+            tm.ResetForTest(PlayerSlot.P1);
+            _spawnedObjects.Add(tmGo);
+
+            var archery = CreateTestBuilding("archery_range", "Archery Range");
+            var queue = archery.GetComponent<ProductionQueue>();
+            Assert.IsNotNull(queue);
+
+            Assert.IsTrue(queue.TrainableUnits.Contains("rifleman"), "Archery Range trainable units must include rifleman.");
+
+            // In Age 1, cannot train rifleman
+            Assert.IsFalse(queue.CanTrain("rifleman", out string reason));
+            Assert.IsTrue(reason.Contains("Age 2"));
+
+            // Advance to Age 2
+            _player.ResetForTest(new ResourceBag(food: 500, wood: 500, gold: 500), initialPop: 0, initialCap: 20);
+            tm.CompleteResearch(PlayerSlot.P1, "age_2");
+
+            Assert.IsTrue(queue.CanTrain("rifleman", out string successReason), $"Should train rifleman in Age 2: {successReason}");
+            Assert.IsTrue(queue.Enqueue("rifleman"));
+            Assert.AreEqual(1, queue.QueueCount);
+        }
+
+        [Test]
+        public void ProductionQueue_Stable_CanTrainHorseUnitsInAge2()
+        {
+            var tmGo = new GameObject("TestTechManager");
+            var tm = tmGo.AddComponent<TechManager>();
+            tm.ResetForTest(PlayerSlot.P1);
+            _spawnedObjects.Add(tmGo);
+
+            var stable = CreateTestBuilding("stable", "Stable");
+            var queue = stable.GetComponent<ProductionQueue>();
+            Assert.IsNotNull(queue);
+
+            Assert.IsTrue(queue.TrainableUnits.Contains("horse_archer"), "Stable must include horse_archer.");
+            Assert.IsTrue(queue.TrainableUnits.Contains("horse_rifleman"), "Stable must include horse_rifleman.");
+
+            // Advance to Age 2
+            _player.ResetForTest(new ResourceBag(food: 500, wood: 500, gold: 500), initialPop: 0, initialCap: 20);
+            tm.CompleteResearch(PlayerSlot.P1, "age_2");
+
+            Assert.IsTrue(queue.CanTrain("horse_archer", out string haReason), $"Should train horse_archer: {haReason}");
+            Assert.IsTrue(queue.CanTrain("horse_rifleman", out string hrReason), $"Should train horse_rifleman: {hrReason}");
+        }
+
+        [Test]
+        public void BuildingCatalogAndPlayerState_NormalizesAliases()
+        {
+            // Catalog entry with alias 'archery' should be found with 'archery_range'
+            var bpmGo = new GameObject("TestBPM");
+            var bpm = bpmGo.AddComponent<BuildingPlacementManager>();
+            _spawnedObjects.Add(bpmGo);
+
+            var entry = new BuildingPlacementEntry
+            {
+                buildingId = "archery",
+                displayName = "Okçu Alanı",
+                prefab = new GameObject("ArcheryPrefab")
+            };
+            _spawnedObjects.Add(entry.prefab);
+            bpm.AvailableBuildingsList.Add(entry);
+
+            Assert.IsNotNull(bpm.FindEntry("archery"));
+            Assert.IsNotNull(bpm.FindEntry("archery_range"), "FindEntry should find archery_range when entry is named archery.");
+
+            // PlayerState.HasRequiredBuilding should resolve aliases
+            _player.RegisterBuildingCompleted("archery");
+            Assert.IsTrue(_player.HasRequiredBuilding("archery_range"), "HasRequiredBuilding(archery_range) must return true when archery is completed.");
         }
     }
 }

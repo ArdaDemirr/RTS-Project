@@ -417,8 +417,19 @@ namespace Emberfront.Gameplay
 
         public BuildingPlacementEntry FindEntry(string buildingId)
         {
+            if (string.IsNullOrEmpty(buildingId)) return null;
+            string norm = Building.NormalizeBuildingId(buildingId);
             foreach (var e in availableBuildings)
-                if (e != null && e.prefab != null && string.Equals(e.buildingId, buildingId, StringComparison.OrdinalIgnoreCase)) return e;
+            {
+                if (e != null && e.prefab != null)
+                {
+                    if (string.Equals(e.buildingId, buildingId, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Building.NormalizeBuildingId(e.buildingId), norm, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return e;
+                    }
+                }
+            }
             return null;
         }
 
