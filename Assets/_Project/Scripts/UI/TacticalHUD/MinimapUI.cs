@@ -60,12 +60,15 @@ namespace Emberfront.UI.TacticalHUD
         static readonly string[] MinimapLayers = { "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
         private float _nextRenderTime;
 
+        public static MinimapUI Instance { get; private set; }
+
         private Camera _minimapCamera;
         private RenderTexture _minimapTexture;
         private RectTransform _rectTransform;
 
         private RectTransform _pathsContainer;
         private RectTransform _blipsContainer;
+        private RectTransform _pingsContainer;
 
         private readonly List<Image> _blipPool = new List<Image>();
         private int _activeBlipCount = 0;
@@ -74,8 +77,29 @@ namespace Emberfront.UI.TacticalHUD
         private int _activeLineCount = 0;
         private Image _destinationMarker;
 
+        public class PingItem
+        {
+            public GameObject Root;
+            public RectTransform RootRect;
+            public Image CenterDot;
+            public Image[] Rings = new Image[3];
+            public Vector3 WorldPos;
+            public float StartTime;
+            public float Duration = 2.2f;
+            public bool IsActive;
+        }
+
+        private readonly List<PingItem> _pingPool = new List<PingItem>();
+        private readonly List<PingItem> _activePings = new List<PingItem>();
+
+        public IReadOnlyList<PingItem> ActivePings => _activePings;
+
+        private static Sprite _ringSprite;
+        private static Sprite _dotSprite;
+
         private void Awake()
         {
+            if (Instance == null) Instance = this;
             _rectTransform = GetComponent<RectTransform>();
             EnsureMinimapCamera();
             EnsureMinimapContainers();
@@ -83,14 +107,29 @@ namespace Emberfront.UI.TacticalHUD
 
         private void OnEnable()
         {
+            if (Instance == null) Instance = this;
             EnsureMinimapCamera();
             EnsureMinimapContainers();
+            TacticalAlertService.OnAlertTriggered += HandleTacticalAlert;
+        }
+
+        private void OnDisable()
+        {
+            TacticalAlertService.OnAlertTriggered -= HandleTacticalAlert;
+        }
+
+        private void HandleTacticalAlert(Vector3 worldPos, AlertType type)
+        {
+            TriggerAttackPing(worldPos);
         }
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             _blipPool.Clear();
             _linePool.Clear();
+            _pingPool.Clear();
+            _activePings.Clear();
             if (_minimapTexture != null)
             {
                 // unbind first: releasing a render texture that is still a camera's active target logs an error on scene reload
@@ -121,6 +160,8 @@ namespace Emberfront.UI.TacticalHUD
                 UpdateBlips();
                 UpdatePathLines();
             }
+
+            UpdatePings();
         }
 
         // Perf (childroom profiling: every-frame minimap render cost ~5 ms GPU): the camera is enabled for exactly one
@@ -247,9 +288,31 @@ namespace Emberfront.UI.TacticalHUD
                 }
             }
 
+            if (_pingsContainer == null && maskTrans != null)
+            {
+                var p = maskTrans.Find("PingsContainer");
+                if (p == null)
+                {
+                    var go = new GameObject("PingsContainer", typeof(RectTransform));
+                    go.transform.SetParent(maskTrans, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
+                    rt.anchoredPosition = Vector2.zero;
+                    _pingsContainer = rt;
+                }
+                else
+                {
+                    _pingsContainer = p.GetComponent<RectTransform>();
+                }
+            }
+
             if (mapDisplay != null) mapDisplay.transform.SetAsFirstSibling();
             if (_pathsContainer != null) _pathsContainer.SetSiblingIndex(1);
             if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(2);
+            if (_pingsContainer != null) _pingsContainer.SetSiblingIndex(3);
             if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
         }
 
@@ -697,6 +760,237 @@ namespace Emberfront.UI.TacticalHUD
                 _destinationMarker.color = new Color(1.0f, 0.95f, 0.35f, 0.95f); // bright yellow diamond
                 _destinationMarker.transform.SetAsLastSibling();
             }
+        }
+
+        // ── Tactical Under Attack Pings (Expanding Radar Shockwaves) ──────
+
+        /// <summary>
+        /// Triggers an expanding tactical red shockwave ripple ping on the minimap at the given world coordinate.
+        /// </summary>
+        public void TriggerAttackPing(Vector3 worldPos)
+        {
+            EnsureMinimapContainers();
+
+            // 1. Proximity check: If an ongoing ping is already close (within 18m), refresh its ripple
+            for (int i = 0; i < _activePings.Count; i++)
+            {
+                var existing = _activePings[i];
+                if (existing != null && existing.IsActive && Vector3.Distance(existing.WorldPos, worldPos) < 18f)
+                {
+                    existing.StartTime = Application.isPlaying ? Time.time : 0f;
+                    existing.WorldPos = worldPos;
+                    UpdatePingVisual(existing, 0f);
+                    return;
+                }
+            }
+
+            // 2. Allocate or reuse from pool
+            var ping = GetPingFromPool();
+            ping.WorldPos = worldPos;
+            ping.StartTime = Application.isPlaying ? Time.time : 0f;
+            ping.Duration = 2.2f;
+            ping.IsActive = true;
+            ping.Root.SetActive(true);
+            _activePings.Add(ping);
+
+            UpdatePingVisual(ping, 0f);
+        }
+
+        public void UpdatePings()
+        {
+            if (_activePings.Count == 0) return;
+
+            float now = Application.isPlaying ? Time.time : 0f;
+            for (int i = _activePings.Count - 1; i >= 0; i--)
+            {
+                var p = _activePings[i];
+                if (p == null || !p.IsActive)
+                {
+                    _activePings.RemoveAt(i);
+                    continue;
+                }
+
+                float elapsed = now - p.StartTime;
+                if (elapsed >= p.Duration)
+                {
+                    p.IsActive = false;
+                    if (p.Root != null) p.Root.SetActive(false);
+                    _activePings.RemoveAt(i);
+                }
+                else
+                {
+                    UpdatePingVisual(p, elapsed);
+                }
+            }
+        }
+
+        private void UpdatePingVisual(PingItem p, float elapsed)
+        {
+            if (p == null || p.RootRect == null) return;
+
+            Vector2 minimapLocal = WorldToMinimapLocal(p.WorldPos);
+            p.RootRect.anchoredPosition = minimapLocal;
+
+            // Epicenter core dot
+            if (p.CenterDot != null)
+            {
+                float dotAlpha = Mathf.Lerp(0.4f, 1.0f, Mathf.PingPong(elapsed * 9f, 1f));
+                p.CenterDot.color = new Color(1.0f, 0.2f, 0.2f, dotAlpha);
+            }
+
+            // 3 Concentric shockwave ripple rings
+            for (int w = 0; w < p.Rings.Length; w++)
+            {
+                var ring = p.Rings[w];
+                if (ring == null) continue;
+
+                float waveStart = w * 0.38f;
+                float waveElapsed = elapsed - waveStart;
+                if (waveElapsed >= 0f && waveElapsed <= 0.85f)
+                {
+                    float t = waveElapsed / 0.85f;
+                    float radius = Mathf.Lerp(6f, 44f, Mathf.Sqrt(t));
+                    ring.rectTransform.sizeDelta = new Vector2(radius * 2f, radius * 2f);
+                    float alpha = Mathf.Clamp01(1f - t);
+                    ring.color = new Color(1.0f, 0.15f, 0.15f, alpha * 0.9f);
+                    if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
+                }
+                else
+                {
+                    if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private PingItem GetPingFromPool()
+        {
+            for (int i = 0; i < _pingPool.Count; i++)
+            {
+                if (!_pingPool[i].IsActive && _pingPool[i].Root != null)
+                {
+                    return _pingPool[i];
+                }
+            }
+
+            if (_pingsContainer == null) EnsureMinimapContainers();
+
+            var pingGo = new GameObject($"Ping_{_pingPool.Count}", typeof(RectTransform));
+            pingGo.transform.SetParent(_pingsContainer, false);
+            var rootRt = pingGo.GetComponent<RectTransform>();
+            rootRt.anchorMin = new Vector2(0.5f, 0.5f);
+            rootRt.anchorMax = new Vector2(0.5f, 0.5f);
+            rootRt.pivot = new Vector2(0.5f, 0.5f);
+            rootRt.sizeDelta = new Vector2(50f, 50f);
+
+            // Center dot
+            var dotGo = new GameObject("CenterDot", typeof(RectTransform), typeof(Image));
+            dotGo.transform.SetParent(pingGo.transform, false);
+            var dotRt = dotGo.GetComponent<RectTransform>();
+            dotRt.anchorMin = new Vector2(0.5f, 0.5f);
+            dotRt.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRt.pivot = new Vector2(0.5f, 0.5f);
+            dotRt.sizeDelta = new Vector2(7f, 7f);
+            var dotImg = dotGo.GetComponent<Image>();
+            dotImg.sprite = GetOrCreateDotSprite();
+            dotImg.raycastTarget = false;
+            dotImg.color = new Color(1f, 0.2f, 0.2f, 1f);
+
+            // 3 Concentric rings
+            var rings = new Image[3];
+            var ringSprite = GetOrCreateRingSprite();
+            for (int w = 0; w < 3; w++)
+            {
+                var ringGo = new GameObject($"Ring_{w}", typeof(RectTransform), typeof(Image));
+                ringGo.transform.SetParent(pingGo.transform, false);
+                var rRt = ringGo.GetComponent<RectTransform>();
+                rRt.anchorMin = new Vector2(0.5f, 0.5f);
+                rRt.anchorMax = new Vector2(0.5f, 0.5f);
+                rRt.pivot = new Vector2(0.5f, 0.5f);
+                rRt.sizeDelta = new Vector2(10f, 10f);
+                var rImg = ringGo.GetComponent<Image>();
+                rImg.sprite = ringSprite;
+                rImg.raycastTarget = false;
+                rImg.color = new Color(1f, 0.15f, 0.15f, 0f);
+                rings[w] = rImg;
+            }
+
+            var item = new PingItem
+            {
+                Root = pingGo,
+                RootRect = rootRt,
+                CenterDot = dotImg,
+                Rings = rings,
+                IsActive = false
+            };
+            _pingPool.Add(item);
+            return item;
+        }
+
+        private static Sprite GetOrCreateRingSprite()
+        {
+            if (_ringSprite != null) return _ringSprite;
+
+            int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "MinimapPingRing";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float center = (size - 1) * 0.5f;
+            float outerRadius = center - 1f;
+            float innerRadius = outerRadius * 0.70f;
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                    float alpha = 0f;
+                    if (dist >= innerRadius - 1.5f && dist <= outerRadius + 1.5f)
+                    {
+                        float aInner = Mathf.Clamp01((dist - innerRadius) / 1.5f);
+                        float aOuter = Mathf.Clamp01((outerRadius - dist) / 1.5f);
+                        alpha = Mathf.Min(aInner, aOuter);
+                    }
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _ringSprite;
+        }
+
+        private static Sprite GetOrCreateDotSprite()
+        {
+            if (_dotSprite != null) return _dotSprite;
+
+            int size = 32;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.name = "MinimapPingDot";
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float center = (size - 1) * 0.5f;
+            float radius = center - 1f;
+            Color[] pixels = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
+                    float alpha = Mathf.Clamp01((radius - dist) / 1.5f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            _dotSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return _dotSprite;
         }
     }
 }

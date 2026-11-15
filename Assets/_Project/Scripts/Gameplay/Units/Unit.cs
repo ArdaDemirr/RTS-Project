@@ -93,6 +93,7 @@ namespace Emberfront.Gameplay
         public event Action<Unit> OnUnitDestroyed;
         public event Action<int, int> OnHpChanged;
         public event Action<int, Unit> OnDamaged;
+        public static event Action<Unit, int, Unit> OnAnyUnitDamaged;
         public event Action<Unit> OnKilledBy;
 
         // Enabled units only: lets per-unit scans skip the ~1000 trees/rocks in SelectionManager.AllSelectables.
@@ -249,6 +250,7 @@ namespace Emberfront.Gameplay
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
             OnDamaged?.Invoke(damage, attacker);
+            OnAnyUnitDamaged?.Invoke(this, damage, attacker);
 
             if (unitAnimator != null)
             {

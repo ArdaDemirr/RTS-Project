@@ -60,6 +60,7 @@ namespace Emberfront.Gameplay
         private void OnDisable() { _active.Remove(this); }
         public event Action<int, int> OnHpChanged;
         public event Action<float> OnConstructionProgressChanged;
+        public static event Action<Building, int> OnAnyBuildingDamaged;
 
         private void Awake()
         {
@@ -195,6 +196,7 @@ namespace Emberfront.Gameplay
 
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
+            OnAnyBuildingDamaged?.Invoke(this, damage);
 
             if (currentHp <= 0)
             {

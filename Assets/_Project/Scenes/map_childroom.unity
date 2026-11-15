@@ -2097,7 +2097,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 5056
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 1043425997}
+  m_TargetTexture: {fileID: 444535503}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -23300,6 +23300,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2340195229030944978, guid: 3e636d7aaa6b1bb44a462217e74351d7, type: 3}
   m_PrefabInstance: {fileID: 444051158}
   m_PrefabAsset: {fileID: 0}
+--- !u!84 &444535503
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 512
+  m_Height: 512
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 90
+  m_ColorFormat: 4
+  m_MipMap: 0
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 1
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &446900126
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -23408,6 +23445,7 @@ RectTransform:
   - {fileID: 812587591}
   - {fileID: 1869657675}
   - {fileID: 1519040731}
+  - {fileID: 2010406373}
   - {fileID: 984193088}
   m_Father: {fileID: 1471338572}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -42239,7 +42277,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 1043425997}
+  m_Texture: {fileID: 444535503}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -50589,8 +50627,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.0008136034, y: -123.52935}
-  m_SizeDelta: {x: 48.73942, y: 42.609562}
+  m_AnchoredPosition: {x: -0.013487041, y: -123.51827}
+  m_SizeDelta: {x: 61.420464, y: 42.67865}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &984193089
 MonoBehaviour:
@@ -54969,43 +55007,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!84 &1043425997
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 512
-  m_Height: 512
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 90
-  m_ColorFormat: 4
-  m_MipMap: 0
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 1
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1 &1049525662
 GameObject:
   m_ObjectHideFlags: 0
@@ -78170,6 +78171,13 @@ MonoBehaviour:
   mapMin: {x: 0, y: 0}
   mapMax: {x: 384, y: 384}
   renderInterval: 0.25
+  p1Color: {r: 0.18, g: 0.58, b: 1, a: 1}
+  p2Color: {r: 0.95, g: 0.22, b: 0.22, a: 1}
+  selectedColor: {r: 1, g: 1, b: 1, a: 1}
+  goldColor: {r: 1, g: 0.88, b: 0.15, a: 1}
+  woodColor: {r: 0.12, g: 0.45, b: 0.15, a: 1}
+  animalColor: {r: 0.45, g: 0.26, b: 0.12, a: 1}
+  berryColor: {r: 0.85, g: 0.35, b: 0.2, a: 1}
 --- !u!224 &1471338572
 RectTransform:
   m_ObjectHideFlags: 0
@@ -83416,6 +83424,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bf7b107bc362edf41a64732418865912, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emberfront.UI::Emberfront.UI.TacticalHUD.UnitInfoUI
+  bannerTransform: {fileID: 0}
   titleText: {fileID: 2002652394}
   subTitleText: {fileID: 1017006982}
   ownerText: {fileID: 1489131851}
@@ -83426,6 +83435,11 @@ MonoBehaviour:
   carriedResourceText: {fileID: 1006816819}
   statsText1: {fileID: 1243402031}
   statsText2: {fileID: 1581236160}
+  subGroupBar: {fileID: 0}
+  subGroupLeftArrow: {fileID: 0}
+  subGroupRightArrow: {fileID: 0}
+  subGroupTabsContainer: {fileID: 0}
+  cardBackgroundSprite: {fileID: 0}
 --- !u!224 &1573853041
 RectTransform:
   m_ObjectHideFlags: 0
@@ -106239,6 +106253,41 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2682596652964783340, guid: f25d9f4942e771d4295cfbb3762d2d3e, type: 3}
   m_PrefabInstance: {fileID: 2008345105}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2010406372
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2010406373}
+  m_Layer: 0
+  m_Name: PingsContainer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2010406373
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2010406372}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 448323477}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 350, y: 350}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1001 &2014690899
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -114229,18 +114278,18 @@ SceneRoots:
   m_Roots:
   - {fileID: 832575519}
   - {fileID: 410087041}
+  - {fileID: 1139706986}
+  - {fileID: 652696433}
   - {fileID: 1604122509}
+  - {fileID: 659442854}
+  - {fileID: 597935101}
   - {fileID: 25591848}
   - {fileID: 1162296831}
   - {fileID: 1693551001}
   - {fileID: 1049525664}
   - {fileID: 1255302981}
   - {fileID: 1889191150}
-  - {fileID: 659442854}
-  - {fileID: 597935101}
   - {fileID: 2065112661}
   - {fileID: 1835784901}
   - {fileID: 622033215}
   - {fileID: 1038931318}
-  - {fileID: 1139706986}
-  - {fileID: 652696433}
