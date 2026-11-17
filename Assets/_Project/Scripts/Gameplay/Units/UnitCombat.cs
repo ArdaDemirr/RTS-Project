@@ -6,10 +6,18 @@ using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
+    public enum UnitStance : byte
+    {
+        Aggressive = 0,   // Saldırgan (Atak): Gördüğü an saldırır, kaçarsa harita boyunca peşinden gider
+        Defensive = 1,    // Bölgeni Koru (Savunma): Koruma alanına girene saldırır, dışına kaçarsa geri döner
+        StandGround = 2,  // Yerini Koru: Yerinden kıpırdamaz, menzilindekilere saldırır
+        Passive = 3       // Pasif (Hiçbir Şey Yapma): Saldırıya uğrasa bile saldırmaz
+    }
+
     /// <summary>
     /// Handles combat targeting, chasing, range detection, specialized attacks (Melee slash,
     /// Ranged ballistic arrow, Magic fireball), rock-paper-scissors counter calculations,
-    /// building assault, auto-aggro, and Age of Empires hunting transitions.
+    /// building assault, auto-aggro, Age of Empires hunting transitions, and tactical stances.
     /// Strictly separated from Fusion networking.
     /// </summary>
     [ExecuteAlways]
@@ -22,9 +30,11 @@ namespace Emberfront.Gameplay
         [SerializeField] private Building targetBuilding;
         [SerializeField] private bool isAttacking;
 
-        [Header("Tactical AI Tuning")]
+        [Header("Tactical Stance & AI Tuning")]
+        [SerializeField] private UnitStance stance = UnitStance.Aggressive;
         [SerializeField] private float aggroRange = 10f;
-        [SerializeField] private float chaseLeashDistance = 22f;
+        [SerializeField] private float guardRadius = 10f;
+        [SerializeField] private float guardLeashDistance = 14f;
 
         private Unit _unit;
         private UnitMovement _movement;
@@ -34,12 +44,62 @@ namespace Emberfront.Gameplay
         private float _repathTimer;
         private float _aggroScanTimer;
         private Vector3 _leashOriginPos;
+        private Vector3 _guardOriginPos;
         private bool _isPlayerCommanded;
 
         public Unit TargetUnit => targetUnit;
         public Building TargetBuilding => targetBuilding;
         public bool IsAttacking => isAttacking;
         public bool IsAttackLocked => _attackLockTimer > 0f;
+        public UnitStance Stance { get => stance; set => SetStance(value); }
+        public Vector3 GuardOriginPos => _guardOriginPos;
+
+        public float GetEffectiveAttackRange()
+        {
+            float baseAttackRange = _unit != null ? _unit.AttackRange : 1.6f;
+            float techRangeBonus = 0f;
+            if (_unit != null && TechManager.Instance != null)
+            {
+                var effects = TechManager.Instance.GetEffects(_unit.Owner);
+                techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
+            }
+            float attackRange = baseAttackRange + techRangeBonus;
+            return (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
+                ? attackRange
+                : Mathf.Min(attackRange, 1.4f) + 0.15f;
+        }
+
+        public void SetStance(UnitStance newStance)
+        {
+            stance = newStance;
+            _guardOriginPos = transform.position;
+
+            if (stance == UnitStance.Passive)
+            {
+                CancelAttack();
+                if (_movement != null && _movement.IsMoving) _movement.Stop();
+            }
+            else if (stance == UnitStance.StandGround)
+            {
+                float range = GetEffectiveAttackRange();
+                if (targetUnit != null && Vector3.Distance(transform.position, targetUnit.transform.position) > range)
+                {
+                    CancelAttack();
+                    if (_movement != null && _movement.IsMoving) _movement.Stop();
+                }
+                else if (targetBuilding != null && Vector3.Distance(transform.position, targetBuilding.transform.position) > range)
+                {
+                    CancelAttack();
+                    if (_movement != null && _movement.IsMoving) _movement.Stop();
+                }
+            }
+        }
+
+        public void SetGuardOrigin(Vector3 origin)
+        {
+            _guardOriginPos = origin;
+            _leashOriginPos = origin;
+        }
 
         private void EnsureReferences()
         {
@@ -60,6 +120,7 @@ namespace Emberfront.Gameplay
         {
             EnsureReferences();
             _leashOriginPos = transform.position;
+            _guardOriginPos = transform.position;
             _aggroScanTimer = UnityEngine.Random.value * 0.45f; // stagger: units spawned together must not all scan in the same frame
 
             ConfigureAggroRange();
@@ -92,6 +153,25 @@ namespace Emberfront.Gameplay
             if (attacker == null || attacker.IsDead || _unit == null || _unit.IsDead) return;
             if (attacker.Owner == _unit.Owner || attacker.Owner == PlayerSlot.None) return;
 
+            // Passive units never retaliate
+            if (stance == UnitStance.Passive) return;
+
+            // StandGround units only retaliate if attacker is within effective attack range
+            if (stance == UnitStance.StandGround)
+            {
+                float range = GetEffectiveAttackRange();
+                float dist = Vector3.Distance(transform.position, attacker.transform.position);
+                if (dist > range) return;
+            }
+
+            // Defensive units only retaliate if attacker and unit are within guard leash distance
+            if (stance == UnitStance.Defensive)
+            {
+                float distToOrigin = Vector3.Distance(transform.position, _guardOriginPos);
+                float attackerDistToOrigin = Vector3.Distance(attacker.transform.position, _guardOriginPos);
+                if (distToOrigin > guardLeashDistance || attackerDistToOrigin > guardLeashDistance) return;
+            }
+
             // Retaliate if idle or if current target is dead or no target
             if (!isAttacking || targetUnit == null || targetUnit.IsDead)
             {
@@ -104,21 +184,33 @@ namespace Emberfront.Gameplay
             EnsureReferences();
             if (_unit == null) return;
 
+            float vision = VisibilityService.VisionOf(_unit);
+
             if (_unit.Role == UnitRole.Animal)
             {
                 aggroRange = 0f; // Peaceful wildlife do not auto-seek combat
+                stance = UnitStance.Passive;
             }
             else if (_unit.Role == UnitRole.Worker)
             {
-                aggroRange = 7.0f; // Workers auto-defend and engage enemies entering their radius
+                aggroRange = vision; // Workers auto-defend within their vision radius (8m)
+                guardRadius = vision;
+                guardLeashDistance = vision + 4f; // 12m
+                stance = UnitStance.Defensive;
             }
             else if (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)
             {
-                aggroRange = 12f;
+                aggroRange = Mathf.Max(vision, 14f); // Ranged engage anything in line of sight (14m)
+                guardRadius = aggroRange;
+                guardLeashDistance = guardRadius + 6f; // 20m
+                stance = UnitStance.Aggressive;
             }
             else
             {
-                aggroRange = 10f;
+                aggroRange = Mathf.Max(vision, 12f); // Melee engage anything in sight (12-14m)
+                guardRadius = aggroRange;
+                guardLeashDistance = guardRadius + 6f; // 18m
+                stance = UnitStance.Aggressive;
             }
         }
 
@@ -167,30 +259,7 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // Check leash distance (ONLY constrain auto-aggro behavior, never player commands or hunting)
-            bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
-            if (!_isPlayerCommanded && !isHuntingAnimal)
-            {
-                if (Vector3.Distance(transform.position, _leashOriginPos) > chaseLeashDistance)
-                {
-                    CancelAttack();
-                    if (_movement != null)
-                    {
-                        _movement.MoveTo(_leashOriginPos);
-                    }
-                    return;
-                }
-            }
-
-            // Calculate distance to target (including active tech range bonuses)
-            float baseAttackRange = _unit != null ? _unit.AttackRange : 1.6f;
-            float techRangeBonus = 0f;
-            if (_unit != null && TechManager.Instance != null)
-            {
-                var effects = TechManager.Instance.GetEffects(_unit.Owner);
-                techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
-            }
-            float attackRange = baseAttackRange + techRangeBonus;
+            // Calculate distance to target
             Vector3 targetCenter;
             float dist;
 
@@ -211,10 +280,41 @@ namespace Emberfront.Gameplay
                     : Vector3.Distance(transform.position, targetBuilding.transform.position);
             }
 
-            // Range tolerance: Ranged uses exact attackRange, Melee uses tight contact range (attackRange + 0.15m)
-            float effectiveRange = (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
-                ? attackRange
-                : Mathf.Min(attackRange, 1.4f) + 0.15f;
+            float effectiveRange = GetEffectiveAttackRange();
+
+            // Tactical Stance constraints during combat
+            bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
+            if (stance == UnitStance.Passive && !isHuntingAnimal)
+            {
+                CancelAttack();
+                return;
+            }
+            if (stance == UnitStance.StandGround)
+            {
+                if (dist > effectiveRange)
+                {
+                    CancelAttack();
+                    if (_movement != null && _movement.IsMoving)
+                    {
+                        _movement.Stop();
+                    }
+                    return;
+                }
+            }
+            else if (stance == UnitStance.Defensive && !_isPlayerCommanded && !isHuntingAnimal)
+            {
+                float distToOrigin = Vector3.Distance(transform.position, _guardOriginPos);
+                float targetDistToOrigin = Vector3.Distance(targetCenter, _guardOriginPos);
+                if (distToOrigin > guardLeashDistance || targetDistToOrigin > guardLeashDistance)
+                {
+                    CancelAttack();
+                    if (_movement != null)
+                    {
+                        _movement.MoveTo(_guardOriginPos);
+                    }
+                    return;
+                }
+            }
 
             // Hysteresis buffer (0.35m) prevents jitter on the boundary between attack and chase
             float chaseThreshold = effectiveRange + 0.35f;
@@ -236,7 +336,17 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // Chase Target
+                // Chase Target (StandGround units never chase)
+                if (stance == UnitStance.StandGround)
+                {
+                    CancelAttack();
+                    if (_movement != null && _movement.IsMoving)
+                    {
+                        _movement.Stop();
+                    }
+                    return;
+                }
+
                 _repathTimer += Time.deltaTime;
                 if (_repathTimer >= 0.25f || (_movement != null && !_movement.IsMoving))
                 {
@@ -257,6 +367,17 @@ namespace Emberfront.Gameplay
         {
             if (target == null || target.IsDead || target == _unit) return;
 
+            // Passive units cannot attack unless explicitly player commanded
+            if (stance == UnitStance.Passive && !isPlayerCommand) return;
+
+            // StandGround units cannot auto-engage targets beyond effective attack range
+            if (stance == UnitStance.StandGround)
+            {
+                float range = GetEffectiveAttackRange();
+                float dist = Vector3.Distance(transform.position, target.transform.position);
+                if (dist > range) return;
+            }
+
             // Cancel competing worker tasks
             var gatherer = GetComponent<Gatherer>();
             if (gatherer != null) gatherer.CancelGathering();
@@ -272,7 +393,7 @@ namespace Emberfront.Gameplay
             _repathTimer = 0f;
             _attackLockTimer = 0f;
 
-            if (_movement != null)
+            if (_movement != null && stance != UnitStance.StandGround)
             {
                 var col = target.Collider != null ? target.Collider : target.GetComponent<Collider>();
                 Vector3 dest = col != null ? col.ClosestPoint(transform.position) : target.transform.position;
@@ -283,6 +404,15 @@ namespace Emberfront.Gameplay
         public void CommandAttack(Building target, bool isPlayerCommand = true)
         {
             if (target == null || target.IsDead) return;
+
+            if (stance == UnitStance.Passive && !isPlayerCommand) return;
+
+            if (stance == UnitStance.StandGround)
+            {
+                float range = GetEffectiveAttackRange();
+                float dist = Vector3.Distance(transform.position, target.transform.position);
+                if (dist > range) return;
+            }
 
             var gatherer = GetComponent<Gatherer>();
             if (gatherer != null) gatherer.CancelGathering();
@@ -298,7 +428,7 @@ namespace Emberfront.Gameplay
             _repathTimer = 0f;
             _attackLockTimer = 0f;
 
-            if (_movement != null)
+            if (_movement != null && stance != UnitStance.StandGround)
             {
                 var col = target.GetComponent<Collider>();
                 Vector3 dest = col != null ? col.ClosestPoint(transform.position) : target.transform.position;
@@ -463,10 +593,10 @@ namespace Emberfront.Gameplay
         private void HandleAutoAggroScan()
         {
             EnsureReferences();
-            if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
+            if (_unit == null || _unit.IsDead) return;
 
-            // Peaceful wildlife do not auto-acquire targets
-            if (_unit.Role == UnitRole.Animal) return;
+            // Passive units and peaceful wildlife do not auto-acquire targets
+            if (stance == UnitStance.Passive || _unit.Role == UnitRole.Animal) return;
 
             // Only scan if not currently moving
             if (_movement != null && _movement.IsMoving) return;
@@ -481,10 +611,30 @@ namespace Emberfront.Gameplay
         private void ScanAndEngageNextEnemy()
         {
             EnsureReferences();
-            if (_unit == null || _unit.IsDead || aggroRange <= 0.1f) return;
+            if (_unit == null || _unit.IsDead) return;
+            if (stance == UnitStance.Passive || _unit.Role == UnitRole.Animal) return;
+
+            float scanRange = aggroRange;
+            Vector3 scanOrigin = transform.position;
+
+            if (stance == UnitStance.Aggressive)
+            {
+                float vision = VisibilityService.VisionOf(_unit);
+                scanRange = Mathf.Max(aggroRange, vision);
+            }
+            else if (stance == UnitStance.StandGround)
+            {
+                scanRange = GetEffectiveAttackRange();
+                scanOrigin = transform.position;
+            }
+            else if (stance == UnitStance.Defensive)
+            {
+                scanRange = guardRadius;
+                scanOrigin = _guardOriginPos;
+            }
 
             Unit closestEnemy = null;
-            float closestDistSqr = aggroRange * aggroRange;
+            float closestDistSqr = scanRange * scanRange;
 
             // 1. Find closest hostile unit in scene
             var units = Unit.Active;
@@ -499,9 +649,13 @@ namespace Emberfront.Gameplay
 
                 if (!isHostile) continue;
 
-                float distSqr = (candidate.transform.position - transform.position).sqrMagnitude;
+                float distSqr = (candidate.transform.position - scanOrigin).sqrMagnitude;
                 if (distSqr <= closestDistSqr)
                 {
+                    // For StandGround, ensure candidate is within attack range from unit's current position
+                    if (stance == UnitStance.StandGround && (candidate.transform.position - transform.position).sqrMagnitude > closestDistSqr)
+                        continue;
+
                     closestDistSqr = distSqr;
                     closestEnemy = candidate;
                 }
@@ -514,17 +668,17 @@ namespace Emberfront.Gameplay
             }
 
             // 2. If no enemy units in range, military units can auto-target enemy buildings
-            if (_unit.Role != UnitRole.Worker && _unit.Role != UnitRole.Animal)
+            if (_unit.Role != UnitRole.Worker && _unit.Role != UnitRole.Animal && stance != UnitStance.StandGround)
             {
                 Building closestBuilding = null;
-                float closestBldDistSqr = aggroRange * aggroRange;
+                float closestBldDistSqr = scanRange * scanRange;
                 var buildings = Building.Active;
                 for (int i = 0; i < buildings.Count; i++)
                 {
                     var b = buildings[i];
                     if (b == null || b.IsDead || b.Owner == _unit.Owner || b.Owner == PlayerSlot.None) continue;
 
-                    float dSqr = (b.transform.position - transform.position).sqrMagnitude;
+                    float dSqr = (b.transform.position - scanOrigin).sqrMagnitude;
                     if (dSqr <= closestBldDistSqr)
                     {
                         closestBldDistSqr = dSqr;
@@ -535,6 +689,16 @@ namespace Emberfront.Gameplay
                 if (closestBuilding != null)
                 {
                     CommandAttack(closestBuilding, false);
+                    return;
+                }
+            }
+
+            // 3. For Defensive stance: if away from guard origin and found no enemies, return to guard origin!
+            if (stance == UnitStance.Defensive && Vector3.Distance(transform.position, _guardOriginPos) > 1.0f)
+            {
+                if (_movement != null && !_movement.IsMoving)
+                {
+                    _movement.MoveTo(_guardOriginPos);
                 }
             }
         }

@@ -55,6 +55,9 @@ namespace Emberfront.Gameplay
         [SerializeField] private Color movePingColor = new Color(0.25f, 1.0f, 0.55f, 0.9f);
         [SerializeField] private MilitaryFormation currentFormation = MilitaryFormation.Line;
 
+        [Header("Tactical Stances")]
+        [SerializeField] private UnitStance currentStance = UnitStance.Aggressive;
+
         public MilitaryFormation CurrentFormation
         {
             get => currentFormation;
@@ -63,6 +66,46 @@ namespace Emberfront.Gameplay
                 currentFormation = value;
                 ApplyCurrentFormationToSelectedUnits();
             }
+        }
+
+        public UnitStance CurrentStance
+        {
+            get => currentStance;
+            set => SetSelectedUnitsStance(value);
+        }
+
+        public event Action OnStanceChanged;
+        public static event Action OnStanceChangedStatic;
+
+        public void SetSelectedUnitsStance(UnitStance stance)
+        {
+            currentStance = stance;
+            var controllable = GetControllableSelectedUnits();
+            for (int i = 0; i < controllable.Count; i++)
+            {
+                var combat = controllable[i]?.GetComponent<UnitCombat>();
+                if (combat != null)
+                {
+                    combat.SetStance(stance);
+                }
+            }
+
+            OnStanceChanged?.Invoke();
+            OnStanceChangedStatic?.Invoke();
+        }
+
+        public UnitStance GetSelectedUnitsPrimaryStance()
+        {
+            var controllable = GetControllableSelectedUnits();
+            for (int i = 0; i < controllable.Count; i++)
+            {
+                var combat = controllable[i]?.GetComponent<UnitCombat>();
+                if (combat != null)
+                {
+                    return combat.Stance;
+                }
+            }
+            return currentStance;
         }
 
         private static readonly List<Selectable> _allSelectables = new List<Selectable>();
@@ -808,21 +851,17 @@ namespace Emberfront.Gameplay
             var keyboard = Keyboard.current;
             bool isShiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
 
-            // Hotkeys for Tactical Military Formations (Z/X/C/V/B/N)
+            // Hotkeys for Tactical Stance Modes (Z: Aggressive, X: Defensive, C: Stand Ground, V: Passive)
             if (keyboard != null)
             {
                 if (keyboard.zKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.Line;
+                    SetSelectedUnitsStance(UnitStance.Aggressive);
                 else if (keyboard.xKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.Box;
+                    SetSelectedUnitsStance(UnitStance.Defensive);
                 else if (keyboard.cKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.Circle;
+                    SetSelectedUnitsStance(UnitStance.StandGround);
                 else if (keyboard.vKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.HollowSquare;
-                else if (keyboard.bKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.Flank;
-                else if (keyboard.nKey.wasPressedThisFrame)
-                    CurrentFormation = MilitaryFormation.Staggered;
+                    SetSelectedUnitsStance(UnitStance.Passive);
 
                 // Hotkeys for Control Groups (Ctrl + 4..9, Shift + 4..9, 4..9) & Idle Worker (. or ,)
                 HandleControlGroupInput(keyboard);
@@ -1436,6 +1475,14 @@ namespace Emberfront.Gameplay
 
         private void SubmitMove(List<Selectable> units, Vector3 target)
         {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var combat = units[i]?.GetComponent<UnitCombat>();
+                if (combat != null)
+                {
+                    combat.SetGuardOrigin(target);
+                }
+            }
             var ids = UnitIds(units, false);
             if (ids.Length > 0) CommandBus.Submit(new MoveCommand { Units = ids, Target = target, Formation = (byte)currentFormation });
         }
@@ -1578,6 +1625,11 @@ namespace Emberfront.Gameplay
                 if (assignedUnit != null && assignedUnit.Movement != null)
                 {
                     assignedUnit.Movement.MoveTo(targetSlot);
+                    var combat = assignedUnit.GetComponent<UnitCombat>();
+                    if (combat != null)
+                    {
+                        combat.SetGuardOrigin(targetSlot);
+                    }
                 }
 
                 unassigned.RemoveAt(bestUnitIndex);
