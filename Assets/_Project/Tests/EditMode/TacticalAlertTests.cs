@@ -236,5 +236,202 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(180f, camCtrl.transform.position.x, 2.0f);
             Assert.AreEqual(180f, camCtrl.transform.position.z, 2.0f);
         }
+
+        [Test]
+        public void OnScreenCombat_SuppressesAudibleAlertAndMinimapPing()
+        {
+            _alertService.ViewportFilterOverride = pos => true; // Simulates combat is in player's camera view
+
+            var unitGo = new GameObject("TestUnit", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Selectable), typeof(Unit));
+            _createdObjects.Add(unitGo);
+            var unit = unitGo.GetComponent<Unit>();
+            unit.SetOwner(PlayerSlot.P1);
+            unitGo.transform.position = new Vector3(50f, 0f, 50f);
+
+            bool alertFired = false;
+            TacticalAlertService.OnAlertTriggered += (pos, type) => alertFired = true;
+
+            unit.TakeDamage(10);
+
+            Assert.IsFalse(alertFired, "On-screen combat should suppress alarm horn and minimap ping.");
+            Assert.AreEqual(1, _alertService.ActiveClusters.Count, "Cluster should still be tracked for awareness.");
+            Assert.IsTrue(_alertService.ActiveClusters[0].Acknowledged, "On-screen cluster should immediately be marked acknowledged.");
+        }
+
+        [Test]
+        public void OffScreenCombat_TriggersAlertAndMinimapPing()
+        {
+            _alertService.ViewportFilterOverride = pos => false; // Simulates combat is off-screen
+
+            var unitGo = new GameObject("TestUnit", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Selectable), typeof(Unit));
+            _createdObjects.Add(unitGo);
+            var unit = unitGo.GetComponent<Unit>();
+            unit.SetOwner(PlayerSlot.P1);
+            unitGo.transform.position = new Vector3(150f, 0f, 150f);
+
+            bool alertFired = false;
+            TacticalAlertService.OnAlertTriggered += (pos, type) => alertFired = true;
+
+            unit.TakeDamage(10);
+
+            Assert.IsTrue(alertFired, "Off-screen combat should alert the player.");
+            Assert.AreEqual(1, _alertService.ActiveClusters.Count);
+            Assert.IsFalse(_alertService.ActiveClusters[0].Acknowledged, "Off-screen combat starts unacknowledged until looked at.");
+        }
+
+        [Test]
+        public void ContinuousDamage_InSameCluster_DoesNotRepeatedlyAlert()
+        {
+            _alertService.ViewportFilterOverride = pos => false;
+            _alertService.SetTestTime(10f);
+
+            int alertCount = 0;
+            void OnAlert(Vector3 pos, AlertType type) => alertCount++;
+            TacticalAlertService.OnAlertTriggered += OnAlert;
+
+            try
+            {
+                // First hit at (100, 0, 100) -> Alert 1
+                _alertService.TriggerAlert(new Vector3(100f, 0f, 100f), AlertType.Military);
+                Assert.AreEqual(1, alertCount);
+
+                // Continuous hits every second in the same sector (distance < clusterRadius of 25m)
+                for (int sec = 1; sec <= 10; sec++)
+                {
+                    _alertService.SetTestTime(10f + sec);
+                    _alertService.TriggerAlert(new Vector3(105f, 0f, 102f), AlertType.Military);
+                }
+
+                // Should NOT have spammed 11 alerts; ongoing combat in same cluster remains throttled!
+                Assert.AreEqual(1, alertCount, "Continuous damage in the same battle sector must not re-spam alert alarms.");
+            }
+            finally
+            {
+                TacticalAlertService.OnAlertTriggered -= OnAlert;
+            }
+        }
+
+        [Test]
+        public void PlayerLookingAtFight_AcknowledgesCluster_AndPreventsFurtherAlerts()
+        {
+            _alertService.ViewportFilterOverride = pos => false;
+            _alertService.SetTestTime(0f);
+
+            int alertCount = 0;
+            void OnAlert(Vector3 pos, AlertType type) => alertCount++;
+            TacticalAlertService.OnAlertTriggered += OnAlert;
+
+            try
+            {
+                _alertService.TriggerAlert(new Vector3(50f, 0f, 50f), AlertType.Military);
+                Assert.AreEqual(1, alertCount);
+                Assert.IsFalse(_alertService.ActiveClusters[0].Acknowledged);
+
+                // Player pans camera and looks at the fight
+                _alertService.ViewportFilterOverride = pos => true;
+                _alertService.UpdateClusters();
+                Assert.IsTrue(_alertService.ActiveClusters[0].Acknowledged, "Cluster must become acknowledged when seen on screen.");
+
+                // Player looks away again at t = 30s (> repeatAlertCooldown)
+                _alertService.ViewportFilterOverride = pos => false;
+                _alertService.SetTestTime(30f);
+                _alertService.TriggerAlert(new Vector3(52f, 0f, 50f), AlertType.Military);
+
+                // Since player already acknowledged this fight, it should not sound alarm again
+                Assert.AreEqual(1, alertCount, "Acknowledged combat must not re-trigger sound alerts.");
+            }
+            finally
+            {
+                TacticalAlertService.OnAlertTriggered -= OnAlert;
+            }
+        }
+
+        [Test]
+        public void WorkerRaid_EscalatesAlert_EvenInExistingMilitaryCluster()
+        {
+            _alertService.ViewportFilterOverride = pos => false;
+            _alertService.SetTestTime(10f);
+
+            int alertCount = 0;
+            AlertType lastType = AlertType.Military;
+            void OnAlert(Vector3 pos, AlertType type)
+            {
+                alertCount++;
+                lastType = type;
+            }
+            TacticalAlertService.OnAlertTriggered += OnAlert;
+
+            try
+            {
+                // Military engagement starts
+                _alertService.TriggerAlert(new Vector3(100f, 0f, 100f), AlertType.Military);
+                Assert.AreEqual(1, alertCount);
+
+                // 2 seconds later, a worker is attacked in that same cluster
+                _alertService.SetTestTime(12f);
+                _alertService.TriggerAlert(new Vector3(105f, 0f, 100f), AlertType.Worker);
+
+                Assert.AreEqual(2, alertCount, "Worker raid must escalate and trigger a high-priority alert even if battle already exists.");
+                Assert.AreEqual(AlertType.Worker, lastType);
+            }
+            finally
+            {
+                TacticalAlertService.OnAlertTriggered -= OnAlert;
+            }
+        }
+
+        [Test]
+        public void DifferentFront_MoreThanClusterRadius_TriggersSeparateAlert()
+        {
+            _alertService.ViewportFilterOverride = pos => false;
+            _alertService.SetTestTime(10f);
+
+            int alertCount = 0;
+            void OnAlert(Vector3 pos, AlertType type) => alertCount++;
+            TacticalAlertService.OnAlertTriggered += OnAlert;
+
+            try
+            {
+                // Battle front 1
+                _alertService.TriggerAlert(new Vector3(50f, 0f, 50f), AlertType.Military);
+                Assert.AreEqual(1, alertCount);
+
+                // Battle front 2 (far away, > 25m)
+                _alertService.TriggerAlert(new Vector3(150f, 0f, 150f), AlertType.Military);
+                Assert.AreEqual(2, alertCount, "A separate battle front must trigger its own alert.");
+                Assert.AreEqual(2, _alertService.ActiveClusters.Count);
+            }
+            finally
+            {
+                TacticalAlertService.OnAlertTriggered -= OnAlert;
+            }
+        }
+
+        [Test]
+        public void ExpiredCluster_AfterCooldown_TriggersNewAlert()
+        {
+            _alertService.ViewportFilterOverride = pos => false;
+            _alertService.SetTestTime(0f);
+
+            int alertCount = 0;
+            void OnAlert(Vector3 pos, AlertType type) => alertCount++;
+            TacticalAlertService.OnAlertTriggered += OnAlert;
+
+            try
+            {
+                _alertService.TriggerAlert(new Vector3(50f, 0f, 50f), AlertType.Military);
+                Assert.AreEqual(1, alertCount);
+
+                // Combat ends and 15 seconds pass (> clusterCooldown of 12s)
+                _alertService.SetTestTime(15f);
+                _alertService.TriggerAlert(new Vector3(50f, 0f, 50f), AlertType.Military);
+
+                Assert.AreEqual(2, alertCount, "After combat quiet cooldown expires, a new attack at that location must alert again.");
+            }
+            finally
+            {
+                TacticalAlertService.OnAlertTriggered -= OnAlert;
+            }
+        }
     }
 }
