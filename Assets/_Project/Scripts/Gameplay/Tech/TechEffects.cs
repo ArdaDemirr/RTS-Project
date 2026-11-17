@@ -28,6 +28,7 @@ namespace Emberfront.Gameplay
         [Header("Building Modifiers")]
         [SerializeField] private int townCenterHpBonus = 0;
         [SerializeField] private float townCenterVisionBonus = 0f;
+        [SerializeField] private float globalBuildingVisionBonus = 0f;
 
         private readonly HashSet<string> _unlockedUnits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _researchedTechs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -40,6 +41,7 @@ namespace Emberfront.Gameplay
         public float WorkerSpeedMultiplier => workerSpeedMultiplier;
         public int TownCenterHpBonus => townCenterHpBonus;
         public float TownCenterVisionBonus => townCenterVisionBonus;
+        public float GlobalBuildingVisionBonus => globalBuildingVisionBonus;
         public IReadOnlyCollection<string> UnlockedUnits => _unlockedUnits;
         public IReadOnlyCollection<string> ResearchedTechs => _researchedTechs;
 
@@ -55,6 +57,7 @@ namespace Emberfront.Gameplay
             workerSpeedMultiplier = 1.0f;
             townCenterHpBonus = 0;
             townCenterVisionBonus = 0f;
+            globalBuildingVisionBonus = 0f;
             _unlockedUnits.Clear();
             _researchedTechs.Clear();
         }
@@ -105,6 +108,16 @@ namespace Emberfront.Gameplay
         public float GetSpeedMultiplier(string unitId)
         {
             return workerSpeedMultiplier;
+        }
+
+        public float GetBuildingVisionBonus(string canonicalBuildingId)
+        {
+            float bonus = globalBuildingVisionBonus;
+            if (string.Equals(canonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase))
+            {
+                bonus += townCenterVisionBonus;
+            }
+            return bonus;
         }
 
         /// <summary>
@@ -178,9 +191,13 @@ namespace Emberfront.Gameplay
                     break;
 
                 case "vision_bonus":
-                    if (effect.building == "town_center")
+                    if (string.Equals(effect.building, "town_center", StringComparison.OrdinalIgnoreCase))
                     {
                         townCenterVisionBonus += effect.value;
+                    }
+                    else if (string.IsNullOrEmpty(effect.building) || string.Equals(effect.building, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(effect.building, "building", StringComparison.OrdinalIgnoreCase))
+                    {
+                        globalBuildingVisionBonus += effect.value;
                     }
                     break;
 

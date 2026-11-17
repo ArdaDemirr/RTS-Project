@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Emberfront.Core;
+using Emberfront.Data;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -162,53 +163,76 @@ namespace Emberfront.Gameplay
             var root = new GameObject("test_buildings");
             root.transform.position = Vector3.zero;
 
-            var list = new (string id, float x)[]
-            {
-                ("house", 248.0f),
-                ("house_b", 254.5f),
-                ("barracks", 262.0f),
-                ("archery", 270.0f),
-                ("blacksmith", 278.5f),
-                ("lumbermill", 286.5f),
-                ("minecamp", 294.5f),
-                ("windmill", 303.0f),
-                ("watchtower", 310.5f),
-                ("watchtower_b", 317.0f),
-                ("town_center", 323.5f),
-                ("church", 330.5f),
-                ("market", 340.0f),
-                ("castle", 351.5f)
-            };
+            // Row 1: Civilian & Economy (Small to Medium, sorted by vision radius: 12m to 16m)
+            var row1 = new string[] { "house", "house_b", "lumbermill", "minecamp", "windmill", "market", "church" };
+            // Row 2: Military, Defense & Citadel (Medium to Huge, sorted by vision radius: 12m, 20m, 28m, 34m, 40m)
+            var row2 = new string[] { "blacksmith", "barracks", "archery", "watchtower", "watchtower_b", "town_center", "castle" };
 
-            foreach (var item in list)
+            // Tangent layout: each building's vision circle touches the next without overlapping
+            SpawnTangentRow(row1, startX: 40.0f, z: 250.0f, root.transform);
+            SpawnTangentRow(row2, startX: 25.0f, z: 160.0f, root.transform);
+
+            Debug.Log("[BuildingPlacementManager] Showcase test_buildings rows spawned with non-overlapping tangent vision circles.");
+        }
+
+        private GameObject GetShowcasePrefab(string id)
+        {
+            var entry = availableBuildings.Find(b => b.buildingId == id);
+            if (entry != null && entry.prefab != null)
             {
-                GameObject prefab = null;
-                var entry = availableBuildings.Find(b => b.buildingId == item.id);
-                if (entry != null && entry.prefab != null)
-                {
-                    prefab = entry.prefab;
-                }
+                return entry.prefab;
+            }
 #if UNITY_EDITOR
-                else if (item.id == "house_b")
-                {
-                    prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/home_B_red.prefab");
-                }
-                else if (item.id == "watchtower_b")
-                {
-                    prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/watchtower_B_red.prefab");
-                }
+            if (id == "house_b")
+            {
+                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/home_B_red.prefab");
+            }
+            if (id == "watchtower_b")
+            {
+                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/watchtower_B_red.prefab");
+            }
 #endif
+            return null;
+        }
+
+        private void SpawnTangentRow(string[] buildingIds, float startX, float z, Transform parent)
+        {
+            float currentX = startX;
+            float prevRadius = 0f;
+
+            if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
+
+            for (int i = 0; i < buildingIds.Length; i++)
+            {
+                string id = buildingIds[i];
+                GameObject prefab = GetShowcasePrefab(id);
                 if (prefab == null) continue;
 
-                var inst = Instantiate(prefab, new Vector3(item.x, 0f, 228.0f), Quaternion.Euler(0f, 180f, 0f), root.transform);
-                inst.name = item.id;
+                // Determine effective vision radius (AoE standard Line of Sight)
+                float vision = 12f;
+                string cId = BuildingDef.NormalizeId(id);
+                if (GameDatabase.TryGetBuilding(cId, out var def))
+                {
+                    vision = def.vision > 0f ? def.vision : 12f;
+                }
+                float radius = vision;
+
+                if (i > 0)
+                {
+                    // Tangent placement: next center is prevRadius + current radius away (zero overlap)
+                    currentX += prevRadius + radius;
+                }
+
+                prevRadius = radius;
+
+                var inst = Instantiate(prefab, new Vector3(currentX, 0f, z), Quaternion.Euler(0f, 180f, 0f), parent);
+                inst.name = id;
                 var b = inst.GetComponent<Building>();
                 if (b != null)
                 {
                     b.SetOwner(PlayerSlot.P1);
                 }
             }
-            Debug.Log("[BuildingPlacementManager] Showcase test_buildings row spawned successfully at Z=228.");
         }
 
         private void Update()
@@ -594,6 +618,7 @@ namespace Emberfront.Gameplay
 
                 // Start building construction process
                 var site = buildingComp.StartConstruction();
+                VisibilityService.Instance?.Refresh();
 
                 bool workerAssigned = false;
                 if (site != null && workers != null)
