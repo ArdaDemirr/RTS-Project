@@ -158,6 +158,12 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<UnitHealthBar>();
             }
+
+            if (GetComponent<TeamColor>() == null)
+            {
+                var tc = gameObject.AddComponent<TeamColor>();
+                tc.Refresh();
+            }
         }
 
         private void Start()
@@ -166,10 +172,6 @@ namespace Emberfront.Gameplay
             if (unitLayer != -1 && gameObject.layer != unitLayer)
             {
                 gameObject.layer = unitLayer;
-                foreach (Transform child in transform)
-                {
-                    child.gameObject.layer = unitLayer;
-                }
             }
 
             SyncWithGameData();

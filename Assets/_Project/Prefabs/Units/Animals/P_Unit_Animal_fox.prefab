@@ -498,6 +498,7 @@ GameObject:
   - component: {fileID: 6948028887799748014}
   - component: {fileID: 4194558655051527264}
   - component: {fileID: 9031871203827700896}
+  - component: {fileID: 6438202284224894098}
   m_Layer: 7
   m_Name: P_Unit_Animal_fox
   m_TagString: Untagged
@@ -592,6 +593,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitAnimator
   animator: {fileID: 7257349664275472709}
+  mountAnimator: {fileID: 0}
   speedDampTime: 0.1
   movingThreshold: 0.05
 --- !u!114 &950889229791741756
@@ -733,8 +735,29 @@ MonoBehaviour:
   _Owner: 0
   _Hp: 0
   _Speed: 0
+  _AttackCount: 0
+  _Activity: 0
   _Ready:
     RawValue: 0
+--- !u!114 &6438202284224894098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1871443626203999915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0117bfc8bc7288545ae06c59d5a0069b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.TeamColor
+  p1Material: {fileID: 0}
+  p2Material: {fileID: 0}
+  sourceMaterialName: M_ToySoldier_Green
+  p1Silhouette: {r: 0.18, g: 0.65, b: 1, a: 0.9}
+  p2Silhouette: {r: 1, g: 0.22, b: 0.22, a: 0.9}
+  animalSilhouette: {r: 0.62, g: 0.38, b: 0.16, a: 0.9}
+  neutralSilhouette: {r: 1, g: 0.8, b: 0.2, a: 0.85}
 --- !u!1 &1915716605412853593
 GameObject:
   m_ObjectHideFlags: 0
@@ -1180,7 +1203,7 @@ GameObject:
   m_Component:
   - component: {fileID: 116671845727937774}
   - component: {fileID: 6910650036647087283}
-  m_Layer: 7
+  m_Layer: 15
   m_Name: Fox
   m_TagString: Untagged
   m_Icon: {fileID: 0}

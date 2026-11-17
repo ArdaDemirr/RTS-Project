@@ -379,7 +379,6 @@ namespace Emberfront.Gameplay
                 if (r != null)
                 {
                     r.forceRenderingOff = !shown;   // forceRenderingOff leaves 'enabled' to the owning scripts
-                    r.SetPropertyBlock(null);
                 }
             }
             go.GetComponentsInChildren(true, _canvasBuffer);
