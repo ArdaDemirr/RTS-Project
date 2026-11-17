@@ -4,6 +4,12 @@
 Unity 6 + Photon Fusion 2 (Host Mode) multiplayer RTS + Python MCP/LLM/RAG "AI Commander".
 Kaynak plan: `Assets/Plan/gameplan.md`. Görev verilince ilgili Task ID'nin bulunduğu bölümü oku (ör. "Task N3", "Task P0.7").
 
+## 📌 Canlı Görev Listesi & Yol Haritası (Single Source of Truth)
+Projede herhangi bir geliştirme yapmadan önce veya kullanıcı **"sırada ne var?"**, **"yapılacak ne var?"** dediğinde **MUTLAKA repo kökündeki `TASKS.md` dosyasını kontrol edin**.
+- Tüm aktif backlog, öncelikler ve AoE3 referans tasarımları `TASKS.md` içerisindedir.
+- Bir görevi tamamladığınızda `TASKS.md` içindeki ilgili maddeyi işaretleyin ve "Tamamlananlar" bölümüne taşıyın.
+- Hem Arda'nın hem Can'ın agentları bu listeyi tek ortak gerçeklik kaynağı olarak kullanır.
+
 ## Değiştirilemez kararlar
 - Unity 6.0.x (URP 3D)
 - Photon Fusion 2 Host Mode (NGO/PUN yok)
