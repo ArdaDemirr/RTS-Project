@@ -1452,6 +1452,7 @@ GameObject:
   - component: {fileID: 2133228278387272502}
   - component: {fileID: 2080736188099924556}
   - component: {fileID: 4202808385818119506}
+  - component: {fileID: 7241953077652544207}
   m_Layer: 7
   m_Name: P_Unit_Animal_donkey
   m_TagString: Untagged
@@ -1546,6 +1547,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitAnimator
   animator: {fileID: 3072188612688742691}
+  mountAnimator: {fileID: 0}
   speedDampTime: 0.1
   movingThreshold: 0.05
 --- !u!114 &1414732557405875896
@@ -1687,8 +1689,29 @@ MonoBehaviour:
   _Owner: 0
   _Hp: 0
   _Speed: 0
+  _AttackCount: 0
+  _Activity: 0
   _Ready:
     RawValue: 0
+--- !u!114 &7241953077652544207
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6480701166335086404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0117bfc8bc7288545ae06c59d5a0069b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.TeamColor
+  p1Material: {fileID: 0}
+  p2Material: {fileID: 0}
+  sourceMaterialName: M_ToySoldier_Green
+  p1Silhouette: {r: 0.18, g: 0.65, b: 1, a: 0.9}
+  p2Silhouette: {r: 1, g: 0.22, b: 0.22, a: 0.9}
+  animalSilhouette: {r: 0.62, g: 0.38, b: 0.16, a: 0.9}
+  neutralSilhouette: {r: 1, g: 0.8, b: 0.2, a: 0.85}
 --- !u!1 &6612305313081140041
 GameObject:
   m_ObjectHideFlags: 0
@@ -1794,7 +1817,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3700384541954307597}
   - component: {fileID: 6976519400958746047}
-  m_Layer: 7
+  m_Layer: 15
   m_Name: Donkey
   m_TagString: Untagged
   m_Icon: {fileID: 0}

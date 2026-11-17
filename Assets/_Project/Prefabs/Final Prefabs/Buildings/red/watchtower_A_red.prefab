@@ -202,8 +202,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.469728, y: 9.862806, z: 5.190601}
-  m_Center: {x: -0.00000023841858, y: 4.931403, z: -0.022866488}
+  m_Size: {x: 3.228137, y: 7.123138, z: 3.748767}
+  m_Center: {x: 0, y: 3.561569, z: 0}
 --- !u!208 &2057493453129305623
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -214,11 +214,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 2.234864, y: 4.931403, z: 2.5953004}
+  m_Extents: {x: 1.614068, y: 3.561569, z: 1.874384}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.00000023841858, y: 4.931403, z: -0.022866488}
+  m_Center: {x: 0, y: 3.561569, z: 0}
   m_TimeToStationary: 0.5
 --- !u!114 &1391297013779486791
 MonoBehaviour:
@@ -248,7 +248,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_tower_A_red
   buildingName: Tower A Red
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 4, y: 4}
   owner: 0
   armor: 2
   maxHp: 500
@@ -343,7 +343,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: -0.00000011920929, y: 0.00000023841858, z: -0.008166671}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 3.25, y: 3.25, z: 3.25}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6681291190170417123}

@@ -25,6 +25,11 @@ namespace Emberfront.Gameplay
             return null;
         }
 
+        public static void ResetAll()
+        {
+            _instances.Clear();
+        }
+
         private static PlayerState EnsureInstance(PlayerSlot slot)
         {
             // Awake/OnEnable register the new state under the default slot (P1) before we can set its slot:
@@ -79,6 +84,7 @@ namespace Emberfront.Gameplay
         public int PopCap => popCap;
         public int MaxPopulation => maxPopulation;
         public int Age => age;
+        public TechEffects TechEffects => TechManager.EnsureExists().GetEffects(slot);
 
         public IReadOnlyList<IEntityView> Units => _units;
         public IReadOnlyList<IEntityView> Buildings => _buildings;

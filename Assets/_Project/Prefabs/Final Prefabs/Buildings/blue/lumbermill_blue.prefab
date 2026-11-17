@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: -0.0066121817, y: 0.0087583065, z: -0.33835793}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 3.2, y: 3.2, z: 3.2}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 169305666464257481}
@@ -239,8 +239,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 6.1513524, y: 7.685216, z: 5.351548}
-  m_Center: {x: -0.018514156, y: 3.8356013, z: -0.94740224}
+  m_Size: {x: 4.374295, y: 5.465042, z: 3.805545}
+  m_Center: {x: -0.0128, y: 2.732521, z: -0.67584}
 --- !u!208 &4597769372533088338
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -251,11 +251,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 3.0756762, y: 3.842608, z: 2.675774}
+  m_Extents: {x: 2.187147, y: 2.732521, z: 1.902772}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: -0.018514156, y: 3.8356013, z: -0.94740224}
+  m_Center: {x: -0.0128, y: 2.732521, z: -0.67584}
   m_TimeToStationary: 0.5
 --- !u!114 &971216943850600735
 MonoBehaviour:
@@ -285,7 +285,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_lumbermill_blue
   buildingName: Lumbermill Blue
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 5, y: 5}
   owner: 0
   armor: 2
   maxHp: 500

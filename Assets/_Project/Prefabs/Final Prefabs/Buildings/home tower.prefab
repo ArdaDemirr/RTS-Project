@@ -111,8 +111,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.905404, y: 7.1409144, z: 3.3427794}
-  m_Center: {x: 4.778815e-10, y: 3.5704052, z: 0.0054661864}
+  m_Size: {x: 3.777025, y: 9.283189, z: 4.345613}
+  m_Center: {x: 0.000001, y: 4.641527, z: 0.007106}
 --- !u!208 &683865418799020681
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -123,11 +123,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 1.452702, y: 3.5704572, z: 1.6713897}
+  m_Extents: {x: 1.888513, y: 4.641527, z: 2.172807}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 0
-  m_Center: {x: 4.778815e-10, y: 3.5704052, z: 0.0054661864}
+  m_Center: {x: 0.000001, y: 4.641527, z: 0.007106}
   m_TimeToStationary: 0.5
 --- !u!114 &4232637928171725174
 MonoBehaviour:
@@ -155,13 +155,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: db2bfb6fc9502954cb7bb2dbdc1783f1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
-  buildingId: mv_bell_tower
-  buildingName: Village Bell Tower
-  sizeInTiles: {x: 3, y: 3}
+  buildingId: town_center
+  buildingName: Town Center
+  sizeInTiles: {x: 4, y: 4}
   owner: 0
-  armor: 2
-  maxHp: 550
-  currentHp: 550
+  armor: 3
+  maxHp: 2400
+  currentHp: 2400
   isConstructed: 1
   constructionProgress: 1
   obstacle: {fileID: 0}
@@ -236,7 +236,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0.000000030908623, y: 0.7071068, z: 0.7071068, w: -0.000000030908623}
   m_LocalPosition: {x: -9.557634e-10, y: 0.000104665756, z: -0.010932374}
-  m_LocalScale: {x: 150, y: 150, z: 150}
+  m_LocalScale: {x: 195, y: 195, z: 195}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1340900742445866450}

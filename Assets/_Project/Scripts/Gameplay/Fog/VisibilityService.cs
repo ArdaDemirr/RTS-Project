@@ -109,7 +109,8 @@ namespace Emberfront.Gameplay
             {
                 var b = buildings[i];
                 if (b == null || b.IsDead || GridOf(b.Owner) == null) continue;
-                GridOf(b.Owner).Reveal(b.transform.position, VisionOf(b));
+                float r = b.EffectiveVisionRadius;
+                if (r > 0f) GridOf(b.Owner).Reveal(b.transform.position, r);
             }
 
             ApplyToLocalView();
@@ -155,7 +156,10 @@ namespace Emberfront.Gameplay
             GameDatabase.TryGetUnit(u.UnitId, out var d) && d.vision > 0f ? d.vision : DefaultVision;
 
         public static float VisionOf(Building b) =>
-            GameDatabase.TryGetBuilding(b.CanonicalBuildingId, out var d) && d.vision > 0f ? d.vision : DefaultVision;
+            b != null && !b.IsDead ? b.CurrentVision : 0f;
+
+        public static float EffectiveVisionOf(Building b) =>
+            b != null && !b.IsDead ? b.EffectiveVisionRadius : 0f;
 
         // ── IVisibilityService ─────────────────────────────────────────────
 
@@ -375,7 +379,6 @@ namespace Emberfront.Gameplay
                 if (r != null)
                 {
                     r.forceRenderingOff = !shown;   // forceRenderingOff leaves 'enabled' to the owning scripts
-                    r.SetPropertyBlock(null);
                 }
             }
             go.GetComponentsInChildren(true, _canvasBuffer);

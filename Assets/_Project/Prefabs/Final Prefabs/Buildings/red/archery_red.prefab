@@ -61,8 +61,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 7.5178537, y: 8.062806, z: 6.9786725}
-  m_Center: {x: 0.24723952, y: 4.0314026, z: 0.6864088}
+  m_Size: {x: 5.178965, y: 5.554378, z: 4.807530}
+  m_Center: {x: 0, y: 2.777189, z: 0}
 --- !u!208 &7713065918383394281
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -73,11 +73,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 3.7589269, y: 4.031403, z: 3.4893363}
+  m_Extents: {x: 2.589483, y: 2.777189, z: 2.403765}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.24723952, y: 4.0314026, z: 0.6864088}
+  m_Center: {x: 0, y: 2.777189, z: 0}
   m_TimeToStationary: 0.5
 --- !u!114 &2811933917717376215
 MonoBehaviour:
@@ -107,7 +107,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_archeryrange_red
   buildingName: Archeryrange Red
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 5, y: 5}
   owner: 0
   armor: 2
   maxHp: 500
@@ -286,7 +286,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: 0.08829981, y: 0.00000023841858, z: 0.245146}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 3.1, y: 3.1, z: 3.1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 941137559332958487}

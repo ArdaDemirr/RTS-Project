@@ -1,5 +1,6 @@
 using System;
 using Emberfront.Core;
+using Emberfront.Data;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -33,6 +34,10 @@ namespace Emberfront.Gameplay
         [SerializeField] private Selectable selectable;
         [SerializeField] private BoxCollider boxCollider;
 
+        [Header("Vision & Fog")]
+        [Tooltip("Custom base vision override. If <= 0, reads vision from GameDatabase/buildings.json.")]
+        [SerializeField] private float customVision = -1f;
+
         public string BuildingId => buildingId;
         public string BuildingName => buildingName;
         public Vector2Int SizeInTiles => sizeInTiles;
@@ -50,6 +55,65 @@ namespace Emberfront.Gameplay
         public static string NormalizeBuildingId(string rawId) => BuildingDef.NormalizeId(rawId);
 
         public string CanonicalBuildingId => NormalizeBuildingId(buildingId);
+
+        public float BaseVision
+        {
+            get
+            {
+                if (customVision > 0f) return customVision;
+                if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
+                if (GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) && def.vision > 0f)
+                {
+                    return def.vision;
+                }
+                return 8f;
+            }
+        }
+
+        /// <summary>
+        /// Dynamic Line of Sight (LOS) in meters (Age of Empires standard).
+        /// - Destroyed/dead buildings lose all vision immediately (0f).
+        /// - Unbuilt foundations start with minimal vision covering their footprint.
+        /// - As workers construct the building (0% to 100%), vision dynamically expands outward.
+        /// - Upon completion, grants full building vision plus any player technology bonuses.
+        /// </summary>
+        public float CurrentVision
+        {
+            get
+            {
+                if (IsDead) return 0f;
+
+                float maxVision = BaseVision;
+
+                // Apply player technology bonuses (e.g. Town Center Age II +2, Town Watch/Patrol)
+                var pState = PlayerState.Get(owner);
+                if (pState != null && pState.TechEffects != null)
+                {
+                    maxVision += pState.TechEffects.GetBuildingVisionBonus(CanonicalBuildingId);
+                }
+
+                // Under construction: starts at minimal foundation vision (covers footprint)
+                // and dynamically expands to full sight as construction progress advances!
+                if (!isConstructed)
+                {
+                    float foundationRadius = Mathf.Max(2f, Mathf.Max(sizeInTiles.x, sizeInTiles.y) * 0.5f + 1f);
+                    return Mathf.Lerp(foundationRadius, maxVision, Mathf.Clamp01(constructionProgress));
+                }
+
+                return maxVision;
+            }
+        }
+
+        /// <summary>
+        /// Half-extent of the building's physical footprint in tiles/meters.
+        /// </summary>
+        public float FootprintRadius => Mathf.Max(sizeInTiles.x, sizeInTiles.y) * 0.5f;
+
+        /// <summary>
+        /// Effective sight radius from building center, in meters.
+        /// Matches the AoE balance hierarchy defined in GameDatabase/buildings.json.
+        /// </summary>
+        public float EffectiveVisionRadius => CurrentVision;
 
         public event Action<Building> OnBuildingDestroyed;
 
@@ -280,6 +344,7 @@ namespace Emberfront.Gameplay
 
         public void SetConstructionProgress(float progress)
         {
+            bool wasConstructed = isConstructed;
             constructionProgress = Mathf.Clamp01(progress);
             isConstructed = constructionProgress >= 1f;
             OnConstructionProgressChanged?.Invoke(constructionProgress);
@@ -287,6 +352,12 @@ namespace Emberfront.Gameplay
             if (obstacle != null)
             {
                 obstacle.enabled = true;
+            }
+
+            // AoE standard: as building reaches completion (100%), full vision immediately opens up
+            if (!wasConstructed && isConstructed && VisibilityService.Instance != null)
+            {
+                VisibilityService.Instance.Refresh();
             }
         }
 
@@ -302,6 +373,12 @@ namespace Emberfront.Gameplay
             if (boxCollider != null)
             {
                 boxCollider.enabled = false;
+            }
+
+            // Immediately clear sight so fog of war rolls back
+            if (VisibilityService.Instance != null)
+            {
+                VisibilityService.Instance.Refresh();
             }
 
             if (GetComponent<BuildingDamageFX>() == null)

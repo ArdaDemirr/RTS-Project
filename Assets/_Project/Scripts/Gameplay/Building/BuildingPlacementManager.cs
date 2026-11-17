@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Emberfront.Core;
+using Emberfront.Data;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -147,6 +148,91 @@ namespace Emberfront.Gameplay
         private void OnEnable()
         {
             if (Instance == null) Instance = this;
+        }
+
+        private void Start()
+        {
+            SpawnShowcaseBuildingsRow();
+        }
+
+        [ContextMenu("Spawn Showcase Buildings Row")]
+        public void SpawnShowcaseBuildingsRow()
+        {
+            if (GameObject.Find("test_buildings") != null) return;
+
+            var root = new GameObject("test_buildings");
+            root.transform.position = Vector3.zero;
+
+            // Row 1: Civilian & Economy (Small to Medium, sorted by vision radius: 12m to 16m)
+            var row1 = new string[] { "house", "house_b", "lumbermill", "minecamp", "windmill", "market", "church" };
+            // Row 2: Military, Defense & Citadel (Medium to Huge, sorted by vision radius: 12m, 20m, 28m, 34m, 40m)
+            var row2 = new string[] { "blacksmith", "barracks", "archery", "watchtower", "watchtower_b", "town_center", "castle" };
+
+            // Tangent layout: each building's vision circle touches the next without overlapping
+            SpawnTangentRow(row1, startX: 40.0f, z: 250.0f, root.transform);
+            SpawnTangentRow(row2, startX: 25.0f, z: 160.0f, root.transform);
+
+            Debug.Log("[BuildingPlacementManager] Showcase test_buildings rows spawned with non-overlapping tangent vision circles.");
+        }
+
+        private GameObject GetShowcasePrefab(string id)
+        {
+            var entry = availableBuildings.Find(b => b.buildingId == id);
+            if (entry != null && entry.prefab != null)
+            {
+                return entry.prefab;
+            }
+#if UNITY_EDITOR
+            if (id == "house_b")
+            {
+                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/home_B_red.prefab");
+            }
+            if (id == "watchtower_b")
+            {
+                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/watchtower_B_red.prefab");
+            }
+#endif
+            return null;
+        }
+
+        private void SpawnTangentRow(string[] buildingIds, float startX, float z, Transform parent)
+        {
+            float currentX = startX;
+            float prevRadius = 0f;
+
+            if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
+
+            for (int i = 0; i < buildingIds.Length; i++)
+            {
+                string id = buildingIds[i];
+                GameObject prefab = GetShowcasePrefab(id);
+                if (prefab == null) continue;
+
+                // Determine effective vision radius (AoE standard Line of Sight)
+                float vision = 12f;
+                string cId = BuildingDef.NormalizeId(id);
+                if (GameDatabase.TryGetBuilding(cId, out var def))
+                {
+                    vision = def.vision > 0f ? def.vision : 12f;
+                }
+                float radius = vision;
+
+                if (i > 0)
+                {
+                    // Tangent placement: next center is prevRadius + current radius away (zero overlap)
+                    currentX += prevRadius + radius;
+                }
+
+                prevRadius = radius;
+
+                var inst = Instantiate(prefab, new Vector3(currentX, 0f, z), Quaternion.Euler(0f, 180f, 0f), parent);
+                inst.name = id;
+                var b = inst.GetComponent<Building>();
+                if (b != null)
+                {
+                    b.SetOwner(PlayerSlot.P1);
+                }
+            }
         }
 
         private void Update()
@@ -532,6 +618,7 @@ namespace Emberfront.Gameplay
 
                 // Start building construction process
                 var site = buildingComp.StartConstruction();
+                VisibilityService.Instance?.Refresh();
 
                 bool workerAssigned = false;
                 if (site != null && workers != null)
@@ -837,10 +924,10 @@ namespace Emberfront.Gameplay
             AddCatalogEntry("house", "Ev", $"{FinalBuildingsFolder}/red/home_A_red.prefab", Key.Q, 50, new Vector2Int(3, 3), "Economy");
             AddCatalogEntry("market", "Pazar", $"{FinalBuildingsFolder}/red/market_red.prefab", Key.W, 100, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("minecamp", "Maden Kampı", $"{FinalBuildingsFolder}/red/minecamp_red.prefab", Key.E, 100, new Vector2Int(4, 4), "Economy");
-            AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(5, 5), "Economy");
 
             // Row 2: windmill (A), church (S), towncenter (D), wonder (F)
-            AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(3, 3), "Economy");
+            AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(5, 4), "Economy");
             AddCatalogEntry("church", "Kilise", $"{FinalBuildingsFolder}/red/church_red.prefab", Key.S, 150, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("town_center", "Şehir Mrkz", $"{FinalBuildingsFolder}/home tower.prefab", Key.D, 350, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("wonder", "Harika", $"{FinalBuildingsFolder}/Wonder.prefab", Key.F, 1000, new Vector2Int(8, 8), "Economy");
@@ -851,10 +938,10 @@ namespace Emberfront.Gameplay
 
             // Category: Military
             // Row 1: barracks (Q), archery (W), blacksmith (E), watchtower (R)
-            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(3, 3), "Military");
+            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(4, 4), "Military");
 
             // Row 2: castle (A)
             AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 350, new Vector2Int(6, 6), "Military");

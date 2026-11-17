@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: 0.012465596, y: 0.000036358833, z: -0.07330209}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 4.25, y: 4.25, z: 4.25}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7624843374025918706}
@@ -148,8 +148,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 5.0659647, y: 6.5604568, z: 3.6743445}
-  m_Center: {x: 0.034903765, y: 3.2801993, z: -0.20524573}
+  m_Size: {x: 4.784522, y: 6.195987, z: 3.470214}
+  m_Center: {x: 0.034, y: 3.097993, z: -0.204}
 --- !u!208 &334443857597659333
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -160,11 +160,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 2.5329823, y: 3.2802284, z: 1.8371723}
+  m_Extents: {x: 2.392261, y: 3.097993, z: 1.735107}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.034903765, y: 3.2801993, z: -0.20524573}
+  m_Center: {x: 0.034, y: 3.097993, z: -0.204}
   m_TimeToStationary: 0.5
 --- !u!114 &7752149350913268033
 MonoBehaviour:
@@ -194,7 +194,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_windmill_blue
   buildingName: Windmill Blue
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 5, y: 4}
   owner: 0
   armor: 2
   maxHp: 500
