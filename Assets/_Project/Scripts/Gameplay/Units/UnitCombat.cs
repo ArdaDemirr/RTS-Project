@@ -193,23 +193,23 @@ namespace Emberfront.Gameplay
             }
             else if (_unit.Role == UnitRole.Worker)
             {
-                aggroRange = vision; // Workers auto-defend within their vision radius (8m)
+                aggroRange = vision; // Workers auto-defend within their vision radius (16m)
                 guardRadius = vision;
-                guardLeashDistance = vision + 4f; // 12m
+                guardLeashDistance = vision + 4f; // 20m
                 stance = UnitStance.Defensive;
             }
             else if (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage)
             {
-                aggroRange = Mathf.Max(vision, 14f); // Ranged engage anything in line of sight (14m)
+                aggroRange = Mathf.Max(vision, 14f); // Ranged engage anything in line of sight (22-25m)
                 guardRadius = aggroRange;
-                guardLeashDistance = guardRadius + 6f; // 20m
+                guardLeashDistance = guardRadius + 6f; // 28-31m
                 stance = UnitStance.Aggressive;
             }
             else
             {
-                aggroRange = Mathf.Max(vision, 12f); // Melee engage anything in sight (12-14m)
+                aggroRange = Mathf.Max(vision, 12f); // Melee engage anything in sight (18-28m)
                 guardRadius = aggroRange;
-                guardLeashDistance = guardRadius + 6f; // 18m
+                guardLeashDistance = guardRadius + 6f; // 24-34m
                 stance = UnitStance.Aggressive;
             }
         }

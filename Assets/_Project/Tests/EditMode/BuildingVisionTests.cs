@@ -47,56 +47,91 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void AllBuildings_HaveAoEStandardVisionInGameDatabase()
         {
-            // Town Center: base command & start scouting (34m)
+            // Town Center: base command & start scouting (40m - upgraded to old Castle tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("town_center", out var tc));
-            Assert.AreEqual(34f, tc.vision, "Town Center should have 34m sight.");
+            Assert.AreEqual(40f, tc.vision, "Town Center should have 40m sight.");
 
-            // Watch Tower: long-range surveillance sentinel, slightly less than TC (28m)
+            // Watch Tower: long-range surveillance sentinel (34m - upgraded to old TC tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("watch_tower", out var tower));
-            Assert.AreEqual(28f, tower.vision, "Watch Tower should have 28m vision (less than TC).");
+            Assert.AreEqual(34f, tower.vision, "Watch Tower should have 34m vision.");
 
-            // Castle: regional fortress citadel, slightly more than TC (40m)
+            // Castle: regional fortress citadel (48m - grand highest tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("castle", out var castle));
-            Assert.AreEqual(40f, castle.vision, "Castle should have 40m vision (more than TC).");
+            Assert.AreEqual(48f, castle.vision, "Castle should have 48m vision (highest vision building).");
 
-            // Church & Market: equal sight tier (16m)
+            // Church & Market: equal sight tier (28m - upgraded to old Watch Tower tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("church", out var church));
-            Assert.AreEqual(16f, church.vision, "Church should have 16m vision.");
+            Assert.AreEqual(28f, church.vision, "Church should have 28m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("market", out var market));
-            Assert.AreEqual(16f, market.vision, "Market should have 16m vision (equal to Church).");
+            Assert.AreEqual(28f, market.vision, "Market should have 28m vision (equal to Church).");
 
-            // Military camps: barracks, archery range, stable - slightly more than Church/Market (20m)
+            // Military camps: barracks, archery range, stable (28m - upgraded to old Watch Tower tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("barracks", out var barracks));
-            Assert.AreEqual(20f, barracks.vision, "Barracks should have 20m vision.");
+            Assert.AreEqual(28f, barracks.vision, "Barracks should have 28m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("archery_range", out var archery));
-            Assert.AreEqual(20f, archery.vision, "Archery Range should have 20m vision.");
+            Assert.AreEqual(28f, archery.vision, "Archery Range should have 28m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("stable", out var stable));
-            Assert.AreEqual(20f, stable.vision, "Stable should have 20m vision.");
+            Assert.AreEqual(28f, stable.vision, "Stable should have 28m vision.");
 
-            // Base tier: House, Lumber Camp, Mining Camp, Windmill, Blacksmith all have identical vision (12m)
+            // Base tier: House, Lumber Camp, Mining Camp, Windmill, Blacksmith (16m - upgraded to old Market tier)
             Assert.IsTrue(GameDatabase.TryGetBuilding("house", out var house));
-            Assert.AreEqual(12f, house.vision, "House should have 12m vision.");
+            Assert.AreEqual(16f, house.vision, "House should have 16m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("lumber_camp", out var lumber));
-            Assert.AreEqual(12f, lumber.vision, "Lumber Camp should have 12m vision (equal to House).");
+            Assert.AreEqual(16f, lumber.vision, "Lumber Camp should have 16m vision (equal to House).");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("mining_camp", out var mine));
-            Assert.AreEqual(12f, mine.vision, "Mining Camp should have 12m vision (equal to House).");
+            Assert.AreEqual(16f, mine.vision, "Mining Camp should have 16m vision (equal to House).");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("windmill", out var mill));
-            Assert.AreEqual(12f, mill.vision, "Windmill should have 12m vision (equal to House).");
+            Assert.AreEqual(16f, mill.vision, "Windmill should have 16m vision (equal to House).");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("blacksmith", out var smith));
-            Assert.AreEqual(12f, smith.vision, "Blacksmith should have 12m vision (equal to House).");
+            Assert.AreEqual(16f, smith.vision, "Blacksmith should have 16m vision (equal to House).");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("farm", out var farm));
-            Assert.AreEqual(6f, farm.vision, "Farm should have 6m vision.");
+            Assert.AreEqual(8f, farm.vision, "Farm should have 8m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetBuilding("wonder", out var wonder));
-            Assert.AreEqual(34f, wonder.vision, "Wonder should have 34m vision.");
+            Assert.AreEqual(40f, wonder.vision, "Wonder should have 40m vision.");
+        }
+
+        [Test]
+        public void AllUnits_HaveBalancedVisionInGameDatabase()
+        {
+            // Worker matches House tier (16m)
+            Assert.IsTrue(GameDatabase.TryGetUnit("worker", out var worker));
+            Assert.AreEqual(16f, worker.vision, "Worker should have 16m vision.");
+
+            // Melee infantry (18m - 20m)
+            Assert.IsTrue(GameDatabase.TryGetUnit("spearman", out var spearman));
+            Assert.AreEqual(18f, spearman.vision, "Spearman should have 18m vision.");
+
+            Assert.IsTrue(GameDatabase.TryGetUnit("swordsman", out var swordsman));
+            Assert.AreEqual(20f, swordsman.vision, "Swordsman should have 20m vision.");
+
+            // Ranged infantry (22m - 25m)
+            Assert.IsTrue(GameDatabase.TryGetUnit("archer", out var archer));
+            Assert.AreEqual(22f, archer.vision, "Archer should have 22m vision.");
+
+            Assert.IsTrue(GameDatabase.TryGetUnit("rifleman", out var rifleman));
+            Assert.AreEqual(25f, rifleman.vision, "Rifleman should have 25m vision.");
+
+            // Cavalry (26m - 30m, matching Market tier up to near Watch Tower)
+            Assert.IsTrue(GameDatabase.TryGetUnit("knight", out var knight));
+            Assert.AreEqual(26f, knight.vision, "Knight should have 26m vision.");
+
+            Assert.IsTrue(GameDatabase.TryGetUnit("cavalry", out var cavalry));
+            Assert.AreEqual(28f, cavalry.vision, "Cavalry should have 28m vision.");
+
+            Assert.IsTrue(GameDatabase.TryGetUnit("horse_archer", out var horseArcher));
+            Assert.AreEqual(28f, horseArcher.vision, "Horse Archer should have 28m vision.");
+
+            Assert.IsTrue(GameDatabase.TryGetUnit("horse_rifleman", out var dragoon));
+            Assert.AreEqual(30f, dragoon.vision, "Dragoon should have 30m vision.");
         }
 
         [Test]
@@ -122,32 +157,32 @@ namespace Emberfront.Tests.EditMode
 
             float v0 = tower.CurrentVision; // ~3.0m
             tower.SetConstructionProgress(0.5f);
-            float v50 = tower.CurrentVision; // midway ~15.5m
+            float v50 = tower.CurrentVision; // midway
             tower.SetConstructionProgress(1.0f);
-            float v100 = tower.CurrentVision; // full 28m
+            float v100 = tower.CurrentVision; // full 34m
 
             Assert.Greater(v50, v0, "Vision must dynamically expand at 50% progress.");
             Assert.Greater(v100, v50, "Vision must reach full strength upon completion.");
-            Assert.AreEqual(28f, v100, "Completed watchtower must have 28m base vision.");
+            Assert.AreEqual(34f, v100, "Completed watchtower must have 34m base vision.");
         }
 
         [Test]
         public void Building_Completed_HasEffectiveVisionMatchingCurrentVision()
         {
             var tower = CreateBuilding("watch_tower", "Watch Tower", 1020, new Vector2Int(4, 4));
-            Assert.AreEqual(28f, tower.CurrentVision);
-            Assert.AreEqual(28f, tower.EffectiveVisionRadius, "Effective radius matches CurrentVision.");
+            Assert.AreEqual(34f, tower.CurrentVision);
+            Assert.AreEqual(34f, tower.EffectiveVisionRadius, "Effective radius matches CurrentVision.");
 
             var castle = CreateBuilding("castle", "Castle", 4800, new Vector2Int(6, 6));
-            Assert.AreEqual(40f, castle.CurrentVision);
-            Assert.AreEqual(40f, castle.EffectiveVisionRadius, "Effective radius matches CurrentVision.");
+            Assert.AreEqual(48f, castle.CurrentVision);
+            Assert.AreEqual(48f, castle.EffectiveVisionRadius, "Effective radius matches CurrentVision.");
         }
 
         [Test]
         public void Building_Destroyed_LosesAllVisionInstantly()
         {
             var tower = CreateBuilding("watch_tower", "Watch Tower", 1020, new Vector2Int(4, 4));
-            Assert.AreEqual(28.0f, tower.EffectiveVisionRadius);
+            Assert.AreEqual(34.0f, tower.EffectiveVisionRadius);
 
             tower.TakeDamage(2000);
             Assert.IsTrue(tower.IsDead);
@@ -159,7 +194,7 @@ namespace Emberfront.Tests.EditMode
         public void Building_TechnologyBonus_DynamicallyIncreasesTownCenterVision()
         {
             var tc = CreateBuilding("town_center", "Town Center", 1500, new Vector2Int(6, 6));
-            Assert.AreEqual(35f, tc.CurrentVision, "Base TC vision is 35m.");
+            Assert.AreEqual(40f, tc.CurrentVision, "Base TC vision is 40m.");
 
             var player = PlayerState.Get(PlayerSlot.P1);
             Assert.IsNotNull(player);
@@ -167,8 +202,8 @@ namespace Emberfront.Tests.EditMode
             // Apply Age II vision bonus (+2 to Town Center)
             player.TechEffects.ApplyEffect(new TechEffectDef { type = "vision_bonus", building = "town_center", value = 2f }, PlayerSlot.P1);
 
-            Assert.AreEqual(37f, tc.CurrentVision, "TC vision must increase to 37m after Age II tech.");
-            Assert.AreEqual(40f, tc.EffectiveVisionRadius, "Effective TC vision must be 37 + 3 = 40m.");
+            Assert.AreEqual(42f, tc.CurrentVision, "TC vision must increase to 42m after Age II tech.");
+            Assert.AreEqual(42f, tc.EffectiveVisionRadius, "Effective TC vision must be 42m.");
         }
 
         [Test]
@@ -184,10 +219,10 @@ namespace Emberfront.Tests.EditMode
 
             service.Refresh();
 
-            // Effective radius is 26m. Center and points up to ~124m should be Visible
+            // Effective radius is 34m. Center and points up to ~128m should be Visible
             Assert.IsTrue(service.IsVisibleTo(PlayerSlot.P1, new Vector3(100f, 0f, 100f)), "Center of tower must be Visible.");
-            Assert.IsTrue(service.IsVisibleTo(PlayerSlot.P1, new Vector3(120f, 0f, 100f)), "20m from center must be Visible.");
-            Assert.IsFalse(service.IsVisibleTo(PlayerSlot.P1, new Vector3(135f, 0f, 100f)), "35m away must remain Unexplored.");
+            Assert.IsTrue(service.IsVisibleTo(PlayerSlot.P1, new Vector3(125f, 0f, 100f)), "25m from center must be Visible.");
+            Assert.IsFalse(service.IsVisibleTo(PlayerSlot.P1, new Vector3(145f, 0f, 100f)), "45m away must remain Unexplored.");
 
             // Demolish tower: vision lost -> Visible becomes Explored
             tower.Demolish();

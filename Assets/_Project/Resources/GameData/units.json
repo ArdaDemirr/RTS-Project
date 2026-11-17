@@ -18,7 +18,7 @@
       "attack_interval": 1.5,
       "train_time": 8,
       "pop": 1,
-      "vision": 8,
+      "vision": 16,
       "can_build": true,
       "can_gather": true,
       "strengths": [],
@@ -45,7 +45,7 @@
       "attack_interval": 1.2,
       "train_time": 12,
       "pop": 1,
-      "vision": 10,
+      "vision": 18,
       "strengths": [
         "cavalry",
         "knight"
@@ -73,7 +73,7 @@
       "attack_interval": 1.4,
       "train_time": 14,
       "pop": 1,
-      "vision": 12,
+      "vision": 22,
       "strengths": [
         "spearman",
         "swordsman"
@@ -102,7 +102,7 @@
       "attack_interval": 1.3,
       "train_time": 16,
       "pop": 2,
-      "vision": 14,
+      "vision": 28,
       "strengths": [
         "archer",
         "worker"
@@ -130,7 +130,7 @@
       "attack_interval": 1.4,
       "train_time": 16,
       "pop": 1,
-      "vision": 10,
+      "vision": 20,
       "strengths": [
         "buildings"
       ],
@@ -157,7 +157,7 @@
       "attack_interval": 1.4,
       "train_time": 22,
       "pop": 3,
-      "vision": 14,
+      "vision": 26,
       "strengths": [
         "archer",
         "worker"
@@ -185,7 +185,7 @@
       "attack_interval": 1.5,
       "train_time": 15,
       "pop": 1,
-      "vision": 13,
+      "vision": 25,
       "strengths": [
         "spearman",
         "swordsman"
@@ -215,7 +215,7 @@
       "attack_interval": 1.4,
       "train_time": 18,
       "pop": 2,
-      "vision": 14,
+      "vision": 28,
       "strengths": [
         "spearman",
         "swordsman"
@@ -243,7 +243,7 @@
       "attack_interval": 1.5,
       "train_time": 20,
       "pop": 2,
-      "vision": 14,
+      "vision": 30,
       "strengths": [
         "infantry",
         "swordsman"

@@ -2,13 +2,15 @@ Shader "Custom/UnitXRaySilhouette"
 {
     Properties
     {
-        _SilhouetteColor    ("Silhouette Base Color", Color)       = (0.2, 0.65, 1.0, 0.85)
-        _RimPower           ("Rim Edge Power", Range(0.5, 6.0))    = 2.5
-        _RimIntensity       ("Rim Edge Glow", Range(0.0, 5.0))     = 2.5
-        _InnerAlpha         ("Inner Fill Alpha", Range(0.0, 1.0))  = 0.35
-        _ScanlineSpeed      ("Scanline Scroll Speed", Float)       = 3.0
-        _ScanlineFreq       ("Scanline Frequency", Float)          = 40.0
-        _ScanlineAmount     ("Scanline Intensity", Range(0.0, 0.4))= 0.12
+        _SilhouetteColor                ("Silhouette Base Color", Color)       = (0.2, 0.65, 1.0, 0.85)
+        [HideInInspector] _CustomSilhouetteColor ("Custom Silhouette Color", Color) = (0.0, 0.0, 0.0, 0.0)
+        [HideInInspector] _CustomSilhouetteColor_Instanced ("Custom Silhouette Color Instanced", Color) = (0.0, 0.0, 0.0, 0.0)
+        _RimPower                       ("Rim Edge Power", Range(0.5, 6.0))    = 2.5
+        _RimIntensity                   ("Rim Edge Glow", Range(0.0, 5.0))     = 2.5
+        _InnerAlpha                     ("Inner Fill Alpha", Range(0.0, 1.0))  = 0.35
+        _ScanlineSpeed                  ("Scanline Scroll Speed", Float)       = 3.0
+        _ScanlineFreq                   ("Scanline Frequency", Float)          = 40.0
+        _ScanlineAmount                 ("Scanline Intensity", Range(0.0, 0.4))= 0.12
     }
 
     SubShader
