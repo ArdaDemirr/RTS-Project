@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Emberfront.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,12 +13,23 @@ namespace Emberfront.Gameplay
         Building
     }
 
+    [Serializable]
+    public class CombatCluster
+    {
+        public Vector3 Center;
+        public float LastHitTime;
+        public float LastAlertTime;
+        public bool Acknowledged;
+        public bool HasWorker;
+    }
+
     /// <summary>
     /// Tactical Alert System (Age of Empires / RTS standard):
     /// - Detects when local player's units or buildings come under attack.
-    /// - Plays a tactical battle warning horn with internal cooldown.
-    /// - Triggers expanding radar shockwave pings on the circular minimap.
-    /// - Allows pressing Spacebar to immediately pan the camera to the attack location.
+    /// - Only triggers audible alarm horn & minimap ping when combat is OFF-SCREEN to draw attention.
+    /// - If the player is already looking at the fight, alerts are suppressed (player is aware).
+    /// - Clustered combat: ongoing damage in the same battle sector does NOT repeatedly spam the alarm.
+    /// - Pressing Spacebar jumps camera to the latest alert and acknowledges the battle.
     /// </summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -60,8 +72,25 @@ namespace Emberfront.Gameplay
         [Range(0f, 1f)]
         [SerializeField] private float alertVolume = 0.85f;
 
-        [Tooltip("Minimum seconds between audible alarm sound triggers to prevent cacophony.")]
+        [Tooltip("Minimum seconds between audible alarm sound triggers across all fronts to prevent noise spam.")]
         [SerializeField] private float soundCooldown = 5.0f;
+
+        [Header("Awareness & Viewport Filtering")]
+        [Tooltip("Whether to suppress the audible alarm and ping if the combat is already visible on the player's screen.")]
+        [SerializeField] private bool filterOnScreenAlerts = true;
+
+        [Tooltip("Viewport boundary margin (0.05 = 5% padding inside screen edges).")]
+        [SerializeField] private float viewportMargin = 0.05f;
+
+        [Header("Cluster Settings")]
+        [Tooltip("Events within this distance are treated as the same ongoing combat engagement.")]
+        [SerializeField] private float clusterRadius = 25.0f;
+
+        [Tooltip("Seconds after the last hit before an engagement cluster is considered ended.")]
+        [SerializeField] private float clusterCooldown = 12.0f;
+
+        [Tooltip("Minimum seconds before the same unacknowledged cluster can re-trigger an audible alert.")]
+        [SerializeField] private float repeatAlertCooldown = 25.0f;
 
         [Header("Alert Behavior")]
         [Tooltip("Enable Spacebar hotkey jumping camera directly to the latest attack location.")]
@@ -72,6 +101,8 @@ namespace Emberfront.Gameplay
         private AudioClip _proceduralAlertClip;
         private float _lastSoundPlayTime = -999f;
         private Vector3? _lastAlertPosition;
+        private readonly List<CombatCluster> _activeClusters = new List<CombatCluster>();
+        private float _testTime = 0f;
 
         // Public Properties & Events
         public static event Action<Vector3, AlertType> OnAlertTriggered;
@@ -81,6 +112,26 @@ namespace Emberfront.Gameplay
         public float AlertVolume { get => alertVolume; set => alertVolume = value; }
         public bool EnableSpacebarJump { get => enableSpacebarJump; set => enableSpacebarJump = value; }
         public AudioClip CustomAlertClip { get => customAlertClip; set => customAlertClip = value; }
+        public bool FilterOnScreenAlerts { get => filterOnScreenAlerts; set => filterOnScreenAlerts = value; }
+        public float ViewportMargin { get => viewportMargin; set => viewportMargin = value; }
+        public float ClusterRadius { get => clusterRadius; set => clusterRadius = value; }
+        public float ClusterCooldown { get => clusterCooldown; set => clusterCooldown = value; }
+        public float RepeatAlertCooldown { get => repeatAlertCooldown; set => repeatAlertCooldown = value; }
+        public IReadOnlyList<CombatCluster> ActiveClusters => _activeClusters;
+
+        private float CurrentTime => Application.isPlaying ? Time.time : _testTime;
+        public void SetTestTime(float t) => _testTime = t;
+
+        public Func<Vector3, bool> ViewportFilterOverride;
+
+        public void ResetForTest()
+        {
+            _activeClusters.Clear();
+            _lastAlertPosition = null;
+            _lastSoundPlayTime = -999f;
+            _testTime = 0f;
+            ViewportFilterOverride = null;
+        }
 
         private void Awake()
         {
@@ -128,8 +179,76 @@ namespace Emberfront.Gameplay
             _audioSource.spatialBlend = 0f; // 2D flat sound so player hears alert clearly everywhere
         }
 
+        public Camera GetActiveCamera()
+        {
+            var cam = Camera.main;
+            if (cam != null) return cam;
+            return FindAnyObjectByType<Camera>();
+        }
+
+        public bool IsPositionOnScreen(Vector3 worldPos)
+        {
+            if (ViewportFilterOverride != null)
+                return ViewportFilterOverride(worldPos);
+
+            if (!filterOnScreenAlerts)
+                return false;
+
+            var cam = GetActiveCamera();
+            if (cam == null)
+                return false;
+
+            Vector3 vp = cam.WorldToViewportPoint(worldPos);
+            if (vp.z <= 0f) return false;
+
+            float min = viewportMargin;
+            float max = 1.0f - viewportMargin;
+            return vp.x >= min && vp.x <= max && vp.y >= min && vp.y <= max;
+        }
+
+        public CombatCluster FindClusterNear(Vector3 pos)
+        {
+            for (int i = 0; i < _activeClusters.Count; i++)
+            {
+                if (Vector3.Distance(_activeClusters[i].Center, pos) <= clusterRadius)
+                {
+                    return _activeClusters[i];
+                }
+            }
+            return null;
+        }
+
+        public void CleanExpiredClusters()
+        {
+            float now = CurrentTime;
+            for (int i = _activeClusters.Count - 1; i >= 0; i--)
+            {
+                if (now - _activeClusters[i].LastHitTime > clusterCooldown)
+                {
+                    _activeClusters.RemoveAt(i);
+                }
+            }
+        }
+
+        public void UpdateClusters()
+        {
+            CleanExpiredClusters();
+
+            // When player pans/looks at an unacknowledged combat zone, mark it acknowledged
+            for (int i = 0; i < _activeClusters.Count; i++)
+            {
+                var c = _activeClusters[i];
+                if (!c.Acknowledged && IsPositionOnScreen(c.Center))
+                {
+                    c.Acknowledged = true;
+                }
+            }
+        }
+
         private void Update()
         {
+            UpdateClusters();
+
             // Spacebar jump to last alert (classic RTS mechanic)
             if (enableSpacebarJump && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
             {
@@ -156,21 +275,92 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Triggers an attack alert: plays alarm sound with cooldown and fires tactical alert event.
+        /// Triggers an attack alert:
+        /// - Filters out on-screen combat if player is already looking at it.
+        /// - Groups attacks within clusterRadius to prevent sound & ping spamming.
+        /// - Only alerts once per engagement unless worker raid escalates or repeatAlertCooldown passes.
         /// </summary>
         public void TriggerAlert(Vector3 worldPos, AlertType type, GameObject target = null)
         {
-            _lastAlertPosition = worldPos;
+            CleanExpiredClusters();
 
-            // 1. Fire tactical event (subscribed by UI / MinimapUI)
-            OnAlertTriggered?.Invoke(worldPos, type);
+            float now = CurrentTime;
+            bool isOnScreen = IsPositionOnScreen(worldPos);
+            var cluster = FindClusterNear(worldPos);
 
-            // 2. Play alert sound (throttled by cooldown)
-            float now = Application.isPlaying ? Time.time : 0f;
-            if (now - _lastSoundPlayTime >= soundCooldown)
+            if (isOnScreen)
             {
-                _lastSoundPlayTime = now;
-                PlayAlertSound();
+                // Player is already looking directly at this fight!
+                // Suppress audible alarm horn and minimap ping so it doesn't distract/spam.
+                if (cluster == null)
+                {
+                    cluster = new CombatCluster
+                    {
+                        Center = worldPos,
+                        LastHitTime = now,
+                        LastAlertTime = now,
+                        Acknowledged = true,
+                        HasWorker = (type == AlertType.Worker)
+                    };
+                    _activeClusters.Add(cluster);
+                }
+                else
+                {
+                    cluster.LastHitTime = now;
+                    cluster.Acknowledged = true;
+                    if (type == AlertType.Worker) cluster.HasWorker = true;
+                }
+                return;
+            }
+
+            // OFF-SCREEN combat: Player needs to be alerted!
+            bool shouldAlert = false;
+
+            if (cluster == null)
+            {
+                // New combat front
+                cluster = new CombatCluster
+                {
+                    Center = worldPos,
+                    LastHitTime = now,
+                    LastAlertTime = now,
+                    Acknowledged = false,
+                    HasWorker = (type == AlertType.Worker)
+                };
+                _activeClusters.Add(cluster);
+                shouldAlert = true;
+            }
+            else
+            {
+                cluster.LastHitTime = now;
+
+                // Priority escalation: If worker is raided in a cluster previously without worker casualties
+                if (type == AlertType.Worker && !cluster.HasWorker)
+                {
+                    cluster.HasWorker = true;
+                    shouldAlert = true;
+                }
+                // If combat has been ongoing without player acknowledging it, only remind after repeatAlertCooldown
+                else if (!cluster.Acknowledged && (now - cluster.LastAlertTime >= repeatAlertCooldown))
+                {
+                    shouldAlert = true;
+                }
+            }
+
+            if (shouldAlert)
+            {
+                cluster.LastAlertTime = now;
+                _lastAlertPosition = worldPos;
+
+                // 1. Fire tactical event (subscribed by UI / MinimapUI)
+                OnAlertTriggered?.Invoke(worldPos, type);
+
+                // 2. Play alert sound (throttled by cooldown)
+                if (now - _lastSoundPlayTime >= soundCooldown)
+                {
+                    _lastSoundPlayTime = now;
+                    PlayAlertSound();
+                }
             }
         }
 
@@ -238,17 +428,23 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Centers camera on the latest attack position.
+        /// Centers camera on the latest attack position and marks that sector acknowledged.
         /// </summary>
         public void JumpToLastAlert()
         {
             if (!_lastAlertPosition.HasValue) return;
 
+            Vector3 pos = _lastAlertPosition.Value;
             var camCtrl = FindAnyObjectByType<RTSCameraController>();
             if (camCtrl != null)
             {
-                Vector3 pos = _lastAlertPosition.Value;
                 camCtrl.SetPositionInstant(new Vector3(pos.x, camCtrl.transform.position.y, pos.z));
+            }
+
+            var cluster = FindClusterNear(pos);
+            if (cluster != null)
+            {
+                cluster.Acknowledged = true;
             }
         }
     }
