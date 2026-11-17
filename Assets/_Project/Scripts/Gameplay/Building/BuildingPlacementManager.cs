@@ -149,6 +149,68 @@ namespace Emberfront.Gameplay
             if (Instance == null) Instance = this;
         }
 
+        private void Start()
+        {
+            SpawnShowcaseBuildingsRow();
+        }
+
+        [ContextMenu("Spawn Showcase Buildings Row")]
+        public void SpawnShowcaseBuildingsRow()
+        {
+            if (GameObject.Find("test_buildings") != null) return;
+
+            var root = new GameObject("test_buildings");
+            root.transform.position = Vector3.zero;
+
+            var list = new (string id, float x)[]
+            {
+                ("house", 248.0f),
+                ("house_b", 254.5f),
+                ("barracks", 262.0f),
+                ("archery", 270.0f),
+                ("blacksmith", 278.5f),
+                ("lumbermill", 286.5f),
+                ("minecamp", 294.5f),
+                ("windmill", 303.0f),
+                ("watchtower", 310.5f),
+                ("watchtower_b", 317.0f),
+                ("town_center", 323.5f),
+                ("church", 330.5f),
+                ("market", 340.0f),
+                ("castle", 351.5f)
+            };
+
+            foreach (var item in list)
+            {
+                GameObject prefab = null;
+                var entry = availableBuildings.Find(b => b.buildingId == item.id);
+                if (entry != null && entry.prefab != null)
+                {
+                    prefab = entry.prefab;
+                }
+#if UNITY_EDITOR
+                else if (item.id == "house_b")
+                {
+                    prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/home_B_red.prefab");
+                }
+                else if (item.id == "watchtower_b")
+                {
+                    prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/watchtower_B_red.prefab");
+                }
+#endif
+                if (prefab == null) continue;
+
+                var inst = Instantiate(prefab, new Vector3(item.x, 0f, 228.0f), Quaternion.Euler(0f, 180f, 0f), root.transform);
+                inst.name = item.id;
+                var b = inst.GetComponent<Building>();
+                if (b != null)
+                {
+                    b.SetOwner(PlayerSlot.P1);
+                }
+            }
+            Debug.Log("[BuildingPlacementManager] Showcase test_buildings row spawned successfully at Z=228.");
+        }
+
         private void Update()
         {
             if (_mainCamera == null)
@@ -837,10 +899,10 @@ namespace Emberfront.Gameplay
             AddCatalogEntry("house", "Ev", $"{FinalBuildingsFolder}/red/home_A_red.prefab", Key.Q, 50, new Vector2Int(3, 3), "Economy");
             AddCatalogEntry("market", "Pazar", $"{FinalBuildingsFolder}/red/market_red.prefab", Key.W, 100, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("minecamp", "Maden Kampı", $"{FinalBuildingsFolder}/red/minecamp_red.prefab", Key.E, 100, new Vector2Int(4, 4), "Economy");
-            AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(5, 5), "Economy");
 
             // Row 2: windmill (A), church (S), towncenter (D), wonder (F)
-            AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(3, 3), "Economy");
+            AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(5, 4), "Economy");
             AddCatalogEntry("church", "Kilise", $"{FinalBuildingsFolder}/red/church_red.prefab", Key.S, 150, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("town_center", "Şehir Mrkz", $"{FinalBuildingsFolder}/home tower.prefab", Key.D, 350, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("wonder", "Harika", $"{FinalBuildingsFolder}/Wonder.prefab", Key.F, 1000, new Vector2Int(8, 8), "Economy");
@@ -851,10 +913,10 @@ namespace Emberfront.Gameplay
 
             // Category: Military
             // Row 1: barracks (Q), archery (W), blacksmith (E), watchtower (R)
-            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(4, 4), "Military");
-            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(3, 3), "Military");
+            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(4, 4), "Military");
 
             // Row 2: castle (A)
             AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 350, new Vector2Int(6, 6), "Military");

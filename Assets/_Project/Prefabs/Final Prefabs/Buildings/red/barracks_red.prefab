@@ -61,8 +61,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 6.480023, y: 7.3802366, z: 7.0473394}
-  m_Center: {x: 0.0000008096668, y: 3.690118, z: -0.44124657}
+  m_Size: {x: 4.608015, y: 5.248168, z: 5.011441}
+  m_Center: {x: 0, y: 2.624084, z: -0.313775}
 --- !u!208 &7170358686172703585
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -73,11 +73,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 3.2400115, y: 3.6901183, z: 3.5236697}
+  m_Extents: {x: 2.304008, y: 2.624084, z: 2.505721}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.0000008096668, y: 3.690118, z: -0.44124657}
+  m_Center: {x: 0, y: 2.624084, z: -0.313775}
   m_TimeToStationary: 0.5
 --- !u!114 &7172504511930668768
 MonoBehaviour:
@@ -107,7 +107,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_barracks_red
   buildingName: Barracks Red
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 5, y: 5}
   owner: 0
   armor: 2
   maxHp: 500
@@ -234,7 +234,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: 0.00000029802322, y: 0.00000023841858, z: -0.15758805}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 3.2, y: 3.2, z: 3.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 5871595811631749588}

@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: 0.034489185, y: 0.012755752, z: -0.15643872}
-  m_LocalScale: {x: 4.5, y: 4.5, z: 4.5}
+  m_LocalScale: {x: 4.2, y: 4.2, z: 4.2}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7485921697276755118}
@@ -202,8 +202,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 5.794205, y: 4.43297, z: 5.6031756}
-  m_Center: {x: 0.09656969, y: 2.2062807, z: -0.4380284}
+  m_Size: {x: 5.407924, y: 4.137439, z: 5.229630}
+  m_Center: {x: 0.0924, y: 2.068719, z: -0.40992}
 --- !u!208 &4166353437991379832
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -214,11 +214,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 2.8971026, y: 2.216485, z: 2.8015878}
+  m_Extents: {x: 2.703962, y: 2.068719, z: 2.614815}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0.09656969, y: 2.2062807, z: -0.4380284}
+  m_Center: {x: 0.0924, y: 2.068719, z: -0.40992}
   m_TimeToStationary: 0.5
 --- !u!114 &1501726358586219047
 MonoBehaviour:
@@ -248,7 +248,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
   buildingId: kaykit_building_blacksmith_red
   buildingName: Blacksmith Red
-  sizeInTiles: {x: 3, y: 3}
+  sizeInTiles: {x: 5, y: 5}
   owner: 0
   armor: 2
   maxHp: 500
