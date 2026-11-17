@@ -71,7 +71,11 @@ namespace Emberfront.Gameplay
             if (SelectionManager.Instance != null && selectables.Count > 0)
                 SelectionManager.Instance.DispatchFormationMove(selectables, c.Target, (MilitaryFormation)c.Formation);
             else
-                foreach (var u in units) u.Movement?.MoveTo(c.Target);
+                foreach (var u in units)
+                {
+                    u.Movement?.MoveTo(c.Target);
+                    u.GetComponent<UnitCombat>()?.SetGuardOrigin(c.Target);
+                }
             return CommandResult.Success();
         }
 

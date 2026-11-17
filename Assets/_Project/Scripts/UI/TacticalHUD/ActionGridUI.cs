@@ -84,6 +84,16 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        private void OnEnable()
+        {
+            SelectionManager.OnStanceChangedStatic += Refresh;
+        }
+
+        private void OnDisable()
+        {
+            SelectionManager.OnStanceChangedStatic -= Refresh;
+        }
+
         private void Update()
         {
             if (!gameObject.activeInHierarchy) return;
@@ -382,6 +392,12 @@ namespace Emberfront.UI.TacticalHUD
                     // Patrol command trigger
                 }
             };
+
+            // Row 3: Tactical Stance Modes (Saldırgan [Z], Bölgeni Koru [X], Yerini Koru [C], Pasif [V])
+            AddStanceSlot(8, UnitStance.Aggressive, "Saldırgan", "Atak Modu", Key.Z, "Z");
+            AddStanceSlot(9, UnitStance.Defensive, "Bölgeni Koru", "Savunma", Key.X, "X");
+            AddStanceSlot(10, UnitStance.StandGround, "Yerini Koru", "Sabit Dur", Key.C, "C");
+            AddStanceSlot(11, UnitStance.Passive, "Pasif", "Saldırma", Key.V, "V");
         }
 
         private void AddFormationSlot(int index, MilitaryFormation formation, string label, Key hotkey, string hotkeyLabel)
@@ -403,6 +419,31 @@ namespace Emberfront.UI.TacticalHUD
                     if (selMgr != null)
                     {
                         selMgr.CurrentFormation = formation;
+                        Refresh();
+                    }
+                }
+            };
+        }
+
+        private void AddStanceSlot(int index, UnitStance stance, string label, string modeDesc, Key hotkey, string hotkeyLabel)
+        {
+            var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
+            bool isActive = selMgr != null && selMgr.GetSelectedUnitsPrimaryStance() == stance;
+
+            _slotData[index] = new ActionSlotData
+            {
+                Title = label,
+                Subtitle = isActive ? "Aktif" : modeDesc,
+                HotkeyText = hotkeyLabel,
+                Hotkey = hotkey,
+                IsEnabled = true,
+                IsActive = isActive,
+                CostColor = isActive ? new Color(0.4f, 1f, 0.4f) : Color.white,
+                OnClick = () =>
+                {
+                    if (selMgr != null)
+                    {
+                        selMgr.SetSelectedUnitsStance(stance);
                         Refresh();
                     }
                 }
