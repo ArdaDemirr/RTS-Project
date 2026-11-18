@@ -56,6 +56,8 @@
   - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
 - [ ] **3.3. Keşfedilen Düşman Binalarının Minimap Kalıcılığı (FOW Minimap Snapshot):**
   - Sis altındaki keşfedilmiş düşman binalarının haritada göründüğü gibi, minimapte de kırmızı simge/nokta olarak kalıcı kalması.
+- [ ] **3.4. Süvari Görüş Alanı Düzenlemesi:**
+  - Süvarinin görüş alanı bir tık azaltılacak.
 
 ---
 
@@ -87,8 +89,13 @@
     - **Kamera Yükseklik/Zoom Ölçekleme:** Yere inildikçe kuş ve zemin sesleri netleşir; taktikal yüksekliğe çıkıldıkça atmosferik irtifa rüzgarı belirginleşir.
     - **3D Yangın & Enkaz Akustiği:** Hasarlı/yanan binalarda ve yıkım molozlarında RTS kamera açısına uygun kalibre edilmiş güçlü 3D lineer yangın sesleri (`BuildingDamageFX` içinde 12m-55m lineer rolloff).
     - **İşçi Titreme & İleri-Geri Sallanma Düzeltmesi (PhysX vs NavMesh Çatışması):** Kaynak toplarken maden kolisyonuna penetrasyonu önlemek için `ResourceNode.GetHarvestSlotPosition` mesafesi `+ 0.55m`'ye çekildi, `UnitMovement.Stop()` içinde sıfır hızlama eklendi.
-  - [ ] **6.3.2. Dinamik Savaş & Barış Müzik Sistemi:**
-    - Fantasy Battle Music paketindeki savaş, gerilim ve barış döngülerinin çatışma/eylem durumuna göre akıcı geçişi.
+  - [x] **6.3.2. Dinamik Savaş & Barış Müzik Sistemi (Age of Empires IV Standartlarında):**
+    - **14 Parçalı Adaptif Müzik Direktörü:** Barış (At the Gates, Primal, Northmen), Gerilim (Forward!, Loop 1 Tension, Blood & Steel), Savaş (The Battle Begins, Boss Battle, Primal Combat, First Blood, Arcane Duel), Kriz (Evil Alchemy) ve Zafer (Tribal Victory, To Victory).
+    - **Kulak Yorgunluğu Önleme (Breathing Pauses):** Barış modunda parçalar arası 14-28sn doğal sessizlik aralığı; sadece doğa ambiyansı konuşur, intikal veya savaş çıktığında anında müzik devreye girer.
+    - **Eşit Güçlü Sinüzoidal Çapraz Geçiş (Equal-Power Crossfade):** İkili AudioSource ile ses düşmesi veya patlaması olmadan pürüzsüz geçiş.
+    - **Özel Bağlantı Zinciri:** Forward! (Theme 3) -> The Battle Begins (Theme 2) -> Boss Battle (Theme 4) dinamik kenetlenmesi.
+    - **Savaş Histerezisi & Kriz Algılama:** Çatışma bitiminde 6 saniye savaş temposu korunur, Şehir Merkezi ağır hasar aldığında veya çoklu yangında Evil Alchemy devreye girer.
+    - **Subtle Desibel Kalibrasyonu:** Barışta %18, gerilimde %25, savaşta %36, krizde %40 hedef ses seviyesi.
   - [ ] **6.3.3. Oyun İçi SFX (İnşa, Vuruş, Seçim):**
     - İnşa tamamlanma, kılıç/ok vuruş ve arayüz etkileşim sesleri.
 
@@ -109,6 +116,8 @@
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.7. MCP 3D Viewport ile AI Komutan Panelini Birleştirme:**
   - AI taktik tavsiye ürettiğinde sağ alttaki 3D modelin ağzını oynatarak konuşması.
+- [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
+  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
 
 ---
 
