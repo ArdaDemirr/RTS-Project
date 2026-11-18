@@ -394,8 +394,10 @@ MonoBehaviour:
   targetUnit: {fileID: 0}
   targetBuilding: {fileID: 0}
   isAttacking: 0
+  stance: 0
   aggroRange: 10
-  chaseLeashDistance: 22
+  guardRadius: 10
+  guardLeashDistance: 14
 --- !u!114 &974658185704446051
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -508,6 +510,10 @@ MonoBehaviour:
   p1Material: {fileID: 2100000, guid: aa45a932939789c45b5b8fe52ab26f06, type: 2}
   p2Material: {fileID: 2100000, guid: 151a5da04eb79174fab08904ea5c17f2, type: 2}
   sourceMaterialName: M_ToySoldier_Green
+  p1Silhouette: {r: 0.18, g: 0.65, b: 1, a: 0.9}
+  p2Silhouette: {r: 1, g: 0.22, b: 0.22, a: 0.9}
+  animalSilhouette: {r: 0.62, g: 0.38, b: 0.16, a: 0.9}
+  neutralSilhouette: {r: 1, g: 0.8, b: 0.2, a: 0.85}
 --- !u!1 &785079944926359931
 GameObject:
   m_ObjectHideFlags: 0
@@ -779,7 +785,7 @@ Animator:
   m_Controller: {fileID: 9100000, guid: c74f2898db61a3a43b6a47b2b970086e, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
-  m_ApplyRootMotion: 1
+  m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0

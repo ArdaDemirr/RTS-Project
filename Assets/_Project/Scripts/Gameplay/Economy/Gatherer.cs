@@ -25,7 +25,7 @@ namespace Emberfront.Gameplay
     {
         [Header("Tuning")]
         [SerializeField] private int maxCarryCapacity = 15;
-        [SerializeField] private float harvestRange = 0.85f;
+        [SerializeField] private float harvestRange = 2.4f;
         [SerializeField] private float depositRange = 3.5f;
 
         [Header("Runtime State")]
@@ -226,11 +226,11 @@ namespace Emberfront.Gameplay
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            bool arrived = surfaceDist <= harvestRange + 0.15f;
+            bool arrived = surfaceDist <= harvestRange;
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.35f && surfaceDist <= harvestRange + 0.35f)
+                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.35f && surfaceDist <= harvestRange + 0.6f)
                 {
                     arrived = true;
                 }
@@ -240,7 +240,7 @@ namespace Emberfront.Gameplay
                     if (_stuckTimer >= 0.8f)
                     {
                         _stuckTimer = 0f;
-                        if (surfaceDist <= harvestRange + 0.5f)
+                        if (surfaceDist <= harvestRange + 0.8f)
                         {
                             arrived = true;
                         }
@@ -312,13 +312,13 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // Hysteresis buffer: only abort harvesting if pushed significantly away (> 1.85m)
+            // Hysteresis buffer: only abort harvesting if pushed significantly away (> harvestRange + 1.2f)
             Collider hCol = _targetNode.GetComponent<Collider>();
             float hDist = hCol != null
                 ? Vector3.Distance(transform.position, hCol.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            if (hDist > harvestRange + 1.0f)
+            if (hDist > harvestRange + 1.2f)
             {
                 if (_animator != null)
                 {

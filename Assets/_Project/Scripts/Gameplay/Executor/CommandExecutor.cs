@@ -130,6 +130,7 @@ namespace Emberfront.Gameplay
                 if (u.Role != UnitRole.Worker) continue;
                 var gatherer = u.GetComponent<Gatherer>() ?? u.gameObject.AddComponent<Gatherer>();
                 gatherer.CommandGather(node);
+                u.GetComponent<UnitCombat>()?.SetGuardOrigin(node.transform.position);
                 assigned++;
             }
             return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
@@ -154,6 +155,7 @@ namespace Emberfront.Gameplay
                 {
                     var builder = u.GetComponent<WorkerBuilder>() ?? u.gameObject.AddComponent<WorkerBuilder>();
                     if (underConstruction) builder.CommandBuild(site); else builder.CommandRepair(building);
+                    u.GetComponent<UnitCombat>()?.SetGuardOrigin(building.transform.position);
                     assigned++;
                 }
                 else if (underConstruction && u.Movement != null)

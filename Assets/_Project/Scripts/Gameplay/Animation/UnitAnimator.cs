@@ -119,7 +119,12 @@ namespace Emberfront.Gameplay
             }
 
             // Off-screen units skip bone updates (state machine still runs); ~100 animated units otherwise skin every frame.
-            if (animator != null) animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            // RTS units are fully driven by NavMeshAgent / UnitMovement; root motion must remain disabled to prevent rubberbanding.
+            if (animator != null)
+            {
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            }
             if (mountAnimator == null)
             {
                 var allAnimators = GetComponentsInChildren<Animator>();
@@ -132,7 +137,11 @@ namespace Emberfront.Gameplay
                     }
                 }
             }
-            if (mountAnimator != null) mountAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (mountAnimator != null)
+            {
+                mountAnimator.applyRootMotion = false;
+                mountAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            }
 
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();
@@ -187,6 +196,7 @@ namespace Emberfront.Gameplay
                 animator = GetComponentInChildren<Animator>();
                 if (animator != null)
                 {
+                    animator.applyRootMotion = false;
                     CacheParameterPresence();
                     _parametersChecked = true;
                 }
