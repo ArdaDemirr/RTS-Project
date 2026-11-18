@@ -37,7 +37,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void ComputeTargetVolumes_InOpenField_ZoomedIn_MaximizesCicadasAndMinimizesWind()
+        public void ComputeTargetVolumes_InOpenField_ZoomedIn_MaintainsSubtleCicadasAndContinuousAirBed()
         {
             // treeDensity = 0 (open meadow), zoom01 = 0 (zoomed in close to ground)
             AmbienceService.ComputeTargetVolumes(
@@ -49,13 +49,16 @@ namespace Emberfront.Tests.EditMode
                 out float cicadas
             );
 
-            // Meadow insects / cicadas should be prominent during active burst
-            Assert.That(cicadas, Is.GreaterThan(0.30f));
+            // Meadow insects / cicadas are subtle warm background texture, not deafening
+            Assert.That(cicadas, Is.GreaterThan(0.08f));
+            Assert.That(cicadas, Is.LessThan(0.20f));
+
+            // Continuous outdoor air bed: never zero
+            Assert.That(windCalm, Is.GreaterThan(0.15f));
+
             // No trees: zero forest birds and zero tree canopy wind
             Assert.That(forestBirds, Is.EqualTo(0.0f).Within(0.001f));
             Assert.That(windForest, Is.EqualTo(0.0f).Within(0.001f));
-            // Calm wind is subtle at ground level
-            Assert.That(windCalm, Is.LessThan(0.25f));
         }
 
         [Test]
@@ -72,9 +75,9 @@ namespace Emberfront.Tests.EditMode
             );
 
             // Wind increases in high tactical view
-            Assert.That(windCalm, Is.GreaterThan(0.40f));
+            Assert.That(windCalm, Is.GreaterThan(0.35f));
             // Cicadas attenuate when far above ground
-            Assert.That(cicadas, Is.LessThan(0.12f));
+            Assert.That(cicadas, Is.LessThan(0.05f));
             // Still zero forest sounds
             Assert.That(forestBirds, Is.EqualTo(0.0f).Within(0.001f));
             Assert.That(windForest, Is.EqualTo(0.0f).Within(0.001f));
@@ -93,10 +96,10 @@ namespace Emberfront.Tests.EditMode
                 out float cicadas
             );
 
-            // Birds are at peak loudness near tree crowns during burst
-            Assert.That(forestBirds, Is.GreaterThan(0.50f));
+            // Birds are clear near tree crowns
+            Assert.That(forestBirds, Is.GreaterThan(0.25f));
             // Forest wind rustle is present
-            Assert.That(windForest, Is.GreaterThan(0.20f));
+            Assert.That(windForest, Is.GreaterThan(0.10f));
             // Cicadas are completely masked inside deep woodland
             Assert.That(cicadas, Is.EqualTo(0.0f).Within(0.001f));
         }
@@ -115,87 +118,71 @@ namespace Emberfront.Tests.EditMode
             );
 
             // Forest canopy rustle peaks at wide view
-            Assert.That(windForest, Is.GreaterThan(0.40f));
+            Assert.That(windForest, Is.GreaterThan(0.20f));
             // High altitude softens bird calls
-            Assert.That(forestBirds, Is.LessThan(0.20f));
+            Assert.That(forestBirds, Is.LessThan(0.15f));
             // Cicadas remain 0 in forest
             Assert.That(cicadas, Is.EqualTo(0.0f).Within(0.001f));
         }
 
         [Test]
-        public void ComputeTargetVolumes_WithWindLull_DropsWindToZero()
+        public void ComputeTargetVolumes_NeverDropsToZeroSilence_EvenAtMinimumBreeze()
         {
-            // In lull phase (windEnvelope = 0), wind should completely drop to 0
-            AmbienceService.ComputeTargetVolumes(
-                zoom01: 0.5f,
-                treeDensity: 0.5f,
-                windEnvelope: 0.0f,
-                birdsEnvelope: 1.0f,
-                cicadasEnvelope: 1.0f,
-                out float windCalm,
-                out float windForest,
-                out float forestBirds,
-                out float cicadas
-            );
-
-            Assert.That(windCalm, Is.EqualTo(0.0f).Within(0.0001f));
-            Assert.That(windForest, Is.EqualTo(0.0f).Within(0.0001f));
-        }
-
-        [Test]
-        public void ComputeTargetVolumes_WithIntermittentPauses_SilencesCreatures()
-        {
-            // When cicada and bird envelopes are 0 (pause interval), they must be completely silent
+            // Minimum breeze (breezeSwell = 0.0), ground level, inside forest or meadow
             AmbienceService.ComputeTargetVolumes(
                 zoom01: 0.0f,
-                treeDensity: 0.0f,
-                windEnvelope: 1.0f,
-                birdsEnvelope: 0.0f,
-                cicadasEnvelope: 0.0f,
+                treeDensity: 0.5f,
+                breezeSwell: 0.0f,
+                baseFloor: 0.18f,
+                swellAmount: 0.10f,
                 out float windCalm,
                 out float windForest,
                 out float forestBirds,
                 out float cicadas
             );
 
-            Assert.That(cicadas, Is.EqualTo(0.0f).Within(0.0001f));
-            Assert.That(forestBirds, Is.EqualTo(0.0f).Within(0.0001f));
+            // Even at minimum breeze lull, windCalm must NEVER drop to 0 (baseline air bed persists)
+            Assert.That(windCalm, Is.GreaterThan(0.12f));
         }
 
         [Test]
-        public void SampleTreeDensityAtPoint_RequiresMinCluster_SingleTreeDoesNotTriggerForest()
+        public void SampleTreeDensityAtPoint_SoftKneeCurve_SingleTreeHasNegligibleInfluence()
         {
             Vector3 center = new Vector3(50f, 0f, 50f);
 
             // 0 trees -> 0 density
-            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 3, 8), Is.EqualTo(0f));
+            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 8), Is.EqualTo(0f));
 
-            // 1 isolated tree -> still 0 density! (Single tree will NOT trigger forest)
+            // 1 isolated tree -> soft knee gives ~0.026 influence (practically imperceptible)
             var tree1 = Track(new GameObject("SingleTree"));
             tree1.transform.position = center + new Vector3(2f, 0f, 2f);
-            tree1.AddComponent<ResourceNode>();
-            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 3, 8), Is.EqualTo(0f));
+            var node1 = tree1.AddComponent<ResourceNode>();
+            node1.Initialize("tree_pine", ResourceType.Wood, 100, 1.0f);
+            float singleTreeDensity = AmbienceService.SampleTreeDensityAtPoint(center, 30f, 8);
+            Assert.That(singleTreeDensity, Is.LessThan(0.05f));
 
-            // 2 trees -> still 0 density!
-            var tree2 = Track(new GameObject("SecondTree"));
-            tree2.transform.position = center + new Vector3(-2f, 0f, 2f);
-            tree2.AddComponent<ResourceNode>();
-            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 3, 8), Is.EqualTo(0f));
-
-            // 3 trees -> reaches min cluster threshold, density begins to register
-            var tree3 = Track(new GameObject("ThirdTree"));
-            tree3.transform.position = center + new Vector3(0f, 0f, -2f);
-            tree3.AddComponent<ResourceNode>();
-            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 3, 8), Is.EqualTo(0f).Within(0.01f));
-
-            // Add 5 more trees (total 8 trees) -> 1.0 full forest density
-            for (int i = 4; i <= 8; i++)
+            // 4 trees -> gentle grove (~0.297)
+            for (int i = 2; i <= 4; i++)
             {
-                var t = Track(new GameObject($"ForestTree_{i}"));
-                t.transform.position = center + new Vector3(i, 0f, 0f);
-                t.AddComponent<ResourceNode>();
+                var t = Track(new GameObject($"Tree_{i}"));
+                t.transform.position = center + new Vector3(i * 2f, 0f, 0f);
+                var n = t.AddComponent<ResourceNode>();
+                n.Initialize($"tree_pine_{i}", ResourceType.Wood, 100, 1.0f);
             }
-            Assert.That(AmbienceService.SampleTreeDensityAtPoint(center, 30f, 3, 8), Is.EqualTo(1.0f).Within(0.01f));
+            float fourTreeDensity = AmbienceService.SampleTreeDensityAtPoint(center, 30f, 8);
+            Assert.That(fourTreeDensity, Is.GreaterThan(0.20f));
+            Assert.That(fourTreeDensity, Is.LessThan(0.40f));
+
+            // 8 trees (full cluster) -> 1.0 density
+            for (int i = 5; i <= 8; i++)
+            {
+                var t = Track(new GameObject($"Tree_{i}"));
+                t.transform.position = center + new Vector3(-i * 2f, 0f, 0f);
+                var n = t.AddComponent<ResourceNode>();
+                n.Initialize($"tree_pine_{i}", ResourceType.Wood, 100, 1.0f);
+            }
+            float eightTreeDensity = AmbienceService.SampleTreeDensityAtPoint(center, 30f, 8);
+            Assert.That(eightTreeDensity, Is.EqualTo(1.0f).Within(0.001f));
         }
 
         [Test]

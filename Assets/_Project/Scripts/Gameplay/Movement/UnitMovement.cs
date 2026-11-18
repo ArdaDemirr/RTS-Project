@@ -93,6 +93,7 @@ namespace Emberfront.Gameplay
             if (_agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh) return;
 
             _agent.isStopped = true;
+            _agent.velocity = Vector3.zero;
             _agent.ResetPath();
         }
 
