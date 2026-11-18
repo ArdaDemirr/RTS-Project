@@ -18,10 +18,12 @@ namespace Emberfront.Gameplay
         private GameObject _roofFire;
         private GameObject _bodyFire;
         private GameObject _baseFire;
+        private AudioSource _fireAudioSource;
 
         public bool RoofFireActive => _roofFire != null && _roofFire.activeSelf;
         public bool BodyFireActive => _bodyFire != null && _bodyFire.activeSelf;
         public bool BaseFireActive => _baseFire != null && _baseFire.activeSelf;
+        public bool FireAudioActive => _fireAudioSource != null && _fireAudioSource.isPlaying;
 
         private bool _isCollapsing = false;
 
@@ -49,6 +51,7 @@ namespace Emberfront.Gameplay
 
         private void OnDestroy()
         {
+            StopFireAudio();
             if (_building != null)
             {
                 _building.OnHpChanged -= HandleHpChanged;
@@ -70,6 +73,7 @@ namespace Emberfront.Gameplay
             DisableFire(_roofFire);
             DisableFire(_bodyFire);
             DisableFire(_baseFire);
+            StopFireAudio();
         }
 
         private void HandleHpChanged(int currentHp, int maxHp)
@@ -114,6 +118,20 @@ namespace Emberfront.Gameplay
             {
                 DisableFire(_baseFire);
             }
+
+            // 4. Positional 3D Fire Audio
+            if (ratio <= 0.35f && ratio > 0f)
+            {
+                EnsureFireAudio(AmbienceService.FireBigClip, 0.75f);
+            }
+            else if (ratio <= 0.75f && ratio > 0f)
+            {
+                EnsureFireAudio(AmbienceService.FireMediumClip, 0.50f);
+            }
+            else
+            {
+                StopFireAudio();
+            }
         }
 
         private Vector3 GetRoofOffset()
@@ -155,6 +173,43 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void EnsureFireAudio(AudioClip clip, float targetVolume)
+        {
+            if (clip == null) return;
+
+            if (_fireAudioSource == null)
+            {
+                _fireAudioSource = gameObject.AddComponent<AudioSource>();
+                _fireAudioSource.playOnAwake = false;
+                _fireAudioSource.loop = true;
+                _fireAudioSource.spatialBlend = 1.0f; // 3D positional sound
+                _fireAudioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+                _fireAudioSource.minDistance = 3.5f;
+                _fireAudioSource.maxDistance = 32.0f;
+                _fireAudioSource.dopplerLevel = 0f;
+            }
+
+            if (_fireAudioSource.clip != clip)
+            {
+                _fireAudioSource.clip = clip;
+                if (Application.isPlaying) _fireAudioSource.Play();
+            }
+            else if (!_fireAudioSource.isPlaying && Application.isPlaying)
+            {
+                _fireAudioSource.Play();
+            }
+
+            _fireAudioSource.volume = targetVolume;
+        }
+
+        private void StopFireAudio()
+        {
+            if (_fireAudioSource != null && _fireAudioSource.isPlaying)
+            {
+                _fireAudioSource.Stop();
+            }
+        }
+
         private const string DestroyedPrefabPath = "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_destroyed.prefab";
 
         private void HandleBuildingDestroyed(Building bldg)
@@ -162,10 +217,11 @@ namespace Emberfront.Gameplay
             if (_isCollapsing) return;
             _isCollapsing = true;
 
-            // Turn off local damage fires
+            // Turn off local damage fires and fire sound
             DisableFire(_roofFire);
             DisableFire(_bodyFire);
             DisableFire(_baseFire);
+            StopFireAudio();
 
             // Immediate collider and obstacle disable so units can freely walk through the ruins
             var cols = GetComponentsInChildren<Collider>();
@@ -225,6 +281,26 @@ namespace Emberfront.Gameplay
                 RTSVfxUtility.CreateFireSmokeEffect(ruinsInstance.transform, new Vector3(0f, 0.5f, 0f), 1.4f * sc);
             }
 
+            // 3D Positional burning ruins fire crackle audio
+            AudioSource ruinsAudio = null;
+            if (ruinsInstance != null)
+            {
+                var bigFireClip = AmbienceService.FireBigClip;
+                if (bigFireClip != null)
+                {
+                    ruinsAudio = ruinsInstance.AddComponent<AudioSource>();
+                    ruinsAudio.playOnAwake = false;
+                    ruinsAudio.loop = true;
+                    ruinsAudio.spatialBlend = 1.0f;
+                    ruinsAudio.rolloffMode = AudioRolloffMode.Logarithmic;
+                    ruinsAudio.minDistance = 3.5f;
+                    ruinsAudio.maxDistance = 34.0f;
+                    ruinsAudio.volume = Mathf.Clamp(0.55f * sc, 0.40f, 0.85f);
+                    ruinsAudio.clip = bigFireClip;
+                    if (Application.isPlaying) ruinsAudio.Play();
+                }
+            }
+
             // Keep burning ruins visible for 4.0 seconds
             yield return new WaitForSeconds(4.0f);
 
@@ -232,6 +308,7 @@ namespace Emberfront.Gameplay
             float sinkDuration = 1.5f;
             float elapsed = 0f;
             Vector3 startPos = ruinsInstance != null ? ruinsInstance.transform.position : transform.position;
+            float initialRuinsVolume = ruinsAudio != null ? ruinsAudio.volume : 0f;
 
             while (elapsed < sinkDuration)
             {
@@ -242,6 +319,11 @@ namespace Emberfront.Gameplay
                 {
                     ruinsInstance.transform.position = startPos - new Vector3(0f, t * 1.8f, 0f);
                     ruinsInstance.transform.localScale = Vector3.one * (sc * Mathf.Lerp(1f, 0.1f, t));
+
+                    if (ruinsAudio != null)
+                    {
+                        ruinsAudio.volume = Mathf.Lerp(initialRuinsVolume, 0f, t);
+                    }
                 }
 
                 yield return null;

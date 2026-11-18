@@ -79,8 +79,15 @@
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
 - [ ] **6.2. Birim Seslendirmeleri (Voice Lines):**
   - İşçiler ve askerler seçildiğinde, emir verildiğinde veya saldırıya uğradığında konuşacakları tematik oyuncak replikleri (*"Emredersiniz!", "Hazırım!", "Hücum!"*).
-- [ ] **6.3. Oyun Müziği ve Ortam Ses Efektleri:**
-  - Arka plan tema müziği, inşa/tamamlanma sesleri, kılıç/ok vuruş sesleri ve masaüstü ambiyansı.
+- [ ] **6.3. Ses ve Müzik Sistemi:**
+  - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Ambience System):**
+    - Kamera zemin odak noktası ve ağaç sıklığına (`ResourceNode` wood nodes) göre dinamik 4 katmanlı ses miksi (Orman rüzgarı, ötücü orman kuşları, çayır çekirgeleri, temel açık hava esintisi).
+    - Kamera Zoom-In / Zoom-Out çift yönlü akustik derinliği (Kamera yere yaklaştıkça kuş ve çekirge detayları netleşir; taktikal yüksekliğe çıktıkça irtifa rüzgarı güçlenir).
+    - Hasarlı/yanan binalarda ve yıkım anında enkaz molozunda 3D konumsal yangın çatırtı sesleri (`BuildingDamageFX` içinde 3D stereo pan, logaritmik düşüş ve batma esnasında sönümleme).
+  - [ ] **6.3.2. Dinamik Savaş & Barış Müzik Sistemi:**
+    - Fantasy Battle Music paketindeki savaş, gerilim ve barış döngülerinin çatışma/eylem durumuna göre akıcı geçişi.
+  - [ ] **6.3.3. Oyun İçi SFX (İnşa, Vuruş, Seçim):**
+    - İnşa tamamlanma, kılıç/ok vuruş ve arayüz etkileşim sesleri.
 
 ---
 
