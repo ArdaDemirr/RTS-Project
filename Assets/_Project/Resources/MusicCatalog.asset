@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a57d01b09efe0246aca73d9d3ac0d28, type: 3}
+  m_Name: MusicCatalog
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.MusicCatalog
+  atTheGates: {fileID: 8300000, guid: 0cc59826d2177ef4d85198511aff0057, type: 3}
+  primal: {fileID: 8300000, guid: 206ba9cbf104a364e9f447e52b560cee, type: 3}
+  northmenMarch: {fileID: 8300000, guid: 665a5b0ddec5ad94396ea0b2ed0897f9, type: 3}
+  forward: {fileID: 8300000, guid: 43b17b32e99f16b4586bf0b8c9cadba1, type: 3}
+  loopTension: {fileID: 8300000, guid: dc20d45ca78a0e141b295e6f515d4e0a, type: 3}
+  bloodAndSteel: {fileID: 8300000, guid: 363017f1b11e0b645b28747da11e5732, type: 3}
+  theBattleBegins: {fileID: 8300000, guid: 482e30be869b53049b7b50895ef5a9bf, type: 3}
+  bossBattle: {fileID: 8300000, guid: ad0b258fdc057b441add3df22e11ea48, type: 3}
+  primalCombat: {fileID: 8300000, guid: 6381096fe06fafa439772bea10c9911a, type: 3}
+  firstBlood: {fileID: 8300000, guid: b837d4af6368a804ebcf2b57b119032c, type: 3}
+  arcaneDuel: {fileID: 8300000, guid: 09694f0ea1ce13743a40c3afdd67a9a4, type: 3}
+  evilAlchemy: {fileID: 8300000, guid: 7c1c6bca2b22b13468f68b25024ad06a, type: 3}
+  tribalVictory: {fileID: 8300000, guid: b3a29f26bb7c1dc46ba9a3f136e73a9a, type: 3}
+  toVictory: {fileID: 8300000, guid: af9d8df9425f9364c95416e1fd9f272b, type: 3}
