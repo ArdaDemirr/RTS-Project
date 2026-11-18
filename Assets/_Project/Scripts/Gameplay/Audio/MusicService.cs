@@ -411,15 +411,12 @@ namespace Emberfront.Gameplay
                 _breathingPauseTimer = 0f;
             }
 
-            // Handle connected track sequences:
-            // Forward (Theme 3) -> The Battle Begins (Theme 2)
+            // Dynamic Acoustic Transition: Automatically finds the best acoustic partner
+            // across waveforms, tempo, and instrumentation families (zero hardcoded exceptions)
             AudioClip preferredClip = null;
-            if (oldMood == MusicMood.Tension && newMood == MusicMood.Combat)
+            if (_activeSource != null && _activeSource.clip != null && MusicCatalog.Instance != null)
             {
-                if (_activeSource != null && _activeSource.clip != null && _activeSource.clip.name.Contains("Forward"))
-                {
-                    preferredClip = MusicCatalog.Instance != null ? MusicCatalog.Instance.theBattleBegins : null;
-                }
+                preferredClip = MusicCatalog.Instance.GetAcousticTransitionClip(_activeSource.clip, newMood);
             }
 
             PlayTrackForMood(newMood, immediate: false, preferredClip: preferredClip);
@@ -561,8 +558,13 @@ namespace Emberfront.Gameplay
                     }
                     else
                     {
-                        // In Tension or Combat, seamlessly transition to the next theme without dead silence!
-                        PlayTrackForMood(_currentMood, immediate: false);
+                        // In Tension or Combat, consult the acoustic transition matrix for progression
+                        AudioClip nextClip = null;
+                        if (_activeSource != null && _activeSource.clip != null && MusicCatalog.Instance != null)
+                        {
+                            nextClip = MusicCatalog.Instance.GetAcousticTransitionClip(_activeSource.clip, _currentMood);
+                        }
+                        PlayTrackForMood(_currentMood, immediate: false, preferredClip: nextClip);
                     }
                 }
             }

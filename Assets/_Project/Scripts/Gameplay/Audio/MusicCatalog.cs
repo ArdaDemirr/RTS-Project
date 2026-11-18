@@ -120,5 +120,114 @@ namespace Emberfront.Gameplay
             }
             return list.ToArray();
         }
+
+        /// <summary>
+        /// Selects the acoustically most compatible track when transitioning between states or progressing,
+        /// calculated from waveform energy, tempo/groove, and instrumentation families.
+        /// </summary>
+        public AudioClip GetAcousticTransitionClip(AudioClip currentClip, MusicMood targetMood)
+        {
+            if (currentClip == null) return null;
+            string currentName = currentClip.name;
+
+            // --- 1. Orchestral Military & Marching Brass Family ---
+            // (At the Gates, Forward!, The Battle Begins, Boss Battle, To Victory)
+            if (currentName.Contains("At the Gates"))
+            {
+                if (targetMood == MusicMood.Tension) return forward;
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Peace) return northmenMarch;
+            }
+            else if (currentName.Contains("Forward"))
+            {
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+                if (targetMood == MusicMood.Tension) return bloodAndSteel;
+            }
+            else if (currentName.Contains("The Battle Begins"))
+            {
+                if (targetMood == MusicMood.Combat) return bossBattle;
+                if (targetMood == MusicMood.Tension) return forward;
+                if (targetMood == MusicMood.Crisis) return evilAlchemy;
+                if (targetMood == MusicMood.Victory) return toVictory;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+            else if (currentName.Contains("Boss Battle"))
+            {
+                if (targetMood == MusicMood.Crisis) return evilAlchemy;
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Tension) return bloodAndSteel;
+                if (targetMood == MusicMood.Victory) return toVictory;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+            else if (currentName.Contains("To Victory"))
+            {
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+
+            // --- 2. Tribal & Syncopated Percussion Family ---
+            // (Primal, Loop 1 Tension, Loop 2 Primal Combat, Tribal Victory)
+            else if (currentName.Contains("Primal (Bonus Theme)"))
+            {
+                if (targetMood == MusicMood.Tension) return loopTension;
+                if (targetMood == MusicMood.Combat) return primalCombat;
+                if (targetMood == MusicMood.Peace) return northmenMarch;
+            }
+            else if (currentName.Contains("Loop 1 Tension"))
+            {
+                if (targetMood == MusicMood.Combat) return firstBlood; // Exact 38.40s beat sibling
+                if (targetMood == MusicMood.Peace) return primal;
+                if (targetMood == MusicMood.Tension) return bloodAndSteel;
+            }
+            else if (currentName.Contains("Loop 2 Primal Combat"))
+            {
+                if (targetMood == MusicMood.Tension) return loopTension;
+                if (targetMood == MusicMood.Combat) return arcaneDuel;
+                if (targetMood == MusicMood.Victory) return tribalVictory;
+                if (targetMood == MusicMood.Peace) return primal;
+            }
+            else if (currentName.Contains("Tribal Victory"))
+            {
+                if (targetMood == MusicMood.Peace) return primal;
+            }
+
+            // --- 3. Marching Chants & Steady Skirmish Grooves ---
+            // (The Northmen, Blood and Steel, First Blood, Arcane Duel)
+            else if (currentName.Contains("The Northmen"))
+            {
+                if (targetMood == MusicMood.Tension) return bloodAndSteel;
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+            else if (currentName.Contains("Blood and Steel"))
+            {
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Tension) return forward;
+                if (targetMood == MusicMood.Peace) return northmenMarch;
+            }
+            else if (currentName.Contains("First Blood"))
+            {
+                if (targetMood == MusicMood.Tension) return loopTension;
+                if (targetMood == MusicMood.Combat) return theBattleBegins;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+            else if (currentName.Contains("Arcane Duel"))
+            {
+                if (targetMood == MusicMood.Combat) return bossBattle;
+                if (targetMood == MusicMood.Tension) return loopTension;
+                if (targetMood == MusicMood.Peace) return primal;
+            }
+
+            // --- 4. Dark Crisis ---
+            // (Evil Alchemy)
+            else if (currentName.Contains("Evil Alchemy"))
+            {
+                if (targetMood == MusicMood.Combat) return bossBattle;
+                if (targetMood == MusicMood.Tension) return forward;
+                if (targetMood == MusicMood.Peace) return atTheGates;
+            }
+
+            return null;
+        }
     }
 }

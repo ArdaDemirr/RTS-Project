@@ -188,5 +188,35 @@ namespace Emberfront.Tests.EditMode
             Assert.That(crisisClips.Length, Is.GreaterThanOrEqualTo(1));
             Assert.That(victoryClips.Length, Is.GreaterThanOrEqualTo(2));
         }
+
+        [Test]
+        public void MusicCatalog_AcousticTransitionMatrix_ResolvesCompatibleSiblingsAcrossStates()
+        {
+            var catalog = MusicCatalog.Instance;
+            Assert.That(catalog, Is.Not.Null);
+
+            // Orchestral March: At the Gates -> Forward! in Tension, The Battle Begins in Combat
+            var toTension = catalog.GetAcousticTransitionClip(catalog.atTheGates, MusicMood.Tension);
+            Assert.That(toTension, Is.EqualTo(catalog.forward));
+
+            var toCombat = catalog.GetAcousticTransitionClip(catalog.forward, MusicMood.Combat);
+            Assert.That(toCombat, Is.EqualTo(catalog.theBattleBegins));
+
+            // Climax: The Battle Begins -> Boss Battle
+            var toBoss = catalog.GetAcousticTransitionClip(catalog.theBattleBegins, MusicMood.Combat);
+            Assert.That(toBoss, Is.EqualTo(catalog.bossBattle));
+
+            // Tribal: Primal -> Loop 2 Primal Combat
+            var tribalCombat = catalog.GetAcousticTransitionClip(catalog.primal, MusicMood.Combat);
+            Assert.That(tribalCombat, Is.EqualTo(catalog.primalCombat));
+
+            // Identical 38.4s Tempo Match: Loop 1 Tension -> First Blood Loop
+            var tensionToFirstBlood = catalog.GetAcousticTransitionClip(catalog.loopTension, MusicMood.Combat);
+            Assert.That(tensionToFirstBlood, Is.EqualTo(catalog.firstBlood));
+
+            // Crisis: Town Center burning -> Evil Alchemy
+            var toCrisis = catalog.GetAcousticTransitionClip(catalog.theBattleBegins, MusicMood.Crisis);
+            Assert.That(toCrisis, Is.EqualTo(catalog.evilAlchemy));
+        }
     }
 }
