@@ -56,6 +56,8 @@
   - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
 - [ ] **3.3. Keşfedilen Düşman Binalarının Minimap Kalıcılığı (FOW Minimap Snapshot):**
   - Sis altındaki keşfedilmiş düşman binalarının haritada göründüğü gibi, minimapte de kırmızı simge/nokta olarak kalıcı kalması.
+- [ ] **3.4. Süvari Görüş Alanı Düzenlemesi:**
+  - Süvarinin görüş alanı bir tık azaltılacak.
 
 ---
 
@@ -114,6 +116,8 @@
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.7. MCP 3D Viewport ile AI Komutan Panelini Birleştirme:**
   - AI taktik tavsiye ürettiğinde sağ alttaki 3D modelin ağzını oynatarak konuşması.
+- [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
+  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
 
 ---
 
