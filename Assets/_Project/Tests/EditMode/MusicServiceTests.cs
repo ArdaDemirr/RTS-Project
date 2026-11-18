@@ -37,7 +37,7 @@ namespace Emberfront.Tests.EditMode
                 damagedRecently: 0,
                 burningBuildings: 0,
                 townCenterInDanger: false,
-                militaryMarching: false,
+                hasTensionThreat: false,
                 currentTime: 100f,
                 lastCombatTime: 0f,
                 lastTensionTime: 0f
@@ -47,14 +47,14 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void ComputeDynamicMood_WhenMilitaryMarching_ReturnsTension()
+        public void ComputeDynamicMood_WhenTensionThreat_ReturnsTension()
         {
             MusicMood mood = MusicService.ComputeDynamicMood(
                 attackingUnits: 0,
                 damagedRecently: 0,
                 burningBuildings: 0,
                 townCenterInDanger: false,
-                militaryMarching: true,
+                hasTensionThreat: true,
                 currentTime: 100f,
                 lastCombatTime: 0f,
                 lastTensionTime: 100f
@@ -71,7 +71,7 @@ namespace Emberfront.Tests.EditMode
                 damagedRecently: 2,
                 burningBuildings: 0,
                 townCenterInDanger: false,
-                militaryMarching: false,
+                hasTensionThreat: false,
                 currentTime: 100f,
                 lastCombatTime: 100f,
                 lastTensionTime: 0f
@@ -89,7 +89,7 @@ namespace Emberfront.Tests.EditMode
                 damagedRecently: 0,
                 burningBuildings: 0,
                 townCenterInDanger: false,
-                militaryMarching: false,
+                hasTensionThreat: false,
                 currentTime: 103f,
                 lastCombatTime: 100f,
                 lastTensionTime: 0f,
@@ -108,7 +108,7 @@ namespace Emberfront.Tests.EditMode
                 damagedRecently: 1,
                 burningBuildings: 1,
                 townCenterInDanger: true,
-                militaryMarching: false,
+                hasTensionThreat: false,
                 currentTime: 100f,
                 lastCombatTime: 100f,
                 lastTensionTime: 0f
@@ -125,7 +125,7 @@ namespace Emberfront.Tests.EditMode
                 damagedRecently: 0,
                 burningBuildings: 3,
                 townCenterInDanger: false,
-                militaryMarching: false,
+                hasTensionThreat: false,
                 currentTime: 100f,
                 lastCombatTime: 100f,
                 lastTensionTime: 0f

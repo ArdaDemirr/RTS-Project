@@ -50,9 +50,15 @@ namespace Emberfront.Gameplay
         [Range(0f, 1f)]
         [SerializeField] private float victoryVolume = 0.42f;
 
-        [Header("Timing & Transition")]
-        [Tooltip("Crossfade duration between tracks in seconds")]
-        [SerializeField] private float crossfadeDuration = 2.8f;
+        [Header("Timing & Blending Tuning")]
+        [Tooltip("Crossfade duration when transitioning between gameplay moods (e.g. Peace to Combat)")]
+        [SerializeField] private float moodCrossfadeDuration = 3.2f;
+        [Tooltip("Lush crossfade duration when a track naturally blends into the next track")]
+        [SerializeField] private float trackEndCrossfadeDuration = 5.5f;
+        [Tooltip("Seconds before clip end to initiate the next track crossfade while music is still rich")]
+        [SerializeField] private float trackEndLeadTime = 6.5f;
+        [Tooltip("Distance threshold in meters to consider an enemy military unit as a tension threat")]
+        [SerializeField] private float enemyThreatProximity = 24.0f;
         [Tooltip("Hold time in combat mode after the last attack/damage before dropping mood")]
         [SerializeField] private float combatHoldDuration = 6.0f;
         [Tooltip("Hold time in tension mode before returning to peace")]
@@ -75,6 +81,8 @@ namespace Emberfront.Gameplay
         private float _forcedMoodTimer = 0f;
 
         private float _crossfadeTimer = 0f;
+        private float _activeCrossfadeDuration = 3.2f;
+        private float _fadingSourceStartVolume = 0f;
         private bool _isCrossfading = false;
         private float _lastCombatEventTime = -999f;
         private float _lastTensionEventTime = -999f;
@@ -141,6 +149,52 @@ namespace Emberfront.Gameplay
             src.spatialBlend = 0.0f; // Pure stereo 2D music bed
             src.priority = 10;       // High priority, never stolen by SFX
             src.volume = 0.0f;
+        }
+
+        private void OnEnable()
+        {
+            Unit.OnAnyUnitDamaged += HandleUnitDamaged;
+            Building.OnAnyBuildingDamaged += HandleBuildingDamaged;
+        }
+
+        private void OnDisable()
+        {
+            Unit.OnAnyUnitDamaged -= HandleUnitDamaged;
+            Building.OnAnyBuildingDamaged -= HandleBuildingDamaged;
+        }
+
+        private void HandleUnitDamaged(Unit victim, int damage, Unit attacker)
+        {
+            if (victim == null || damage <= 0) return;
+            // Unexpected ambush / damage on our units immediately triggers Combat
+            if (victim.Owner == GameAuthority.LocalSlot)
+            {
+                _lastCombatEventTime = Time.time;
+                if (autoDirectorEnabled && !_isForcedMood)
+                {
+                    if (_currentMood != MusicMood.Combat && _currentMood != MusicMood.Crisis)
+                    {
+                        SetMood(MusicMood.Combat);
+                    }
+                }
+            }
+        }
+
+        private void HandleBuildingDamaged(Building building, int damage)
+        {
+            if (building == null || damage <= 0) return;
+            // Unexpected damage on our buildings immediately triggers Combat
+            if (building.Owner == GameAuthority.LocalSlot)
+            {
+                _lastCombatEventTime = Time.time;
+                if (autoDirectorEnabled && !_isForcedMood)
+                {
+                    if (_currentMood != MusicMood.Combat && _currentMood != MusicMood.Crisis)
+                    {
+                        SetMood(MusicMood.Combat);
+                    }
+                }
+            }
         }
 
         private void Start()
@@ -257,7 +311,12 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Evaluates active gameplay telemetry (units in combat, damage taken, military movement).
+        /// Evaluates active gameplay telemetry.
+        /// Age of Empires standard:
+        /// - Normal movement of workers or military across base = PEACE.
+        /// - Explicit attack orders closing distance or enemy spotted nearby = TENSION.
+        /// - Actively striking weapons, projectiles clashing, or taking damage = COMBAT.
+        /// - Town Center < 45% HP or multiple burning structures = CRISIS.
         /// </summary>
         private void EvaluateGameMood()
         {
@@ -266,9 +325,12 @@ namespace Emberfront.Gameplay
             int damagedRecently = 0;
             bool townCenterInDanger = false;
             int burningBuildings = 0;
-            bool militaryMarching = false;
+            bool hasTensionThreat = false;
 
             var allUnits = FindObjectsByType<Unit>(FindObjectsSortMode.None);
+            var localMilitary = new List<Unit>();
+            var enemyMilitary = new List<Unit>();
+
             for (int i = 0; i < allUnits.Length; i++)
             {
                 var u = allUnits[i];
@@ -276,31 +338,58 @@ namespace Emberfront.Gameplay
 
                 if (u.Owner == localSlot)
                 {
-                    // Check active combat
+                    // Check active combat vs attack orders
                     if (u.TryGetComponent<UnitCombat>(out var combat))
                     {
-                        if (combat.TargetUnit != null || combat.TargetBuilding != null)
+                        // Active melee/ranged attack striking = COMBAT
+                        if (combat.IsAttacking)
                         {
                             attackingUnits++;
                         }
+                        // Explicit attack order issued (marching to engage target) = TENSION
+                        else if ((combat.TargetUnit != null || combat.TargetBuilding != null) &&
+                                 u.TryGetComponent<UnitMovement>(out var mov) && mov.IsMoving)
+                        {
+                            hasTensionThreat = true;
+                        }
                     }
 
-                    // Check military movement (Tension)
-                    if (u.Role != UnitRole.Worker && u.TryGetComponent<UnitMovement>(out var mov) && mov.IsMoving)
+                    if (u.Role != UnitRole.Worker && u.Role != UnitRole.Animal)
                     {
-                        militaryMarching = true;
+                        localMilitary.Add(u);
                     }
                 }
-                else
+                else if (u.Owner != PlayerSlot.None && u.Role != UnitRole.Animal)
                 {
+                    enemyMilitary.Add(u);
+
                     // If enemy is currently attacking our units
-                    if (u.TryGetComponent<UnitCombat>(out var combat))
+                    if (u.TryGetComponent<UnitCombat>(out var combat) && combat.IsAttacking)
                     {
                         if (combat.TargetUnit != null && combat.TargetUnit.Owner == localSlot)
                         {
                             damagedRecently++;
                         }
                     }
+                }
+            }
+
+            // Visual proximity check: if enemy military is spotted within visual threat range of our military
+            if (!hasTensionThreat && localMilitary.Count > 0 && enemyMilitary.Count > 0)
+            {
+                float threatDistSqr = enemyThreatProximity * enemyThreatProximity;
+                for (int m = 0; m < localMilitary.Count; m++)
+                {
+                    Vector3 myPos = localMilitary[m].transform.position;
+                    for (int e = 0; e < enemyMilitary.Count; e++)
+                    {
+                        if ((enemyMilitary[e].transform.position - myPos).sqrMagnitude <= threatDistSqr)
+                        {
+                            hasTensionThreat = true;
+                            break;
+                        }
+                    }
+                    if (hasTensionThreat) break;
                 }
             }
 
@@ -328,7 +417,7 @@ namespace Emberfront.Gameplay
                 damagedRecently: damagedRecently,
                 burningBuildings: burningBuildings,
                 townCenterInDanger: townCenterInDanger,
-                militaryMarching: militaryMarching,
+                hasTensionThreat: hasTensionThreat,
                 currentTime: Time.time,
                 lastCombatTime: _lastCombatEventTime,
                 lastTensionTime: _lastTensionEventTime,
@@ -340,7 +429,7 @@ namespace Emberfront.Gameplay
             {
                 _lastCombatEventTime = Time.time;
             }
-            if (militaryMarching)
+            if (hasTensionThreat)
             {
                 _lastTensionEventTime = Time.time;
             }
@@ -359,7 +448,7 @@ namespace Emberfront.Gameplay
             int damagedRecently,
             int burningBuildings,
             bool townCenterInDanger,
-            bool militaryMarching,
+            bool hasTensionThreat,
             float currentTime,
             float lastCombatTime,
             float lastTensionTime,
@@ -384,13 +473,13 @@ namespace Emberfront.Gameplay
                 return MusicMood.Combat;
             }
 
-            // 4. Tension: Military units on the march or recently in combat
-            if (militaryMarching || (currentTime - lastCombatTime < combatHoldDuration + tensionHoldDuration))
+            // 4. Tension: Explicit attack march, nearby enemy scouting alert, or stepping down from combat
+            if (hasTensionThreat || (currentTime - lastCombatTime < combatHoldDuration + tensionHoldDuration))
             {
                 return MusicMood.Tension;
             }
 
-            // 5. Calm: Economy, gathering, building
+            // 5. Calm: Economy, gathering, building, peaceful unit movement
             return MusicMood.Peace;
         }
 
@@ -425,7 +514,7 @@ namespace Emberfront.Gameplay
         /// <summary>
         /// Plays a track suited for the specified mood using equal-power crossfading.
         /// </summary>
-        public void PlayTrackForMood(MusicMood mood, bool immediate = false, AudioClip preferredClip = null)
+        public void PlayTrackForMood(MusicMood mood, bool immediate = false, AudioClip preferredClip = null, float duration = -1f)
         {
             var catalog = MusicCatalog.Instance;
             if (catalog == null) return;
@@ -448,18 +537,24 @@ namespace Emberfront.Gameplay
             if (nextClip == null) return;
 
             _lastPlayedClip = nextClip;
-            StartCrossfade(nextClip, immediate);
+            StartCrossfade(nextClip, immediate, duration);
         }
 
         /// <summary>
-        /// Initiates an equal-power crossfade to the next clip.
+        /// Initiates an equal-power crossfade to the next clip with smooth acoustic blending.
         /// </summary>
-        private void StartCrossfade(AudioClip nextClip, bool immediate)
+        private void StartCrossfade(AudioClip nextClip, bool immediate = false, float duration = -1f)
         {
+            float targetDuration = duration > 0f ? duration : moodCrossfadeDuration;
+
             if (immediate)
             {
                 _isCrossfading = false;
-                if (_fadingSource != null) _fadingSource.Stop();
+                if (_fadingSource != null)
+                {
+                    _fadingSource.Stop();
+                    _fadingSource.volume = 0f;
+                }
 
                 _activeSource.clip = nextClip;
                 _activeSource.loop = IsSeamlessLoopTrack(nextClip);
@@ -468,6 +563,9 @@ namespace Emberfront.Gameplay
                 _activeSource.Play();
                 return;
             }
+
+            // Smoothly capture the exact current volume of the outgoing track to avoid volume jumps
+            _fadingSourceStartVolume = _activeSource != null && _activeSource.isPlaying ? _activeSource.volume : 0f;
 
             // Swap active and fading sources
             var temp = _activeSource;
@@ -480,6 +578,7 @@ namespace Emberfront.Gameplay
             _activeSource.volume = 0f;
             _activeSource.Play();
 
+            _activeCrossfadeDuration = targetDuration;
             _crossfadeTimer = 0f;
             _isCrossfading = true;
         }
@@ -487,11 +586,14 @@ namespace Emberfront.Gameplay
         private void UpdateCrossfade()
         {
             _crossfadeTimer += Time.deltaTime;
-            float t = Mathf.Clamp01(_crossfadeTimer / Mathf.Max(0.1f, crossfadeDuration));
+            float t = Mathf.Clamp01(_crossfadeTimer / Mathf.Max(0.1f, _activeCrossfadeDuration));
 
-            CalculateCrossfadeVolumes(
+            float targetVol = GetTargetVolumeForMood(_currentMood) * masterVolume;
+
+            CalculateSmoothCrossfadeVolumes(
                 t: t,
-                targetVolume: GetTargetVolumeForMood(_currentMood) * masterVolume,
+                targetVolume: targetVol,
+                outgoingStartVolume: _fadingSourceStartVolume,
                 out float activeVol,
                 out float fadingVol
             );
@@ -511,20 +613,33 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Equal-power sinusoidal crossfade calculation.
-        /// Guarantees perceived acoustic volume remains smooth and stable during transition.
+        /// Smooth equal-power crossfade with independent outgoing start volume.
+        /// Prevents volume popping when transitioning from quiet to loud tracks.
         /// </summary>
-        public static void CalculateCrossfadeVolumes(float t, float targetVolume, out float activeVolume, out float fadingVolume)
+        public static void CalculateSmoothCrossfadeVolumes(
+            float t,
+            float targetVolume,
+            float outgoingStartVolume,
+            out float activeVolume,
+            out float fadingVolume)
         {
             float clampedT = Mathf.Clamp01(t);
             float angle = clampedT * (Mathf.PI * 0.5f);
             activeVolume = Mathf.Sin(angle) * targetVolume;
-            fadingVolume = Mathf.Cos(angle) * targetVolume;
+            fadingVolume = Mathf.Cos(angle) * outgoingStartVolume;
+        }
+
+        /// <summary>
+        /// Equal-power sinusoidal crossfade calculation (symmetric target).
+        /// </summary>
+        public static void CalculateCrossfadeVolumes(float t, float targetVolume, out float activeVolume, out float fadingVolume)
+        {
+            CalculateSmoothCrossfadeVolumes(t, targetVolume, targetVolume, out activeVolume, out fadingVolume);
         }
 
         /// <summary>
         /// Checks when the current track is approaching its tail or finishing,
-        /// handling seamless looping, track progression, or AoE breathing pauses.
+        /// initiating lush DJ-style musical crossfades before the song fades to dead silence.
         /// </summary>
         private void CheckTrackProgression()
         {
@@ -546,37 +661,45 @@ namespace Emberfront.Gameplay
             {
                 float remainingTime = _activeSource.clip.length - _activeSource.time;
 
-                // When 3.2 seconds remain before the clip ends, prepare the next transition
-                if (remainingTime <= crossfadeDuration + 0.5f && !_isCrossfading)
+                // When 6.5s remain before the clip ends (while music is still audible and rich), start blending!
+                if (remainingTime <= trackEndLeadTime && !_isCrossfading)
                 {
                     if (_currentMood == MusicMood.Peace)
                     {
-                        // Enter Age of Empires natural breathing pause where nature ambience shines!
+                        // Gently fade out into natural ambience breathing pause (5.0s lush fadeout)
                         _isBreathingPause = true;
                         _breathingPauseTimer = UnityEngine.Random.Range(peaceBreathingPauseMin, peaceBreathingPauseMax);
-                        StartCrossfadeToSilence();
+                        StartCrossfadeToSilence(duration: 5.0f);
                     }
                     else
                     {
-                        // In Tension or Combat, consult the acoustic transition matrix for progression
+                        // In Tension or Combat, seamlessly weave the next track into the outro (5.5s blend)
                         AudioClip nextClip = null;
-                        if (_activeSource != null && _activeSource.clip != null && MusicCatalog.Instance != null)
+                        if (MusicCatalog.Instance != null)
                         {
                             nextClip = MusicCatalog.Instance.GetAcousticTransitionClip(_activeSource.clip, _currentMood);
                         }
-                        PlayTrackForMood(_currentMood, immediate: false, preferredClip: nextClip);
+                        PlayTrackForMood(_currentMood, immediate: false, preferredClip: nextClip, duration: trackEndCrossfadeDuration);
                     }
                 }
             }
         }
 
-        private void StartCrossfadeToSilence()
+        private void StartCrossfadeToSilence(float duration = 4.5f)
         {
-            // Gently fade out active source
+            _fadingSourceStartVolume = _activeSource != null && _activeSource.isPlaying ? _activeSource.volume : 0f;
+
             var temp = _activeSource;
             _activeSource = _fadingSource;
             _fadingSource = temp;
 
+            if (_activeSource != null)
+            {
+                _activeSource.clip = null;
+                _activeSource.volume = 0f;
+            }
+
+            _activeCrossfadeDuration = duration;
             _crossfadeTimer = 0f;
             _isCrossfading = true;
         }
