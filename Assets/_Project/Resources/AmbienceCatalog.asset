@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1a89c42fa604318854b732454dbcd11, type: 3}
+  m_Name: AmbienceCatalog
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AmbienceCatalog
+  windCalm: {fileID: 8300000, guid: bf769d6e6b26d534781fa0b2918e89d5, type: 3}
+  windForest: {fileID: 8300000, guid: dc238deb207f7644e8420ffbfe23bf37, type: 3}
+  forestBirds: {fileID: 8300000, guid: 5c88968db77053c49bef6dfafc48662d, type: 3}
+  cicadas: {fileID: 8300000, guid: c7d6f226761291b4ba5631572a9b1754, type: 3}
+  night: {fileID: 8300000, guid: 6cb63c89f6619cf43a2d3952163c4000, type: 3}
+  fireMedium: {fileID: 8300000, guid: ccf4b0a87b27b644ba7805db7a472129, type: 3}
+  fireBig: {fileID: 8300000, guid: fbff7446eec59734196a47f106084ad0, type: 3}

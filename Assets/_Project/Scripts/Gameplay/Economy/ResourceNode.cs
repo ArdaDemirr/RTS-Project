@@ -250,7 +250,9 @@ namespace Emberfront.Gameplay
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + offsetDir * 15f);
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.15f;
+                // Maintain generous 0.55m clearance from collider surface so worker's capsule collider
+                // (radius 0.35m) never penetrates the resource node's solid obstacle box collider
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.55f;
             }
 
             Vector3 candidatePos = center + offsetDir * offsetDist;

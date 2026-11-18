@@ -79,8 +79,18 @@
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
 - [ ] **6.2. Birim Seslendirmeleri (Voice Lines):**
   - İşçiler ve askerler seçildiğinde, emir verildiğinde veya saldırıya uğradığında konuşacakları tematik oyuncak replikleri (*"Emredersiniz!", "Hazırım!", "Hücum!"*).
-- [ ] **6.3. Oyun Müziği ve Ortam Ses Efektleri:**
-  - Arka plan tema müziği, inşa/tamamlanma sesleri, kılıç/ok vuruş sesleri ve masaüstü ambiyansı.
+- [ ] **6.3. Ses ve Müzik Sistemi:**
+  - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Age of Empires Standartlarında):**
+    - **Sürekli Hava Tabanı (Continuous Air Bed):** Ses asla yapay bir 0.0 sessizliğe düşmez; açık hava atmosferik rüzgar tabanı (`baseWindFloor = 0.18f`) her zaman aktiftir ve yavaş sinüs dalgasıyla (~22sn periyotlu `breezeSwell`) organik şekilde nefes alıp verir.
+    - **Doğal Biyom Geçişleri (Soft-Knee Tree Density):** Tek bir ağaç orman sesi tetiklemez (üstel soft-knee eğrisi ile 1 ağaç = ~0.02 etki). Gerçek ağaç kümelerine (4-8 ağaç) yaklaşıldığında orman yaprak hışırtısı ve ötücü orman kuşları devreye girer.
+    - **Dengeli Arka Plan Çekirgeleri:** Boş arazilerde çekirge sesleri yapay sert zamanlayıcılarla açılıp kapanmak yerine, düşük desibelli (maksimum 0.14) sıcak bir yaz çayırı dokusu olarak yumuşak harmanlanır.
+    - **Kamera Yükseklik/Zoom Ölçekleme:** Yere inildikçe kuş ve zemin sesleri netleşir; taktikal yüksekliğe çıkıldıkça atmosferik irtifa rüzgarı belirginleşir.
+    - **3D Yangın & Enkaz Akustiği:** Hasarlı/yanan binalarda ve yıkım molozlarında RTS kamera açısına uygun kalibre edilmiş güçlü 3D lineer yangın sesleri (`BuildingDamageFX` içinde 12m-55m lineer rolloff).
+    - **İşçi Titreme & İleri-Geri Sallanma Düzeltmesi (PhysX vs NavMesh Çatışması):** Kaynak toplarken maden kolisyonuna penetrasyonu önlemek için `ResourceNode.GetHarvestSlotPosition` mesafesi `+ 0.55m`'ye çekildi, `UnitMovement.Stop()` içinde sıfır hızlama eklendi.
+  - [ ] **6.3.2. Dinamik Savaş & Barış Müzik Sistemi:**
+    - Fantasy Battle Music paketindeki savaş, gerilim ve barış döngülerinin çatışma/eylem durumuna göre akıcı geçişi.
+  - [ ] **6.3.3. Oyun İçi SFX (İnşa, Vuruş, Seçim):**
+    - İnşa tamamlanma, kılıç/ok vuruş ve arayüz etkileşim sesleri.
 
 ---
 
