@@ -29,6 +29,14 @@ namespace Emberfront.Gameplay
         [SerializeField] private float masterVolume = 0.65f;
         [SerializeField] private bool musicEnabled = true;
         [SerializeField] private bool autoDirectorEnabled = true;
+        [SerializeField] private bool enableDebugHotkeys = true;
+
+        [Header("Runtime Debug State (View in Inspector)")]
+        [SerializeField] private string debugCurrentClip = "None";
+        [SerializeField] private MusicMood debugCurrentMood = MusicMood.Peace;
+        [SerializeField] private float debugCurrentVolume = 0f;
+        [SerializeField] private bool debugInBreathingPause = false;
+        [SerializeField] private bool debugIsForced = false;
 
         [Header("Mood Volume Levels (AoE Style Dynamic Range)")]
         [Range(0f, 1f)]
@@ -185,6 +193,67 @@ namespace Emberfront.Gameplay
 
             // Check track end / loop / breathing intervals
             CheckTrackProgression();
+
+            // Debug hotkeys: F5=Peace, F6=Tension, F7=Combat, F8=Crisis, F9=Victory, F10=Skip, F11=Auto
+            HandleDebugHotkeys();
+
+            // Update inspector debug displays
+            debugCurrentClip = _activeSource != null && _activeSource.clip != null ? _activeSource.clip.name : "None";
+            debugCurrentMood = _currentMood;
+            debugCurrentVolume = _activeSource != null ? _activeSource.volume : 0f;
+            debugInBreathingPause = _isBreathingPause;
+            debugIsForced = _isForcedMood;
+        }
+
+        private void HandleDebugHotkeys()
+        {
+            if (!enableDebugHotkeys) return;
+
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard == null) return;
+
+            if (keyboard.f5Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F5 -> Force Peace");
+                ForceMood(MusicMood.Peace);
+            }
+            else if (keyboard.f6Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F6 -> Force Tension");
+                ForceMood(MusicMood.Tension);
+            }
+            else if (keyboard.f7Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F7 -> Force Combat");
+                ForceMood(MusicMood.Combat);
+            }
+            else if (keyboard.f8Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F8 -> Force Crisis");
+                ForceMood(MusicMood.Crisis);
+            }
+            else if (keyboard.f9Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F9 -> Force Victory");
+                ForceMood(MusicMood.Victory);
+            }
+            else if (keyboard.f10Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F10 -> Skip to Next Track");
+                SkipToNextTrack();
+            }
+            else if (keyboard.f11Key.wasPressedThisFrame)
+            {
+                Debug.Log("[MusicService] Debug Hotkey: F11 -> Revert to Auto Director");
+                ClearForcedMood();
+            }
+        }
+
+        public void SkipToNextTrack()
+        {
+            _isBreathingPause = false;
+            _breathingPauseTimer = 0f;
+            PlayTrackForMood(_currentMood, immediate: false);
         }
 
         /// <summary>
@@ -555,5 +624,26 @@ namespace Emberfront.Gameplay
             _lastPlayedClip = clip;
             StartCrossfade(clip, immediate);
         }
+
+        [ContextMenu("Debug: Force Peace (F5)")]
+        private void CtxForcePeace() => ForceMood(MusicMood.Peace);
+
+        [ContextMenu("Debug: Force Tension (F6)")]
+        private void CtxForceTension() => ForceMood(MusicMood.Tension);
+
+        [ContextMenu("Debug: Force Combat (F7)")]
+        private void CtxForceCombat() => ForceMood(MusicMood.Combat);
+
+        [ContextMenu("Debug: Force Crisis (F8)")]
+        private void CtxForceCrisis() => ForceMood(MusicMood.Crisis);
+
+        [ContextMenu("Debug: Force Victory (F9)")]
+        private void CtxForceVictory() => ForceMood(MusicMood.Victory);
+
+        [ContextMenu("Debug: Skip To Next Track (F10)")]
+        private void CtxSkipTrack() => SkipToNextTrack();
+
+        [ContextMenu("Debug: Resume Auto Director (F11)")]
+        private void CtxResumeAuto() => ClearForcedMood();
     }
 }
