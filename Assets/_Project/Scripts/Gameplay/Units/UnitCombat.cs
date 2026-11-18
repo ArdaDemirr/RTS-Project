@@ -39,6 +39,8 @@ namespace Emberfront.Gameplay
         private Unit _unit;
         private UnitMovement _movement;
         private UnitAnimator _animator;
+        private Gatherer _gatherer;
+        private WorkerBuilder _builder;
         private float _attackCooldownTimer;
         private float _attackLockTimer;
         private float _repathTimer;
@@ -114,6 +116,8 @@ namespace Emberfront.Gameplay
             }
             if (_movement == null) _movement = GetComponent<UnitMovement>();
             if (_animator == null) _animator = GetComponent<UnitAnimator>();
+            if (_gatherer == null) _gatherer = GetComponent<Gatherer>();
+            if (_builder == null) _builder = GetComponent<WorkerBuilder>();
         }
 
         private void Awake()
@@ -598,6 +602,13 @@ namespace Emberfront.Gameplay
             // Passive units and peaceful wildlife do not auto-acquire targets
             if (stance == UnitStance.Passive || _unit.Role == UnitRole.Animal) return;
 
+            // Workers actively performing economic tasks (gathering, building, repairing) do not run combat scans
+            if ((_gatherer != null && _gatherer.State != GatherState.Idle) ||
+                (_builder != null && _builder.State != WorkerBuildState.Idle))
+            {
+                return;
+            }
+
             // Only scan if not currently moving
             if (_movement != null && _movement.IsMoving) return;
 
@@ -694,7 +705,8 @@ namespace Emberfront.Gameplay
             }
 
             // 3. For Defensive stance: if away from guard origin and found no enemies, return to guard origin!
-            if (stance == UnitStance.Defensive && Vector3.Distance(transform.position, _guardOriginPos) > 1.0f)
+            // Workers never auto-retreat to guard origin while on economic tasks or idle
+            if (_unit.Role != UnitRole.Worker && stance == UnitStance.Defensive && Vector3.Distance(transform.position, _guardOriginPos) > 1.0f)
             {
                 if (_movement != null && !_movement.IsMoving)
                 {

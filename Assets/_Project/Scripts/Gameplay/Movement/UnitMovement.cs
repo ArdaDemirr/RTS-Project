@@ -37,7 +37,14 @@ namespace Emberfront.Gameplay
         {
             if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh)
             {
-                transform.position = _agent.nextPosition;
+                if (_agent.isStopped)
+                {
+                    _agent.nextPosition = transform.position;
+                }
+                else
+                {
+                    transform.position = _agent.nextPosition;
+                }
             }
         }
 
@@ -92,9 +99,10 @@ namespace Emberfront.Gameplay
         {
             if (_agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh) return;
 
+            // In Unity NavMeshAgent, ResetPath() resets isStopped to false; call ResetPath before isStopped = true.
+            _agent.ResetPath();
             _agent.isStopped = true;
             _agent.velocity = Vector3.zero;
-            _agent.ResetPath();
         }
 
         public void SetSpeed(float speed)
