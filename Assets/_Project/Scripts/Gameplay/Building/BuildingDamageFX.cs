@@ -122,11 +122,11 @@ namespace Emberfront.Gameplay
             // 4. Positional 3D Fire Audio
             if (ratio <= 0.35f && ratio > 0f)
             {
-                EnsureFireAudio(AmbienceService.FireBigClip, 0.75f);
+                EnsureFireAudio(AmbienceService.FireBigClip, 0.95f);
             }
             else if (ratio <= 0.75f && ratio > 0f)
             {
-                EnsureFireAudio(AmbienceService.FireMediumClip, 0.50f);
+                EnsureFireAudio(AmbienceService.FireMediumClip, 0.75f);
             }
             else
             {
@@ -183,9 +183,9 @@ namespace Emberfront.Gameplay
                 _fireAudioSource.playOnAwake = false;
                 _fireAudioSource.loop = true;
                 _fireAudioSource.spatialBlend = 1.0f; // 3D positional sound
-                _fireAudioSource.rolloffMode = AudioRolloffMode.Logarithmic;
-                _fireAudioSource.minDistance = 3.5f;
-                _fireAudioSource.maxDistance = 32.0f;
+                _fireAudioSource.rolloffMode = AudioRolloffMode.Linear;
+                _fireAudioSource.minDistance = 12.0f;
+                _fireAudioSource.maxDistance = 55.0f;
                 _fireAudioSource.dopplerLevel = 0f;
             }
 
@@ -292,10 +292,10 @@ namespace Emberfront.Gameplay
                     ruinsAudio.playOnAwake = false;
                     ruinsAudio.loop = true;
                     ruinsAudio.spatialBlend = 1.0f;
-                    ruinsAudio.rolloffMode = AudioRolloffMode.Logarithmic;
-                    ruinsAudio.minDistance = 3.5f;
-                    ruinsAudio.maxDistance = 34.0f;
-                    ruinsAudio.volume = Mathf.Clamp(0.55f * sc, 0.40f, 0.85f);
+                    ruinsAudio.rolloffMode = AudioRolloffMode.Linear;
+                    ruinsAudio.minDistance = 12.0f;
+                    ruinsAudio.maxDistance = 55.0f;
+                    ruinsAudio.volume = Mathf.Clamp(0.85f * sc, 0.65f, 1.0f);
                     ruinsAudio.clip = bigFireClip;
                     if (Application.isPlaying) ruinsAudio.Play();
                 }

@@ -5,15 +5,16 @@ using UnityEngine;
 namespace Emberfront.Gameplay
 {
     /// <summary>
-    /// Dynamic, camera-zoom-coupled and region-aware Ambience Service.
-    /// Manages 4 continuous stereo audio loops:
-    /// - Calm Wind (continuous base layer, increases at higher altitude)
-    /// - Forest Canopy Wind (scales with tree density, deep foliage rustling)
-    /// - Forest Birds (scales with tree density & zoom-in, rich wildlife chatter)
-    /// - Open Meadow Cicadas (scales with open fields & zoom-in, warm summer insects)
+    /// Dynamic, camera-zoom-coupled and intermittent nature Ambience Service.
+    /// Manages 4 stereo audio layers with natural breathing, intermittent bursts, and region clustering:
+    /// - Calm Wind (continuous base layer with natural gust swells and calm lulls that dip to 0)
+    /// - Forest Canopy Wind (swells with wind gusts when camera is over clusters of trees)
+    /// - Forest Birds (occasional 2-5 second chirping bursts followed by woodland quiet)
+    /// - Open Meadow Cicadas (occasional 2-4 second chirping bursts followed by peaceful pauses)
     /// 
-    /// Interpolates channel volumes smoothly with zero pops or sudden cutoffs.
-    /// Also exposes static references for 3D positional fire SFX on damaged buildings.
+    /// Solves constant droning by using stochastic intermittent burst/pause cycles.
+    /// Solves sensitivity by requiring min 3-tree clusters before entering forest ambience.
+    /// Exposes static references for 3D positional fire SFX on damaged buildings.
     /// </summary>
     [DisallowMultipleComponent]
     public class AmbienceService : MonoBehaviour
@@ -28,15 +29,35 @@ namespace Emberfront.Gameplay
 
         [Header("Smoothing")]
         [Tooltip("Speed in units/second at which channel volumes smoothly interpolate")]
-        [SerializeField] private float volumeFadeSpeed = 1.2f;
+        [SerializeField] private float volumeFadeSpeed = 1.4f;
 
-        [Header("Tree Sampling")]
+        [Header("Tree Sampling & Cluster Thresholds")]
         [Tooltip("Radius around camera ground focal point to scan for trees (ResourceNode.ResourceType == Wood)")]
-        [SerializeField] private float treeScanRadius = 32.0f;
+        [SerializeField] private float treeScanRadius = 30.0f;
+        [Tooltip("Minimum number of trees in cluster to consider this area a forest (single trees won't trigger forest mode)")]
+        [SerializeField] private int minTreesForForest = 3;
         [Tooltip("Tree count within scan radius that corresponds to 100% forest density")]
         [SerializeField] private int maxTreesForFullDensity = 8;
         [Tooltip("Seconds between tree density recalculations for optimal performance")]
-        [SerializeField] private float treeScanInterval = 0.35f;
+        [SerializeField] private float treeScanInterval = 0.40f;
+
+        [Header("Wind Breathing Cycle (Gusts & Lulls)")]
+        [SerializeField] private float windGustMinDuration = 6.0f;
+        [SerializeField] private float windGustMaxDuration = 12.0f;
+        [SerializeField] private float windLullMinDuration = 4.0f;
+        [SerializeField] private float windLullMaxDuration = 8.0f;
+
+        [Header("Cicada Bursts (Meadow / Open Plain)")]
+        [SerializeField] private float cicadaBurstMinDuration = 2.0f;
+        [SerializeField] private float cicadaBurstMaxDuration = 4.0f;
+        [SerializeField] private float cicadaPauseMinDuration = 6.0f;
+        [SerializeField] private float cicadaPauseMaxDuration = 15.0f;
+
+        [Header("Bird Bursts (Forest / Woodland)")]
+        [SerializeField] private float birdBurstMinDuration = 2.5f;
+        [SerializeField] private float birdBurstMaxDuration = 5.0f;
+        [SerializeField] private float birdPauseMinDuration = 8.0f;
+        [SerializeField] private float birdPauseMaxDuration = 18.0f;
 
         // Audio sources
         private AudioSource _srcWindCalm;
@@ -51,6 +72,19 @@ namespace Emberfront.Gameplay
         private float _nextTreeScanTime = 0.0f;
         private Vector3 _currentFocalPoint = Vector3.zero;
 
+        // Dynamic Envelopes (0..1)
+        private float _windEnvelope = 0.5f;
+        private bool _isWindGusting = true;
+        private float _windStateTimer = 8.0f;
+
+        private float _cicadaEnvelope = 0.0f;
+        private bool _isCicadaBursting = false;
+        private float _cicadaStateTimer = 4.0f;
+
+        private float _birdsEnvelope = 0.0f;
+        private bool _isBirdsBursting = false;
+        private float _birdsStateTimer = 6.0f;
+
         private RTSCameraController _cameraController;
         private Camera _mainCamera;
 
@@ -61,6 +95,13 @@ namespace Emberfront.Gameplay
         public float CurrentTreeDensity => _currentTreeDensity;
         public float TargetTreeDensity => _targetTreeDensity;
         public Vector3 CurrentFocalPoint => _currentFocalPoint;
+
+        public float WindEnvelope => _windEnvelope;
+        public float BirdsEnvelope => _birdsEnvelope;
+        public float CicadaEnvelope => _cicadaEnvelope;
+        public bool IsWindGusting => _isWindGusting;
+        public bool IsCicadaBursting => _isCicadaBursting;
+        public bool IsBirdsBursting => _isBirdsBursting;
 
         public float WindCalmVolume => _srcWindCalm != null ? _srcWindCalm.volume : 0f;
         public float WindForestVolume => _srcWindForest != null ? _srcWindForest.volume : 0f;
@@ -101,6 +142,11 @@ namespace Emberfront.Gameplay
             DontDestroyOnLoad(gameObject);
 
             InitializeAudioSources();
+
+            // Stagger initial burst timers so they don't fire at the same second
+            _windStateTimer = UnityEngine.Random.Range(5.0f, 9.0f);
+            _cicadaStateTimer = UnityEngine.Random.Range(3.0f, 6.0f);
+            _birdsStateTimer = UnityEngine.Random.Range(4.0f, 8.0f);
         }
 
         private void OnDestroy()
@@ -161,19 +207,28 @@ namespace Emberfront.Gameplay
         {
             UpdateCameraAndFocalPoint();
 
+            // 1. Periodic Tree Cluster Density Sampling
             if (Time.time >= _nextTreeScanTime)
             {
                 _nextTreeScanTime = Time.time + treeScanInterval;
-                _targetTreeDensity = SampleTreeDensityAtPoint(_currentFocalPoint, treeScanRadius, maxTreesForFullDensity);
+                _targetTreeDensity = SampleTreeDensityAtPoint(_currentFocalPoint, treeScanRadius, minTreesForForest, maxTreesForFullDensity);
             }
 
-            // Smooth tree density transitions
-            _currentTreeDensity = Mathf.MoveTowards(_currentTreeDensity, _targetTreeDensity, Time.deltaTime * 1.5f);
+            // Smooth tree density transitions with gentle damping
+            _currentTreeDensity = Mathf.MoveTowards(_currentTreeDensity, _targetTreeDensity, Time.deltaTime * 0.75f);
 
-            // Compute target channel volumes
+            // 2. Update Procedural Breathing Envelopes
+            UpdateWindBreathingCycle();
+            UpdateCicadaBurstCycle();
+            UpdateBirdsBurstCycle();
+
+            // 3. Compute Channel Target Volumes
             ComputeTargetVolumes(
                 _currentZoom01,
                 _currentTreeDensity,
+                _windEnvelope,
+                _birdsEnvelope,
+                _cicadaEnvelope,
                 out float targetWindCalm,
                 out float targetWindForest,
                 out float targetForestBirds,
@@ -186,6 +241,72 @@ namespace Emberfront.Gameplay
             ApplySmoothVolume(_srcWindForest, targetWindForest * effectiveMaster);
             ApplySmoothVolume(_srcForestBirds, targetForestBirds * effectiveMaster);
             ApplySmoothVolume(_srcCicadas, targetCicadas * effectiveMaster);
+        }
+
+        private void UpdateWindBreathingCycle()
+        {
+            _windStateTimer -= Time.deltaTime;
+            if (_windStateTimer <= 0f)
+            {
+                _isWindGusting = !_isWindGusting;
+                _windStateTimer = _isWindGusting
+                    ? UnityEngine.Random.Range(windGustMinDuration, windGustMaxDuration)
+                    : UnityEngine.Random.Range(windLullMinDuration, windLullMaxDuration);
+            }
+
+            // In gust phase -> envelope moves to 1.0; in lull phase -> envelope dips to 0.0 (calm pause)
+            float targetWind = _isWindGusting ? 1.0f : 0.0f;
+            _windEnvelope = Mathf.MoveTowards(_windEnvelope, targetWind, Time.deltaTime * 0.35f);
+        }
+
+        private void UpdateCicadaBurstCycle()
+        {
+            // Only chirp when camera is looking at open ground/meadows (not inside a forest)
+            bool canChirp = _currentTreeDensity < 0.25f;
+
+            if (canChirp)
+            {
+                _cicadaStateTimer -= Time.deltaTime;
+                if (_cicadaStateTimer <= 0f)
+                {
+                    _isCicadaBursting = !_isCicadaBursting;
+                    _cicadaStateTimer = _isCicadaBursting
+                        ? UnityEngine.Random.Range(cicadaBurstMinDuration, cicadaBurstMaxDuration)
+                        : UnityEngine.Random.Range(cicadaPauseMinDuration, cicadaPauseMaxDuration);
+                }
+            }
+            else
+            {
+                _isCicadaBursting = false;
+            }
+
+            float targetCicada = (canChirp && _isCicadaBursting) ? 1.0f : 0.0f;
+            _cicadaEnvelope = Mathf.MoveTowards(_cicadaEnvelope, targetCicada, Time.deltaTime * 1.8f);
+        }
+
+        private void UpdateBirdsBurstCycle()
+        {
+            // Only sing when camera is near a cluster of trees
+            bool canSing = _currentTreeDensity >= 0.25f;
+
+            if (canSing)
+            {
+                _birdsStateTimer -= Time.deltaTime;
+                if (_birdsStateTimer <= 0f)
+                {
+                    _isBirdsBursting = !_isBirdsBursting;
+                    _birdsStateTimer = _isBirdsBursting
+                        ? UnityEngine.Random.Range(birdBurstMinDuration, birdBurstMaxDuration)
+                        : UnityEngine.Random.Range(birdPauseMinDuration, birdPauseMaxDuration);
+                }
+            }
+            else
+            {
+                _isBirdsBursting = false;
+            }
+
+            float targetBirds = (canSing && _isBirdsBursting) ? 1.0f : 0.0f;
+            _birdsEnvelope = Mathf.MoveTowards(_birdsEnvelope, targetBirds, Time.deltaTime * 1.5f);
         }
 
         private void UpdateCameraAndFocalPoint()
@@ -233,9 +354,14 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public static float SampleTreeDensityAtPoint(Vector3 point, float radius, int maxTrees)
+        /// <summary>
+        /// Samples tree cluster density around a ground point.
+        /// Requires at least minTrees in the radius before registering as a forest.
+        /// A single isolated tree will not trigger forest ambience.
+        /// </summary>
+        public static float SampleTreeDensityAtPoint(Vector3 point, float radius, int minTrees, int maxTrees)
         {
-            if (maxTrees <= 0) return 0f;
+            if (maxTrees <= minTrees) return 0f;
             var nodes = ResourceNode.AllNodes;
             if (nodes == null || nodes.Count == 0) return 0f;
 
@@ -256,13 +382,53 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            return Mathf.Clamp01((float)treeCount / maxTrees);
+            if (treeCount < minTrees) return 0f;
+            return Mathf.Clamp01((float)(treeCount - minTrees) / (maxTrees - minTrees));
         }
 
         /// <summary>
-        /// Pure algorithmic volume calculation for blending the 4 nature ambience channels.
-        /// zoom01: 0 = closest to ground (zoom-in), 1 = highest tactical view (zoom-out).
-        /// treeDensity: 0 = open plain / meadow, 1 = dense forest.
+        /// Backward-compatible helper with default minTrees = 3.
+        /// </summary>
+        public static float SampleTreeDensityAtPoint(Vector3 point, float radius, int maxTrees)
+        {
+            return SampleTreeDensityAtPoint(point, radius, 3, maxTrees);
+        }
+
+        /// <summary>
+        /// Full volume calculation using procedural wind, bird, and cicada envelopes.
+        /// </summary>
+        public static void ComputeTargetVolumes(
+            float zoom01,
+            float treeDensity,
+            float windEnvelope,
+            float birdsEnvelope,
+            float cicadasEnvelope,
+            out float windCalm,
+            out float windForest,
+            out float forestBirds,
+            out float cicadas)
+        {
+            zoom01 = Mathf.Clamp01(zoom01);
+            treeDensity = Mathf.Clamp01(treeDensity);
+            windEnvelope = Mathf.Clamp01(windEnvelope);
+            birdsEnvelope = Mathf.Clamp01(birdsEnvelope);
+            cicadasEnvelope = Mathf.Clamp01(cicadasEnvelope);
+
+            // 1. Calm Wind: Breaths between gust swell (0.20 - 0.50) and calm lull (0.0).
+            windCalm = windEnvelope * Mathf.Lerp(0.20f, 0.50f, zoom01) * Mathf.Lerp(1.0f, 0.65f, treeDensity);
+
+            // 2. Forest Wind: Swells with wind gust when near tree cluster.
+            windForest = windEnvelope * treeDensity * Mathf.Lerp(0.25f, 0.55f, zoom01);
+
+            // 3. Forest Birds: Intermittent bursts near tree clusters, scaling with zoom.
+            forestBirds = birdsEnvelope * treeDensity * Mathf.Lerp(0.60f, 0.16f, zoom01);
+
+            // 4. Meadow Cicadas: Intermittent bursts in open plains, scaling with zoom.
+            cicadas = cicadasEnvelope * (1.0f - treeDensity) * Mathf.Lerp(0.40f, 0.08f, zoom01);
+        }
+
+        /// <summary>
+        /// Backward-compatible overload assuming full envelopes.
         /// </summary>
         public static void ComputeTargetVolumes(
             float zoom01,
@@ -272,31 +438,7 @@ namespace Emberfront.Gameplay
             out float forestBirds,
             out float cicadas)
         {
-            zoom01 = Mathf.Clamp01(zoom01);
-            treeDensity = Mathf.Clamp01(treeDensity);
-
-            // 1. Calm Wind: Continuous outdoor air foundation.
-            //    Zooms in -> softer ground breeze (0.16).
-            //    Zooms out -> stronger high-altitude wind (0.45).
-            //    Slightly attenuated inside deep forest canopy.
-            windCalm = Mathf.Lerp(0.16f, 0.45f, zoom01) * Mathf.Lerp(1.0f, 0.65f, treeDensity);
-
-            // 2. Forest Wind: Rustling trees and canopy.
-            //    Strongly tied to tree density.
-            //    Zooming out widens hearing range over tree crowns.
-            windForest = treeDensity * Mathf.Lerp(0.22f, 0.45f, zoom01);
-
-            // 3. Forest Birds: Chirping songbirds and woodland life.
-            //    Requires trees.
-            //    Strongest when zoomed in close to the foliage (0.55).
-            //    Softens when zoomed far out into high altitude (0.12).
-            forestBirds = treeDensity * Mathf.Lerp(0.55f, 0.12f, zoom01);
-
-            // 4. Meadow Cicadas: Warm summer grass insects.
-            //    Dominant in open fields away from forests (1 - treeDensity).
-            //    Strongest when zoomed in close to the grass (0.35).
-            //    Fades into a soft distance hum when zoomed out high (0.05).
-            cicadas = (1.0f - treeDensity) * Mathf.Lerp(0.35f, 0.05f, zoom01);
+            ComputeTargetVolumes(zoom01, treeDensity, 1.0f, 1.0f, 1.0f, out windCalm, out windForest, out forestBirds, out cicadas);
         }
 
         private void ApplySmoothVolume(AudioSource src, float targetVolume)
@@ -315,11 +457,35 @@ namespace Emberfront.Gameplay
             }
 
             src.volume = Mathf.MoveTowards(src.volume, targetVolume, volumeFadeSpeed * Time.deltaTime);
+        }
 
-            if (src.volume <= 0.0001f && targetVolume <= 0.0001f && src.isPlaying)
-            {
-                // Leave playing or pause/unpause if needed, keeping playing keeps loop seamless
-            }
+        // Testing and diagnostic helpers
+        public void ForceTriggerCicadaBurst(float duration = 3.0f)
+        {
+            _isCicadaBursting = true;
+            _cicadaStateTimer = duration;
+            _cicadaEnvelope = 1.0f;
+        }
+
+        public void ForceTriggerBirdsBurst(float duration = 3.5f)
+        {
+            _isBirdsBursting = true;
+            _birdsStateTimer = duration;
+            _birdsEnvelope = 1.0f;
+        }
+
+        public void ForceTriggerWindGust(float duration = 8.0f)
+        {
+            _isWindGusting = true;
+            _windStateTimer = duration;
+            _windEnvelope = 1.0f;
+        }
+
+        public void ForceTriggerWindLull(float duration = 6.0f)
+        {
+            _isWindGusting = false;
+            _windStateTimer = duration;
+            _windEnvelope = 0.0f;
         }
     }
 }
