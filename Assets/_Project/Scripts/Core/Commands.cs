@@ -19,7 +19,8 @@ namespace Emberfront.Core
         Surrender = 10,
         Repair = 11,  // workers help an unfinished construction site or repair a damaged own building
         Demolish = 12,
-        Deposit = 13
+        Deposit = 13,
+        SetStance = 14   // UnitStance as a byte (Core does not know the Gameplay enum)
     }
 
     public abstract class GameCommand
@@ -384,6 +385,32 @@ namespace Emberfront.Core
             Workers = new EntityId[count];
             for (int i = 0; i < count; i++) Workers[i] = new EntityId(reader.ReadInt32());
             Building = new EntityId(reader.ReadInt32());
+        }
+    }
+
+    public class SetStanceCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.SetStance;
+
+        public EntityId[] Units = Array.Empty<EntityId>();
+        public byte Stance;   // Emberfront.Gameplay.UnitStance
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            byte count = (byte)Math.Min(Units?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Units[i].Value);
+            writer.Write(Stance);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            byte count = reader.ReadByte();
+            Units = new EntityId[count];
+            for (int i = 0; i < count; i++) Units[i] = new EntityId(reader.ReadInt32());
+            Stance = reader.ReadByte();
         }
     }
 }

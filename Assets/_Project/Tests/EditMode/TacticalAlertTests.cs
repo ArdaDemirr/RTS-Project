@@ -61,6 +61,9 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void FriendlyUnit_TakingDamage_TriggersAlertAndMinimapPing()
         {
+            // The EditMode scene may contain a camera that sees this position; force off-screen so the alert is not filtered
+            _alertService.ViewportFilterOverride = pos => false;
+
             var unitGo = new GameObject("TestUnit", typeof(UnityEngine.AI.NavMeshAgent), typeof(UnitMovement), typeof(Selectable), typeof(Unit));
             _createdObjects.Add(unitGo);
             var unit = unitGo.GetComponent<Unit>();
@@ -150,6 +153,8 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void FriendlyBuilding_TakingDamage_TriggersBuildingAlert()
         {
+            _alertService.ViewportFilterOverride = pos => false;
+
             var bGo = new GameObject("TestBuilding", typeof(Building));
             _createdObjects.Add(bGo);
             var b = bGo.GetComponent<Building>();
@@ -332,10 +337,14 @@ namespace Emberfront.Tests.EditMode
                 _alertService.UpdateClusters();
                 Assert.IsTrue(_alertService.ActiveClusters[0].Acknowledged, "Cluster must become acknowledged when seen on screen.");
 
-                // Player looks away again at t = 30s (> repeatAlertCooldown)
+                // Player looks away; the fight keeps going (hits every 5s keep the cluster alive, gap < clusterCooldown)
+                // until t = 30s (> repeatAlertCooldown of 25s)
                 _alertService.ViewportFilterOverride = pos => false;
-                _alertService.SetTestTime(30f);
-                _alertService.TriggerAlert(new Vector3(52f, 0f, 50f), AlertType.Military);
+                for (float t = 5f; t <= 30f; t += 5f)
+                {
+                    _alertService.SetTestTime(t);
+                    _alertService.TriggerAlert(new Vector3(52f, 0f, 50f), AlertType.Military);
+                }
 
                 // Since player already acknowledged this fight, it should not sound alarm again
                 Assert.AreEqual(1, alertCount, "Acknowledged combat must not re-trigger sound alerts.");
