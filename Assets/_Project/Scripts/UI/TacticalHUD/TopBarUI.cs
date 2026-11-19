@@ -27,6 +27,12 @@ namespace Emberfront.UI.TacticalHUD
 
         private float _matchTimer = 0f;
 
+        // read-only handles for WorkerCountersUI (badges are placed next to these texts)
+        public TextMeshProUGUI FoodText => foodText;
+        public TextMeshProUGUI WoodText => woodText;
+        public TextMeshProUGUI GoldText => goldText;
+        public TextMeshProUGUI PopulationText => populationText;
+
         private void OnEnable()
         {
             PlayerState.OnResourcesChanged += HandleResourcesChanged;

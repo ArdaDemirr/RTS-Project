@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Emberfront.Core;
+using Emberfront.Data;
 using Emberfront.Gameplay;
 using TMPro;
 using UnityEngine;
@@ -614,8 +615,9 @@ namespace Emberfront.UI.TacticalHUD
                             stateText.text = "Durum: <color=#cccccc>Boşta</color>";
                     }
 
-                    if (statsText1 != null) statsText1.text = $"Hız: {unit.MoveSpeed:F1}   |   Avcılık: {unit.AttackDamage}";
-                    if (statsText2 != null) statsText2.text = $"Zırh: {unit.Armor}";
+                    float wVision = VisibilityService.VisionOf(unit);
+                    if (statsText1 != null) statsText1.text = InfoStatRows.AttackRow(unit.AttackDamage, unit.AttackRange, unit.AttackCooldown);
+                    if (statsText2 != null) statsText2.text = InfoStatRows.DefenceRow(unit.Armor, unit.MoveSpeed, wVision);
                 }
                 else if (unit.Role == UnitRole.Animal || animalAi != null)
                 {
@@ -628,15 +630,16 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     // Military unit
-                    if (stateText != null) stateText.text = "Durum: <color=#55ff55>Teyakkuzda</color>";
-                    if (carriedResourceText != null) carriedResourceText.text = "";
-                    if (statsText1 != null) statsText1.text = $"Saldırı: {unit.AttackDamage}   |   Menzil: {unit.AttackRange:F1}m";
-                    if (statsText2 != null)
-                    {
-                        var sm = GetSelectionManager();
-                        string form = sm != null ? FormationLabel(sm.CurrentFormation) : "Çizgi";
-                        statsText2.text = $"Hız: {unit.MoveSpeed:F1}   |   Zırh: {unit.Armor}   |   Formasyon: {form}";
-                    }
+                    // Stance comes from UnitCombat (host value replicated to clients via UnitNetSync).
+                    var combat = unit.GetComponent<UnitCombat>();
+                    var stance = combat != null ? combat.Stance : UnitStance.Aggressive;
+                    if (stateText != null) stateText.text = InfoStatRows.StateStanceRow("Durum: <color=#55ff55>Teyakkuzda</color>", stance);
+                    string counters = "";
+                    if (GameDatabase.TryGetUnit(unit.UnitId, out var mDef))
+                        counters = InfoStatRows.CounterLine(mDef.strengths, mDef.weaknesses);
+                    if (carriedResourceText != null) carriedResourceText.text = counters;
+                    if (statsText1 != null) statsText1.text = InfoStatRows.AttackRow(unit.AttackDamage, unit.AttackRange, unit.AttackCooldown);
+                    if (statsText2 != null) statsText2.text = InfoStatRows.DefenceRow(unit.Armor, unit.MoveSpeed, VisibilityService.VisionOf(unit));
                 }
             }
             else if (building != null)
@@ -665,8 +668,11 @@ namespace Emberfront.UI.TacticalHUD
                     }
                 }
 
-                if (statsText1 != null) statsText1.text = "Zırh: 5";
-                if (statsText2 != null) statsText2.text = "";
+                if (statsText1 != null) statsText1.text = InfoStatRows.BuildingStatsRow(building.Armor, building.CurrentVision);
+                string produces = "";
+                if (building.IsConstructed && GameDatabase.TryGetBuilding(building.CanonicalBuildingId, out var bDef))
+                    produces = InfoStatRows.BuildingProducesRow(bDef.trains);
+                if (statsText2 != null) statsText2.text = produces;
             }
             else if (node != null)
             {
@@ -691,17 +697,6 @@ namespace Emberfront.UI.TacticalHUD
                 healthBarText.text = $"{current} / {max}";
             }
         }
-
-        private static string FormationLabel(MilitaryFormation f) => f switch
-        {
-            MilitaryFormation.Line => "Çizgi",
-            MilitaryFormation.Box => "Kutu",
-            MilitaryFormation.Circle => "Daire",
-            MilitaryFormation.HollowSquare => "Boş Kare",
-            MilitaryFormation.Flank => "Kanat",
-            MilitaryFormation.Staggered => "Dağınık",
-            _ => f.ToString()
-        };
 
         private static string ResourceLabel(ResourceType t) => t switch
         {
