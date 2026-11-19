@@ -76,6 +76,18 @@ namespace Emberfront.Gameplay
         [Tooltip("Maximum camera height above ground (maximum zoom-out)")]
         [SerializeField] private float maxHeight = 30.0f;
 
+        [Header("Zoom-Coupled Pitch (Rig mode)")]
+        [Tooltip("Tilt the camera steeper when zoomed out and flatter when zoomed in (AoE3 style)")]
+        [SerializeField] private bool coupleZoomPitch = true;
+
+        [Tooltip("Camera pitch in degrees at minimum height (zoomed in)")]
+        [Range(20f, 85f)]
+        [SerializeField] private float zoomedInPitch = 45.0f;
+
+        [Tooltip("Camera pitch in degrees at maximum height (zoomed out)")]
+        [Range(20f, 85f)]
+        [SerializeField] private float zoomedOutPitch = 60.0f;
+
         [Header("Movement Smoothing")]
         [Tooltip("Smoothing responsiveness. Higher = snappier, lower = smoother. Set to 0 to disable.")]
         [SerializeField] private float smoothingSpeed = 14.0f;
@@ -127,6 +139,9 @@ namespace Emberfront.Gameplay
         }
         public float MinHeight => minHeight;
         public float MaxHeight => maxHeight;
+        public bool CoupleZoomPitch { get => coupleZoomPitch; set => coupleZoomPitch = value; }
+        public float ZoomedInPitch => zoomedInPitch;
+        public float ZoomedOutPitch => zoomedOutPitch;
         public float PanSpeed => panSpeed;
         public float RotationStepAngle => rotationStepAngle;
         public float RotationSmoothingSpeed => rotationSmoothingSpeed;
@@ -357,19 +372,41 @@ namespace Emberfront.Gameplay
             // 8. Apply camera local position smoothing (Zoom in Rig mode)
             if (IsRigMode)
             {
-                if (smoothingSpeed > 0f)
-                {
-                    targetCamera.transform.localPosition = Vector3.Lerp(
-                        targetCamera.transform.localPosition,
-                        _targetCameraLocalPos,
-                        Time.deltaTime * smoothingSpeed
-                    );
-                }
-                else
-                {
-                    targetCamera.transform.localPosition = _targetCameraLocalPos;
-                }
+                ApplyCameraPose(Time.deltaTime);
             }
+        }
+
+        /// <summary>Camera pitch (degrees) for a camera height: steeper when high, flatter when low (smoothstep).</summary>
+        public float PitchForHeight(float height)
+        {
+            float t = Mathf.InverseLerp(minHeight, maxHeight, height);
+            t = t * t * (3f - 2f * t);
+            return Mathf.Lerp(zoomedInPitch, zoomedOutPitch, t);
+        }
+
+        /// <summary>Moves the rig camera toward the zoom target; deltaTime less than 0 (or no smoothing) snaps instantly.</summary>
+        public void ApplyCameraPose(float deltaTime)
+        {
+            if (!IsRigMode) return;
+            Transform cam = targetCamera.transform;
+            bool instant = smoothingSpeed <= 0f || deltaTime < 0f;
+            float k = instant ? 1f : Mathf.Clamp01(deltaTime * smoothingSpeed);
+
+            if (!coupleZoomPitch)
+            {
+                cam.localPosition = Vector3.Lerp(cam.localPosition, _targetCameraLocalPos, k);
+                return;
+            }
+
+            // Zoom state is the target height; pitch and distance behind the focal point derive from the smoothed height,
+            // so the camera keeps looking at the rig origin while the angle changes.
+            Vector3 cur = cam.localPosition;
+            float h = Mathf.Lerp(cur.y, _targetCameraLocalPos.y, k);
+            float x = Mathf.Lerp(cur.x, _targetCameraLocalPos.x, k);
+            float pitch = PitchForHeight(h);
+            float z = -h / Mathf.Tan(pitch * Mathf.Deg2Rad);
+            cam.localPosition = new Vector3(x, h, z);
+            cam.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
         private Vector2 ReadKeyboardPan(Keyboard keyboard)

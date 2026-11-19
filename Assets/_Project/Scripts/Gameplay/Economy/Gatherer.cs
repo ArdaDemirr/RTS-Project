@@ -139,7 +139,7 @@ namespace Emberfront.Gameplay
 
         public void CommandGather(ResourceNode node)
         {
-            if (node == null || node.IsDepleted) return;
+            if (node == null || node.IsDepleted || !node.IsUsableBy(Owner)) return;
 
             // Cancel any building construction order
             if (_workerBuilder != null && _workerBuilder.State != WorkerBuildState.Idle)
@@ -236,9 +236,12 @@ namespace Emberfront.Gameplay
             state = GatherState.MovingToDropoff;
         }
 
+        /// <summary>The target is gone: depleted, destroyed, or a farm that is no longer ours / standing.</summary>
+        private bool TargetNodeLost => _targetNode == null || _targetNode.IsDepleted || !_targetNode.IsUsableBy(Owner);
+
         private void HandleMovingToNode()
         {
-            if (_targetNode == null || _targetNode.IsDepleted)
+            if (TargetNodeLost)
             {
                 HandleNodeLost();
                 return;
@@ -424,7 +427,8 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < nodes.Count; i++)
             {
                 var n = nodes[i];
-                if (n == null || n == origin || n.IsDepleted || n.ResourceType != origin.ResourceType) continue;
+                // other farms are not "the same forest": a farmer never wanders to another farm on his own
+                if (n == null || n == origin || n.IsDepleted || n.ResourceType != origin.ResourceType || n.IsFarmField) continue;
                 Vector3 d = n.transform.position - o;
                 d.y = 0f;
                 if (d.sqrMagnitude <= radiusSqr) candidates.Add(n);
@@ -493,7 +497,7 @@ namespace Emberfront.Gameplay
 
         private void HandleHarvesting()
         {
-            if (_targetNode == null || _targetNode.IsDepleted)
+            if (TargetNodeLost)
             {
                 if (_animator != null)
                 {
@@ -688,7 +692,7 @@ namespace Emberfront.Gameplay
             }
 
             // After depositing, return to node or find nearby node
-            if (_targetNode != null && !_targetNode.IsDepleted)
+            if (!TargetNodeLost)
             {
                 Vector3 dest = ApproachPoint();
                 if (_movement != null)
@@ -705,7 +709,7 @@ namespace Emberfront.Gameplay
                 if (_targetNode != null)
                 {
                     // Node was depleted while delivering; search for closest same type
-                    var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode);
+                    var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode, Owner);
                     if (nextNode != null)
                     {
                         CommandGather(nextNode);
@@ -736,7 +740,7 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode);
+            var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode, Owner);
             if (nextNode != null)
             {
                 CommandGather(nextNode);

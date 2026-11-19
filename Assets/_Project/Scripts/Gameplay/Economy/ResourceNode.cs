@@ -37,6 +37,8 @@ namespace Emberfront.Gameplay
         [SerializeField] private int maxWorkers = 10;
 
         private readonly List<Gatherer> _activeWorkers = new List<Gatherer>();
+        private Building _farm;
+        private bool _isFarmField, _farmResolved;
 
         public string NodeDefId => nodeDefId;
         public ResourceType ResourceType => resourceType;
@@ -47,6 +49,30 @@ namespace Emberfront.Gameplay
         public bool IsDepleted => !isInfinite && currentAmount <= 0;
         public int MaxWorkers => maxWorkers;
         public int ActiveWorkerCount => _activeWorkers.Count;
+
+        /// <summary>The farm building this field belongs to (null for trees, mines, bushes and carcasses).</summary>
+        public Building Farm { get { ResolveFarm(); return _farm; } }
+        public bool IsFarmField { get { ResolveFarm(); return _isFarmField; } }
+
+        /// <summary>
+        /// AoE farm: a farm field feeds only its owner, and only once the farm is built and still standing.
+        /// Every other node can be gathered by anyone.
+        /// </summary>
+        public bool IsUsableBy(PlayerSlot slot)
+        {
+            ResolveFarm();
+            if (!_isFarmField) return true;
+            return _farm != null && _farm.IsConstructed && !_farm.IsDead && _farm.Owner == slot;
+        }
+
+        // lazy: Awake does not run for components added in EditMode tests
+        private void ResolveFarm()
+        {
+            if (_farmResolved) return;
+            _farm = GetComponentInParent<Building>();
+            _isFarmField = _farm != null;
+            _farmResolved = true;
+        }
 
         public event Action<ResourceNode, int> OnAmountChanged;
         /// <summary>Any node's amount changed by harvesting (the online host forwards these to clients).</summary>
@@ -406,8 +432,9 @@ namespace Emberfront.Gameplay
 
         /// <summary>
         /// Finds the closest non-depleted resource node of a given type.
+        /// Farm fields count only when they are usable by <paramref name="forOwner"/> (never for PlayerSlot.None).
         /// </summary>
-        public static ResourceNode FindClosest(Vector3 position, ResourceType type, ResourceNode exclude = null)
+        public static ResourceNode FindClosest(Vector3 position, ResourceType type, ResourceNode exclude = null, PlayerSlot forOwner = PlayerSlot.None)
         {
             ResourceNode closest = null;
             float closestDistSqr = float.MaxValue;
@@ -417,6 +444,7 @@ namespace Emberfront.Gameplay
                 var node = _allNodes[i];
                 if (node == null || node == exclude || node.IsDepleted) continue;
                 if (node.ResourceType != type) continue;
+                if (node.IsFarmField && !node.IsUsableBy(forOwner)) continue;
 
                 float distSqr = (node.transform.position - position).sqrMagnitude;
                 if (distSqr < closestDistSqr)

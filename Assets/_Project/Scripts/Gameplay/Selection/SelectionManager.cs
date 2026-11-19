@@ -222,6 +222,9 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>Z/X/C/V stance hotkeys are off while the worker build menu owns those letters (buttons still work by click).</summary>
+        public bool StanceHotkeysEnabled => !IsActiveUnitWorker;
+
         public bool IsActiveUnitMilitary
         {
             get
@@ -883,7 +886,8 @@ namespace Emberfront.Gameplay
             // Hotkeys for Tactical Stance Modes (Z: Aggressive, X: Defensive, C: Stand Ground, V: Passive)
             if (keyboard != null)
             {
-                if (keyboard.zKey.wasPressedThisFrame)
+                if (!StanceHotkeysEnabled) { }
+                else if (keyboard.zKey.wasPressedThisFrame)
                     SetSelectedUnitsStance(UnitStance.Aggressive);
                 else if (keyboard.xKey.wasPressedThisFrame)
                     SetSelectedUnitsStance(UnitStance.Defensive);

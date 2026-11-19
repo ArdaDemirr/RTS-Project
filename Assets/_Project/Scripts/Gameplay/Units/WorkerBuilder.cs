@@ -385,12 +385,23 @@ namespace Emberfront.Gameplay
                 _animator.SetBuildingActivity(false);
             }
 
+            var finishedSite = _targetSite;
             _targetSite = null;
             _state = WorkerBuildState.Idle;
 
+            var owner = _unit != null ? _unit.Owner : Core.PlayerSlot.P1;
+
+            // AoE farm: the worker who finished a farm starts farming it
+            var field = finishedSite != null ? finishedSite.GetComponentInChildren<ResourceNode>() : null;
+            var gatherer = GetComponent<Gatherer>();
+            if (field != null && field.IsFarmField && field.IsUsableBy(owner) && gatherer != null)
+            {
+                gatherer.CommandGather(field);
+                return;
+            }
+
             // Auto-Chain Construction (Age of Empires style):
             // Search for the closest nearby incomplete construction site belonging to our player
-            var owner = _unit != null ? _unit.Owner : Core.PlayerSlot.P1;
             var nextSite = ConstructionSite.FindClosestIncomplete(transform.position, owner, 45f);
             if (nextSite != null)
             {

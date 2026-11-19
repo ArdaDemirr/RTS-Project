@@ -10,7 +10,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             { "worker", "İşçi" }, { "spearman", "Mızraklı" }, { "archer", "Okçu" }, { "cavalry", "Süvari" },
             { "swordsman", "Kılıççı" }, { "knight", "Şövalye" }, { "rifleman", "Tüfekçi" },
-            { "horse_archer", "Atlı Okçu" }, { "dragoon", "Ejderha Süvarisi" },
+            { "horse_archer", "Atlı Okçu" }, { "horse_rifleman", "Ejderha Süvarisi" }, { "dragoon", "Ejderha Süvarisi" },
             { "dire wolf", "Korkunç Kurt" }, { "wolf", "Kurt" }, { "deer", "Geyik" }, { "boar", "Yaban Domuzu" },
         };
 

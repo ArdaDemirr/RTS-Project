@@ -285,6 +285,60 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
+        /// Builds (without scheduling cleanup) a one-shot burst of small plastic shards in the given colour.
+        /// Exposed separately so tests can inspect it; gameplay uses SpawnPlasticShards.
+        /// </summary>
+        public static GameObject BuildPlasticShards(Vector3 worldPos, Color color, int count, float scale = 1f)
+        {
+            var go = new GameObject("PlasticShards_VFX");
+            go.transform.position = worldPos;
+
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            go.GetComponent<ParticleSystemRenderer>().material = GetParticleMaterial();
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.duration = 0.3f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f * scale, 4.0f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f * scale, 0.12f * scale);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            // slightly lighter/darker plastic variants of the team colour
+            main.startColor = new ParticleSystem.MinMaxGradient(color, Color.Lerp(color, Color.white, 0.35f));
+            main.gravityModifier = 1.4f;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0;
+            emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, (short)Mathf.Max(1, count)) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.12f * scale;
+
+            var sizeOverLifetime = ps.sizeOverLifetime;
+            sizeOverLifetime.enabled = true;
+            var curve = new AnimationCurve();
+            curve.AddKey(0f, 1f);
+            curve.AddKey(0.8f, 1f);
+            curve.AddKey(1f, 0f);
+            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, curve);
+
+            ps.Play();
+            return go;
+        }
+
+        /// <summary>
+        /// Spawns a burst of coloured plastic shards (toy hit effect). Auto-destroys itself.
+        /// </summary>
+        public static void SpawnPlasticShards(Vector3 worldPos, Color teamColor, int count = 10, float scale = 1f)
+        {
+            teamColor.a = 1f;
+            SafeDestroy(BuildPlasticShards(worldPos, teamColor, count, scale), 1.5f);
+        }
+
+        /// <summary>
         /// Spawns a fiery magic explosion burst with sparks and smoke (for Mage Fireballs / Spells).
         /// </summary>
         public static void SpawnMagicExplosionFX(Vector3 worldPos, Color magicColor, float scale = 1.0f)
