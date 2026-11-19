@@ -12,7 +12,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from .config import ACTION_PLAN_SCHEMA_PATH, BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
+from .config import ACTION_PLAN_SCHEMA_PATH, ALL_BUILDING_IDS, BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
 from .llm.base import LLMReply, ToolCall
 from .mcp_client import ToolExecutor, ToolResult
 from .router import KNOWLEDGE, LIVE_STATE
@@ -40,6 +40,7 @@ Rules:
   Cite only source_ids that search_game_knowledge returned.
 - If a tool fails or data is missing, say that confidence is limited.
 - You may request several tools in one turn.
+- Write summary, reasons and explanation in the language of the question (Turkish question: Turkish answer). JSON keys, ids and action types stay English.
 When you are done, reply with ONLY this JSON (no other text):
 {{"summary": "...", "confidence": 0.7, "actions": [{{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2, "reason": "..."}}], "explanation": "..."}}
 confidence = how sure you are, from 0 to 1. Keep it short: summary one sentence, at most {MAX_PLAN_ACTIONS} actions (may be empty), each reason under 15 words, explanation at most 2 sentences.
@@ -54,6 +55,24 @@ ROUTE_HINTS = {
                 "(for example visible enemies, resources, army, technology), look up counters with "
                 "search_game_knowledge, and check affordability with estimate_plan_cost before recommending.",
 }
+
+
+_TR_CHARS = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+_TR_WORDS = re.compile(r"\b(neden|nas[ıi]l|mi|m[ıi]|mu|mü|bir|bu|ve|için|ama|var|yok|plan[ıi]?|"
+                       r"sald[ıi]r\w*|d[uü][sş]man\w*|ordu\w*|kaynak\w*|yap\w*|kur\w*|[öo]neri\w*|"
+                       r"a[cç][ıi]kla\w*|k[ıi]saca|eylemler|ya[zs]\w*)\b", re.I)
+
+
+def question_language(question: str) -> str:
+    """'Turkish' or 'English' (heuristic: Turkish letters or common Turkish words). Used for the answer-language line."""
+    q = question or ""
+    return "Turkish" if _TR_CHARS.search(q) or len(_TR_WORDS.findall(q)) >= 2 else "English"
+
+
+def language_line(question: str) -> str:
+    lang = question_language(question)
+    return (f"\nAnswer language: {lang} (summary, every reason and the explanation must be written in {lang}; "
+            "JSON keys, ids and action types stay English).")
 
 
 def final_answer_schema() -> dict[str, Any]:
@@ -300,7 +319,7 @@ def coerce_args(args: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-_KIND_OF = {**{u: "unit" for u in UNIT_IDS}, **{b: "building" for b in BUILDING_IDS}, **{t: "tech" for t in TECH_IDS}}
+_KIND_OF = {**{u: "unit" for u in UNIT_IDS}, **{b: "building" for b in ALL_BUILDING_IDS}, **{t: "tech" for t in TECH_IDS}}
 _QUERY_ALIASES = ("q", "text", "question", "topic", "keywords", "ids", "id", "search")
 
 
@@ -398,7 +417,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         tool_failed.append(name)
         return json.dumps({"error": result.error, "note": "Tool failed. Say confidence is limited."})
 
-    user = (f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}"
+    user = (f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}" + language_line(question)
             + coverage_hint(question, names, route, skip=set(pre)))
     if pre:
         # The prefetched results go INSIDE the user message, not as tool messages after it: Ollama's llama3.1
@@ -476,7 +495,8 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": payload})
     else:
         res.warnings.append(f"Tool step limit reached ({max_steps}); answer forced.")
-        messages.append({"role": "user", "content": "Tool limit reached. Reply now with ONLY the final JSON."})
+        messages.append({"role": "user", "content": "Tool limit reached. Reply now with ONLY the final JSON."
+                         + language_line(question)})
         final_text = (await ask(messages, False)).content
 
     # ---- parse + validate, one repair attempt
@@ -484,7 +504,8 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
     if err is not None:
         messages.append({"role": "assistant", "content": final_text or ""})
         messages.append({"role": "user", "content": f"Your JSON is invalid: {err}. Reply with ONLY the corrected "
-                                                    "JSON object with summary, confidence, actions, explanation."})
+                                                    "JSON object with summary, confidence, actions, explanation."
+                                                    + language_line(question)})
         final_text = (await ask(messages, False)).content
         plan, prose, err = _parse(final_text)
 

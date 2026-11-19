@@ -316,6 +316,19 @@ namespace Emberfront.Gameplay
 
         public ConstructionSite Site => GetComponent<ConstructionSite>();
 
+        /// <summary>
+        /// Client side: apply the HP the host replicated. A drop that leaves the building standing is attack damage
+        /// (raises OnAnyBuildingDamaged for under-attack alerts, like the host's TakeDamage). A drop to 0 may be the
+        /// owner's demolish, which the host applies without the event, so it is set silently (the building collapses
+        /// either way). Increases (construction, repair) and the first sync never count as damage.
+        /// </summary>
+        public void ApplyReplicatedHp(int hp, bool firstSync)
+        {
+            if (hp == currentHp) return;
+            if (!firstSync && hp > 0 && hp < currentHp) TakeDamage(currentHp - hp);
+            else SetCurrentHp(hp);
+        }
+
         public void SetCurrentHp(int hp)
         {
             currentHp = Mathf.Clamp(hp, 0, maxHp);

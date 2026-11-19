@@ -45,6 +45,7 @@ namespace Emberfront.Gameplay
                 case SetRallyCommand c: return SetRally(c);
                 case DemolishCommand c: return Demolish(c);
                 case DepositCommand c: return Deposit(c);
+                case SetStanceCommand c: return SetStance(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -187,6 +188,21 @@ namespace Emberfront.Gameplay
                 assigned++;
             }
             return assigned > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no workers in the order");
+        }
+
+        static CommandResult SetStance(SetStanceCommand c)
+        {
+            if (c.Stance > (byte)UnitStance.Passive) return CommandResult.Fail(ErrorCodes.InvalidTarget, $"stance {c.Stance}");
+            if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
+            int applied = 0;
+            foreach (var u in units)
+            {
+                var combat = u.GetComponent<UnitCombat>();
+                if (combat == null || u.Role == UnitRole.Animal) continue;
+                combat.SetStance((UnitStance)c.Stance);
+                applied++;
+            }
+            return applied > 0 ? CommandResult.Success() : CommandResult.Fail(ErrorCodes.InvalidTarget, "no combat units in the order");
         }
 
         // ── Building orders ────────────────────────────────────────────────

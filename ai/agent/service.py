@@ -35,5 +35,15 @@ class AgentService:
             await conn.close()
         return self.mcp_tools
 
+    async def tool_schemas(self, session_file: Path) -> list:
+        """Tool schemas as the model sees them (throwaway server; used by the gateway warm-up)."""
+        conn = MCPConnection(session_file)
+        try:
+            tools = await conn.list_tools()
+            self.mcp_tools = len(tools)
+            return tools
+        finally:
+            await conn.close()
+
     async def close(self) -> None:
         await self.pool.close_all()

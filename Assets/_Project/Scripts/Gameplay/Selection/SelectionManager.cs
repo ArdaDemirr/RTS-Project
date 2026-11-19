@@ -81,17 +81,46 @@ namespace Emberfront.Gameplay
         {
             currentStance = stance;
             var controllable = GetControllableSelectedUnits();
+            var ids = new List<EntityId>(controllable.Count);
             for (int i = 0; i < controllable.Count; i++)
             {
-                var combat = controllable[i]?.GetComponent<UnitCombat>();
-                if (combat != null)
-                {
-                    combat.SetStance(stance);
-                }
+                var sel = controllable[i];
+                if (sel != null && sel.TryGetComponent<Unit>(out var u) && sel.GetComponent<UnitCombat>() != null)
+                    ids.Add(EntityRegistry.IdOf(u));
             }
 
+            // the authority (host/offline executor) applies the stance; a client sees it through UnitNetSync.Stance
+            for (int i = 0; i < ids.Count; i += CommandBus.MaxEntitiesPerCommand)
+            {
+                int n = Math.Min(CommandBus.MaxEntitiesPerCommand, ids.Count - i);
+                CommandBus.Submit(new SetStanceCommand { Units = ids.GetRange(i, n).ToArray(), Stance = (byte)stance });
+            }
+
+            RaiseStanceChanged();
+        }
+
+        private void RaiseStanceChanged()
+        {
             OnStanceChanged?.Invoke();
             OnStanceChangedStatic?.Invoke();
+        }
+
+        // client: the host's stance arrived for one of our units -> refresh the stance buttons
+        private void HandleNetworkStanceApplied(UnitCombat combat)
+        {
+            if (combat != null && combat.TryGetComponent<Selectable>(out var sel) && _selectedUnits.Contains(sel))
+                RaiseStanceChanged();
+        }
+
+        private void OnEnable()
+        {
+            UnitCombat.OnNetworkStanceApplied -= HandleNetworkStanceApplied;
+            UnitCombat.OnNetworkStanceApplied += HandleNetworkStanceApplied;
+        }
+
+        private void OnDisable()
+        {
+            UnitCombat.OnNetworkStanceApplied -= HandleNetworkStanceApplied;
         }
 
         public UnitStance GetSelectedUnitsPrimaryStance()

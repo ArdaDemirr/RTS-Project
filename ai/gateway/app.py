@@ -24,7 +24,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, Field
 
 from agent.config import SNAPSHOT_SCHEMA_PATH, env, load_env, resolve_ai_path, runtime_dir
-from agent.llm import LLMUnavailable
+from agent.llm import LLMUnavailable, warm_up
 import agent.loop
 from agent.loop import EMPTY_PLAN, AgentResult
 from agent.router import BLOCKED, BLOCKED_WARNING, route_question
@@ -52,17 +52,22 @@ def get_service() -> AgentService:
 
 
 async def _warmup() -> None:
-    """Load the local model into memory so the first question does not hit a cold start (runs as a background task,
-    startup is not delayed). The real system prompt is sent so Ollama's prompt cache already holds it; Ollama
-    keep_alive (OLLAMA_KEEP_ALIVE, default 30m) then keeps the model loaded between questions.
-    Only Ollama is warmed, also when it is the fallback (groq-first): a cloud model needs no warm-up, and a warm-up
-    call would only spend its rate-limit budget."""
+    """Background task at gateway start (startup is not delayed): load the local model with a request shaped like a
+    real question (system prompt + tool schemas) and probe the cloud primary once (see agent.llm.warm_up), so the
+    first question is neither a cold start nor waits for the Groq deadline when Groq is unreachable. Then keep
+    re-probing the primary (HybridLLM.watch_primary)."""
     try:
-        llm = get_service().llm
-        for m in getattr(llm, "members", [llm]):
-            if getattr(m, "provider", "") == "ollama":
-                await m.chat([{"role": "system", "content": agent.loop.SYSTEM_PROMPT},
-                              {"role": "user", "content": "Reply with OK."}], None)
+        service = get_service()
+        tools: list = []
+        try:
+            tools = await asyncio.wait_for(service.tool_schemas(runtime_dir() / "session_health_probe.json"), 20)
+        except Exception as e:  # noqa: BLE001
+            log.warning("warm-up without tool schemas: %s", e)
+        await warm_up(service.llm, agent.loop.SYSTEM_PROMPT, tools)
+        if callable(getattr(service.llm, "watch_primary", None)):
+            await service.llm.watch_primary()
+    except asyncio.CancelledError:
+        raise
     except Exception as e:  # noqa: BLE001
         log.warning("LLM warm-up failed: %s", e)
 

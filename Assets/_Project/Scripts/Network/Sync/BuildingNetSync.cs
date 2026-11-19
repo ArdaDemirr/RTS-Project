@@ -36,6 +36,7 @@ namespace Emberfront.Network.Sync
         ProductionQueue _queue;
         RallyPoint _rally;
         bool _siteBuilt;
+        bool _hpSynced;
         readonly List<string> _ids = new List<string>(5);
         readonly List<int> _counts = new List<int>(5);
 
@@ -100,7 +101,9 @@ namespace Emberfront.Network.Sync
 
             var site = _building.Site;
             if (site != null && !site.IsComplete) site.ApplyNetworkProgress(Progress);
-            if (Hp != _building.CurrentHp) _building.SetCurrentHp(Hp);   // after progress: construction rescales HP too
+            // after progress: construction rescales HP too. Damage raises the under-attack event, demolish does not
+            _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced);
+            _hpSynced = true;
 
             if (_queue == null) _queue = GetComponent<ProductionQueue>();   // Initialize may add it later
             if (_queue != null)

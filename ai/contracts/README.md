@@ -16,8 +16,9 @@ Single source of truth for every AI component. If code and this file disagree, t
 ## Wire format
 - JSON, UTF-8, **snake_case keys everywhere** (Unity DTO fields are snake_case too, so `JsonUtility` works as is).
 - Ids are GameData ids (`Assets/_Project/Resources/GameData/*.json`): units `worker, spearman, archer, cavalry,
-  swordsman, knight, rifleman, horse_archer, horse_rifleman`; buildings `town_center, house, barracks,
-  archery_range, stable, farm, lumber_camp, mining_camp`; techs `age_2, iron_weapons, fletching, wheelbarrow`.
+  swordsman, knight, rifleman, horse_archer, horse_rifleman`; buildings: every id in `buildings.json`; the AI may BUILD only
+  those payable with food/wood/gold and not a starter, wall or gate (`agent/config.py` reads the list from the file;
+  today `house, barracks, archery_range, stable, farm, lumber_camp, mining_camp, blacksmith, windmill, church, market`); techs `age_2, iron_weapons, fletching, wheelbarrow`.
   Python reads the same files (env `RTS_GAMEDATA_DIR`, default `../Assets/_Project/Resources/GameData` relative to `ai/`).
 
 ## Zones

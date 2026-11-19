@@ -194,6 +194,9 @@ namespace Emberfront.Tests.EditMode
             bldg.SetOwner(PlayerSlot.P1);
 
             var dmgFx = go.AddComponent<BuildingDamageFX>();
+            // Awake does not run for non-ExecuteAlways components added in EditMode; it subscribes to OnHpChanged
+            typeof(BuildingDamageFX).GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(dmgFx, null);
 
             // Full health: no fire audio
             Assert.That(dmgFx.FireAudioActive, Is.False);

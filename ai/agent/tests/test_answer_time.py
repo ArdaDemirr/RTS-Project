@@ -313,3 +313,14 @@ def test_groq_first_has_a_deadline_plain_groq_does_not(groq_env, monkeypatch):
     monkeypatch.setenv("GROQ_DEADLINE_S", "2.5")
     assert make_llm("groq-first").primary.total_deadline_s == 2.5
     assert make_llm("groq").total_deadline_s == 0.0
+
+
+async def test_429_reason_is_logged_without_secrets(monkeypatch, no_sleep, caplog):
+    body = {"error": {"message": "Rate limit reached ... on tokens per day (TPD): Limit 200000, Used 199900, "
+                                "Requested 900. org_01abc123", "type": "tokens", "code": "rate_limit_exceeded"}}
+    monkeypatch.setattr(httpx, "AsyncClient", _transport(lambda req: httpx.Response(429, json=body, headers={"retry-after": "60"})))
+    h = HybridLLM(_groq(), FakeLLM([final_reply("{}")], name="ollama:local"))
+    with caplog.at_level("INFO", logger="agent.llm"):
+        await h.chat([{"role": "user", "content": "hi"}], None)
+    assert "type=tokens" in caplog.text and "TPD" in caplog.text and "retry-after" in caplog.text
+    assert "secret-key" not in caplog.text and "org_01abc123" not in caplog.text

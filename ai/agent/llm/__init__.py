@@ -2,6 +2,7 @@
 (hybrid = Ollama first, Groq fallback; groq-first = Groq first, Ollama fallback)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from ..config import env
@@ -16,7 +17,7 @@ DEFAULT_RESERVE = 3000  # tokens one question takes from the Groq budget (gpt-os
 log = logging.getLogger("agent.llm")
 
 __all__ = ["ChatLLM", "LLMRateLimited", "LLMReply", "LLMRequestRejected", "LLMUnavailable", "ToolCall", "FakeLLM", "HybridLLM",
-           "OpenAICompatLLM", "make_llm"]
+           "OpenAICompatLLM", "make_llm", "warm_up"]
 
 
 def _keep_alive(value: str) -> str | int:
@@ -81,3 +82,21 @@ def make_llm(provider: str | None = None) -> ChatLLM:
     if p not in ("hybrid", "ollama-first"):
         raise LLMUnavailable(f"unknown LLM_PROVIDER {p!r} (use groq-first|hybrid|ollama|groq|fake)")
     return HybridLLM(_ollama(), _groq())
+
+
+async def warm_up(llm, system_prompt: str, tools: list | None = None) -> None:
+    """Gateway start (background): load the local Ollama model and, in parallel, probe the cloud primary once.
+    The warm-up request has the shape of a real one (system prompt + the tool schemas), so Ollama's first real
+    question is not a cold start. A cloud model needs no warm-up (it would only spend rate-limit budget); it is only
+    probed (GET /models, no tokens), so an unreachable Groq is skipped from the very first question on."""
+    members = getattr(llm, "members", [llm])
+    jobs = []
+    for m in members:
+        if getattr(m, "provider", "") == "ollama":
+            msgs = [{"role": "system", "content": system_prompt}, {"role": "user", "content": "Question: Reply with OK."}]
+            jobs.append(m.chat(msgs, tools or None))
+    if callable(getattr(llm, "probe_primary", None)):
+        jobs.append(llm.probe_primary())
+    for r in await asyncio.gather(*jobs, return_exceptions=True):
+        if isinstance(r, Exception):
+            log.warning("LLM warm-up step failed: %s", r)

@@ -18,13 +18,16 @@ namespace Emberfront.Network.Sync
         [Networked] public float Speed { get; set; }
         [Networked] public int AttackCount { get; set; }     // attack swings so far; clients replay new ones
         [Networked] public byte Activity { get; set; }       // UnitAnimator.ActivityCode: chop/mine/forage/build/work
+        [Networked] public byte Stance { get; set; }         // UnitStance chosen via SetStanceCommand (host applies it)
         [Networked] public NetworkBool Ready { get; set; }   // false until the host wrote the first state
 
         Unit _unit;
+        UnitCombat _combat;
 
         public override void Spawned()
         {
             _unit = GetComponent<Unit>();
+            _combat = GetComponent<UnitCombat>();
             // NetworkId is the same on every peer, so commands can name this unit across machines
             EntityRegistry.Assign(_unit, new Emberfront.Core.EntityId(EntityRegistry.NetworkIdBase + (int)Object.Id.Raw));
             if (HasStateAuthority) WriteState();
@@ -47,6 +50,7 @@ namespace Emberfront.Network.Sync
                 AttackCount = _unit.Animator.AttackCount;
                 Activity = _unit.Animator.ActivityCode;
             }
+            if (_combat != null) Stance = (byte)_combat.Stance;
             Ready = true;
         }
 
@@ -57,6 +61,7 @@ namespace Emberfront.Network.Sync
             // go through the normal damage/heal path so hit/death animations and health bars react
             if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp);
             else if (Hp > _unit.CurrentHp) _unit.Heal(Hp - _unit.CurrentHp);
+            if (_combat != null) _combat.ApplyNetworkStance((UnitStance)Stance);   // stance buttons show the host's value
             if (_unit.Animator != null)
             {
                 _unit.Animator.RemoteSpeed = Speed;

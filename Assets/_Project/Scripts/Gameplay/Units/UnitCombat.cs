@@ -97,6 +97,19 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>Raised when a client receives a stance from the host (UI refresh); the local SetStance path
+        /// is driven by SelectionManager, which raises its own events.</summary>
+        public static event Action<UnitCombat> OnNetworkStanceApplied;
+
+        /// <summary>Client side: mirror the host's stance for the UI only. No attack/move side effects here,
+        /// the host already ran them in SetStance.</summary>
+        public void ApplyNetworkStance(UnitStance networkStance)
+        {
+            if (stance == networkStance) return;
+            stance = networkStance;
+            OnNetworkStanceApplied?.Invoke(this);
+        }
+
         public void SetGuardOrigin(Vector3 origin)
         {
             _guardOriginPos = origin;
@@ -153,6 +166,8 @@ namespace Emberfront.Gameplay
 
         private void HandleDamaged(int damage, Unit attacker)
         {
+            // targeting decisions belong to the authority (host/offline); a client only shows replicated HP
+            if (!GameAuthority.IsAuthority) return;
             EnsureReferences();
             if (attacker == null || attacker.IsDead || _unit == null || _unit.IsDead) return;
             if (attacker.Owner == _unit.Owner || attacker.Owner == PlayerSlot.None) return;
@@ -220,6 +235,9 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
+            // only the authority (host/offline) picks targets and deals damage; clients replay attacks via UnitNetSync
+            if (!GameAuthority.IsAuthority) return;
+
             if (!isAttacking)
             {
                 HandleAutoAggroScan();

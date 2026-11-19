@@ -113,3 +113,37 @@ the regression, and fixed it. Without the table the hint would have looked like 
 - **Test setup bug found during this work:** an old gateway process kept the port, so a first round of "after"
   runs actually used the original code. The gateway now reports an `agent_version` fingerprint and
   `run_eval.py` stops when it does not match `ai/agent/loop.py`. All numbers above come from verified runs.
+
+## Final setup: Groq first, Ollama fallback (answer time batch)
+
+Source: `answer-time.md` (eval, 16 prompts x 3 runs, no Unity) and `answer-time-unity.md` (real Unity panel, 42 questions,
+2026-11-14). No new runs were made for this section. Setting: `LLM_PROVIDER=groq-first`, Groq `openai/gpt-oss-20b`
+(`reasoning_effort=low`), fallback `llama3.1:8b` (the eval used `llama3.2:3b` as fallback), `GROQ_DEADLINE_S=4`.
+
+| Metric | llama3.1:8b only (before this batch) | Groq first, eval, spaced (1 question / ~23 s) | Groq first, eval, burst | Groq first, in Unity, Groq has budget (S1 + S2) | In Unity, Groq 429 state (Ollama answers, S3 + S4) |
+|---|---|---|---|---|---|
+| Answers | 42 | 42 | 28 | 20 | 12 |
+| Mean | 9.40 s | **3.36 s** | 3.00 s | 3.6 s (S1 4.0, S2 3.2) | 7.1 s (S3 7.5, S4 6.4) |
+| Median | 9.10 s | 3.31 s | 3.00 s | S1 3.2 s, S2 2.8 s | S3 7.3 s, S4 5.7 s |
+| p90 / max | 14.66 s / 20.41 s | 4.81 s / 10.54 s | 3.76 s / 5.84 s | max 9.5 s (S1) | max 11.1 s |
+| Invalid plans | 3/42 | 0/42 | 0/28 | 0 (all plans schema-valid; some rejected by game rules) | 0 |
+| Tool accuracy | 38/39 (97%) | 37/39 (95%) | 24/26 (92%) | not measured | not measured |
+| Answered by Ollama | all | 7/42 (17%) | 19/28 (68%) | 3/20 | 12/12 |
+| Errors | 0 | 0 | 0 | 0 | 0 |
+
+Other Unity measurements (`answer-time-unity.md`): cold start, first question after a fresh gateway 5.7 s (Groq); after 6 min
+idle 8.6 s (Ollama after a 429); Groq unreachable (S6): first question 17.1 s (about 5 s lost on the Groq connect timeout,
+the rest was Ollama with its tool prompt), then 4.7 s and 3.8 s while Groq was skipped. Gateway changes after these runs:
+the warm-up probes Groq once at start (unreachable: skipped from the first question) and warms Ollama with the real tool
+schemas. Re-measured with Groq unreachable (`GROQ_URL` pointing to a dead address, `llama3.1:8b`, gateway on a spare port,
+fixture cavalry_north, 5 Turkish questions 20 s apart, no Unity running at that moment): all 5 answered by Ollama, all plans
+valid, first question 7.8 s, mean 7.8 s (6.8 to 9.1 s), 2 to 4 LLM calls per answer, no call near the 300 token cap
+(largest answer 135 tokens). A separate check by the verifier, with Unity open, measured 21.6 s and 14.8 s (4 to 5 LLM
+calls, one call at the cap); that was not reproduced here, so it is probably GPU/RAM contention with Unity or the earlier
+gateway build; offline answers with Unity open may still be above 10 s. The Groq 429 body (type, which limit, retry-after)
+is now written to the gateway log.
+
+Reading: with Groq budget the answer comes in about 3 s (median 2.8 to 3.3 s), 2.5 to 3 times faster than llama3.1:8b alone,
+and the fallback always answered (0 errors in 100+ questions). Without Groq budget (free tier 8k tokens/min, bursts or a
+429 state) the time is the local model time, 5 to 11 s. Weak points: the free tier limit, and a Groq outage on the first
+question (17.1 s measured before the startup probe).

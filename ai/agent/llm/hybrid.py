@@ -12,6 +12,7 @@ other model half-way. Once a question fell back, it stays on the fallback.
 """
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import logging
 import time
@@ -27,6 +28,7 @@ _on_fallback: contextvars.ContextVar[bool] = contextvars.ContextVar("llm_on_fall
 class HybridLLM:
     COOLDOWN_S = 60.0  # after a primary outage, go straight to the fallback for a while
     MIN_RATE_COOLDOWN_S = 2.0
+    PROBE_INTERVAL_S = 30.0
 
     supports_response_schema = True
 
@@ -80,6 +82,32 @@ class HybridLLM:
             return await self._call(self.fallback, messages, tools, response_schema)
         except LLMUnavailable as e:
             raise LLMUnavailable(f"all providers failed (last: {e})") from None
+
+    def mark_primary_down(self, seconds: float) -> None:
+        """Skip the primary for `seconds` (used by the startup probe)."""
+        self._primary_down_until = max(self._primary_down_until, time.monotonic() + seconds)
+
+    async def probe_primary(self) -> bool:
+        """One cheap reachability check of the primary (GET /models, no tokens). Unreachable -> the primary is
+        skipped for 2 * PROBE_INTERVAL_S, so the first question does not pay the primary's deadline."""
+        if self.fallback is None:
+            return True
+        try:
+            ok = await self.primary.ping()
+        except Exception:  # noqa: BLE001
+            ok = False
+        if not ok:
+            self.mark_primary_down(2 * self.PROBE_INTERVAL_S)
+            log.warning("%s unreachable at probe; questions go to %s until it answers again", self.primary.name,
+                        self.fallback.name)
+        return ok
+
+    async def watch_primary(self) -> None:
+        """Background loop (gateway): re-probe the primary every PROBE_INTERVAL_S while it is marked down or was
+        unreachable, so an offline start stays cheap for every question and a recovered Groq is used again."""
+        while True:
+            await asyncio.sleep(self.PROBE_INTERVAL_S)  # warm_up() already probed once at start
+            await self.probe_primary()
 
     async def ping(self) -> bool:
         if await self.primary.ping():

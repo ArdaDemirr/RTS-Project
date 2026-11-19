@@ -58,6 +58,27 @@ def _retry_wait(resp: httpx.Response, attempt: int) -> float:
     return min(wait, MAX_WAIT_S)
 
 
+_SECRET_RX = re.compile(r"(gsk_[A-Za-z0-9]+|org_[A-Za-z0-9]+|sk-[A-Za-z0-9_-]{8,}|Bearer\s+\S+)")
+_LIMIT_KINDS = {"TPM": "tokens per minute", "TPD": "tokens per day", "RPM": "requests per minute",
+                "RPD": "requests per day"}
+
+
+def describe_429(r: httpx.Response) -> str:
+    """One log line for an HTTP 429: error type/code, which limit (TPM/TPD/RPM/RPD) with Limit/Used/Requested,
+    Retry-After and the x-ratelimit-* values. Keys and organisation ids are masked; no request data."""
+    typ = code = msg = ""
+    try:
+        err = r.json().get("error") or {}
+        typ, code, msg = str(err.get("type") or ""), str(err.get("code") or ""), str(err.get("message") or "")
+    except (ValueError, AttributeError):
+        msg = r.text[:200]
+    msg = _SECRET_RX.sub("***", " ".join(msg.split()))[:300]
+    kind = next((f"{k} ({v})" for k, v in _LIMIT_KINDS.items() if f"({k})" in msg or f" {v}" in msg), "unknown")
+    hdr = {h: r.headers[h] for h in ("retry-after", *_RATE_HEADERS, "x-ratelimit-limit-tokens",
+                                     "x-ratelimit-limit-requests", "x-ratelimit-reset-requests") if h in r.headers}
+    return f"type={typ or '?'} code={code or '?'} limit={kind} headers={hdr} message={msg!r}"
+
+
 def estimate_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> int:
     chars = len(json.dumps(messages, ensure_ascii=False)) + (len(json.dumps(tools)) if tools else 0)
     return int(chars / CHARS_PER_TOKEN)
@@ -181,6 +202,7 @@ class OpenAICompatLLM:
                                           headers=self._headers())
                     self._read_rate_limits(r)
                     if r.status_code == 429:
+                        log.warning("%s HTTP 429 %s", self.name, describe_429(r))
                         if not self.retry_429:  # a fallback exists: never wait here
                             wait = _retry_wait(r, 0) if r.headers.get("retry-after") else 0.0
                             log.info("%s HTTP 429, no retry (retry-after %.1fs)", self.name, wait)

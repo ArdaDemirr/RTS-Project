@@ -128,22 +128,51 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         + (", unlimited" if n["infinite"] else f", {n['amount']} total")
         for n in res["node_types"]
     )
+    pop_text = ", ".join(f"{b['name']} +{b['pop_bonus']}" for b in buildings if b["pop_bonus"])
+    dropoff_text = "; ".join(
+        f"{b['name']} {'all' if len(b['dropoff']) == len(res['resource_types']) else _join(b['dropoff'])}"
+        for b in buildings if b["dropoff"])
     docs["rule_economy"] = _doc("rule_economy", "rule", "Economy, gathering and population", (
         f"Workers gather three resources: {_join(res['resource_types'])}. Resources must be carried to a "
-        "drop-off building (Town Center accepts all; Lumber Camp wood; Mining Camp gold). "
+        f"drop-off building ({dropoff_text}). "
         f"Base carry capacity is {eco['base_carry_capacity']}.\n"
         f"Starting resources: {_cost(m['start_resources'])}, with 4 workers and a Town Center.\n"
         f"Resource nodes:\n{nodes}\n"
-        "Population cap: the Town Center gives +10 and each House gives +5 population; the maximum "
+        f"Population cap: {pop_text}; the maximum "
         f"population is {m['max_population']}. To get more population, build Houses (50 wood) before the "
         "cap blocks training. Cavalry use 2 pop, Knights 3.\n"
         f"Production queues hold up to {m['queue_max_items']} items."))
 
-    docs["rule_fog_of_war"] = _doc("rule_fog_of_war", "rule", "Fog of war", (
-        "The map is hidden by fog of war. You only see enemies inside the vision range of your own units "
-        "and buildings. Explored but currently unseen areas are remembered terrain only; enemy units there "
-        "are not shown. Scouting with fast Cavalry reveals enemy positions. The AI Commander only knows "
-        "what you currently see."))
+    uv = sorted(units, key=lambda u: (u["vision"], u["id"]))
+    bv = {x["id"]: x["vision"] for x in buildings}
+    tc_bonus = sum(e["value"] for t in techs for e in t["effects"] if e["type"] == "vision_bonus" and e["building"] == "town_center")
+    docs["rule_fog_of_war"] = _doc("rule_fog_of_war", "rule", "Fog of war and vision", (
+        "The map is hidden by fog of war (vision, line of sight, scouting). Each cell is in one of three states: "
+        "unexplored (black), explored but not visible (grey veil, remembered terrain only; enemy units there are "
+        "not shown) and visible (clear). You only see enemies inside the vision range of your own units and "
+        f"buildings. Fog is recalculated every {cfg['fog']['update_interval_seconds']} s on a grid of "
+        f"{cfg['fog']['cell_size']} unit cells.\n"
+        "Unit vision: " + ", ".join(f"{u['name']} {u['vision']}" for u in uv) + ". "
+        f"The units with the longest sight are {uv[-1]['name']} ({uv[-1]['vision']}) and {uv[-2]['name']} ({uv[-2]['vision']}); "
+        f"Workers see {next(u for u in units if u['id'] == 'worker')['vision']}.\n"
+        "Building vision: " + ", ".join(f"{b['name']} {b['vision']}" for b in sorted(buildings, key=lambda b: (-b["vision"], b["id"]))) + ". "
+        f"The Town Center sees {bv['town_center']} (Age II adds +{tc_bonus}), so it spots attackers far before they arrive.\n"
+        "Scouting with fast mounted units (Cavalry, Horse Archer, Horse Rifleman) reveals enemy positions. "
+        "The AI Commander only knows what you currently see: enemies outside your vision are never listed."))
+
+    docs["rule_stances"] = _doc("rule_stances", "rule", "Unit stances (Saldırgan, Bölgeni Koru, Yerini Koru, Pasif)", (
+        "Combat units have four stances (tactical modes, Turkish names in brackets). Hotkeys Z, X, C, V set the "
+        "stance of the selected units.\n"
+        "- Aggressive [Saldırgan, Z]: attacks any enemy it sees (scans its whole vision range) and chases a fleeing "
+        "enemy across the map. Default for soldiers.\n"
+        "- Defensive [Bölgeni Koru, X]: guards the area around the spot where it stands; attacks enemies that enter "
+        "the guard area and returns to its spot if the enemy leaves it or the unit is dragged too far. Default for Workers.\n"
+        "- Stand Ground [Yerini Koru, C]: never moves by itself; attacks only enemies within its own attack range "
+        "(good for Archers and Riflemen holding a position).\n"
+        "- Passive [Pasif, V]: never attacks, not even when attacked; useful for scouts and for keeping units out "
+        "of a fight. Wildlife is passive.\n"
+        "Stances are set by the player in the game; the AI Commander cannot change them and the snapshot does not "
+        "report them."))
 
     docs["rule_ages"] = _doc("rule_ages", "rule", "Ages", (
         "The game has two ages. Everyone starts in Age I. Age II is researched at the Town Center "

@@ -7,6 +7,6 @@ Archery Range is an Age 1 building. Trains archers and researches Fletching. Req
 Cost: 175 wood. HP: 600. Build time: 30 s.
 Population bonus: +0.
 Requires: Barracks.
-Trains: Archer.
+Trains: Archer, Rifleman.
 Researches: Fletching.
 Resource drop-off: none.
