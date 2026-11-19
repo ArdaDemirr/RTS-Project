@@ -1,6 +1,9 @@
+using System;
+using System.Collections.Generic;
 using Emberfront.Core;
 using Emberfront.Data;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Emberfront.Gameplay
 {
@@ -46,6 +49,23 @@ namespace Emberfront.Gameplay
         private float _stuckTimer = 0f;
         private float _orbitAngleOffset = 0f;
         private PlayerSlot _owner = PlayerSlot.P1;
+
+        // Interior trees of a dense forest: the trees' carved obstacles leave no walkable point next to them, so the
+        // agent only gets a partial path that ends short of reach, and the worker re-requested the same slot forever
+        // (stuck in MovingToNode). Now: harvest if the path end is within a slightly longer reach, else switch to the
+        // nearest reachable node of the same type in that forest, a bounded number of times.
+        public const float PartialPathReachBonus = 1.0f;
+        public const float ForestSearchRadius = 15f;
+        private const int MaxReachabilityChecks = 8;
+        private const int MaxRetargetsPerTrip = 3;
+        public const int MaxFarRepathsPerTrip = 4;
+        private static NavMeshPath s_path;
+        private int _retargetCount;
+        private int _farRepathCount;
+        private bool _hasApproachPoint;      // verified reachable approach point for the current node (after a retarget)
+        private Vector3 _approachPoint;
+
+        public enum PartialPathDecision { KeepMoving, Gather, Retarget, Repath }
 
         public GatherState State => state;
         public ResourceType CarriedType => carriedType;
@@ -134,6 +154,9 @@ namespace Emberfront.Gameplay
 
             _targetNode = node;
             _lastGatheredType = node.ResourceType;
+            _hasApproachPoint = false;
+            _retargetCount = 0;
+            _farRepathCount = 0;
 
             if (_animator != null)
             {
@@ -141,7 +164,7 @@ namespace Emberfront.Gameplay
                 _animator.SetGatheringActivity(_lastGatheredType, false);
             }
 
-            Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+            Vector3 dest = ApproachPoint();
             if (_movement != null)
             {
                 _movement.MoveTo(dest);
@@ -230,8 +253,53 @@ namespace Emberfront.Gameplay
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
-                if (agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.35f && surfaceDist <= harvestRange + 0.6f)
+                bool unreachable = !agent.pathPending &&
+                                   (agent.pathStatus == NavMeshPathStatus.PathInvalid ||
+                                    (agent.hasPath && agent.pathStatus == NavMeshPathStatus.PathPartial));
+                if (unreachable)
                 {
+                    float endDist = agent.pathStatus == NavMeshPathStatus.PathInvalid
+                        ? float.MaxValue
+                        : SurfaceDistance(col, _targetNode.transform.position, agent.pathEndPosition);
+                    bool settled = agent.remainingDistance <= agent.stoppingDistance + 0.35f || agent.velocity.sqrMagnitude < 0.08f;
+                    Vector3 endToNode = _targetNode.transform.position - agent.pathEndPosition;
+                    endToNode.y = 0f;
+                    if (endDist != float.MaxValue && endToNode.sqrMagnitude > ForestSearchRadius * ForestSearchRadius)
+                    {
+                        // A long path cut short far from the node (path search limit), not a blocked node:
+                        // walk to its end, then ask again from there (a bounded number of times per trip).
+                        bool atPathEnd = agent.remainingDistance <= agent.stoppingDistance + 0.35f;
+                        var farDecision = DecideFarPartialPath(atPathEnd, _farRepathCount, MaxFarRepathsPerTrip);
+                        if (farDecision == PartialPathDecision.Repath && _movement != null)
+                        {
+                            _farRepathCount++;
+                            _movement.Stop();
+                            _movement.MoveTo(ApproachPoint());
+                        }
+                        else if (farDecision == PartialPathDecision.Retarget)
+                        {
+                            _farRepathCount = 0;
+                            RetargetOrGiveUp();
+                        }
+                        return;
+                    }
+                    var decision = DecidePartialPath(endDist, surfaceDist, settled, harvestRange + PartialPathReachBonus);
+                    if (decision == PartialPathDecision.Retarget)
+                    {
+                        RetargetOrGiveUp();
+                        return;
+                    }
+                    if (decision == PartialPathDecision.Gather) arrived = true;
+                }
+
+                if (arrived)
+                {
+                    // accepted at the end of a partial path
+                }
+                else if (!agent.pathPending && (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + 0.35f) &&
+                         surfaceDist <= harvestRange + PartialPathReachBonus)
+                {
+                    // At the end of the path (the agent may already have dropped it) and as close as the NavMesh allows
                     arrived = true;
                 }
                 else if (agent.hasPath && agent.velocity.sqrMagnitude < 0.08f)
@@ -247,7 +315,7 @@ namespace Emberfront.Gameplay
                         else
                         {
                             // Shift to another harvest slot around node
-                            Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                            Vector3 dest = ApproachPoint();
                             _movement.MoveTo(dest);
                         }
                     }
@@ -262,6 +330,8 @@ namespace Emberfront.Gameplay
             {
                 // Arrived at resource node perimeter slot
                 _stuckTimer = 0f;
+                _retargetCount = 0;
+                _farRepathCount = 0;
                 if (_movement != null)
                 {
                     _movement.Stop();
@@ -283,13 +353,142 @@ namespace Emberfront.Gameplay
                 if (_repathTimer >= 1.5f)
                 {
                     _repathTimer = 0f;
-                    Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                    Vector3 dest = ApproachPoint();
                     if (_movement != null)
                     {
                         _movement.MoveTo(dest);
                     }
                 }
             }
+        }
+
+        private Vector3 ApproachPoint()
+        {
+            if (_hasApproachPoint)
+            {
+                _targetNode.RegisterWorker(this);
+                return _approachPoint;
+            }
+            return _targetNode.GetHarvestSlotPosition(this);
+        }
+
+        private static float SurfaceDistance(Collider col, Vector3 center, Vector3 point)
+        {
+            return col != null && col.enabled
+                ? Vector3.Distance(point, col.ClosestPoint(point))
+                : Vector3.Distance(point, center);
+        }
+
+        /// <summary>
+        /// What to do while the path to the node is partial (or invalid): the end of the path is the closest the worker
+        /// can get. Gather once settled there if that is within the extended reach, otherwise pick another node.
+        /// </summary>
+        public static PartialPathDecision DecidePartialPath(float pathEndSurfaceDist, float currentSurfaceDist, bool settled, float extendedReach)
+        {
+            if (pathEndSurfaceDist > extendedReach) return PartialPathDecision.Retarget;
+            if (settled && currentSurfaceDist <= extendedReach) return PartialPathDecision.Gather;
+            return PartialPathDecision.KeepMoving;
+        }
+
+        /// <summary>
+        /// A partial path that ends far from the node (cut by the path search limit): wait until the worker is at its
+        /// end, then ask for a new path from there; after <paramref name="maxRepaths"/> such re-paths treat the node
+        /// as unreachable (retarget, else idle / drop-off) so the worker can never loop forever.
+        /// </summary>
+        public static PartialPathDecision DecideFarPartialPath(bool atPathEnd, int repathsSoFar, int maxRepaths)
+        {
+            if (!atPathEnd) return PartialPathDecision.KeepMoving;
+            return repathsSoFar < maxRepaths ? PartialPathDecision.Repath : PartialPathDecision.Retarget;
+        }
+
+        /// <summary>
+        /// The node to gather from instead of an unreachable one: the original node if it can be reached after all,
+        /// else the nearest (to the worker) node of the same type within <paramref name="radius"/> of the original
+        /// (same forest / mine cluster). At most <paramref name="maxChecks"/> reachability checks (each is a path query).
+        /// </summary>
+        public static ResourceNode PickReachableNode(IReadOnlyList<ResourceNode> nodes, ResourceNode origin, Vector3 workerPos,
+            float radius, int maxChecks, Func<ResourceNode, bool> isReachable)
+        {
+            if (origin == null || nodes == null || isReachable == null || maxChecks <= 0) return null;
+
+            int checks = 0;
+            if (!origin.IsDepleted)
+            {
+                checks++;
+                if (isReachable(origin)) return origin;
+            }
+
+            Vector3 o = origin.transform.position;
+            float radiusSqr = radius * radius;
+            var candidates = new List<ResourceNode>();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var n = nodes[i];
+                if (n == null || n == origin || n.IsDepleted || n.ResourceType != origin.ResourceType) continue;
+                Vector3 d = n.transform.position - o;
+                d.y = 0f;
+                if (d.sqrMagnitude <= radiusSqr) candidates.Add(n);
+            }
+            candidates.Sort((a, b) =>
+                (a.transform.position - workerPos).sqrMagnitude.CompareTo((b.transform.position - workerPos).sqrMagnitude));
+
+            for (int i = 0; i < candidates.Count && checks < maxChecks; i++, checks++)
+            {
+                if (isReachable(candidates[i])) return candidates[i];
+            }
+            return null;
+        }
+
+        private bool TryFindReachableApproach(ResourceNode node, Vector3 from, out Vector3 point)
+        {
+            point = node.GetClosestHarvestPosition(from);
+            if (s_path == null) s_path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from, point, NavMesh.AllAreas, s_path) || s_path.corners.Length == 0) return false;
+
+            Vector3 end = s_path.corners[s_path.corners.Length - 1];
+            if (SurfaceDistance(node.GetComponent<Collider>(), node.transform.position, end) > harvestRange + PartialPathReachBonus) return false;
+            point = end;
+            return true;
+        }
+
+        private void RetargetOrGiveUp()
+        {
+            ResourceNode origin = _targetNode;
+            Vector3 from = transform.position;
+            Vector3 point = from;
+            ResourceNode next = null;
+            if (_retargetCount < MaxRetargetsPerTrip)
+            {
+                _retargetCount++;
+                // stops at the first reachable node, so 'point' is that node's approach point
+                next = PickReachableNode(ResourceNode.AllNodes, origin, from, ForestSearchRadius, MaxReachabilityChecks,
+                    n => TryFindReachableApproach(n, from, out point));
+            }
+
+            if (next == null)
+            {
+                // Nothing reachable nearby: stop here instead of re-pathing forever.
+                if (_movement != null) _movement.Stop();
+                if (origin != null) origin.UnregisterWorker(this);
+                _targetNode = null;
+                _hasApproachPoint = false;
+                if (carriedAmount > 0) HeadToDropoff();
+                else state = GatherState.Idle;
+                return;
+            }
+
+            if (next != origin)
+            {
+                if (origin != null) origin.UnregisterWorker(this);
+                _targetNode = next;
+                next.RegisterWorker(this);
+            }
+
+            _approachPoint = point;
+            _hasApproachPoint = true;
+            _stuckTimer = 0f;
+            _repathTimer = 0f;
+            if (_movement != null) _movement.MoveTo(point);
         }
 
         private void HandleHarvesting()
@@ -325,7 +524,7 @@ namespace Emberfront.Gameplay
                     _animator.SetGatheringActivity(_lastGatheredType, false);
                 }
                 state = GatherState.MovingToNode;
-                Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                Vector3 dest = ApproachPoint();
                 if (_movement != null) _movement.MoveTo(dest);
                 return;
             }
@@ -491,13 +690,15 @@ namespace Emberfront.Gameplay
             // After depositing, return to node or find nearby node
             if (_targetNode != null && !_targetNode.IsDepleted)
             {
-                Vector3 dest = _targetNode.GetHarvestSlotPosition(this);
+                Vector3 dest = ApproachPoint();
                 if (_movement != null)
                 {
                     _movement.MoveTo(dest);
                 }
                 state = GatherState.MovingToNode;
                 _repathTimer = 0f;
+                _retargetCount = 0;
+                _farRepathCount = 0;
             }
             else
             {
@@ -578,6 +779,7 @@ namespace Emberfront.Gameplay
             }
 
             _targetDropoff = null;
+            _hasApproachPoint = false;
             state = GatherState.Idle;
         }
 

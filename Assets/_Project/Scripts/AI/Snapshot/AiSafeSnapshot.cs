@@ -42,6 +42,8 @@ namespace Emberfront.AI.Snapshot
         public int count;
         public int avg_hp_pct;
         public List<string> zones = new List<string>();
+        /// <summary>Units per stance ("aggressive"|"defensive"|"stand_ground"|"passive"). Null when no unit has a combat component.</summary>
+        public Dictionary<string, int> stances;
     }
 
     [Serializable]

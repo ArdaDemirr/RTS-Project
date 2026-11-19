@@ -58,7 +58,7 @@ _NOT_AI_BUILT = {"wall", "wall_door"}
 def load_building_ids() -> tuple[set[str], set[str]]:
     """(all building ids, ids an AI BUILD action may use), read from buildings.json like rag/build_kb.py does, so
     the list follows the game data. AI-buildable = not a starter building (the Town Center is given, not built),
-    not a wall/gate, and payable with food/wood/gold (e.g. Watch Tower, Castle, Wonder cost stone and are left out).
+    not a wall/gate, and payable with food/wood/gold (every current building is; the old stone prices became wood/gold).
     Falls back to the original 8 ids if the file cannot be read."""
     try:
         with open(gamedata_dir() / "buildings.json", encoding="utf-8") as f:

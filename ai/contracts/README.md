@@ -27,6 +27,10 @@ Single source of truth for every AI component. If code and this file disagree, t
 Zone id is used in `visible_enemies[].zone`, `recent_events[].zone`, `own_army[].zones` and `target_zone`.
 `zones.json` centers (128 m map) are outdated; do not use them for positions.
 
+## Unit stances
+`own_army[].stances` (optional, so older snapshots stay valid) is a map of stance to unit count for that unit type:
+keys `aggressive, defensive, stand_ground, passive`, zero counts omitted. The AI can read stances but has no action to change them.
+
 ## Gateway HTTP (FastAPI, `uvicorn gateway.app:app --host 127.0.0.1 --port 8765`, run from `ai/`)
 All endpoints except `/v1/health` need header `Authorization: Bearer <GATEWAY_TOKEN>` (401 otherwise).
 - `GET /v1/health` → `{"status":"ok","llm":"ollama:llama3.1:8b","mcp_tools":8}`

@@ -287,5 +287,84 @@ namespace Emberfront.Tests.EditMode
             Assert.IsFalse(miningCamp.Accepts(ResourceType.Wood));
             Assert.IsFalse(miningCamp.Accepts(ResourceType.Food));
         }
+
+        // Interior forest trees: the path to them is partial (carved by the neighbouring trees).
+        [Test]
+        public void PartialPath_EndWithinExtendedReach_GathersOnceSettled()
+        {
+            float reach = 2.4f + Gatherer.PartialPathReachBonus;
+            Assert.AreEqual(Gatherer.PartialPathDecision.Gather, Gatherer.DecidePartialPath(3.0f, 3.0f, true, reach));
+            Assert.AreEqual(Gatherer.PartialPathDecision.KeepMoving, Gatherer.DecidePartialPath(3.0f, 20f, false, reach));
+            Assert.AreEqual(Gatherer.PartialPathDecision.KeepMoving, Gatherer.DecidePartialPath(3.0f, 20f, true, reach));
+        }
+
+        [Test]
+        public void PartialPath_EndBeyondReach_Retargets()
+        {
+            float reach = 2.4f + Gatherer.PartialPathReachBonus;
+            Assert.AreEqual(Gatherer.PartialPathDecision.Retarget, Gatherer.DecidePartialPath(5.14f, 5.14f, true, reach));
+            Assert.AreEqual(Gatherer.PartialPathDecision.Retarget, Gatherer.DecidePartialPath(float.MaxValue, 40f, false, reach));
+        }
+
+        [Test]
+        public void FarPartialPath_RepathsBoundedTimes_ThenTreatsNodeAsUnreachable()
+        {
+            int max = Gatherer.MaxFarRepathsPerTrip;
+            Assert.AreEqual(Gatherer.PartialPathDecision.KeepMoving, Gatherer.DecideFarPartialPath(false, 0, max));
+            Assert.AreEqual(Gatherer.PartialPathDecision.KeepMoving, Gatherer.DecideFarPartialPath(false, max, max));
+
+            // simulate a worker that reaches the end of a cut-off path every time: it must stop re-pathing
+            int repaths = 0;
+            Gatherer.PartialPathDecision d;
+            int guard = 0;
+            while ((d = Gatherer.DecideFarPartialPath(true, repaths, max)) == Gatherer.PartialPathDecision.Repath && guard++ < 100)
+            {
+                repaths++;
+            }
+            Assert.AreEqual(Gatherer.PartialPathDecision.Retarget, d);
+            Assert.AreEqual(max, repaths);
+        }
+
+        [Test]
+        public void PickReachableNode_PrefersOriginWhenReachable()
+        {
+            var origin = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(0, 0, 0));
+            var near = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(2, 0, 0));
+            var nodes = new List<ResourceNode> { origin, near };
+
+            var picked = Gatherer.PickReachableNode(nodes, origin, new Vector3(5, 0, 0), 15f, 8, n => true);
+            Assert.AreSame(origin, picked);
+        }
+
+        [Test]
+        public void PickReachableNode_PicksNearestReachableSameTypeInForest()
+        {
+            var origin = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(0, 0, 0));
+            var interior = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(3, 0, 0));    // nearest, blocked
+            var edge = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(-3, 0, 0));       // reachable
+            var edgeFar = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(-6, 0, 0));    // reachable, farther
+            var gold = CreateTestNode("gold_mine", ResourceType.Gold, 100, 1f, new Vector3(1, 0, 0));   // wrong type
+            var otherForest = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(40, 0, 0)); // outside radius
+            var nodes = new List<ResourceNode> { origin, interior, edge, edgeFar, gold, otherForest };
+            var blocked = new HashSet<ResourceNode> { origin, interior };
+
+            var picked = Gatherer.PickReachableNode(nodes, origin, new Vector3(2, 0, 0), 15f, 8, n => !blocked.Contains(n));
+            Assert.AreSame(edge, picked);
+        }
+
+        [Test]
+        public void PickReachableNode_NothingReachableOrCheckBudgetUsed_ReturnsNull()
+        {
+            var origin = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(0, 0, 0));
+            var a = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(2, 0, 0));
+            var b = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(4, 0, 0));
+            var nodes = new List<ResourceNode> { origin, a, b };
+
+            Assert.IsNull(Gatherer.PickReachableNode(nodes, origin, Vector3.zero, 15f, 8, n => false));
+
+            int checks = 0;
+            Assert.IsNull(Gatherer.PickReachableNode(nodes, origin, Vector3.zero, 15f, 2, n => { checks++; return n == b; }));
+            Assert.AreEqual(2, checks);
+        }
     }
 }

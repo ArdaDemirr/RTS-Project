@@ -29,7 +29,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private float masterVolume = 0.65f;
         [SerializeField] private bool musicEnabled = true;
         [SerializeField] private bool autoDirectorEnabled = true;
-        [SerializeField] private bool enableDebugHotkeys = true;
+        [SerializeField] private bool enableDebugHotkeys = true; // only honoured in Editor and development builds
 
         [Header("Runtime Debug State (View in Inspector)")]
         [SerializeField] private string debugCurrentClip = "None";
@@ -261,7 +261,7 @@ namespace Emberfront.Gameplay
 
         private void HandleDebugHotkeys()
         {
-            if (!enableDebugHotkeys) return;
+            if (!enableDebugHotkeys || !(Application.isEditor || Debug.isDebugBuild)) return;
 
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard == null) return;

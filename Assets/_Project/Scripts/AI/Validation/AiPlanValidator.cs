@@ -197,7 +197,7 @@ namespace Emberfront.AI.Validation
 
         // ── helpers ────────────────────────────────────────────────────────
 
-        /// <summary>What a BUILD really spends: the placement catalog's price when the scene has one, else GameData.</summary>
+        /// <summary>What a BUILD really spends: the placement entry's CostBag (= buildings.json price) when the scene has a catalog, else GameData.</summary>
         public static ResourceBag BuildCost(BuildingDef def)
         {
             var placement = BuildingPlacementManager.Instance;

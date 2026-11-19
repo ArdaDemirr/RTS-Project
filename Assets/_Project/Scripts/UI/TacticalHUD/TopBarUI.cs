@@ -9,7 +9,7 @@ namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
     /// TopBar across the entire top edge of the screen.
-    /// Displays resources (Food, Wood, Gold, Stone), Population cap, Age indicator, game timer, and menu options.
+    /// Displays resources (Food, Wood, Gold), Population cap, Age indicator, game timer, and menu options.
     /// </summary>
     public class TopBarUI : MonoBehaviour
     {

@@ -39,6 +39,7 @@ Rules:
 - For rules, stats and counters use search_game_knowledge and cite its source_id in your reasons.
   Cite only source_ids that search_game_knowledge returned.
 - If a tool fails or data is missing, say that confidence is limited.
+- get_army_status also reports each unit type's stance counts (aggressive, defensive, stand_ground, passive); you cannot change stances.
 - You may request several tools in one turn.
 - Write summary, reasons and explanation in the language of the question (Turkish question: Turkish answer). JSON keys, ids and action types stay English.
 When you are done, reply with ONLY this JSON (no other text):
@@ -99,7 +100,7 @@ COVERAGE = [
      "the question is about counters or unit strengths, so look up the game rules"),
     ("get_army_status", re.compile(r"\b(my army|my forces|my units|move my|ordum\w*|birimlerim\w*|"
                                   r"(should|can|could) i (attack|defend|fight|push|hold|retreat)|attack now|"
-                                  r"defend\w*)", re.I),
+                                  r"defend\w*|pasif\w*|passive|stances?|duru[sş]\w*)", re.I),
      "the question is about your own army, so check it"),
     ("get_player_resources", re.compile(r"\b(afford\w*|costs?|can i (train|build|buy|research))\b", re.I),
      "the question is about affordability, so check your resources"),

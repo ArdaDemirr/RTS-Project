@@ -23,9 +23,9 @@ def test_unpayable_starter_and_wall_buildings_are_not_ai_buildable():
 
 
 def test_prompt_lists_only_buildable_ids_and_filter_drops_others():
-    assert "blacksmith" in SYSTEM_PROMPT and "wonder" not in SYSTEM_PROMPT
+    assert "blacksmith" in SYSTEM_PROMPT and "wall_door" not in SYSTEM_PROMPT
     plan = {"summary": "s", "confidence": 0.5, "explanation": "e", "actions": [
-        {"action_type": "BUILD", "building_type": "wonder", "target_zone": "south", "reason": "r"},
+        {"action_type": "BUILD", "building_type": "wall_door", "target_zone": "south", "reason": "r"},
         {"action_type": "BUILD", "building_type": "blacksmith", "target_zone": "south", "reason": "r"}]}
     semantic_filter(plan)
     assert [a["building_type"] for a in plan["actions"]] == ["blacksmith"]

@@ -78,7 +78,7 @@ def get_player_resources() -> dict:
 @mcp.tool()
 @logged
 def get_army_status() -> dict:
-    """Own military units per type: count, average HP percent, zones (workers excluded)."""
+    """Own military units per type: count, average HP percent, zones, stances (count per stance: aggressive, defensive, stand_ground, passive; workers excluded)."""
     s = load_snapshot()
     units = [dict(u) for u in s["own_army"] if u["unit_id"] != "worker"]
     return {"units": units, "total_military": sum(u["count"] for u in units)}

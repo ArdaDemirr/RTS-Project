@@ -88,6 +88,13 @@ namespace Emberfront.AI.Snapshot
                 acc.Count++;
                 acc.HpSum += u.MaxHp > 0 ? Mathf.Clamp01((float)u.CurrentHp / u.MaxHp) : 0f;
                 acc.Zones.Add(ZoneMap.ZoneOf(u.transform.position));
+                var combat = u.GetComponent<UnitCombat>();
+                if (combat != null)
+                {
+                    string st = StanceName(combat.Stance);
+                    acc.Stances.TryGetValue(st, out int sn);
+                    acc.Stances[st] = sn + 1;
+                }
             }
 
             var result = new List<ArmyGroupDto>(groups.Count);
@@ -100,12 +107,25 @@ namespace Emberfront.AI.Snapshot
                     unit_id = kv.Key,
                     count = kv.Value.Count,
                     avg_hp_pct = Mathf.Clamp(Mathf.RoundToInt(kv.Value.HpSum / kv.Value.Count * 100f), 0, 100),
-                    zones = zones
+                    zones = zones,
+                    stances = kv.Value.Stances.Count > 0 ? kv.Value.Stances : null
                 });
             }
             result.Sort((a, b) => string.CompareOrdinal(a.unit_id, b.unit_id));
             if (result.Count > MaxArmy) result.RemoveRange(MaxArmy, result.Count - MaxArmy);
             return result;
+        }
+
+        /// <summary>Snake_case stance id used in the snapshot (ai/contracts/snapshot.schema.json).</summary>
+        public static string StanceName(UnitStance stance)
+        {
+            switch (stance)
+            {
+                case UnitStance.Defensive: return "defensive";
+                case UnitStance.StandGround: return "stand_ground";
+                case UnitStance.Passive: return "passive";
+                default: return "aggressive";
+            }
         }
 
         /// <summary>Enemy units and buildings standing in a currently visible cell. No positions, only zone + type + count.</summary>
@@ -245,6 +265,7 @@ namespace Emberfront.AI.Snapshot
             public int Count;
             public float HpSum;
             public readonly HashSet<string> Zones = new HashSet<string>();
+            public readonly Dictionary<string, int> Stances = new Dictionary<string, int>();
         }
 
         sealed class BuildingAcc
