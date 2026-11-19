@@ -120,18 +120,18 @@ namespace Emberfront.Tests.EditMode
             Assert.IsTrue(GameDatabase.TryGetUnit("rifleman", out var rifleman));
             Assert.AreEqual(25f, rifleman.vision, "Rifleman should have 25m vision.");
 
-            // Cavalry (26m - 30m, matching Market tier up to near Watch Tower)
+            // Cavalry (24m - 28m: one notch (-2m) below the old 26m - 30m tier)
             Assert.IsTrue(GameDatabase.TryGetUnit("knight", out var knight));
-            Assert.AreEqual(26f, knight.vision, "Knight should have 26m vision.");
+            Assert.AreEqual(24f, knight.vision, "Knight should have 24m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetUnit("cavalry", out var cavalry));
-            Assert.AreEqual(28f, cavalry.vision, "Cavalry should have 28m vision.");
+            Assert.AreEqual(26f, cavalry.vision, "Cavalry should have 26m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetUnit("horse_archer", out var horseArcher));
-            Assert.AreEqual(28f, horseArcher.vision, "Horse Archer should have 28m vision.");
+            Assert.AreEqual(26f, horseArcher.vision, "Horse Archer should have 26m vision.");
 
             Assert.IsTrue(GameDatabase.TryGetUnit("horse_rifleman", out var dragoon));
-            Assert.AreEqual(30f, dragoon.vision, "Dragoon should have 30m vision.");
+            Assert.AreEqual(28f, dragoon.vision, "Dragoon should have 28m vision.");
         }
 
         [Test]

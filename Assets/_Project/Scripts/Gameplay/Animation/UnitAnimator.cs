@@ -414,6 +414,7 @@ namespace Emberfront.Gameplay
         public void PlayHit()
         {
             EnsureAnimator();
+            SpawnShards(8, 0.9f);
             if (animator != null && _hasHitParam)
             {
                 animator.SetTrigger(HitTrigger);
@@ -429,15 +430,83 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void PlayDeath()
         {
+            if (IsToppling) return;
             EnsureAnimator();
-            if (animator != null && _hasDieParam)
-            {
-                animator.SetTrigger(DieTrigger);
-            }
-            if (mountAnimator != null)
-            {
-                mountAnimator.SetTrigger(DieTrigger);
-            }
+            SpawnShards(16, 1.3f);
+
+            // Toy soldier falls over stiffly on its base. Only the visual child is rotated: the root is
+            // driven by the NetworkTransform on clients, so rotating it there would be overwritten.
+            Transform visual = animator != null && animator.transform != transform ? animator.transform : null;
+            if (visual == null && transform.childCount > 0) visual = transform.GetChild(0);
+            if (visual == null) visual = transform;
+
+            if (animator != null) animator.enabled = false;   // keep the pose frozen, no clip fights the topple
+            if (mountAnimator != null) mountAnimator.enabled = false;
+
+            var driver = visual.GetComponent<ToyToppleDriver>();
+            if (driver == null) driver = visual.gameObject.AddComponent<ToyToppleDriver>();
+            driver.Begin(transform);
+            IsToppling = true;
+        }
+
+        /// <summary>True once the death topple has started.</summary>
+        public bool IsToppling { get; private set; }
+
+        private void SpawnShards(int count, float scale)
+        {
+            Color c = Color.white;
+            var unit = GetComponent<Unit>();
+            if (TryGetComponent(out TeamColor tc) && unit != null) c = tc.GetSilhouetteColor(unit.Owner);
+            RTSVfxUtility.SpawnPlasticShards(transform.position + Vector3.up * 0.9f, c, count, scale);
+        }
+    }
+
+    /// <summary>
+    /// Tips a toy soldier over sideways by 90 degrees around the edge of its base, like a stiff plastic figure.
+    /// Deterministic (always falls to the unit's right) so host and client show the same thing.
+    /// </summary>
+    public class ToyToppleDriver : MonoBehaviour
+    {
+        public const float FallAngle = 90f;
+        public const float Duration = 0.45f;
+
+        private Transform _root;
+        private Vector3 _startPos;
+        private Quaternion _startRot;
+        private Vector3 _pivot;
+        private Vector3 _axis;
+        private float _t;
+        private bool _active;
+
+        public float Angle { get; private set; }
+        public bool Finished => _active && _t >= Duration;
+
+        public void Begin(Transform unitRoot)
+        {
+            _root = unitRoot != null ? unitRoot : transform;
+            _startPos = transform.position;
+            _startRot = transform.rotation;
+            Vector3 side = Vector3.ProjectOnPlane(_root.right, Vector3.up).normalized;
+            if (side.sqrMagnitude < 0.5f) side = Vector3.right;
+            float baseRadius = 0.3f * Mathf.Max(0.01f, _root.lossyScale.x);
+            _pivot = new Vector3(_startPos.x, _root.position.y, _startPos.z) + side * baseRadius;
+            _axis = Vector3.Cross(Vector3.up, side);   // +rotation about this tips "up" toward side
+            _t = 0f;
+            Angle = 0f;
+            _active = true;
+        }
+
+        private void Update() => Step(Time.deltaTime);
+
+        /// <summary>Advances the fall; accelerates like gravity (ease-in) and stops at exactly FallAngle.</summary>
+        public void Step(float dt)
+        {
+            if (!_active || _t >= Duration) return;
+            _t = Mathf.Min(Duration, _t + dt);
+            float k = _t / Duration;
+            Angle = FallAngle * k * k;
+            Quaternion q = Quaternion.AngleAxis(Angle, _axis);
+            transform.SetPositionAndRotation(_pivot + q * (_startPos - _pivot), q * _startRot);
         }
     }
 }

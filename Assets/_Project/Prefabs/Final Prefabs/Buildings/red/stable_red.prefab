@@ -1,0 +1,366 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1106993808322153252
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5871595811631749588}
+  - component: {fileID: 8171353944074083965}
+  - component: {fileID: 7170358686172703585}
+  - component: {fileID: 7172504511930668768}
+  - component: {fileID: 7866123851427136976}
+  - component: {fileID: 5690470139633285080}
+  - component: {fileID: 8139999297466198448}
+  - component: {fileID: 5762354045963628968}
+  - component: {fileID: 8845882478026750360}
+  - component: {fileID: 4683090666769274829}
+  m_Layer: 8
+  m_Name: stable_red
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5871595811631749588
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3571804096736694349}
+  - {fileID: 2843607455105789641}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &8171353944074083965
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 6.110859, y: 3.2368593, z: 4.3256345}
+  m_Center: {x: 0, y: 1.6184297, z: 0}
+--- !u!208 &7170358686172703585
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 3.0554295, y: 1.6184297, z: 2.1628172}
+  m_MoveThreshold: 0.1
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 1.6184297, z: 0}
+  m_TimeToStationary: 0.5
+--- !u!114 &7172504511930668768
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84697557fbc8bf241bd1353e0dfb9339, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Selectable
+  indicator: {fileID: 0}
+  visualOffset: {x: 0, y: 0, z: 0}
+--- !u!114 &7866123851427136976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db2bfb6fc9502954cb7bb2dbdc1783f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Building
+  buildingId: stable
+  buildingName: Stable
+  sizeInTiles: {x: 5, y: 5}
+  owner: 0
+  armor: 2
+  maxHp: 650
+  currentHp: 650
+  isConstructed: 1
+  constructionProgress: 1
+  obstacle: {fileID: 0}
+  selectable: {fileID: 0}
+  boxCollider: {fileID: 0}
+  customVision: -1
+--- !u!114 &5690470139633285080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7305dfafbaf44f418de813789ee097c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ProductionQueue
+  owner: 0
+  trainableUnits: []
+  researchableTechs: []
+--- !u!114 &8139999297466198448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d78ca1725a67364bb82e01faed76619, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RallyPoint
+  rallyPosition: {x: 0, y: 0, z: 0}
+  targetResourceNode: {fileID: 0}
+  hasCustomRally: 0
+--- !u!114 &5762354045963628968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf9173d2834679a4481811153e8bc250, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitHealthBar
+  heightOffset: 0.75
+  width: 1.15
+  height: 0.14
+  alwaysVisible: 0
+--- !u!114 &8845882478026750360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3499855792
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 4683090666769274829}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &4683090666769274829
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106993808322153252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df49738a876c454eb40d1a363574d3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Network::Emberfront.Network.Sync.BuildingNetSync
+  _Owner: 0
+  _Hp: 0
+  _Progress: 0
+  _DefId:
+    _length: 0
+    _data:
+      Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
+  _Ready:
+    RawValue: 0
+  _Position: {x: 0, y: 0, z: 0}
+  _Yaw: 0
+  _QueueIds: []
+  _QueueCounts: 
+  _QueueLength: 0
+  _QueueProgress: 0
+  _HasRally:
+    RawValue: 0
+  _RallyPos: {x: 0, y: 0, z: 0}
+--- !u!1 &3728125259344622213
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3571804096736694349}
+  - component: {fileID: 981548190111253068}
+  - component: {fileID: 6659029663626598154}
+  m_Layer: 0
+  m_Name: Visual
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3571804096736694349
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3728125259344622213}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.000000030908623, y: -0.7071068, z: -0.7071068, w: 0.000000030908623}
+  m_LocalPosition: {x: 1.6991811, y: 0.029798508, z: 0.49914503}
+  m_LocalScale: {x: 130, y: 130, z: 130}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5871595811631749588}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &981548190111253068
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3728125259344622213}
+  m_Mesh: {fileID: 7535015536639338226, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+--- !u!23 &6659029663626598154
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3728125259344622213}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: -1444460858095362738, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: 181127246031016731, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: -4570653556939160974, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: -2867747967464863736, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: 4253588671899480465, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: -7184292951177722594, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: -7647200295553085840, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  - {fileID: 9043890257932468665, guid: 1ab7832cbe9747149a0ccb00a5fbd1e1, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &5002498538992552745
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2843607455105789641}
+  - component: {fileID: 3818610780922756464}
+  m_Layer: 0
+  m_Name: SelectionIndicator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2843607455105789641
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5002498538992552745}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5871595811631749588}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3818610780922756464
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5002498538992552745}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e410aa5dffbd49940a38e2b176e0c999, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.SelectionIndicator
+  beamTransform: {fileID: 0}
+  ringTransform: {fileID: 0}
+  boxOutlineTransform: {fileID: 0}
+  ringRotationSpeed: 30
+  beamHeight: 25
+  beamBottomRadius: 1.1
+  beamTopRadius: 0.75
+  ringInnerRadius: 0.75
+  ringOuterRadius: 1.1

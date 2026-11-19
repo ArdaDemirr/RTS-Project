@@ -42,10 +42,6 @@
 ---
 
 ### 🎥 2. Kamera Sistemi Revizyonu (AoE3 Dinamik Eğim & Zoom)
-- [ ] **2.1. AoE3 Dinamik Zoom-Pitch Açısı (Zoom Bağlantılı Eğim Eğrisi):**
-  - **Zoom-Out (Uzak Çekim):** Kamera uzaklaştıkça yere daha dik açıya geçer (**~60°**). Geniş arazi hakimiyeti ve binaların görüşü kapatmasını önleyen taktiksel kuşbakışı sağlar.
-  - **Zoom-In (Yakın Çekim):** Kamera yere yaklaştıkça açı yumuşakça yataylaşır (**~45°**). Asker ve binaların cephesini gösteren sinematik yakın temas açısı.
-  - 1 ve 3 ile kademeli kamera dönüşü ve 2 ile varsayılan AoE3 açısına yumuşak sıfırlanma.
 
 ---
 
@@ -54,18 +50,10 @@
   - Shift tuşuna basılı tutarak haritada veya minimap üzerinde sağ tıklandığında sıralı hareket noktaları (A -> B -> C rotası) oluşturma ve birimin sırayla intikal etmesi.
 - [ ] **3.2. Shift ile Çoklu Bina Yerleştirme (Multi-Building Placement):**
   - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
-- [ ] **3.3. Keşfedilen Düşman Binalarının Minimap Kalıcılığı (FOW Minimap Snapshot):**
-  - Sis altındaki keşfedilmiş düşman binalarının haritada göründüğü gibi, minimapte de kırmızı simge/nokta olarak kalıcı kalması.
-- [ ] **3.4. Süvari Görüş Alanı Düzenlemesi:**
-  - Süvarinin görüş alanı bir tık azaltılacak.
 
 ---
 
 ### 🚩 4. Toplanma Noktası (Rally Point) Görsel Sancağı
-- [ ] **4.1. Oyuncak Taktik Sancağı & Yön Çizgisi:**
-  - Kışla veya Şehir Merkezi seçildiğinde belirlenen rally noktasına zeminde **dikey oyuncak taktik sancağı** (üzerinde oyuncu rengi kılıç/kalkan amblemi) dikilmesi.
-  - Bina kapısından sancağa doğru uzanan kesikli yön oku/çizgisi.
-  - Kaynak (ağaç/maden) üzerine rally point verildiğinde sancağın ilgili kaynağın dibinde belirmesi.
 
 ---
 
@@ -104,14 +92,8 @@
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
 - [ ] **7.1. Özel İmleçler (Custom Contextual Mouse Cursors):**
   - Aksiyona göre değişen özel imleçler (Düşmana tutunca Kılıç, madene/ağaca Kazma/Balta, boş zemine İntikal Oku, binaya İnşa Çekici).
-- [ ] **7.2. Efektlerin Elden Geçirilmesi ve Sağ Tık İntikal Cilası:**
-  - Zemine sağ tıklandığında beliren hareket halkasının (move ping) animasyonlu şık bir halka efekti alması.
 - [ ] **7.3. Oyun Ekonomisi ve Kaynak Dengelemesi (Resource Balance):**
   - Bina maliyetleri, birim üretim süreleri, toplama hızları ve kaynak dağılımının dengeli ve akıcı bir oyun döngüsü için kalibre edilmesi.
-- [ ] **7.4. Plastik Figür Devrilme Ölüm Hareketi:**
-  - Asker öldüğünde gerçek plastik masa figürü gibi dairesel kaidesiyle birlikte kaskatı yana devrilmesi.
-- [ ] **7.5. Plastik Kıvılcım & Parçacık Vuruş Efektleri:**
-  - Kan yerine renkli plastik kıymık ve mikro parçacıkların saçılması.
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):**
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.7. MCP 3D Viewport ile AI Komutan Panelini Birleştirme:**
@@ -122,6 +104,16 @@
 ---
 
 ## ✅ Tamamlanan Özellikler (Completed)
+
+- [x] **Keşfedilen Düşman Binalarının Minimap Kalıcılığı (3.3) (Can):**
+  - Görülen düşman binası sis altında (Explored) minimapte gri tonlu "son bilinen" simge olarak kalır; yalnızca yeri tekrar görülüp yıkılmış olduğu anlaşılınca silinir (`MinimapUI`, oyuncuya özel yerel hafıza).
+- [x] **Süvari Görüş Alanı Düzenlemesi (3.4) (Can):**
+  - Tüm süvari birimlerinin görüşü 2m (bir kademe) azaltıldı: Süvari 28→26m, Şövalye 26→24m, Atlı Okçu 28→26m, Atlı Tüfekçi 30→28m (`units.json`).
+
+- [x] **Plastik Figür Devrilme Ölüm Hareketi (7.4) (Can):**
+  - Ölen birim görsel çocuğuyla kaidesinin kenarından 90° kaskatı yana devrilir (`ToyToppleDriver`); host ve client'ta aynı yöne, host despawn'ından (3.5 sn) önce oynar.
+- [x] **Plastik Kıvılcım & Parçacık Vuruş Efektleri (7.5) (Can):**
+  - Vuruş ve ölümde takım renginde plastik kıymık patlaması (`RTSVfxUtility.SpawnPlasticShards`), kan yok.
 
 - [x] **Bina & Birim Görüş Alanı Kademeleri (Vision Hierarchy):**
   - Binalar yukarı kaydırıldı: Ev (16m), Pazar/Kışla (28m), Gözlem Kulesi (34m), Şehir Merkezi (40m), Kale (48m).
@@ -141,3 +133,9 @@
   - AoE3 tarzı kenarlara yaslı HUD, çoklu seçim alt grup karuseli (Sliding Window), can barları, kontrol grupları ve boşta işçi (0 tuşu) döngüsü.
 - [x] **Savaş Sisi (FOW Snapshot):**
   - Yumuşak kenarlı dairesel sis, keşfedilen bina, ağaç, maden ve hayvanların sis altında son haliyle görünür kalması.
+- [x] **AoE3 Dinamik Zoom-Pitch Açısı (2.1):**
+  - Kamera yüksekliğine bağlı eğim (`RTSCameraController`): zoom-in ~45°, zoom-out ~60° (smoothstep), odak noktası rig merkezinde kalır; 1/3 ile dönüş ve 2 ile yumuşak sıfırlama korunur. Alanlar: `coupleZoomPitch`, `zoomedInPitch`, `zoomedOutPitch`. (Can)
+- [x] **Oyuncak Taktik Sancağı & Yön Çizgisi (4.1):**
+  - Rally noktasında direk + takım renginde (P1 mavi, P2 kırmızı) bez sancak ve kalkan amblemi; binadan sancağa kesikli çizgi (yalnızca yerel görsel). Kaynak rally'sinde sancak kaynağın dibinde belirir. (Can)
+- [x] **Sağ Tık İntikal Cilası (7.2):**
+  - Hareket halkası genişleyip solan çift halkalı (dalgalanma) ping efektine kavuştu (`GroundMarker`). (Can)

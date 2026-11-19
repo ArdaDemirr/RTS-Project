@@ -529,9 +529,73 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        // ── Remembered enemy buildings (per-player fog memory, local only) ─────────────
+        // An enemy building seen once stays on the minimap as a greyed last-known blip while it sits in
+        // Explored fog. It is forgotten only when its footprint is currently Visible and it no longer exists.
+        public struct BuildingMemory
+        {
+            public Vector3 Position;
+            public Vector2 HalfExtents;
+            public PlayerSlot Owner;
+            public bool IsTownCenter;
+        }
+
+        // reference-identity keys: stays valid after Unity destroys the building (no instance-id API needed)
+        private sealed class RefComparer : IEqualityComparer<Building>
+        {
+            public bool Equals(Building a, Building b) => ReferenceEquals(a, b);
+            public int GetHashCode(Building b) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b);
+        }
+
+        private readonly Dictionary<Building, BuildingMemory> _rememberedBuildings = new Dictionary<Building, BuildingMemory>(new RefComparer());
+        private readonly HashSet<Building> _aliveBuildingIds = new HashSet<Building>(new RefComparer());
+        private readonly List<Building> _forgetBuffer = new List<Building>();
+        private static readonly Color RememberedTint = new Color(0.55f, 0.55f, 0.55f, 1f);
+
+        public int RememberedBuildingCount => _rememberedBuildings.Count;
+
+        private void RememberBuilding(Building b)
+        {
+            _rememberedBuildings[b] = new BuildingMemory
+            {
+                Position = b.transform.position,
+                HalfExtents = VisibilityService.FootprintHalfExtents(b),
+                Owner = b.Owner,
+                IsTownCenter = string.Equals(b.CanonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private void DrawRememberedBuildings(FogGrid fogGrid)
+        {
+            if (_rememberedBuildings.Count == 0 || fogGrid == null) return;
+
+            _forgetBuffer.Clear();
+            foreach (var kv in _rememberedBuildings)
+            {
+                var m = kv.Value;
+                bool alive = _aliveBuildingIds.Contains(kv.Key);
+                bool inSight = fogGrid.AnyCellAtLeast(m.Position, m.HalfExtents.x, m.HalfExtents.y, FogCell.Visible);
+                if (inSight)
+                {
+                    // alive + visible: the normal loop already drew it; dead + visible: seen destroyed -> forget
+                    if (!alive) _forgetBuffer.Add(kv.Key);
+                    continue;
+                }
+
+                var blip = GetBlip();
+                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(m.Position);
+                var c = Color.Lerp(GetPlayerColor(m.Owner), RememberedTint, 0.6f);
+                c.a = 0.75f;
+                blip.color = c;
+                blip.rectTransform.sizeDelta = m.IsTownCenter ? new Vector2(11f, 11f) : new Vector2(8.5f, 8.5f);
+            }
+            for (int i = 0; i < _forgetBuffer.Count; i++) _rememberedBuildings.Remove(_forgetBuffer[i]);
+        }
+
         private void UpdateBlips()
         {
             BeginBlipUpdate();
+            _aliveBuildingIds.Clear();
 
             var localSlot = GameAuthority.LocalSlot;
             var selMgr = SelectionManager.Instance;
@@ -594,10 +658,12 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     var b = buildings[i];
                     if (b == null || b.IsDead) continue;
+                    _aliveBuildingIds.Add(b);
 
                     bool isFriendly = b.Owner == localSlot;
                     bool isVisible = isFriendly || visService == null || visService.IsBuildingVisibleTo(localSlot, b);
                     if (!isVisible) continue;
+                    if (!isFriendly && fogGrid != null && (b.Owner == PlayerSlot.P1 || b.Owner == PlayerSlot.P2)) RememberBuilding(b);
 
                     bool isSelected = hasSelection && (b.TryGetComponent<Selectable>(out var bSel) && bSel.IsSelected);
 
@@ -618,6 +684,8 @@ namespace Emberfront.UI.TacticalHUD
                     }
                 }
             }
+
+            DrawRememberedBuildings(fogGrid);
 
             // 3. Draw Units (Animals = dark brown, Friendly = player color, Enemy = their player color, Selected = white)
             var units = Unit.Active;

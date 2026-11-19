@@ -112,6 +112,23 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void UnitStance_Hotkeys_DisabledForWorkers_EnabledForSoldiers()
+        {
+            var selMgrGo = new GameObject("SelectionManager");
+            _spawned.Add(selMgrGo);
+            var selMgr = selMgrGo.AddComponent<SelectionManager>();
+
+            var worker = NewUnit("Worker", UnitRole.Worker, PlayerSlot.P1);
+            var soldier = NewUnit("Swordsman", UnitRole.Melee, PlayerSlot.P1);
+
+            selMgr.SelectMultiple(new[] { SelectableOf(worker.gameObject) });
+            Assert.IsFalse(selMgr.StanceHotkeysEnabled, "Build menu owns Z/X/C/V while a worker is active");
+
+            selMgr.SelectMultiple(new[] { SelectableOf(soldier.gameObject) });
+            Assert.IsTrue(selMgr.StanceHotkeysEnabled);
+        }
+
+        [Test]
         public void UnitStance_SelectionManager_AppliesStanceToAllSelectedUnits()
         {
             var selMgrGo = new GameObject("SelectionManager");

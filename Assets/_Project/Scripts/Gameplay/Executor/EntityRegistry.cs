@@ -40,6 +40,8 @@ namespace Emberfront.Gameplay
             if (_ids.TryGetValue(c, out int id)) return new EntityId(id);
             // a hunted animal's carcass node lives on the (networked) unit: share the unit's id
             if (c.TryGetComponent<Unit>(out var unit) && !ReferenceEquals(unit, c) && _ids.TryGetValue(unit, out id)) return new EntityId(id);
+            // a farm's field node sits on a child of the (networked) farm building: share the building's id
+            if (c is ResourceNode && c.GetComponentInParent<Building>() is Building farm && farm != null) return IdOf(farm);
             id = _next++;
             _ids[c] = id;
             _objects[id] = c;
@@ -60,7 +62,11 @@ namespace Emberfront.Gameplay
         {
             if (id == EntityId.None || !_objects.TryGetValue(id.Value, out var obj)) return null;
             if (obj == null) { _objects.Remove(id.Value); return null; }   // destroyed since
-            return obj as T ?? (obj as Component)?.GetComponent<T>();
+            var comp = obj as Component;
+            var found = obj as T ?? comp?.GetComponent<T>();
+            // a farm building's id also names its field node (child object)
+            if (found == null && comp != null && typeof(T) == typeof(ResourceNode)) found = comp.GetComponentInChildren<T>();
+            return found;
         }
 
         public static EntityId[] IdsOf<T>(IReadOnlyList<T> components) where T : Component

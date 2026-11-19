@@ -18,6 +18,9 @@ namespace Emberfront.Gameplay
         private MeshRenderer _renderer;
         private Transform _ringTransform;
 
+        /// <summary>Number of ring meshes in the ping (outer + inner ripple).</summary>
+        public int RingCount => transform.childCount;
+
         public static GroundMarker Spawn(Vector3 position, Color? color = null)
         {
             var go = new GameObject("GroundMarker_Ping");
@@ -29,12 +32,15 @@ namespace Emberfront.Gameplay
             {
                 marker.markerColor = color.Value;
             }
+            marker.EnsureBuilt();   // idempotent; also covers contexts where Awake has not run (EditMode)
             return marker;
         }
 
-        private void Awake()
+        private void Awake() => EnsureBuilt();
+
+        private void EnsureBuilt()
         {
-            BuildMarkerMesh();
+            if (_ringMaterial == null) BuildMarkerMesh();
         }
 
         private void Update()
@@ -90,7 +96,19 @@ namespace Emberfront.Gameplay
             _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _renderer.receiveShadows = false;
 
-            mf.sharedMesh = GenerateRingMesh(0.7f, 1.0f, 24);
+            var ringMesh = GenerateRingMesh(0.7f, 1.0f, 24);
+            mf.sharedMesh = ringMesh;
+
+            // Second, smaller ring sharing the material: gives the ping a layered "ripple" look as the group scales up
+            var innerGo = new GameObject("InnerRing");
+            innerGo.transform.SetParent(transform, false);
+            innerGo.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            innerGo.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
+            innerGo.AddComponent<MeshFilter>().sharedMesh = ringMesh;
+            var innerRenderer = innerGo.AddComponent<MeshRenderer>();
+            innerRenderer.sharedMaterial = _ringMaterial;
+            innerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            innerRenderer.receiveShadows = false;
         }
 
         private static Mesh GenerateRingMesh(float innerR, float outerR, int segments)

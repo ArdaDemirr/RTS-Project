@@ -231,6 +231,95 @@ namespace Emberfront.Tests.EditMode
             Assert.AreNotEqual(0, mask & groundBit, "Minimap camera cullingMask must include Ground layer for terrain and fog overlay");
         }
 
+        // ── 3.3 remembered enemy buildings ────────────────────────────────
+
+        private int CountRememberedBlips(Color expected)
+        {
+            var blipPool = (List<Image>)typeof(MinimapUI).GetField("_blipPool", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(_minimap);
+            int n = 0;
+            for (int i = 0; i < blipPool.Count; i++)
+                if (blipPool[i].gameObject.activeSelf && Mathf.Approximately(blipPool[i].color.a, 0.75f)) n++;
+            return n;
+        }
+
+        private void RunUpdateBlips()
+        {
+            typeof(MinimapUI).GetMethod("UpdateBlips", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(_minimap, null);
+        }
+
+        [Test]
+        public void MinimapUI_EnemyBuilding_RememberedGreyedAfterLeavingVision_ForgottenWhenSeenDestroyed()
+        {
+            var svcGo = new GameObject("TestVisSvc_Minimap", typeof(VisibilityService));
+            _createdObjects.Add(svcGo);
+            var svc = svcGo.GetComponent<VisibilityService>();
+            svc.InitializeForTest(Vector2.zero, new Vector2(384f, 384f), 2f);
+            var grid = svc.GridOf(PlayerSlot.P1);
+
+            var bGo = new GameObject("EnemyBarracks", typeof(Building));
+            _createdObjects.Add(bGo);
+            var b = bGo.GetComponent<Building>();
+            b.Initialize("barracks", "Barracks", 500, new Vector2Int(2, 2));
+            b.SetOwner(PlayerSlot.P2);
+            bGo.transform.position = new Vector3(60f, 0f, 60f);
+
+            // unseen: nothing remembered
+            RunUpdateBlips();
+            Assert.AreEqual(0, _minimap.RememberedBuildingCount);
+
+            // seen: remembered, drawn in player colour (not greyed)
+            grid.BeginRefresh();
+            grid.Reveal(new Vector3(60f, 0f, 60f), 10f);
+            RunUpdateBlips();
+            Assert.AreEqual(1, _minimap.RememberedBuildingCount);
+            Assert.AreEqual(0, CountRememberedBlips(Color.grey));
+
+            // leaves vision (Explored): still remembered and drawn greyed
+            grid.BeginRefresh();
+            RunUpdateBlips();
+            Assert.AreEqual(1, _minimap.RememberedBuildingCount);
+            Assert.AreEqual(1, CountRememberedBlips(Color.grey), "last-known enemy building must stay on the minimap in explored fog");
+
+            // destroyed while out of sight: still remembered (player does not know)
+            Object.DestroyImmediate(bGo);
+            RunUpdateBlips();
+            Assert.AreEqual(1, _minimap.RememberedBuildingCount);
+            Assert.AreEqual(1, CountRememberedBlips(Color.grey));
+
+            // seeing the empty spot: forgotten
+            grid.BeginRefresh();
+            grid.Reveal(new Vector3(60f, 0f, 60f), 10f);
+            RunUpdateBlips();
+            Assert.AreEqual(0, _minimap.RememberedBuildingCount);
+            Assert.AreEqual(0, CountRememberedBlips(Color.grey));
+        }
+
+        [Test]
+        public void MinimapUI_EnemyBuilding_DestroyedInFullView_IsForgottenImmediately()
+        {
+            var svcGo = new GameObject("TestVisSvc_Minimap2", typeof(VisibilityService));
+            _createdObjects.Add(svcGo);
+            var svc = svcGo.GetComponent<VisibilityService>();
+            svc.InitializeForTest(Vector2.zero, new Vector2(384f, 384f), 2f);
+            var grid = svc.GridOf(PlayerSlot.P1);
+
+            var bGo = new GameObject("EnemyHouse", typeof(Building));
+            _createdObjects.Add(bGo);
+            var b = bGo.GetComponent<Building>();
+            b.Initialize("house", "House", 200, new Vector2Int(2, 2));
+            b.SetOwner(PlayerSlot.P2);
+            bGo.transform.position = new Vector3(100f, 0f, 100f);
+
+            grid.BeginRefresh();
+            grid.Reveal(new Vector3(100f, 0f, 100f), 10f);
+            RunUpdateBlips();
+            Assert.AreEqual(1, _minimap.RememberedBuildingCount);
+
+            Object.DestroyImmediate(bGo);
+            RunUpdateBlips();
+            Assert.AreEqual(0, _minimap.RememberedBuildingCount);
+        }
+
         [Test]
         public void TacticalHUDController_TargetWithoutActions_DocksInfoPanelToBottomLeft()
         {

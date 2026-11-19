@@ -303,6 +303,10 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            // With the Tactical HUD active, ActionGridUI owns Tab + the Q..V build hotkeys. Handling them here too
+            // fired every hotkey twice in one frame (StartPlacement, then the grid's toggle cancelled it).
+            if (SuppressLegacyOnGui) return;
+
             var selection = SelectionManager.Instance;
             bool hasWorker = selection != null && selection.HasWorkerSelected;
 
@@ -972,6 +976,8 @@ namespace Emberfront.Gameplay
             // Row 3: wall (Z), walldoor (X)
             AddCatalogEntry("wall", "Sur", $"{FinalBuildingsFolder}/Walls/Wall_Age_1.prefab", Key.Z, 10, new Vector2Int(6, 2), "Economy");
             AddCatalogEntry("walldoor", "Sur Kapısı", $"{FinalBuildingsFolder}/Walls/Wall_Door_Age_1.prefab", Key.X, 50, new Vector2Int(8, 3), "Economy");
+            // farm (C): infinite food field for its owner's workers (FarmField child = ResourceNode farm_field)
+            AddCatalogEntry("farm", "Çiftlik", $"{FinalBuildingsFolder}/red/farm_red.prefab", Key.C, 60, new Vector2Int(5, 4), "Economy");
 
             // Category: Military
             // Row 1: barracks (Q), archery (W), blacksmith (E), watchtower (R)
@@ -982,6 +988,8 @@ namespace Emberfront.Gameplay
 
             // Row 2: castle (A)
             AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 350, new Vector2Int(6, 6), "Military");
+            // stable (S): trains the cavalry line from units.json (trained_at = stable)
+            AddCatalogEntry("stable", "Ahır", $"{FinalBuildingsFolder}/red/stable_red.prefab", Key.S, 175, new Vector2Int(6, 4), "Military");
 
             EditorUtility.SetDirty(this);
             Debug.Log($"[BuildingPlacementManager] Setup final building catalog completed with {availableBuildings.Count} entries.");
