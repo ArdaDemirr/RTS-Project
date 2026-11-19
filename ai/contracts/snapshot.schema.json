@@ -25,7 +25,17 @@
           "unit_id": { "type": "string" },
           "count": { "type": "integer", "minimum": 1 },
           "avg_hp_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
-          "zones": { "type": "array", "items": { "type": "string" }, "maxItems": 9 }
+          "zones": { "type": "array", "items": { "type": "string" }, "maxItems": 9 },
+          "stances": {
+            "type": "object", "additionalProperties": false,
+            "description": "Optional. Units of this type per stance (counts sum to count).",
+            "properties": {
+              "aggressive": { "type": "integer", "minimum": 1 },
+              "defensive": { "type": "integer", "minimum": 1 },
+              "stand_ground": { "type": "integer", "minimum": 1 },
+              "passive": { "type": "integer", "minimum": 1 }
+            }
+          }
         }
       }
     },

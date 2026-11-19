@@ -6,7 +6,7 @@
   "population": { "current": 14, "cap": 20 },
   "own_army": [
     { "unit_id": "worker", "count": 9, "avg_hp_pct": 100, "zones": ["south_east"] },
-    { "unit_id": "archer", "count": 3, "avg_hp_pct": 87, "zones": ["south_east", "east"] },
+    { "unit_id": "archer", "count": 3, "avg_hp_pct": 87, "zones": ["south_east", "east"], "stances": { "aggressive": 2, "passive": 1 } },
     { "unit_id": "spearman", "count": 2, "avg_hp_pct": 100, "zones": ["south_east"] }
   ],
   "visible_enemies": [

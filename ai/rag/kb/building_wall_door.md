@@ -4,7 +4,7 @@ type: building
 title: Gate
 ---
 Gate is an Age 1 building. Reinforced gate allowing friendly passage.
-Cost: 30 stone. HP: 2700. Build time: 30 s.
+Cost: 30 wood. HP: 2700. Build time: 30 s.
 Population bonus: +0.
 Requires: Wall.
 Trains: none.

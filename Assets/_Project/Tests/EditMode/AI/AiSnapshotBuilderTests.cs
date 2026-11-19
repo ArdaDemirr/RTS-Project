@@ -207,6 +207,31 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void OwnArmy_ReportsStanceCountsPerUnitType()
+        {
+            var a = SpawnUnit("archer", PlayerSlot.P1, SouthWest);
+            var b = SpawnUnit("archer", PlayerSlot.P1, SouthWest);
+            var c = SpawnUnit("archer", PlayerSlot.P1, SouthWest);
+            var s = SpawnUnit("spearman", PlayerSlot.P1, SouthWest);
+            a.GetComponent<UnitCombat>().SetStance(UnitStance.Passive);
+            b.GetComponent<UnitCombat>().SetStance(UnitStance.Passive);
+            c.GetComponent<UnitCombat>().SetStance(UnitStance.StandGround);
+            s.GetComponent<UnitCombat>().SetStance(UnitStance.Defensive);
+
+            var army = AiSnapshotBuilder.Build(PlayerSlot.P1, "m1").own_army;
+
+            var archers = army.Single(g => g.unit_id == "archer");
+            Assert.AreEqual(2, archers.stances["passive"]);
+            Assert.AreEqual(1, archers.stances["stand_ground"]);
+            Assert.IsFalse(archers.stances.ContainsKey("aggressive"));
+            Assert.AreEqual(1, army.Single(g => g.unit_id == "spearman").stances["defensive"]);
+
+            var json = JObject.Parse(AiSnapshotBuilder.BuildJson(PlayerSlot.P1, "m1"));
+            var jArcher = json["own_army"].Single(g => (string)g["unit_id"] == "archer");
+            Assert.AreEqual(2, (int)jArcher["stances"]["passive"]);
+        }
+
+        [Test]
         public void ResourcesPopulationTechAndBuildings_AreReadFromTheOwnPlayer()
         {
             PlayerState.Get(PlayerSlot.P1).AddTech("wheelbarrow");

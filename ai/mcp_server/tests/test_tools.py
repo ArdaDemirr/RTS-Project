@@ -220,3 +220,21 @@ def test_estimate_accepts_flat_single_item(monkeypatch):
     assert server.estimate_plan_cost(unit_type="dragon")["error"] == "UNKNOWN_DEF_ID"
     assert server.estimate_plan_cost(unit_type="archer", tech_id="age_2")["error"] == "INVALID_ARGUMENT"
     assert server.estimate_plan_cost()["error"] == "INVALID_ARGUMENT"
+
+
+def test_army_reports_stances_and_old_snapshots_still_valid(monkeypatch, tmp_path):
+    snap = json.loads((FIX / "cavalry_north.json").read_text(encoding="utf-8"))
+    for g in snap["own_army"]:
+        if g["unit_id"] == "archer":
+            g["stances"] = {"passive": 2, "stand_ground": 1}
+    jsonschema.validate(snap, SCHEMA)
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps(snap), encoding="utf-8")
+    monkeypatch.setenv("RTS_SESSION_FILE", str(f))
+    units = {u["unit_id"]: u for u in server.get_army_status()["units"]}
+    assert units["archer"]["stances"] == {"passive": 2, "stand_ground": 1}
+    assert "stances" not in units["spearman"]
+    bad = json.loads(json.dumps(snap))
+    bad["own_army"][1]["stances"] = {"sleeping": 1}
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(bad, SCHEMA)

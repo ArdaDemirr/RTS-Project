@@ -21,11 +21,48 @@ namespace Emberfront.Gameplay
         public int woodCost = 50;
         public int foodCost = 0;
         public int goldCost = 0;
-        public int stoneCost = 0;
         public Vector2Int size = new Vector2Int(3, 3);
         public string category = "Main";
 
-        public ResourceBag CostBag => new ResourceBag(woodCost, foodCost, goldCost);
+        /// <summary>Catalog price kept in the scene; only used when buildings.json has no price for this building.</summary>
+        public ResourceBag CatalogCostBag => new ResourceBag(woodCost, foodCost, goldCost);
+
+        /// <summary>
+        /// The price the game shows, checks and charges: buildings.json (GameDatabase, matched by
+        /// normalized id) so the game and the AI always agree. Falls back to the catalog fields only
+        /// when the building has no json entry or an empty json cost (warns once per id).
+        /// </summary>
+        public ResourceBag CostBag => BuildingCostLookup.Resolve(buildingId, CatalogCostBag);
+
+        /// <summary>Short Turkish cost line, e.g. "75 Odun | 100 Altın".</summary>
+        public string CostText => BuildingCostLookup.Format(CostBag);
+    }
+
+    /// <summary>Single source of truth for building prices: GameData/buildings.json.</summary>
+    public static class BuildingCostLookup
+    {
+        static readonly HashSet<string> _warned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public static ResourceBag Resolve(string buildingId, ResourceBag catalogFallback)
+        {
+            if (GameDatabase.TryGetBuilding(buildingId, out var def) && def != null)
+            {
+                var bag = def.CostBag;
+                if (bag.Wood > 0 || bag.Food > 0 || bag.Gold > 0) return bag;
+            }
+            if (_warned.Add(buildingId ?? string.Empty))
+                Debug.LogWarning($"[BuildingCost] '{buildingId}' has no price in buildings.json; using the scene catalog price {catalogFallback}.");
+            return catalogFallback;
+        }
+
+        public static string Format(ResourceBag bag)
+        {
+            var parts = new List<string>(3);
+            if (bag.Food > 0) parts.Add($"{bag.Food} Gıda");
+            if (bag.Wood > 0) parts.Add($"{bag.Wood} Odun");
+            if (bag.Gold > 0) parts.Add($"{bag.Gold} Altın");
+            return parts.Count == 0 ? "Ücretsiz" : string.Join(" | ", parts);
+        }
     }
 
     /// <summary>
@@ -332,7 +369,7 @@ namespace Emberfront.Gameplay
             {
                 if (!PlayerState.Local.CanAfford(entry.CostBag))
                 {
-                    Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {entry.displayName} için gereken: {entry.woodCost} Odun, Mevcut: {PlayerState.Local.Resources.Wood}");
+                    Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {entry.displayName} için gereken: {entry.CostText}");
                     return;
                 }
             }
@@ -560,7 +597,7 @@ namespace Emberfront.Gameplay
             // Affordability is checked here for quick feedback; the host checks and spends again when it runs the order
             if (deductResourcesOnPlace && PlayerState.Local != null && !PlayerState.Local.CanAfford(_activeEntry.CostBag))
             {
-                Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {_activeEntry.CostBag.Wood} Odun gerekli.");
+                Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {_activeEntry.CostText} gerekli.");
                 return;
             }
 
@@ -847,7 +884,7 @@ namespace Emberfront.Gameplay
                 string bannerText;
                 if (!canAfford)
                 {
-                    bannerText = $"Yetersiz Kaynak! ({_activeEntry.woodCost} Odun gerekli)";
+                    bannerText = $"Yetersiz Kaynak! ({_activeEntry.CostText} gerekli)";
                 }
                 else if (_isCurrentPositionValid)
                 {
@@ -880,7 +917,7 @@ namespace Emberfront.Gameplay
 
                 string hotkeyStr = b.hotkey != Key.None ? $"[{b.hotkey}]" : "";
                 string costColor = canAfford ? "#ffdd44" : "#ff5555";
-                string costText = b.woodCost > 0 ? $"{b.woodCost} Odun" : "0 Odun";
+                string costText = b.CostText;
 
                 string nameColor = canAfford ? "#ffffff" : "#aaaaaa";
                 string btnContent = $"<color={nameColor}><b>{hotkeyStr} {b.displayName}</b></color>\n<color={costColor}>{costText}</color>";

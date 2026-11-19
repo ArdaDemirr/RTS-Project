@@ -171,8 +171,8 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "(good for Archers and Riflemen holding a position).\n"
         "- Passive [Pasif, V]: never attacks, not even when attacked; useful for scouts and for keeping units out "
         "of a fight. Wildlife is passive.\n"
-        "Stances are set by the player in the game; the AI Commander cannot change them and the snapshot does not "
-        "report them."))
+        "Stances are set by the player in the game; the AI Commander cannot change them, but it can see them: "
+        "the army status lists how many units of each type are in each stance."))
 
     docs["rule_ages"] = _doc("rule_ages", "rule", "Ages", (
         "The game has two ages. Everyone starts in Age I. Age II is researched at the Town Center "

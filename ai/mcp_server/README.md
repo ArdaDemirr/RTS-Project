@@ -5,7 +5,7 @@ Eight narrow, read-mostly tools over the fog-filtered session snapshot (`ai/cont
 | Tool | Purpose |
 |---|---|
 | `get_player_resources` | wood/food/gold + population |
-| `get_army_status` | own military by unit type (HP %, zones) |
+| `get_army_status` | own military by unit type (HP %, zones, stance counts) |
 | `get_visible_enemies` | currently visible enemies only (fog of war) |
 | `get_technology_status` | age, researched, researching, `available_next` |
 | `get_base_status` | own buildings + population |
