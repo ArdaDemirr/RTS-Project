@@ -11,30 +11,13 @@
 ## ⏳ Sırada Bekleyen Özellikler (Active Backlog)
 
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
-- [ ] **1.1. Kaynak Başına Çalışan İşçi Sayacı & Boşta İşçi HUD:**
-  - Üst bardaki kaynak ikonlarının soluna o kaynağı toplayan aktif işçi sayısı kutucukları:
-    - `[X] [Yiyecek İkonu] Miktar` (Örn: `[12] [Et] 297`)
-    - `[X] [Odun İkonu] Miktar` (Örn: `[8] [Odun] 84`)
-    - `[X] [Altın İkonu] Miktar` (Örn: `[4] [Altın] 105`)
-    - `[X] [İşçi İkonu] Toplam İşçi` (Sol kutucukta boşta işçi sayısı, sağda toplam işçi: `[0] [İşçi] 21`)
-    - `[Ev İkonu] Nüfus / Kapasite` (Örn: `30 / 40`).
-  - Sayı rozetlerine tıklandığında o kaynaktaki işçileri sırayla seçebilme / odaklanabilme.
-- [ ] **1.2. Genel Üretim Kuyruğu (Global Production Queue):**
-  - Ekranın üst/orta kısmında tüm binalarda (Kışla, TC, Ahır vb.) o anda eğitilen birimleri ve teknolojileri tek yatay hatta gösteren karusel barı.
-  - Aktif üretilen en öndeki öğede **dairesel pasta dolumu (clock/pie-wipe progress)** efekti.
-  - Kuyruktaki simgeye sağ tıklayarak üretimi sıradan iptal edebilme ve kaynağı geri alma.
 - [ ] **1.3. Zengin Hover Tooltip (Bilgi Kartı Pop-up) Sistemi:**
   - Butonların (inşa, eğitim, teknoloji) üzerine gelindiğinde açılan altın çerçeveli koyu bilgi kartı:
     - Başlık ve Kısayol Tuşu: Örn. `TOWN CENTER [Q]`
     - Dinamik Kaynak Bedeli: Kaynak yetiyorsa beyaz, **yetersizse kırmızı yanan kaynak ikonlu maliyet** (`500 [Odun]`, `200 [Yiyecek], 200 [Altın]`).
     - İnşa Limiti / Önkoşul: `İnşa Limiti: 1 / 1` (kırmızı/yeşil uyarı).
     - Etki / Açıklama / Bonuslar: Örn. `Madencilerin altın toplama hızını %20 artırır.`
-- [ ] **1.4. Sistem Bildirimleri & Chat Entegrasyonu:**
-  - Oyunda birim basılamadığında veya inşaat tamamlandığında sol ekrana gelen bildirimler:
-    - `[Bina Adı] inşası tamamlandı.`
-    - `[Birim Adı] üretmek için ek [Miktar] [Kaynak İkonu] gerekiyor.`
-    - Nüfus tıkandığında: `Daha fazla birim için Ev inşa edin!`
-- [ ] **1.5. İnfo ve Aksiyon Panellerinin Komple Revizyonu:**
+- [ ] **1.5. İnfo ve Aksiyon Panellerinin Komple Revizyonu:** (Can: lite stat rows done — saldırı/menzil/aralık, zırh, hız, görüş, duruş, güçlü/zayıf, bina zırh/görüş/üretim satırları; kalan: portre, bayrak, [+] detay butonu, bina savunma menzili/garrison, ActionGrid AoE3 çerçeve estetiği — sahne/prefab gerektirir)
   - **Birim Bilgi Kartı:** Can barı, hız (çizme), zırh (kalkan), saldırı güçleri (kılıç/yay/kuşatma), birim portresi, oyuncu bayrağı ve `[+]` detay açma butonu.
   - **Bina Bilgi Kartı:** Bina canı, savunma saldırı menzili, garrison (içeri alma) kapasitesi ve bayrak.
   - **Aksiyon Izgarası (ActionGrid):** Formasyonlar, duruşlar, inşa butonları ve yeteneklerin AoE3 ahşap/metal çerçeve estetiğine uyarlanması.
@@ -96,8 +79,6 @@
   - Bina maliyetleri, birim üretim süreleri, toplama hızları ve kaynak dağılımının dengeli ve akıcı bir oyun döngüsü için kalibre edilmesi.
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):**
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
-- [ ] **7.7. MCP 3D Viewport ile AI Komutan Panelini Birleştirme:**
-  - AI taktik tavsiye ürettiğinde sağ alttaki 3D modelin ağzını oynatarak konuşması.
 - [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
   - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
 
@@ -105,6 +86,11 @@
 
 ## ✅ Tamamlanan Özellikler (Completed)
 
+- [x] **Genel Üretim Kuyruğu (1.2) (Can):**
+  - Üst orta, üst barın hemen altında (`GlobalQueueUI`, çalışma anında kurulur, saniyede 5 yenilenir): yerel oyuncunun tüm binalarındaki üretim/araştırma öğeleri tek yatay şeritte (en fazla 10 kutu, fazlası başlıkta `+N`). Her binanın en öndeki öğesinde dairesel pasta dolumu; yığın `xN`. Sağ tık: `CancelQueueCommand` ile iptal + iade (CommandBus, istemcide de çalışır). Sol tık: binayı seçer ve kamerayı odaklar. Not: kutular simge yerine Türkçe isim metni gösterir (birim ikon sprite'ı yok).
+- [x] **Kaynak Başına Çalışan İşçi Sayacı & Boşta İşçi HUD (1.1) (Can):**
+  - Üst bardaki Gıda/Odun/Altın yazılarının soluna o kaynağı toplayan işçi sayısı rozetleri, Nüfus yazısının soluna `[boşta] İşçi [toplam]` rozeti (`WorkerCountersUI`, çalışma anında kurulur, saniyede 4 yenilenir). Rozete tıklayınca o işçiler sırayla seçilir ve kamera odaklanır.
+  - Host/offline'da sayım `Gatherer` durumundan; istemcide Gatherer kapalı olduğundan replike animasyon etkinliğinden (yalnızca o an toplayanlar, tahmini sayı). Not: rozetler metin tabanlıdır (kaynak ikon sprite'ı yok).
 - [x] **Keşfedilen Düşman Binalarının Minimap Kalıcılığı (3.3) (Can):**
   - Görülen düşman binası sis altında (Explored) minimapte gri tonlu "son bilinen" simge olarak kalır; yalnızca yeri tekrar görülüp yıkılmış olduğu anlaşılınca silinir (`MinimapUI`, oyuncuya özel yerel hafıza).
 - [x] **Süvari Görüş Alanı Düzenlemesi (3.4) (Can):**
@@ -139,3 +125,8 @@
   - Rally noktasında direk + takım renginde (P1 mavi, P2 kırmızı) bez sancak ve kalkan amblemi; binadan sancağa kesikli çizgi (yalnızca yerel görsel). Kaynak rally'sinde sancak kaynağın dibinde belirir. (Can)
 - [x] **Sağ Tık İntikal Cilası (7.2):**
   - Hareket halkası genişleyip solan çift halkalı (dalgalanma) ping efektine kavuştu (`GroundMarker`). (Can)
+- [x] **Sistem Bildirimleri & Chat Entegrasyonu (1.4) (Can):**
+  - Sol ekranda (sohbet kutusunun altında) kendi kendini kuran bildirim akışı (`NotificationFeedUI`): `[Bina] inşası tamamlandı.`, `[Birim] eğitildi.` (tekrarlar `(x3)` ile birleşir), nüfus tıkanınca `Daha fazla birim için Ev inşa edin!` (30 sn'de bir), `N. Çağ'a ulaşıldı!` ve `[Birim/Bina] üretmek/inşa etmek için ek [Miktar] [Kaynak] gerekiyor.`; bina, çağ ve nüfus mesajları sohbet geçmişine de "Sistem" olarak yazılır.
+  - Client'ta bina/birim/nüfus/çağ bildirimleri çoğaltılmış durumdan algılanır; "kaynak yetersiz" mesajı yalnızca host/offline'da (`CommandBus.OnResult`) çalışır, client için `NotifyShortage` hazır ama butonlara bağlanmadı.
+- [x] **MCP 3D Viewport ile AI Komutan Panelini Birleştirme (7.7) (Can):**
+  - AI taktik tavsiye verdiğinde portre konuşur (`PostAdvice` → ağız fonemleri + baş hareketi); konuşma süresi metin uzunluğuna bağlandı, AI düşünürken portre şeridinde "Düşünüyor..." görünür, hata/iptalde temizlenir.

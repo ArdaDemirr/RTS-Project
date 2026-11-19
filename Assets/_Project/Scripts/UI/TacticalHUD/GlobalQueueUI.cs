@@ -1,0 +1,273 @@
+using System;
+using System.Collections.Generic;
+using Emberfront.Core;
+using Emberfront.Gameplay;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Selectable = Emberfront.Gameplay.Selectable;
+
+namespace Emberfront.UI.TacticalHUD
+{
+    /// <summary>
+    /// Global production queue (TASKS 1.2): one horizontal strip at the top centre listing everything the local player's
+    /// buildings are producing / researching. The first item of each building shows a pie-wipe progress.
+    /// Left click: select building + jump camera. Right click: cancel through CommandBus (works on clients; refund by executor).
+    /// Self-bootstrapping: no scene changes needed. Reads ProductionQueue.Queue, which is network-mirrored on clients.
+    /// </summary>
+    public class GlobalQueueUI : MonoBehaviour
+    {
+        public const int MaxSlots = 10;
+        const float RefreshInterval = 0.2f;
+        const float SlotSize = 46f;
+        const float Gap = 4f;
+        const float Pad = 8f;
+
+        public class Entry
+        {
+            public ProductionQueue Queue;
+            public Building Building;
+            public int Index;
+            public bool IsTech;
+            public string Id;
+            public string Label;
+            public int Count;
+            public float Progress;
+            public bool Active; // first item of its building = currently being produced
+        }
+
+        // ---------- pure list logic (unit tested) ----------
+
+        /// <summary>Flattens the queues of all live buildings owned by local into one ordered list (max entries).
+        /// Returns the total number of items before truncation.</summary>
+        public static int BuildEntries(IReadOnlyList<Building> buildings, PlayerSlot local, List<Entry> result, int max = MaxSlots)
+        {
+            result.Clear();
+            int total = 0;
+            if (buildings == null) return 0;
+            for (int b = 0; b < buildings.Count; b++)
+            {
+                var building = buildings[b];
+                if (building == null || building.IsDead || building.Owner != local) continue;
+                var queue = building.GetComponent<ProductionQueue>();
+                if (queue == null) continue;
+                var items = queue.Queue;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    total++;
+                    if (result.Count >= max) continue;
+                    var it = items[i];
+                    result.Add(new Entry
+                    {
+                        Queue = queue,
+                        Building = building,
+                        Index = i,
+                        IsTech = it.IsTech,
+                        Id = it.Id,
+                        Label = it.IsTech ? UiNames.TechName(it.Id, it.DisplayName) : UiNames.UnitName(it.Id, it.DisplayName),
+                        Count = it.Count,
+                        Progress = i == 0 ? it.Progress : 0f,
+                        Active = i == 0,
+                    });
+                }
+            }
+            return total;
+        }
+
+        public static void Cancel(Entry e)
+        {
+            if (e == null || e.Building == null) return;
+            CommandBus.Submit(new CancelQueueCommand { Building = EntityRegistry.IdOf(e.Building), QueueIndex = e.Index });
+        }
+
+        // ---------- bootstrap ----------
+
+        static GlobalQueueUI _instance;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => _instance = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Init()
+        {
+            if (_instance != null) return;
+            var go = new GameObject("GlobalQueueUI");
+            DontDestroyOnLoad(go);
+            _instance = go.AddComponent<GlobalQueueUI>();
+        }
+
+        // ---------- runtime ----------
+
+        class Slot
+        {
+            public GameObject Root;
+            public Image Bg, Pie;
+            public TextMeshProUGUI Label, CountText;
+            public SlotClick Click;
+        }
+
+        readonly List<Entry> _entries = new List<Entry>();
+        readonly List<Slot> _slots = new List<Slot>();
+        RectTransform _panel;
+        TextMeshProUGUI _header;
+        Sprite _white;
+        TMP_FontAsset _font;
+        float _next;
+
+        void Update()
+        {
+            if (Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + RefreshInterval;
+
+            if (_panel == null && !BuildPanel()) return;
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            int total = BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries);
+            bool any = _entries.Count > 0;
+            if (_panel.gameObject.activeSelf != any) _panel.gameObject.SetActive(any);
+            if (!any) return;
+
+            float w = Pad * 2f + _entries.Count * SlotSize + (_entries.Count - 1) * Gap;
+            _panel.sizeDelta = new Vector2(Mathf.Max(w, 120f), SlotSize + 26f);
+            _header.text = total > _entries.Count ? $"Üretim ({total}, +{total - _entries.Count})" : $"Üretim ({total})";
+
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                var s = _slots[i];
+                bool on = i < _entries.Count;
+                if (s.Root.activeSelf != on) s.Root.SetActive(on);
+                if (!on) continue;
+                var e = _entries[i];
+                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), -20f);
+                s.Label.text = e.Label;
+                s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
+                s.Pie.fillAmount = e.Progress;
+                s.Pie.gameObject.SetActive(e.Active);
+                s.Bg.color = e.IsTech ? new Color(0.35f, 0.25f, 0.5f, 0.95f) : (e.Active ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : new Color(0.15f, 0.15f, 0.15f, 0.9f));
+                var captured = e;
+                s.Click.OnLeft = () => Jump(captured);
+                s.Click.OnRight = () => Cancel(captured);
+            }
+        }
+
+        static void Jump(Entry e)
+        {
+            if (e == null || e.Building == null) return;
+            var sm = SelectionManager.Instance;
+            var sel = e.Building.Selectable != null ? e.Building.Selectable : e.Building.GetComponent<Selectable>();
+            if (sm != null && sel != null)
+            {
+                sm.DeselectAll();
+                sm.SelectUnit(sel);
+            }
+            var cam = FindAnyObjectByType<RTSCameraController>();
+            if (cam != null) cam.FocusOn(e.Building.transform.position);
+        }
+
+        bool BuildPanel()
+        {
+            var hud = TacticalHUDController.Instance;
+            if (hud == null) return false;
+            var canvas = hud.GetComponentInParent<Canvas>();
+            var parent = canvas != null ? canvas.rootCanvas.transform : hud.transform;
+
+            var tmp = hud.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (tmp != null) _font = tmp.font;
+
+            var tex = new Texture2D(4, 4);
+            var px = new Color[16];
+            for (int i = 0; i < 16; i++) px[i] = Color.white;
+            tex.SetPixels(px);
+            tex.Apply();
+            _white = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
+
+            var go = new GameObject("GlobalQueuePanel", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            _panel = (RectTransform)go.transform;
+            _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 1f);
+            _panel.anchoredPosition = new Vector2(0f, -54f); // below the 48px top bar, clear of banners (left) and AI panel (right)
+            var bg = go.GetComponent<Image>();
+            bg.sprite = _white;
+            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.75f);
+
+            _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
+            var hrt = _header.rectTransform;
+            hrt.anchorMin = new Vector2(0f, 1f); hrt.anchorMax = new Vector2(1f, 1f); hrt.pivot = new Vector2(0.5f, 1f);
+            hrt.anchoredPosition = new Vector2(0f, -2f); hrt.sizeDelta = new Vector2(0f, 16f);
+
+            _slots.Clear();
+            for (int i = 0; i < MaxSlots; i++) _slots.Add(MakeSlot(_panel, i));
+            _panel.gameObject.SetActive(false);
+            return true;
+        }
+
+        Slot MakeSlot(Transform parent, int i)
+        {
+            var s = new Slot();
+            var go = new GameObject("Slot" + i, typeof(RectTransform), typeof(Image), typeof(SlotClick));
+            go.transform.SetParent(parent, false);
+            s.Root = go;
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(SlotSize, SlotSize);
+            s.Bg = go.GetComponent<Image>();
+            s.Bg.sprite = _white;
+            s.Click = go.GetComponent<SlotClick>();
+
+            var pieGo = new GameObject("Pie", typeof(RectTransform), typeof(Image));
+            pieGo.transform.SetParent(go.transform, false);
+            var prt = (RectTransform)pieGo.transform;
+            prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one; prt.offsetMin = prt.offsetMax = Vector2.zero;
+            s.Pie = pieGo.GetComponent<Image>();
+            s.Pie.sprite = _white;
+            s.Pie.type = Image.Type.Filled;
+            s.Pie.fillMethod = Image.FillMethod.Radial360;
+            s.Pie.fillOrigin = (int)Image.Origin360.Top;
+            s.Pie.fillClockwise = true;
+            s.Pie.color = new Color(1f, 0.85f, 0.3f, 0.45f);
+            s.Pie.raycastTarget = false;
+
+            s.Label = MakeText(go.transform, "Label", 9, FontStyles.Bold, Color.white);
+            var lrt = s.Label.rectTransform;
+            lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.offsetMin = new Vector2(1f, 1f); lrt.offsetMax = new Vector2(-1f, -1f);
+            s.Label.overflowMode = TextOverflowModes.Truncate;
+
+            s.CountText = MakeText(go.transform, "Count", 10, FontStyles.Bold, new Color(1f, 0.9f, 0.4f));
+            var crt = s.CountText.rectTransform;
+            crt.anchorMin = new Vector2(1f, 0f); crt.anchorMax = new Vector2(1f, 0f); crt.pivot = new Vector2(1f, 0f);
+            crt.anchoredPosition = new Vector2(-2f, 1f); crt.sizeDelta = new Vector2(30f, 14f);
+            s.CountText.alignment = TextAlignmentOptions.BottomRight;
+
+            go.SetActive(false);
+            return s;
+        }
+
+        TextMeshProUGUI MakeText(Transform parent, string name, float size, FontStyles style, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var t = go.AddComponent<TextMeshProUGUI>();
+            if (_font != null) t.font = _font;
+            t.fontSize = size;
+            t.fontStyle = style;
+            t.alignment = TextAlignmentOptions.Center;
+            t.color = color;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        class SlotClick : MonoBehaviour, IPointerClickHandler
+        {
+            public Action OnLeft, OnRight;
+            public void OnPointerClick(PointerEventData d)
+            {
+                if (d.button == PointerEventData.InputButton.Left) OnLeft?.Invoke();
+                else if (d.button == PointerEventData.InputButton.Right) OnRight?.Invoke();
+            }
+        }
+    }
+}

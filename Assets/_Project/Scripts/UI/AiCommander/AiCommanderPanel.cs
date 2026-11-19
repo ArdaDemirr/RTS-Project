@@ -192,6 +192,7 @@ namespace Emberfront.UI.AiCommander
             _whyAsking = why;
             if (why) RebuildContent();   // NEDEN? button greys out while waiting
             _askStart = Time.unscaledTime;
+            if (!why) ShowMcpThinking();
             _cancelBtn.gameObject.SetActive(true);
             _sendBtn.interactable = false;
             _cts = new CancellationTokenSource();
@@ -214,6 +215,7 @@ namespace Emberfront.UI.AiCommander
 
             if (!result.Ok)
             {
+                if (!why) ClearMcpStatus();
                 _statusTxt.text = "";
                 if (result.Cancelled) SetNotice("İstek iptal edildi.", Dim);
                 else SetNotice(FriendlyError(result), Red);
@@ -287,6 +289,19 @@ namespace Emberfront.UI.AiCommander
 
             string line = env.plan != null && !string.IsNullOrWhiteSpace(env.plan.summary) ? env.plan.summary : env.explanation;
             PostToMcp(line);
+        }
+
+        // 7.7: the portrait strip mirrors the panel: "thinking" while waiting, then the answer is spoken (PostAdvice -> talk burst)
+        static void ShowMcpThinking()
+        {
+            var hud = TacticalHUDController.Instance;
+            if (hud != null && hud.McpViewport != null) hud.McpViewport.ShowStatus("AI Komutan", "Düşünüyor...");
+        }
+
+        static void ClearMcpStatus()
+        {
+            var hud = TacticalHUDController.Instance;
+            if (hud != null && hud.McpViewport != null) hud.McpViewport.ClearAdvice();
         }
 
         static void PostToMcp(string text)

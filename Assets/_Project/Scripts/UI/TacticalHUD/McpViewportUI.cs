@@ -301,7 +301,32 @@ namespace Emberfront.UI.TacticalHUD
                 SetExpanded(true);
             }
 
-            PlayTalkBurst(2.4f);
+            PlayTalkBurst(TalkDurationFor(message));
+        }
+
+        /// <summary>Talking time that follows the subtitle length (about 22 chars per second, 1.6 to 7 s).</summary>
+        public static float TalkDurationFor(string message)
+        {
+            int len = string.IsNullOrWhiteSpace(message) ? 0 : message.Trim().Length;
+            return Mathf.Clamp(0.8f + len * 0.045f, 1.6f, 7f);
+        }
+
+        /// <summary>
+        /// Shows a short status line (e.g. "thinking") on the portrait strip without opening the drawer and without talking.
+        /// </summary>
+        public void ShowStatus(string title, string message)
+        {
+            if (adviceBannerRoot != null) adviceBannerRoot.SetActive(true);
+            if (statusText != null)
+            {
+                statusText.text = title ?? string.Empty;
+                statusText.gameObject.SetActive(!string.IsNullOrEmpty(title));
+            }
+            if (adviceMessageText != null)
+            {
+                adviceMessageText.text = message ?? string.Empty;
+                adviceMessageText.gameObject.SetActive(!string.IsNullOrEmpty(message));
+            }
         }
 
         /// <summary>
