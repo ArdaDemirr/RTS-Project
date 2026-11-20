@@ -9,4 +9,4 @@ Population bonus: +10.
 Requires: none.
 Trains: Worker.
 Researches: Age II, Wheelbarrow.
-Resource drop-off: wood, food, gold.
+Resource drop-off: wood, food, gold, stone.

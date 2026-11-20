@@ -333,12 +333,14 @@ namespace Emberfront.Gameplay
                 if (bag.Food > 0) parts.Add($"{bag.Food}F");
                 if (bag.Wood > 0) parts.Add($"{bag.Wood}W");
                 if (bag.Gold > 0) parts.Add($"{bag.Gold}G");
+                if (bag.Stone > 0) parts.Add($"{bag.Stone}S");
             }
             else
             {
                 if (bag.Food > 0) parts.Add($"{bag.Food} Food");
                 if (bag.Wood > 0) parts.Add($"{bag.Wood} Wood");
                 if (bag.Gold > 0) parts.Add($"{bag.Gold} Gold");
+                if (bag.Stone > 0) parts.Add($"{bag.Stone} Stone");
             }
             return parts.Count > 0 ? string.Join(", ", parts) : "Ücretsiz";
         }

@@ -85,11 +85,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 123ec2a27e0e6b141814f68f4a28c0fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ResourceNode
-  nodeDefId: uf_resource_rock_3
-  resourceType: 2
-  maxAmount: 800
-  currentAmount: 800
-  gatherRate: 1
+  nodeDefId: stone_mine
+  resourceType: 3
+  maxAmount: 600
+  currentAmount: 600
+  gatherRate: 0.9
   isInfinite: 0
   harvestRadius: 2
   obstacle: {fileID: 0}

@@ -48,7 +48,7 @@ namespace Emberfront.Gameplay
             if (GameDatabase.TryGetBuilding(buildingId, out var def) && def != null)
             {
                 var bag = def.CostBag;
-                if (bag.Wood > 0 || bag.Food > 0 || bag.Gold > 0) return bag;
+                if (!bag.IsZero) return bag;
             }
             if (_warned.Add(buildingId ?? string.Empty))
                 Debug.LogWarning($"[BuildingCost] '{buildingId}' has no price in buildings.json; using the scene catalog price {catalogFallback}.");
@@ -57,10 +57,11 @@ namespace Emberfront.Gameplay
 
         public static string Format(ResourceBag bag)
         {
-            var parts = new List<string>(3);
+            var parts = new List<string>(4);
             if (bag.Food > 0) parts.Add($"{bag.Food} Gıda");
             if (bag.Wood > 0) parts.Add($"{bag.Wood} Odun");
             if (bag.Gold > 0) parts.Add($"{bag.Gold} Altın");
+            if (bag.Stone > 0) parts.Add($"{bag.Stone} Taş");
             return parts.Count == 0 ? "Ücretsiz" : string.Join(" | ", parts);
         }
     }
@@ -116,6 +117,8 @@ namespace Emberfront.Gameplay
         private readonly List<Renderer> _ghostRenderers = new List<Renderer>();
         private readonly List<Material> _ghostMaterials = new List<Material>();
         private bool _isCurrentPositionValid;
+        /// <summary>Read-only: is the ghost currently on a placeable spot (CursorService reads this).</summary>
+        public bool IsCurrentPositionValid => _isCurrentPositionValid;
         private Vector3 _currentPlacementPosition;
         private float _extraRotationAngle = 0f;
         private Camera _mainCamera;
@@ -566,20 +569,25 @@ namespace Emberfront.Gameplay
             if (mouse == null) return;
 
             Vector2 mousePos = mouse.position.ReadValue();
-            if (IsPointerOverBuildMenu(mousePos)) return;
+            // Any HUD (uGUI canvas, legacy IMGUI panels) swallows the click: it must not place/cancel on the map behind it
+            bool overUi = IsPointerOverBuildMenu(mousePos) || SelectionManager.IsPointerOverUI(mousePos);
 
-            if (mouse.leftButton.wasPressedThisFrame)
+            switch (DecideClick(overUi, mouse.leftButton.wasPressedThisFrame, mouse.rightButton.wasPressedThisFrame, _isCurrentPositionValid))
             {
-                if (_isCurrentPositionValid)
-                {
-                    PlaceBuilding();
-                }
+                case PlacementClickAction.Place: PlaceBuilding(); break;
+                case PlacementClickAction.Cancel: CancelPlacement(); break;
             }
+        }
 
-            if (mouse.rightButton.wasPressedThisFrame)
-            {
-                CancelPlacement();
-            }
+        public enum PlacementClickAction { None, Place, Cancel }
+
+        /// <summary>Pure decision: a click while the pointer is over UI does nothing; left places only on a valid spot.</summary>
+        public static PlacementClickAction DecideClick(bool pointerOverUi, bool leftPressed, bool rightPressed, bool positionValid)
+        {
+            if (pointerOverUi) return PlacementClickAction.None;
+            if (leftPressed && positionValid) return PlacementClickAction.Place;
+            if (rightPressed) return PlacementClickAction.Cancel;
+            return PlacementClickAction.None;
         }
 
         private bool IsPointerOverBuildMenu(Vector2 mouseScreenPos)

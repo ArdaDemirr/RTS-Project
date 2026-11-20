@@ -554,7 +554,7 @@ namespace Emberfront.Gameplay
                 var w = _assignedWorkers[i];
                 if (w != null)
                 {
-                    w.CancelTask();
+                    w.AbandonTask();   // also stops its walk to the vanished site
                 }
             }
             _assignedWorkers.Clear();

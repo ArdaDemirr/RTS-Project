@@ -9,7 +9,7 @@ namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
     /// TopBar across the entire top edge of the screen.
-    /// Displays resources (Food, Wood, Gold), Population cap, Age indicator, game timer, and menu options.
+    /// Displays resources (Food, Wood, Gold, Stone), Population cap, Age indicator, game timer, and menu options.
     /// </summary>
     public class TopBarUI : MonoBehaviour
     {
@@ -17,6 +17,7 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private TextMeshProUGUI foodText;
         [SerializeField] private TextMeshProUGUI woodText;
         [SerializeField] private TextMeshProUGUI goldText;
+        [SerializeField] private TextMeshProUGUI stoneText;
         [SerializeField] private TextMeshProUGUI populationText;
         [SerializeField] private TextMeshProUGUI ageText;
         [SerializeField] private TextMeshProUGUI timerText;
@@ -31,6 +32,7 @@ namespace Emberfront.UI.TacticalHUD
         public TextMeshProUGUI FoodText => foodText;
         public TextMeshProUGUI WoodText => woodText;
         public TextMeshProUGUI GoldText => goldText;
+        public TextMeshProUGUI StoneText => stoneText;
         public TextMeshProUGUI PopulationText => populationText;
 
         private void OnEnable()
@@ -134,6 +136,38 @@ namespace Emberfront.UI.TacticalHUD
             UpdateAll();
         }
 
+        public void BindReferences(
+            TextMeshProUGUI food, TextMeshProUGUI wood, TextMeshProUGUI gold, TextMeshProUGUI stone,
+            TextMeshProUGUI pop, TextMeshProUGUI age, TextMeshProUGUI timer)
+        {
+            stoneText = stone;
+            BindReferences(food, wood, gold, pop, age, timer);
+        }
+
+        // Slot step of the resource row (Food, Wood, Gold, Stone, then Population).
+        public const float ResourceSlotStep = 100f;
+
+        /// <summary>
+        /// The scene's baked top bar predates stone: clone the gold text as "StoneText" and re-space the
+        /// row (food, wood, gold, stone, population) so it fits left of the age indicator. No scene edit.
+        /// </summary>
+        public void EnsureStoneText()
+        {
+            if (stoneText != null || goldText == null) return;
+            var go = Instantiate(goldText.gameObject, goldText.transform.parent, false);
+            go.name = "StoneText";
+            stoneText = go.GetComponent<TextMeshProUGUI>();
+            var parent = goldText.transform.parent;
+            var row = new[] { foodText, woodText, goldText, stoneText, populationText };
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (row[i] == null || row[i].transform.parent != parent) continue;
+                var rt = (RectTransform)row[i].transform;
+                rt.anchoredPosition = new Vector2(i * ResourceSlotStep, rt.anchoredPosition.y);
+                if (row[i] != populationText) rt.sizeDelta = new Vector2(ResourceSlotStep - 2f, rt.sizeDelta.y);
+            }
+        }
+
         private void HandleResourcesChanged(PlayerSlot slot, ResourceBag resources)
         {
             if (slot == GameAuthority.LocalSlot) UpdateAll();
@@ -169,12 +203,14 @@ namespace Emberfront.UI.TacticalHUD
         {
             var p = PlayerState.Local;
             if (p == null) return;
+            EnsureStoneText();
             _shownState = p; _shownRes = p.Resources;
             _shownPop = p.Population; _shownCap = p.PopCap; _shownAge = p.Age;
 
             if (foodText != null) foodText.text = $"<color=#88ff88>Gıda:</color> {p.Resources.Food}";
             if (woodText != null) woodText.text = $"<color=#e5aa66>Odun:</color> {p.Resources.Wood}";
             if (goldText != null) goldText.text = $"<color=#ffdd44>Altın:</color> {p.Resources.Gold}";
+            if (stoneText != null) stoneText.text = $"<color=#c8c8d2>Taş:</color> {p.Resources.Stone}";
             if (populationText != null) populationText.text = $"<color=#66ccff>Nüfus:</color> {p.Population}/{p.PopCap}";
             if (ageText != null)
             {

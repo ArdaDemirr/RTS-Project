@@ -47,7 +47,18 @@ namespace Emberfront.Gameplay
         private float _repathTimer = 0f;
         private float _repairAcc = 0f;
 
+        // U1: the builder's own move order must end with its task, and an approach that makes no progress must end too.
+        public const int MaxApproachStalls = 6;            // 6 x 60 deg = every side of the building
+        public const float ApproachStallArriveBonus = 0.6f; // < the 0.8 m "pushed away" hysteresis of the Building state
+        private readonly StallWatchdog _approachWatchdog = new StallWatchdog();
+        private WorkerBuildState _watchedState = WorkerBuildState.Idle;
+        private int _approachStalls;
+        private float _approachAngle;
+        private bool _ownsMoveOrder;
+
         public WorkerBuildState State => _state;
+        /// <summary>True while a move order issued by this builder is outstanding (cleared when the task ends).</summary>
+        public bool OwnsMoveOrder => _ownsMoveOrder;
         public ConstructionSite TargetSite => _targetSite;
         public Building TargetBuilding => _targetBuilding;
         public bool IsActivelyBuilding => _state == WorkerBuildState.Building && _targetSite != null && !_targetSite.IsComplete;
@@ -62,6 +73,12 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
+            if (_state != _watchedState)
+            {
+                _watchedState = _state;
+                _approachWatchdog.Reset(transform.position);
+            }
+
             if (_targetBuilding != null)
             {
                 HandleRepairLifecycle();
@@ -72,6 +89,8 @@ namespace Emberfront.Gameplay
             {
                 if (_state != WorkerBuildState.Idle)
                 {
+                    // the site was destroyed under us: also drop our walk towards it
+                    HaltOwnMove();
                     CancelTask();
                 }
                 return;
@@ -99,13 +118,37 @@ namespace Emberfront.Gameplay
         {
             float dist = _targetSite.GetDistanceToSite(transform.position);
 
-            if (dist <= buildRange)
+            bool arrived = dist <= buildRange;
+            if (!arrived && _approachWatchdog.Tick(transform.position, Time.deltaTime))
+            {
+                // Blocked (other builders on the slot of a small footprint) or parked out of range with no path
+                var stall = DecideStalledBuildApproach(dist, buildRange, _approachStalls, MaxApproachStalls);
+                if (stall == StallDecision.Arrive)
+                {
+                    arrived = true;
+                }
+                else if (stall == StallDecision.Repath)
+                {
+                    _approachStalls++;
+                    _approachAngle = (_approachAngle + 60f) % 360f;
+                    _repathTimer = 0f;
+                    if (_movement != null) _movement.Stop();
+                    IssueMove(BuildApproachDestination());
+                    return;
+                }
+                else
+                {
+                    HaltOwnMove();
+                    CancelTask();
+                    return;
+                }
+            }
+
+            if (arrived)
             {
                 // Arrived at the construction site
-                if (_movement != null)
-                {
-                    _movement.Stop();
-                }
+                if (_movement != null) _movement.Stop();
+                _ownsMoveOrder = false;
 
                 FaceTargetBuilding();
 
@@ -124,13 +167,44 @@ namespace Emberfront.Gameplay
                 if (_repathTimer >= 1.5f)
                 {
                     _repathTimer = 0f;
-                    Vector3 dest = _targetSite.GetClosestBuildPosition(transform.position);
-                    if (_movement != null)
-                    {
-                        _movement.MoveTo(dest);
-                    }
+                    IssueMove(BuildApproachDestination());
                 }
             }
+        }
+
+        /// <summary>Perimeter point to build from; after a stall the query point is rotated to try another side.</summary>
+        private Vector3 BuildApproachDestination()
+        {
+            Vector3 query = transform.position;
+            if (_approachAngle != 0f && _targetSite != null)
+            {
+                Vector3 center = _targetSite.transform.position;
+                query = center + Quaternion.Euler(0f, _approachAngle, 0f) * (transform.position - center);
+            }
+            return _targetSite != null ? _targetSite.GetClosestBuildPosition(query) : transform.position;
+        }
+
+        /// <summary>
+        /// Approach (build or repair) that made no progress for a watchdog window: start working if nearly in range,
+        /// else try another side; after <paramref name="maxStalls"/> tries give up (Idle) instead of walking in place.
+        /// </summary>
+        public static StallDecision DecideStalledBuildApproach(float distToSite, float buildRange, int stallsSoFar, int maxStalls)
+        {
+            if (distToSite <= buildRange + ApproachStallArriveBonus) return StallDecision.Arrive;
+            return stallsSoFar < maxStalls ? StallDecision.Repath : StallDecision.GiveUp;
+        }
+
+        private void IssueMove(Vector3 destination)
+        {
+            _ownsMoveOrder = true;
+            if (_movement != null) _movement.MoveTo(destination);
+        }
+
+        /// <summary>Stops the agent only if the current move order is ours (never cancels a newer player order).</summary>
+        private void HaltOwnMove()
+        {
+            if (_ownsMoveOrder && _movement != null) _movement.Stop();
+            _ownsMoveOrder = false;
         }
 
         private void HandleBuildingState()
@@ -147,11 +221,7 @@ namespace Emberfront.Gameplay
                     _animator.SetBuildingActivity(false);
                 }
                 _state = WorkerBuildState.Approaching;
-                Vector3 dest = _targetSite.GetClosestBuildPosition(transform.position);
-                if (_movement != null)
-                {
-                    _movement.MoveTo(dest);
-                }
+                IssueMove(BuildApproachDestination());
                 return;
             }
 
@@ -204,12 +274,10 @@ namespace Emberfront.Gameplay
 
             _targetSite = site;
             _targetSite.AssignWorker(this);
+            _approachStalls = 0;
+            _approachAngle = 0f;
 
-            Vector3 dest = _targetSite.GetClosestBuildPosition(transform.position);
-            if (_movement != null)
-            {
-                _movement.MoveTo(dest);
-            }
+            IssueMove(BuildApproachDestination());
 
             if (_animator != null)
             {
@@ -245,6 +313,8 @@ namespace Emberfront.Gameplay
             _state = WorkerBuildState.Approaching;
             _repairAcc = 0f;
             _repathTimer = 0f;
+            _approachStalls = 0;
+            _approachAngle = 0f;
 
             if (_animator != null)
             {
@@ -253,16 +323,24 @@ namespace Emberfront.Gameplay
 
             var col = building.GetComponent<Collider>();
             Vector3 dest = col != null ? col.ClosestPoint(transform.position) : building.transform.position;
-            if (_movement != null)
+            IssueMove(dest);
+        }
+
+        private Vector3 RepairApproachDestination(Collider col, Vector3 center)
+        {
+            Vector3 query = transform.position;
+            if (_approachAngle != 0f)
             {
-                _movement.MoveTo(dest);
+                query = center + Quaternion.Euler(0f, _approachAngle, 0f) * (transform.position - center);
             }
+            return col != null ? col.ClosestPoint(query) : center;
         }
 
         private void HandleRepairLifecycle()
         {
             if (_targetBuilding == null || _targetBuilding.gameObject == null || _targetBuilding.CurrentHp <= 0)
             {
+                HaltOwnMove();
                 CancelTask();
                 return;
             }
@@ -285,6 +363,7 @@ namespace Emberfront.Gameplay
                 if (_state != WorkerBuildState.Repairing)
                 {
                     if (_movement != null) _movement.Stop();
+                    _ownsMoveOrder = false;
                     FaceBuilding(center);
                     if (_animator != null) _animator.SetBuildingActivity(true);
                     _state = WorkerBuildState.Repairing;
@@ -320,12 +399,29 @@ namespace Emberfront.Gameplay
                     if (_animator != null) _animator.SetBuildingActivity(false);
                 }
 
+                if (_approachWatchdog.Tick(transform.position, Time.deltaTime))
+                {
+                    // never "arrive" here: repairing needs the tighter range checked above
+                    var stall = DecideStalledBuildApproach(float.MaxValue, buildRange, _approachStalls, MaxApproachStalls);
+                    if (stall == StallDecision.GiveUp)
+                    {
+                        HaltOwnMove();
+                        CancelTask();
+                        return;
+                    }
+                    _approachStalls++;
+                    _approachAngle = (_approachAngle + 60f) % 360f;
+                    _repathTimer = 0f;
+                    if (_movement != null) _movement.Stop();
+                    IssueMove(RepairApproachDestination(col, center));
+                    return;
+                }
+
                 _repathTimer += Time.deltaTime;
                 if (_repathTimer >= 1.2f)
                 {
                     _repathTimer = 0f;
-                    Vector3 dest = col != null ? col.ClosestPoint(transform.position) : center;
-                    if (_movement != null) _movement.MoveTo(dest);
+                    IssueMove(RepairApproachDestination(col, center));
                 }
             }
         }
@@ -343,6 +439,7 @@ namespace Emberfront.Gameplay
 
         private void OnRepairCompleted()
         {
+            HaltOwnMove();
             if (_animator != null)
             {
                 _animator.SetBuildingActivity(false);
@@ -350,6 +447,16 @@ namespace Emberfront.Gameplay
             _targetBuilding = null;
             _repairAcc = 0f;
             _state = WorkerBuildState.Idle;
+        }
+
+        /// <summary>
+        /// The target went away on its own (site destroyed): cancel and also stop our own walk towards it.
+        /// Unlike <see cref="CancelTask"/>, which callers use right before issuing their own move.
+        /// </summary>
+        public void AbandonTask()
+        {
+            HaltOwnMove();
+            CancelTask();
         }
 
         /// <summary>
@@ -365,6 +472,8 @@ namespace Emberfront.Gameplay
 
             _targetBuilding = null;
             _repairAcc = 0f;
+            // Ownership only: the caller (a new order) is about to issue its own move, so do not stop the agent here
+            _ownsMoveOrder = false;
 
             if (_animator != null)
             {
@@ -380,6 +489,10 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void OnSiteCompleted()
         {
+            // U1: a builder still Approaching (crowded off the small tower's perimeter) kept its NavMeshAgent path
+            // after completion; nothing re-visited it once Idle, so it walked in place at the finished building forever.
+            HaltOwnMove();
+
             if (_animator != null)
             {
                 _animator.SetBuildingActivity(false);

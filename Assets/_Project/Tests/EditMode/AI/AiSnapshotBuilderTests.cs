@@ -51,7 +51,7 @@ namespace Emberfront.Tests.EditMode
 
             var psGo = new GameObject("TestPlayerState");
             _spawned.Add(psGo);
-            psGo.AddComponent<PlayerState>().ResetForTest(new ResourceBag(120, 340, 50), initialPop: 7, initialCap: 20);
+            psGo.AddComponent<PlayerState>().ResetForTest(new ResourceBag(120, 340, 50, 30), initialPop: 7, initialCap: 20);
         }
 
         [TearDown]
@@ -246,6 +246,7 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(120, snap.resources.wood);
             Assert.AreEqual(340, snap.resources.food);
             Assert.AreEqual(50, snap.resources.gold);
+            Assert.AreEqual(30, snap.resources.stone);
             Assert.AreEqual(7, snap.population.current);
             Assert.AreEqual(20, snap.population.cap);
             Assert.AreEqual(1, snap.tech.age);
@@ -337,7 +338,7 @@ namespace Emberfront.Tests.EditMode
             var root = JObject.Parse(AiSnapshotBuilder.BuildJson(PlayerSlot.P1, "m"));
 
             CollectionAssert.AreEquivalent(TopKeys, root.Properties().Select(p => p.Name).ToList());
-            AssertKeys(root["resources"], "wood", "food", "gold");
+            AssertKeys(root["resources"], "wood", "food", "gold", "stone");
             AssertKeys(root["population"], "current", "cap");
             AssertKeys(root["tech"], "age", "researched", "researching");
             AssertKeys(root["visible_enemies"][0], "kind", "def_id", "count", "zone");

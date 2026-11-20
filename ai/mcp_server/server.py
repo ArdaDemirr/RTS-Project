@@ -20,7 +20,7 @@ except Exception:  # RAG missing -> the tool reports RAG_UNAVAILABLE
 
 LOG_PATH = AI_DIR / "logs" / "tool_calls.jsonl"
 MAX_QUERY = 300
-RES = ("wood", "food", "gold")
+RES = ("wood", "food", "gold", "stone")
 
 mcp = FastMCP("emberfront")
 
@@ -70,9 +70,9 @@ def _clamp(v: int, lo: int, hi: int) -> int:
 @mcp.tool()
 @logged
 def get_player_resources() -> dict:
-    """Own wood, food, gold and population (current/cap)."""
+    """Own wood, food, gold, stone and population (current/cap)."""
     s = load_snapshot()
-    return {**s["resources"], "population": s["population"]}
+    return {**{r: 0 for r in RES}, **s["resources"], "population": s["population"]}
 
 
 @mcp.tool()
@@ -177,7 +177,7 @@ def estimate_plan_cost(items: list[PlanItem] | None = None, unit_type: str | Non
         for r, v in gd.cost(it.kind, it.id).items():
             total[r] += v * n
     res = load_snapshot()["resources"]
-    avail = {r: res[r] for r in RES}
+    avail = {r: res.get(r, 0) for r in RES}  # stone is optional in older snapshots
     shortage = {r: total[r] - avail[r] for r in RES if total[r] > avail[r]}
     return {"total": total, "available": avail, "affordable": not shortage, "shortage": shortage}
 

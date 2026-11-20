@@ -136,7 +136,8 @@ namespace Emberfront.Gameplay
             if (_hasLastResources[i])
             {
                 // shortcut: positive deltas count as "gathered" (a cancelled-queue refund counts too); hook Gatherer deposits if the report needs exact numbers
-                int gained = Mathf.Max(0, bag.Wood - _lastResources[i].Wood) + Mathf.Max(0, bag.Food - _lastResources[i].Food) + Mathf.Max(0, bag.Gold - _lastResources[i].Gold);
+                int gained = Mathf.Max(0, bag.Wood - _lastResources[i].Wood) + Mathf.Max(0, bag.Food - _lastResources[i].Food) + Mathf.Max(0, bag.Gold - _lastResources[i].Gold)
+                    + Mathf.Max(0, bag.Stone - _lastResources[i].Stone);
                 Stats.ResourcesGathered[i] += gained;
             }
             _lastResources[i] = bag;

@@ -17,7 +17,7 @@ namespace Emberfront.Gameplay
         private Vector3 _requestedDestination;   // what callers asked for; agent.destination is the reachable end of the path
 
         public NavMeshAgent Agent => _agent;
-        public bool IsMoving => _agent != null && _agent.hasPath && _agent.velocity.sqrMagnitude > 0.05f;
+        public bool IsMoving => _agent != null && _agent.hasPath && !_agent.isStopped && _agent.velocity.sqrMagnitude > 0.05f;
         public Vector3 Destination => _agent != null ? _agent.destination : transform.position;
 
         private void Awake()
@@ -40,6 +40,9 @@ namespace Emberfront.Gameplay
                 if (_agent.isStopped)
                 {
                     _agent.nextPosition = transform.position;
+                    // Crowd avoidance keeps writing a velocity into stopped agents even though they never move; it
+                    // drove the walk animation and the replicated Speed (UnitNetSync) of idle units ("walk in place").
+                    _agent.velocity = Vector3.zero;
                 }
                 else
                 {

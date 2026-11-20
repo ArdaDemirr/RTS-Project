@@ -193,6 +193,7 @@ namespace Emberfront.UI.TacticalHUD
             var bg = go.GetComponent<Image>();
             bg.sprite = _white;
             bg.color = new Color(0.05f, 0.05f, 0.05f, 0.75f);
+            bg.raycastTarget = true; // block world clicks behind the strip (EventSystem IsPointerOverGameObject)
 
             _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
             var hrt = _header.rectTransform;

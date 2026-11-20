@@ -31,7 +31,7 @@ class GameData:
 
     def cost(self, kind: str, def_id: str) -> dict[str, int]:
         c = self.table(kind)[def_id].get("cost", {})
-        return {r: int(c.get(r, 0)) for r in ("wood", "food", "gold")}
+        return {r: int(c.get(r, 0)) for r in ("wood", "food", "gold", "stone")}
 
 
 @lru_cache(maxsize=4)

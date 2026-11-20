@@ -133,8 +133,10 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"{b['name']} {'all' if len(b['dropoff']) == len(res['resource_types']) else _join(b['dropoff'])}"
         for b in buildings if b["dropoff"])
     docs["rule_economy"] = _doc("rule_economy", "rule", "Economy, gathering and population", (
-        f"Workers gather three resources: {_join(res['resource_types'])}. Resources must be carried to a "
+        f"Workers gather {len(res['resource_types'])} resources: {_join(res['resource_types'])}. Resources must be carried to a "
         f"drop-off building ({dropoff_text}). "
+        "Stone is mined from stone mines like gold and pays for defensive and prestige buildings: "
+        + _join(f"{b['name']} ({_cost(b['cost'])})" for b in buildings if b["cost"].get("stone")) + ". "
         f"Base carry capacity is {eco['base_carry_capacity']}.\n"
         f"Starting resources: {_cost(m['start_resources'])}, with 4 workers and a Town Center.\n"
         f"Resource nodes:\n{nodes}\n"

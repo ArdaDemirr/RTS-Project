@@ -2,7 +2,7 @@
   "match_id": "RoomA-P1",
   "slot": 0,
   "game_time": 412.5,
-  "resources": { "wood": 320, "food": 410, "gold": 180 },
+  "resources": { "wood": 320, "food": 410, "gold": 180, "stone": 100 },
   "population": { "current": 14, "cap": 20 },
   "own_army": [
     { "unit_id": "worker", "count": 9, "avg_hp_pct": 100, "zones": ["south_east"] },

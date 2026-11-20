@@ -178,6 +178,62 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(0, site.AssignedWorkerCount);
         }
 
+        // U1: builders still walking to the site when it completed kept their path and walked in place forever
+        [Test]
+        public void WorkerBuilder_SiteCompletesWhileApproaching_ReleasesItsMoveOrder()
+        {
+            var building = CreateTestBuilding("watch_tower", "Watch Tower", 500, 2, 2);
+            var site = building.StartConstruction(10.0f);
+
+            var builder = CreateTestWorker("peasant", "Worker").GetComponent<WorkerBuilder>();
+            builder.CommandBuild(site);
+            Assert.AreEqual(WorkerBuildState.Approaching, builder.State);
+            Assert.IsTrue(builder.OwnsMoveOrder, "the approach walk is the builder's own move order");
+
+            site.Complete();
+
+            Assert.AreEqual(WorkerBuildState.Idle, builder.State);
+            Assert.IsFalse(builder.OwnsMoveOrder, "completion must also end the walk towards the finished building");
+        }
+
+        [Test]
+        public void WorkerBuilder_CancelTask_HandsMovementToTheNewOrder()
+        {
+            var building = CreateTestBuilding("watch_tower", "Watch Tower", 500, 2, 2);
+            var site = building.StartConstruction(10.0f);
+            var builder = CreateTestWorker("peasant", "Worker").GetComponent<WorkerBuilder>();
+            builder.CommandBuild(site);
+
+            builder.CancelTask();      // e.g. the player right-clicked elsewhere: their move must not be stopped later
+            Assert.IsFalse(builder.OwnsMoveOrder);
+
+            builder.CommandBuild(site);
+            builder.AbandonTask();     // the site vanished on its own
+            Assert.IsFalse(builder.OwnsMoveOrder);
+            Assert.AreEqual(WorkerBuildState.Idle, builder.State);
+            Assert.AreEqual(0, site.AssignedWorkerCount);
+        }
+
+        [Test]
+        public void StalledBuildApproach_TriesEverySide_ThenGivesUp()
+        {
+            float range = 2.4f;
+            Assert.AreEqual(StallDecision.Arrive,
+                WorkerBuilder.DecideStalledBuildApproach(range + 0.3f, range, 0, WorkerBuilder.MaxApproachStalls));
+
+            int stalls = 0, guard = 0;
+            StallDecision d;
+            while ((d = WorkerBuilder.DecideStalledBuildApproach(6f, range, stalls, WorkerBuilder.MaxApproachStalls)) == StallDecision.Repath && guard++ < 100)
+            {
+                stalls++;
+            }
+            Assert.AreEqual(StallDecision.GiveUp, d, "a blocked builder must end Idle, never walk in place forever");
+            Assert.AreEqual(WorkerBuilder.MaxApproachStalls, stalls);
+
+            // the stall "arrive" band must stay inside the Building state's 0.8 m push-away hysteresis
+            Assert.Less(WorkerBuilder.ApproachStallArriveBonus, 0.8f);
+        }
+
         [Test]
         public void Building_Demolish_SetsHpToZeroAndDestroys()
         {

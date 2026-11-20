@@ -9,12 +9,12 @@ using Selectable = Emberfront.Gameplay.Selectable;
 
 namespace Emberfront.UI.TacticalHUD
 {
-    public enum WorkerJob { Idle = 0, Food = 1, Wood = 2, Gold = 3, Busy = 4 }
+    public enum WorkerJob { Idle = 0, Food = 1, Wood = 2, Gold = 3, Busy = 4, Stone = 5 }
 
     /// <summary>Pure counting rules (no scene objects), so they can be tested with fake workers.</summary>
     public static class WorkerCounts
     {
-        public const int JobCount = 5;
+        public const int JobCount = 6;
 
         /// <summary>Host / offline: the Gatherer knows exactly what the worker is doing.</summary>
         public static WorkerJob FromGatherer(GatherState state, bool hasNode, ResourceType nodeType,
@@ -24,7 +24,7 @@ namespace Emberfront.UI.TacticalHUD
             return otherTaskBusy ? WorkerJob.Busy : WorkerJob.Idle;
         }
 
-        /// <summary>Client: only the replicated animation activity (1 wood, 2 gold, 3 food, 4 build, 5 work) and speed exist.</summary>
+        /// <summary>Client: only the replicated animation activity (1 wood, 2 gold, 3 food, 4 build, 5 work, 6 stone) and speed exist.</summary>
         public static WorkerJob FromReplicated(byte activity, float speed)
         {
             switch (activity)
@@ -32,6 +32,7 @@ namespace Emberfront.UI.TacticalHUD
                 case 1: return WorkerJob.Wood;
                 case 2: return WorkerJob.Gold;
                 case 3: return WorkerJob.Food;
+                case 6: return WorkerJob.Stone;
                 case 0: return speed > 0.1f ? WorkerJob.Busy : WorkerJob.Idle;
                 default: return WorkerJob.Busy;
             }
@@ -43,6 +44,7 @@ namespace Emberfront.UI.TacticalHUD
             {
                 case ResourceType.Food: return WorkerJob.Food;
                 case ResourceType.Gold: return WorkerJob.Gold;
+                case ResourceType.Stone: return WorkerJob.Stone;
                 default: return WorkerJob.Wood;
             }
         }
@@ -58,7 +60,7 @@ namespace Emberfront.UI.TacticalHUD
     }
 
     /// <summary>
-    /// Worker badges left of the top bar resource texts: how many workers gather food / wood / gold, plus
+    /// Worker badges left of the top bar resource texts: how many workers gather food / wood / gold / stone, plus
     /// idle/total next to the population. Click a badge to cycle through those workers (camera focuses).
     /// Built at runtime (no scene edit); refreshed 4x per second. On a client the Gatherer is off, so only
     /// workers currently harvesting (replicated activity) are counted per resource: an estimate.
@@ -75,7 +77,7 @@ namespace Emberfront.UI.TacticalHUD
         }
 
         private TopBarUI _topBar;
-        private readonly Badge[] _badges = new Badge[4];   // 0 food, 1 wood, 2 gold, 3 workers (idle/total)
+        private readonly Badge[] _badges = new Badge[5];   // 0 food, 1 wood, 2 gold, 3 workers (idle/total), 4 stone
         private readonly List<Unit>[] _units = new List<Unit>[WorkerCounts.JobCount];
         private readonly List<WorkerJob> _jobs = new List<WorkerJob>();
         private readonly int[] _counts = new int[WorkerCounts.JobCount];
@@ -93,14 +95,15 @@ namespace Emberfront.UI.TacticalHUD
             self.anchorMin = self.anchorMax = new Vector2(0f, 0f);
             self.pivot = new Vector2(0f, 1f);
             self.anchoredPosition = new Vector2(6f, -3f);
-            self.sizeDelta = new Vector2(200f, 20f);
+            self.sizeDelta = new Vector2(222f, 20f);
             for (int i = 0; i < _units.Length; i++) _units[i] = new List<Unit>();
             if (_badges[0] != null) return;
             var font = topBar != null && topBar.FoodText != null ? topBar.FoodText.font : null;
-            _badges[0] = BuildBadge("FoodWorkers", font, new Color(0.25f, 0.55f, 0.25f, 0.9f), 0, 40, () => Cycle(WorkerJob.Food, 0));
-            _badges[1] = BuildBadge("WoodWorkers", font, new Color(0.55f, 0.38f, 0.18f, 0.9f), 43, 40, () => Cycle(WorkerJob.Wood, 1));
-            _badges[2] = BuildBadge("GoldWorkers", font, new Color(0.65f, 0.55f, 0.12f, 0.9f), 86, 40, () => Cycle(WorkerJob.Gold, 2));
-            _badges[3] = BuildBadge("IdleWorkers", font, new Color(0.2f, 0.35f, 0.55f, 0.9f), 129, 70, () => Cycle(WorkerJob.Idle, 3));
+            _badges[0] = BuildBadge("FoodWorkers", font, new Color(0.25f, 0.55f, 0.25f, 0.9f), 0, 36, () => Cycle(WorkerJob.Food, 0));
+            _badges[1] = BuildBadge("WoodWorkers", font, new Color(0.55f, 0.38f, 0.18f, 0.9f), 39, 36, () => Cycle(WorkerJob.Wood, 1));
+            _badges[2] = BuildBadge("GoldWorkers", font, new Color(0.65f, 0.55f, 0.12f, 0.9f), 78, 36, () => Cycle(WorkerJob.Gold, 2));
+            _badges[4] = BuildBadge("StoneWorkers", font, new Color(0.45f, 0.45f, 0.5f, 0.9f), 117, 36, () => Cycle(WorkerJob.Stone, 4));
+            _badges[3] = BuildBadge("IdleWorkers", font, new Color(0.2f, 0.35f, 0.55f, 0.9f), 156, 66, () => Cycle(WorkerJob.Idle, 3));
         }
 
         private Badge BuildBadge(string name, TMP_FontAsset font, Color bg, float x, float width, UnityEngine.Events.UnityAction onClick)
@@ -151,6 +154,7 @@ namespace Emberfront.UI.TacticalHUD
             _badges[0].Text.text = _counts[(int)WorkerJob.Food].ToString();
             _badges[1].Text.text = _counts[(int)WorkerJob.Wood].ToString();
             _badges[2].Text.text = _counts[(int)WorkerJob.Gold].ToString();
+            _badges[4].Text.text = _counts[(int)WorkerJob.Stone].ToString();
             _badges[3].Text.text = $"Boşta {_counts[(int)WorkerJob.Idle]}/{_total}";
 
             if (_topBar == null) return;

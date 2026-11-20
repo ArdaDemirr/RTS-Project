@@ -16,6 +16,7 @@ namespace Emberfront.Network.Sync
         {
             public int Wood, Food, Gold, Population, PopCap, Age;
             public int Techs;   // researched techs: bit i = TechIds()[i]
+            public int Stone;
         }
 
         public struct Result : INetworkStruct
@@ -74,7 +75,7 @@ namespace Emberfront.Network.Sync
             var p = PlayerState.Get(slot);
             return new Economy
             {
-                Wood = p.Resources.Wood, Food = p.Resources.Food, Gold = p.Resources.Gold,
+                Wood = p.Resources.Wood, Food = p.Resources.Food, Gold = p.Resources.Gold, Stone = p.Resources.Stone,
                 Population = p.Population, PopCap = p.PopCap, Age = p.Age, Techs = TechMask(p)
             };
         }
@@ -83,7 +84,7 @@ namespace Emberfront.Network.Sync
         {
             if (e.Age == 0) return;   // nothing written by the host yet
             var p = PlayerState.Get(slot);
-            p.ApplyNetworkSnapshot(new ResourceBag(e.Wood, e.Food, e.Gold), e.Population, e.PopCap, e.Age);
+            p.ApplyNetworkSnapshot(new ResourceBag(e.Wood, e.Food, e.Gold, e.Stone), e.Population, e.PopCap, e.Age);
 
             // a tech the host finished: run the same completion here so HasTech, unlocks, bonuses and UI events match
             var ids = TechIds();

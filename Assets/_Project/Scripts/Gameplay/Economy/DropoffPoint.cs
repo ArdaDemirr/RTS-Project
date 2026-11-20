@@ -19,6 +19,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private bool acceptsWood = true;
         [SerializeField] private bool acceptsFood = true;
         [SerializeField] private bool acceptsGold = true;
+        [SerializeField] private bool acceptsStone = true;
         [SerializeField] private float dropoffDistance = 3.5f;
 
         private Building _building;
@@ -30,6 +31,7 @@ namespace Emberfront.Gameplay
         public bool AcceptsWood => acceptsWood;
         public bool AcceptsFood => acceptsFood;
         public bool AcceptsGold => acceptsGold;
+        public bool AcceptsStone => acceptsStone;
         public Building Building => _building;
         public float DropoffDistance => dropoffDistance;
 
@@ -82,13 +84,15 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public void Configure(PlayerSlot playerOwner, bool wood, bool food, bool gold, float distance = 3.5f)
+        /// <param name="stone">Stone drop-off; null = same as gold (town centre and mining camp take both).</param>
+        public void Configure(PlayerSlot playerOwner, bool wood, bool food, bool gold, float distance = 3.5f, bool? stone = null)
         {
             _isCustomConfigured = true;
             owner = playerOwner;
             acceptsWood = wood;
             acceptsFood = food;
             acceptsGold = gold;
+            acceptsStone = stone ?? gold;
             dropoffDistance = distance;
 
             if (_building == null) _building = GetComponent<Building>();
@@ -114,6 +118,7 @@ namespace Emberfront.Gameplay
                 acceptsWood = true;
                 acceptsFood = true;
                 acceptsGold = true;
+                acceptsStone = true;
                 dropoffDistance = 4.2f;
             }
             else if (id == "lumber_camp" || id == "lumbermill" || id.Contains("lumber"))
@@ -121,6 +126,7 @@ namespace Emberfront.Gameplay
                 acceptsWood = true;
                 acceptsFood = false;
                 acceptsGold = false;
+                acceptsStone = false;
                 dropoffDistance = 2.8f;
             }
             else if (id == "mining_camp" || id == "minecamp" || id.Contains("mine"))
@@ -128,6 +134,7 @@ namespace Emberfront.Gameplay
                 acceptsWood = false;
                 acceptsFood = false;
                 acceptsGold = true;
+                acceptsStone = true;
                 dropoffDistance = 2.8f;
             }
             else if (id == "windmill" || id == "mill" || id.Contains("mill") || id.Contains("farm"))
@@ -135,6 +142,7 @@ namespace Emberfront.Gameplay
                 acceptsWood = false;
                 acceptsFood = true;
                 acceptsGold = false;
+                acceptsStone = false;
                 dropoffDistance = 2.8f;
             }
         }
@@ -158,6 +166,7 @@ namespace Emberfront.Gameplay
                 case ResourceType.Wood: return acceptsWood;
                 case ResourceType.Food: return acceptsFood;
                 case ResourceType.Gold: return acceptsGold;
+                case ResourceType.Stone: return acceptsStone;
                 default: return false;
             }
         }

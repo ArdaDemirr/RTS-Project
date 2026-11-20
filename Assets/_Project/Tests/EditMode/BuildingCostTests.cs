@@ -56,21 +56,34 @@ namespace Emberfront.Tests.EditMode
 
             var player = new GameObject("TestPlayer").AddComponent<PlayerState>();
             _objects.Add(player.gameObject);
-            var start = new ResourceBag(wood: 2000, food: 2000, gold: 2000);
+            var start = new ResourceBag(wood: 2000, food: 2000, gold: 2000, stone: 2000);
             player.ResetForTest(start, initialPop: 0, initialCap: 10);
             Assert.IsTrue(player.TrySpendResources(entry.CostBag));
             Assert.AreEqual(start - expected, player.Resources, $"{jsonId}: deducted amount");
         }
 
         [Test]
-        public void JsonPrices_ForFormerStoneBuildings()
+        public void JsonPrices_StoneBuildingsChargeStone()
         {
-            Assert.AreEqual(new ResourceBag(wood: 75, food: 0, gold: 100), AddEntry("watchtower", 125).CostBag);
-            Assert.AreEqual(new ResourceBag(wood: 300, food: 0, gold: 350), AddEntry("castle", 350).CostBag);
-            Assert.AreEqual(new ResourceBag(wood: 1000, food: 0, gold: 1500), AddEntry("wonder", 1000).CostBag);
-            Assert.AreEqual(new ResourceBag(wood: 5, food: 0, gold: 0), AddEntry("wall", 10).CostBag);
-            Assert.AreEqual(new ResourceBag(wood: 30, food: 0, gold: 0), AddEntry("walldoor", 50).CostBag);
-            Assert.AreEqual("75 Odun | 100 Altın", _bpm.FindEntry("watch_tower").CostText, "UI line shows the charged price");
+            Assert.AreEqual(new ResourceBag(wood: 50, food: 0, gold: 0, stone: 125), AddEntry("watchtower", 125).CostBag);
+            Assert.AreEqual(new ResourceBag(wood: 0, food: 0, gold: 0, stone: 650), AddEntry("castle", 350).CostBag);
+            Assert.AreEqual(new ResourceBag(wood: 1000, food: 0, gold: 1000, stone: 1000), AddEntry("wonder", 1000).CostBag);
+            Assert.AreEqual(new ResourceBag(wood: 0, food: 0, gold: 0, stone: 5), AddEntry("wall", 10).CostBag);
+            Assert.AreEqual(new ResourceBag(wood: 0, food: 0, gold: 0, stone: 30), AddEntry("walldoor", 50).CostBag);
+            Assert.AreEqual("50 Odun | 125 Taş", _bpm.FindEntry("watch_tower").CostText, "UI line shows the charged price");
+        }
+
+        [Test]
+        public void WatchTower_NeedsStone_AndChargesIt()
+        {
+            var entry = AddEntry("watchtower", 125);
+            var player = new GameObject("TestPlayer").AddComponent<PlayerState>();
+            _objects.Add(player.gameObject);
+            player.ResetForTest(new ResourceBag(wood: 500, food: 500, gold: 500, stone: 100), initialPop: 0, initialCap: 10);
+            Assert.IsFalse(player.TrySpendResources(entry.CostBag), "100 stone is not enough for a 125-stone tower");
+            player.AddResource(ResourceType.Stone, 25);
+            Assert.IsTrue(player.TrySpendResources(entry.CostBag));
+            Assert.AreEqual(new ResourceBag(wood: 450, food: 500, gold: 500, stone: 0), player.Resources);
         }
 
         [Test]

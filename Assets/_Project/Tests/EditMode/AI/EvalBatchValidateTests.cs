@@ -94,7 +94,7 @@ namespace Emberfront.Tests.EditMode.AI
         static void Build(AiTestWorld world, JObject s)
         {
             var r = s["resources"];
-            world.SetUp(new ResourceBag((int)r["wood"], (int)r["food"], (int)r["gold"]),
+            world.SetUp(new ResourceBag((int)r["wood"], (int)r["food"], (int)r["gold"], (int?)r["stone"] ?? 0),
                 (int)s["population"]["current"], (int)s["population"]["cap"]);
             world.Player.SetAge((int)s["tech"]["age"]);
             foreach (var t in s["tech"]["researched"]) world.Player.AddTech((string)t);

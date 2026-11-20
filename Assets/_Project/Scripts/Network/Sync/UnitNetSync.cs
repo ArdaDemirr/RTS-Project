@@ -44,7 +44,9 @@ namespace Emberfront.Network.Sync
             Owner = _unit.Owner;
             Hp = _unit.CurrentHp;
             var agent = _unit.Agent;
-            Speed = agent != null && agent.isActiveAndEnabled ? agent.velocity.magnitude : 0f;
+            // measured ground travel, not agent.velocity (crowd avoidance reports velocity for units that never move)
+            Speed = _unit.Animator != null ? _unit.Animator.LocomotionSpeed
+                  : agent != null && agent.isActiveAndEnabled && !agent.isStopped ? agent.velocity.magnitude : 0f;
             if (_unit.Animator != null)
             {
                 AttackCount = _unit.Animator.AttackCount;

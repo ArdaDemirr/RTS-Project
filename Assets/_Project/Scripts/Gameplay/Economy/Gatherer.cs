@@ -16,6 +16,55 @@ namespace Emberfront.Gameplay
         Depositing
     }
 
+    /// <summary>What a worker does when its <see cref="StallWatchdog"/> fires in a moving state.</summary>
+    public enum StallDecision { Arrive, Repath, GiveUp }
+
+    /// <summary>
+    /// Generic "busy but motionless" detector for worker move states. A worker that has not travelled
+    /// <c>minTravel</c> metres (XZ) for <c>window</c> seconds is stalled, whatever the NavMeshAgent reports:
+    /// no path at a far slot (stands still), or a blocked path (walks in place). Each firing re-arms it, so the
+    /// caller escalates (re-path / retarget / idle) once per window.
+    /// </summary>
+    public sealed class StallWatchdog
+    {
+        public const float DefaultWindow = 3f;
+        public const float DefaultMinTravel = 0.6f;
+
+        private Vector3 _anchor;
+        private float _timer;
+        private bool _armed;
+
+        public void Reset(Vector3 position)
+        {
+            _anchor = position;
+            _timer = 0f;
+            _armed = true;
+        }
+
+        /// <summary>True once per window of no progress.</summary>
+        public bool Tick(Vector3 position, float deltaTime, float window = DefaultWindow, float minTravel = DefaultMinTravel)
+        {
+            if (!_armed)
+            {
+                Reset(position);
+                return false;
+            }
+
+            Vector3 moved = position - _anchor;
+            moved.y = 0f;
+            if (moved.sqrMagnitude >= minTravel * minTravel)
+            {
+                Reset(position);
+                return false;
+            }
+
+            _timer += deltaTime;
+            if (_timer < window) return false;
+            Reset(position);
+            return true;
+        }
+    }
+
     /// <summary>
     /// Worker component handling RTS resource gathering lifecycle:
     /// MoveToNode -> Gather (animation + tick) -> MoveToDropoff -> Deposit -> Repeat.
@@ -65,6 +114,29 @@ namespace Emberfront.Gameplay
         private bool _hasApproachPoint;      // verified reachable approach point for the current node (after a retarget)
         private Vector3 _approachPoint;
 
+        // No-progress watchdog (U8): a worker could sit in MovingToNode / MovingToDropoff forever with no path
+        // (slot sampled out of reach) or a blocked one, showing "gathering" while standing still.
+        public const int MaxDropoffStalls = 8;              // 8 x 45 deg = a full orbit of the drop-off
+        public const float HarvestNoGainTimeout = 12f;
+        private readonly StallWatchdog _moveWatchdog = new StallWatchdog();
+        private GatherState _watchedState = GatherState.Idle;
+        private int _dropoffStalls;
+        private float _harvestNoGainTimer;
+
+        // Waiting in the queue around a busy node is not "stuck": a few windows of patience before retargeting.
+        public const float NearQueueMargin = 3f;
+        public const int MaxNearWaitStalls = 3;
+        private int _nearWaitStalls;
+
+        // Giving up a node must not end the job: after a drop-off (or a give-up with empty hands) the worker looks for
+        // the nearest reachable node of the same type around where it last worked, a bounded number of times until
+        // it harvests something again (U8 regression: whole wood line went Idle next to 27 live trees).
+        public const float ResumeSearchRadius = 20f;
+        public const int MaxResumesWithoutGain = 3;
+        private int _resumeCount;
+        private Vector3 _lastNodePosition;
+        private bool _hasLastNodePosition;
+
         public enum PartialPathDecision { KeepMoving, Gather, Retarget, Repath }
 
         public GatherState State => state;
@@ -112,6 +184,14 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
+            if (state != _watchedState)
+            {
+                // every state entry starts a fresh no-progress window
+                _watchedState = state;
+                _moveWatchdog.Reset(transform.position);
+                _harvestNoGainTimer = 0f;
+            }
+
             switch (state)
             {
                 case GatherState.MovingToNode:
@@ -154,9 +234,13 @@ namespace Emberfront.Gameplay
 
             _targetNode = node;
             _lastGatheredType = node.ResourceType;
+            _lastNodePosition = node.transform.position;
+            _hasLastNodePosition = true;
             _hasApproachPoint = false;
             _retargetCount = 0;
             _farRepathCount = 0;
+            _nearWaitStalls = 0;
+            _resumeCount = 0;   // a fresh order (player or auto-chain); TryResumeNearLastNode restores its own count
 
             if (_animator != null)
             {
@@ -226,6 +310,7 @@ namespace Emberfront.Gameplay
             _stuckTimer = 0f;
             _orbitAngleOffset = 0f;
             _repathTimer = 0f;
+            _dropoffStalls = 0;
 
             Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
             if (_movement != null)
@@ -253,6 +338,37 @@ namespace Emberfront.Gameplay
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
             bool arrived = surfaceDist <= harvestRange;
+
+            // U8: no progress for a whole window (no path at an out-of-reach slot, or blocked) -> gather if close
+            // enough, else retarget (bounded by MaxRetargetsPerTrip, then idle / drop-off). Runs before the partial-
+            // path branches because the far-path branch returns early and skipped every stuck check.
+            if (!arrived && _moveWatchdog.Tick(transform.position, Time.deltaTime))
+            {
+                var stall = DecideStalledApproach(surfaceDist, harvestRange + PartialPathReachBonus, _nearWaitStalls,
+                    MaxNearWaitStalls, NearQueueMargin);
+                if (stall == StallDecision.Arrive)
+                {
+                    arrived = true;
+                }
+                else if (stall == StallDecision.Repath)
+                {
+                    // queued next to a busy node: wait, and ask for a (possibly freed) slot again
+                    _nearWaitStalls++;
+                    if (_movement != null)
+                    {
+                        _movement.Stop();
+                        _movement.MoveTo(ApproachPoint());
+                    }
+                    return;
+                }
+                else
+                {
+                    _nearWaitStalls = 0;
+                    RetargetOrGiveUp();
+                    return;
+                }
+            }
+
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
@@ -335,6 +451,7 @@ namespace Emberfront.Gameplay
                 _stuckTimer = 0f;
                 _retargetCount = 0;
                 _farRepathCount = 0;
+                _nearWaitStalls = 0;
                 if (_movement != null)
                 {
                     _movement.Stop();
@@ -402,6 +519,89 @@ namespace Emberfront.Gameplay
         {
             if (!atPathEnd) return PartialPathDecision.KeepMoving;
             return repathsSoFar < maxRepaths ? PartialPathDecision.Repath : PartialPathDecision.Retarget;
+        }
+
+        /// <summary>
+        /// Stalled on the way to a node: gather if within the extended reach; if just outside it (queued behind other
+        /// gatherers) wait up to <paramref name="maxNearWaits"/> windows re-requesting a slot (Repath); otherwise
+        /// GiveUp on this node (= retarget, bounded).
+        /// </summary>
+        public static StallDecision DecideStalledApproach(float surfaceDist, float extendedReach, int nearWaitsSoFar,
+            int maxNearWaits, float nearMargin)
+        {
+            if (surfaceDist <= extendedReach) return StallDecision.Arrive;
+            if (surfaceDist <= extendedReach + nearMargin && nearWaitsSoFar < maxNearWaits) return StallDecision.Repath;
+            return StallDecision.GiveUp;
+        }
+
+        /// <summary>
+        /// Node to resume on after giving one up: nearest (to the worker) live node of <paramref name="type"/> within
+        /// <paramref name="radius"/> of <paramref name="anchor"/> (where it last worked) that passes
+        /// <paramref name="isReachable"/>; farms are never picked; at most <paramref name="maxChecks"/> path checks.
+        /// </summary>
+        public static ResourceNode PickResumeNode(IReadOnlyList<ResourceNode> nodes, ResourceType type, Vector3 anchor,
+            Vector3 workerPos, float radius, int maxChecks, Func<ResourceNode, bool> isReachable)
+        {
+            if (nodes == null || isReachable == null || maxChecks <= 0) return null;
+            float radiusSqr = radius * radius;
+            var candidates = new List<ResourceNode>();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var n = nodes[i];
+                if (n == null || n.IsDepleted || n.ResourceType != type || n.IsFarmField) continue;
+                Vector3 d = n.transform.position - anchor;
+                d.y = 0f;
+                if (d.sqrMagnitude <= radiusSqr) candidates.Add(n);
+            }
+            candidates.Sort((a, b) =>
+                (a.transform.position - workerPos).sqrMagnitude.CompareTo((b.transform.position - workerPos).sqrMagnitude));
+
+            for (int i = 0, checks = 0; i < candidates.Count && checks < maxChecks; i++, checks++)
+            {
+                if (isReachable(candidates[i])) return candidates[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Instead of going Idle with no node: resume on the nearest reachable node of the last type near where the
+        /// worker last worked. Bounded by <see cref="MaxResumesWithoutGain"/> until something is harvested again.
+        /// </summary>
+        private bool TryResumeNearLastNode()
+        {
+            if (_resumeCount >= MaxResumesWithoutGain) return false;
+            Vector3 from = transform.position;
+            Vector3 anchor = _hasLastNodePosition ? _lastNodePosition : from;
+            Vector3 point = from;
+            var next = PickResumeNode(ResourceNode.AllNodes, _lastGatheredType, anchor, from, ResumeSearchRadius,
+                MaxReachabilityChecks, n => n.IsUsableBy(Owner) && TryFindReachableApproach(n, from, out point));
+            if (next == null) return false;
+
+            int resumes = _resumeCount + 1;
+            CommandGather(next);
+            if (state != GatherState.MovingToNode) return false;
+            _resumeCount = resumes;
+            _approachPoint = point;
+            _hasApproachPoint = true;
+            if (_movement != null) _movement.MoveTo(point);
+            return true;
+        }
+
+        /// <summary>
+        /// Stalled on the way to a drop-off: deposit if on its apron, else try the next 45 deg of the perimeter;
+        /// after <paramref name="maxStalls"/> tries give up (idle, still carrying) instead of standing there "busy".
+        /// </summary>
+        public static StallDecision DecideStalledDropoff(float surfaceDist, float depositReach, int stallsSoFar, int maxStalls)
+        {
+            if (surfaceDist <= depositReach) return StallDecision.Arrive;
+            return stallsSoFar < maxStalls ? StallDecision.Repath : StallDecision.GiveUp;
+        }
+
+        /// <summary>Harvesting that yields nothing (zero rate, or no gain for a long time) must end.</summary>
+        public static bool HarvestTimedOut(float gatherRate, float secondsWithoutGain, float timeout)
+        {
+            if (gatherRate <= 0f) return true;
+            return secondsWithoutGain > Mathf.Max(timeout, 3f / gatherRate);
         }
 
         /// <summary>
@@ -476,8 +676,8 @@ namespace Emberfront.Gameplay
                 if (origin != null) origin.UnregisterWorker(this);
                 _targetNode = null;
                 _hasApproachPoint = false;
-                if (carriedAmount > 0) HeadToDropoff();
-                else state = GatherState.Idle;
+                if (carriedAmount > 0) HeadToDropoff();          // DepositResources resumes near _lastNodePosition
+                else if (!TryResumeNearLastNode()) GoIdle();
                 return;
             }
 
@@ -486,6 +686,8 @@ namespace Emberfront.Gameplay
                 if (origin != null) origin.UnregisterWorker(this);
                 _targetNode = next;
                 next.RegisterWorker(this);
+                _lastNodePosition = next.transform.position;
+                _hasLastNodePosition = true;
             }
 
             _approachPoint = point;
@@ -535,6 +737,32 @@ namespace Emberfront.Gameplay
 
             FaceTarget(_targetNode.transform.position);
 
+            _harvestNoGainTimer += Time.deltaTime;
+            if (HarvestTimedOut(_targetNode.GatherRate, _harvestNoGainTimer, HarvestNoGainTimeout))
+            {
+                // A node that yields nothing: move on (next node / drop-off / idle) instead of swinging forever
+                _harvestNoGainTimer = 0f;
+                if (_animator != null) _animator.SetGatheringActivity(_lastGatheredType, false);
+                ResourceNode stale = _targetNode;
+                if (carriedAmount > 0)
+                {
+                    HeadToDropoff();
+                    return;
+                }
+                var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, stale, Owner);
+                if (nextNode != null && nextNode != stale)
+                {
+                    CommandGather(nextNode);
+                }
+                else
+                {
+                    stale.UnregisterWorker(this);
+                    _targetNode = null;
+                    GoIdle();
+                }
+                return;
+            }
+
             // Tick gather progress
             _gatherProgressAcc += _targetNode.GatherRate * Time.deltaTime;
             if (_gatherProgressAcc >= 1.0f)
@@ -554,6 +782,15 @@ namespace Emberfront.Gameplay
                     }
 
                     int gathered = _targetNode.Harvest(toHarvest);
+                    if (gathered > 0)
+                    {
+                        // real progress: every give-up budget starts over
+                        _harvestNoGainTimer = 0f;
+                        _retargetCount = 0;
+                        _farRepathCount = 0;
+                        _nearWaitStalls = 0;
+                        _resumeCount = 0;
+                    }
                     carriedAmount += gathered;
                     carriedType = _targetNode.ResourceType;
                     _lastGatheredType = carriedType;
@@ -578,12 +815,13 @@ namespace Emberfront.Gameplay
             if (_targetDropoff == null)
             {
                 // No dropoff found in world; stand idle
-                state = GatherState.Idle;
+                GoIdle();
                 return;
             }
 
             _stuckTimer = 0f;
             _orbitAngleOffset = 0f;
+            _dropoffStalls = 0;
             Vector3 dropoffPos = _targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset);
             if (_movement != null)
             {
@@ -601,7 +839,7 @@ namespace Emberfront.Gameplay
                 _targetDropoff = DropoffLocator.FindClosest(transform.position, carriedType, Owner);
                 if (_targetDropoff == null)
                 {
-                    state = GatherState.Idle;
+                    GoIdle();
                     return;
                 }
             }
@@ -613,6 +851,36 @@ namespace Emberfront.Gameplay
 
             // Generous arrival distance for drop-off buildings (Town Center, Camps, Mill)
             bool arrived = surfaceDist <= depositRange + 1.2f;
+
+            // Same no-progress watchdog as on the way to a node: the orbit below only ran while the agent had a path
+            if (!arrived && _moveWatchdog.Tick(transform.position, Time.deltaTime))
+            {
+                var stall = DecideStalledDropoff(surfaceDist, depositRange + 3.0f, _dropoffStalls, MaxDropoffStalls);
+                if (stall == StallDecision.Arrive)
+                {
+                    arrived = true;
+                }
+                else if (stall == StallDecision.Repath)
+                {
+                    _dropoffStalls++;
+                    _orbitAngleOffset = (_orbitAngleOffset + 45f) % 360f;
+                    _repathTimer = 0f;
+                    if (_movement != null)
+                    {
+                        _movement.Stop();
+                        _movement.MoveTo(_targetDropoff.GetClosestDropoffPosition(transform.position, this, _orbitAngleOffset));
+                    }
+                    return;
+                }
+                else
+                {
+                    _targetDropoff.UnregisterWorker(this);
+                    _targetDropoff = null;
+                    GoIdle();   // keeps the load; the player can re-issue a deliver order
+                    return;
+                }
+            }
+
             if (!arrived && _movement != null && _movement.Agent != null && _movement.Agent.isOnNavMesh)
             {
                 var agent = _movement.Agent;
@@ -706,9 +974,20 @@ namespace Emberfront.Gameplay
             }
             else
             {
+                // Node depleted while delivering, or given up earlier (target cleared): resume on the nearest
+                // reachable node of the same type around where we last worked before ever going Idle.
+                ResourceNode lost = _targetNode;
+                if (lost != null)
+                {
+                    lost.UnregisterWorker(this);
+                    _targetNode = null;
+                }
+                if (TryResumeNearLastNode()) return;
+                _targetNode = lost;
+
                 if (_targetNode != null)
                 {
-                    // Node was depleted while delivering; search for closest same type
+                    // fallback: closest same type anywhere (no reachability check)
                     var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode, Owner);
                     if (nextNode != null)
                     {
@@ -752,7 +1031,7 @@ namespace Emberfront.Gameplay
                     _targetNode.UnregisterWorker(this);
                     _targetNode = null;
                 }
-                state = GatherState.Idle;
+                GoIdle();
             }
         }
 
@@ -766,6 +1045,14 @@ namespace Emberfront.Gameplay
                 Quaternion targetRot = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 10f);
             }
+        }
+
+        /// <summary>Gatherer-initiated give-up: drop our own move order too so the worker does not keep walking (in place).</summary>
+        private void GoIdle()
+        {
+            if (_movement != null) _movement.Stop();
+            if (_animator != null) _animator.SetGatheringActivity(_lastGatheredType, false);
+            state = GatherState.Idle;
         }
 
         public void CancelGathering()

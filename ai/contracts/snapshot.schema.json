@@ -11,7 +11,8 @@
     "game_time": { "type": "number", "minimum": 0, "description": "seconds since match start when the snapshot was built" },
     "resources": {
       "type": "object", "additionalProperties": false, "required": ["wood", "food", "gold"],
-      "properties": { "wood": { "type": "integer", "minimum": 0 }, "food": { "type": "integer", "minimum": 0 }, "gold": { "type": "integer", "minimum": 0 } }
+      "properties": { "wood": { "type": "integer", "minimum": 0 }, "food": { "type": "integer", "minimum": 0 }, "gold": { "type": "integer", "minimum": 0 },
+        "stone": { "type": "integer", "minimum": 0, "description": "Unity always sends it; optional so older fixtures stay valid" } }
     },
     "population": {
       "type": "object", "additionalProperties": false, "required": ["current", "cap"],

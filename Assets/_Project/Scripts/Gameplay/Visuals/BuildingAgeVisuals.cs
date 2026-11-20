@@ -1,31 +1,47 @@
-using System.Collections.Generic;
 using Emberfront.Core;
 using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
     /// <summary>
-    /// Handles visual model upgrading for buildings as players advance through Ages (Age I -> Age II -> Age III).
-    /// Switches between FirstAge, SecondAge, and ThirdAge models/prefabs (e.g. TownCenter, Barracks, Archery, Walls).
+    /// Upgrades a building's look when its owner advances an Age (Age I -> Age II -> Age III).
+    /// Only buildings whose prefab carries this component with an age prefab assigned change their look;
+    /// Building.Awake adds an empty one to every other building, which then keeps its Age I model.
+    /// The age model is cloned from the assigned prefab's "Visual" child (or its root) with the transform
+    /// authored in that prefab, and is parented under this building's own "Visual" so the construction site
+    /// (which hides/shows "Visual") and fog of war keep working. Works in builds (no AssetDatabase).
     /// Pure Gameplay layer - does NOT depend on Fusion.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Building))]
     public class BuildingAgeVisuals : MonoBehaviour
     {
+        public const string AgeVisualPrefix = "Visual_Age_";
+
         [Header("Explicit Age Visual GameObjects (Optional)")]
         [SerializeField] private GameObject age1Visual;
         [SerializeField] private GameObject age2Visual;
         [SerializeField] private GameObject age3Visual;
 
-        [Header("Prefab Swap Settings")]
-        [SerializeField] private string age2ModelPath = "";
-        [SerializeField] private string age3ModelPath = "";
+        [Header("Age model prefabs (their \"Visual\" child is cloned)")]
+        [SerializeField] private GameObject age2Prefab;
+        [SerializeField] private GameObject age3Prefab;
 
         private Building _building;
         private int _currentAppliedAge = 1;
         private GameObject _dynamicVisualInstance;
-        private bool _isSwapping = false;
+        private Renderer[] _baseRenderers;
+        private bool _subscribed;
+
+        public GameObject Age2Prefab => age2Prefab;
+        public int CurrentAppliedAge => _currentAppliedAge;
+        public GameObject DynamicVisualInstance => _dynamicVisualInstance;
+
+        public void SetAgePrefabs(GameObject age2, GameObject age3 = null)
+        {
+            age2Prefab = age2;
+            age3Prefab = age3;
+        }
 
         private void Awake()
         {
@@ -37,54 +53,30 @@ namespace Emberfront.Gameplay
             }
 
             _building = GetComponent<Building>();
-            AutoConfigureModelPaths();
+            Subscribe();
         }
 
         private void Start()
         {
             RefreshVisualForCurrentAge();
-            TechManager.OnAgeAdvanced += HandleAgeAdvanced;
         }
 
         private void OnDestroy()
         {
-            TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
-            if (_dynamicVisualInstance != null)
-            {
-                DestroyImmediate(_dynamicVisualInstance);
-                _dynamicVisualInstance = null;
-            }
+            if (_subscribed) TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+            _subscribed = false;
         }
 
-        private void AutoConfigureModelPaths()
+        private void Subscribe()
         {
-            if (_building == null) return;
-            string bId = _building.CanonicalBuildingId;
-
-            if (bId == "town_center")
-            {
-                age2ModelPath = "Assets/ThirdParty/Ultimate Fantasy RTS/FBX/TownCenter_SecondAge_Level3.fbx";
-            }
-            else if (bId == "barracks")
-            {
-                age2ModelPath = "Assets/ThirdParty/Ultimate Fantasy RTS/FBX/Barracks_SecondAge_Level3.fbx";
-            }
-            else if (bId == "archery_range")
-            {
-                age2ModelPath = "Assets/ThirdParty/Ultimate Fantasy RTS/FBX/Archery_SecondAge_Level3.fbx";
-            }
-            else if (bId == "wall")
-            {
-                age2ModelPath = "Assets/ThirdParty/Ultimate Fantasy RTS/FBX/Wall_SecondAge.fbx";
-            }
-            else if (bId == "wall_door" || bId == "walldoor")
-            {
-                age2ModelPath = "Assets/ThirdParty/Ultimate Fantasy RTS/FBX/WallTowers_Door_SecondAge.fbx";
-            }
+            if (_subscribed) return;
+            TechManager.OnAgeAdvanced += HandleAgeAdvanced;
+            _subscribed = true;
         }
 
         public void RefreshVisualForCurrentAge()
         {
+            if (_building == null) _building = GetComponent<Building>();
             if (_building == null) return;
 
             var player = PlayerState.Get(_building.Owner) ?? PlayerState.Local;
@@ -102,6 +94,8 @@ namespace Emberfront.Gameplay
 
         private void HandleAgeAdvanced(PlayerSlot slot, int newAge)
         {
+            if (this == null) return;
+            if (_building == null) _building = GetComponent<Building>();
             if (_building != null && _building.Owner == slot && newAge > _currentAppliedAge)
             {
                 ApplyAgeVisual(newAge, playEffects: true);
@@ -111,21 +105,24 @@ namespace Emberfront.Gameplay
         public void ApplyAgeVisual(int age, bool playEffects = true)
         {
             _currentAppliedAge = age;
+            bool changed = false;
 
-            // 1. If explicit GameObjects assigned in inspector
+            // 1. Explicit GameObjects assigned in the inspector
             if (age1Visual != null || age2Visual != null || age3Visual != null)
             {
                 if (age1Visual != null) age1Visual.SetActive(age == 1);
                 if (age2Visual != null) age2Visual.SetActive(age == 2);
                 if (age3Visual != null) age3Visual.SetActive(age >= 3);
+                changed = true;
             }
-            // 2. Otherwise, check for dynamic model replacement
-            else if (age >= 2 && !string.IsNullOrEmpty(age2ModelPath))
+            // 2. Otherwise clone the age prefab's visual
+            else if (age >= 2)
             {
-                SwapToAgeModel(age == 2 ? age2ModelPath : (string.IsNullOrEmpty(age3ModelPath) ? age2ModelPath : age3ModelPath));
+                var source = age >= 3 && age3Prefab != null ? age3Prefab : age2Prefab;
+                if (source != null) changed = SwapToAgeModel(source);
             }
 
-            if (playEffects && _building != null && _building.IsConstructed)
+            if (changed && playEffects && Application.isPlaying && _building != null && _building.IsConstructed)
             {
                 // Play celebratory transformation puff & dust
                 RTSVfxUtility.SpawnPlacementDust(transform.position, 2.5f);
@@ -133,62 +130,81 @@ namespace Emberfront.Gameplay
             }
         }
 
-        private void SwapToAgeModel(string modelPath)
+        private bool SwapToAgeModel(GameObject source)
         {
-            if (_isSwapping || string.IsNullOrEmpty(modelPath)) return;
-            _isSwapping = true;
+            Transform visualRoot = transform.Find("Visual");
+            if (visualRoot == null) return false;
 
-            try
+            Transform sourceVisual = source.transform.Find("Visual");
+            GameObject sourceToInstantiate = sourceVisual != null ? sourceVisual.gameObject : source;
+
+            if (_baseRenderers == null)
             {
-#if UNITY_EDITOR
-                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
-                if (asset != null)
+                _baseRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            }
+
+            bool hiddenByFog = false;
+            for (int i = 0; i < _baseRenderers.Length; i++)
+            {
+                if (_baseRenderers[i] == null) continue;
+                hiddenByFog |= _baseRenderers[i].forceRenderingOff;
+            }
+
+            if (_dynamicVisualInstance != null)
+            {
+                DestroySafe(_dynamicVisualInstance);
+                _dynamicVisualInstance = null;
+            }
+
+            // Keep the transform authored in the source prefab (rotation fixes Z-up imports, scale fits the footprint),
+            // then move it under our Visual so ConstructionSite's hide/show of "Visual" also covers it.
+            var inst = Instantiate(sourceToInstantiate);
+            inst.name = AgeVisualPrefix + _currentAppliedAge;
+            inst.transform.SetParent(transform, false);
+            inst.transform.localPosition = sourceToInstantiate.transform.localPosition;
+            inst.transform.localRotation = sourceToInstantiate.transform.localRotation;
+            inst.transform.localScale = sourceToInstantiate.transform.localScale;
+            inst.transform.SetParent(visualRoot, true);
+            inst.layer = visualRoot.gameObject.layer;
+            inst.SetActive(true);
+
+            StripNonVisualComponents(inst);
+
+            for (int i = 0; i < _baseRenderers.Length; i++)
+            {
+                if (_baseRenderers[i] != null) _baseRenderers[i].enabled = false;
+            }
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                r.forceRenderingOff = hiddenByFog;
+            }
+
+            _dynamicVisualInstance = inst;
+            return true;
+        }
+
+        private static void StripNonVisualComponents(GameObject root)
+        {
+            var components = root.GetComponentsInChildren<Component>(true);
+            // Destroy MonoBehaviours first (they may [RequireComponent] other parts), then the rest.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < components.Length; i++)
                 {
-                    // If the asset is a full prefab with a "Visual" child, use that visual child; otherwise use the model root
-                    Transform sourceVisual = asset.transform.Find("Visual");
-                    GameObject sourceToInstantiate = sourceVisual != null ? sourceVisual.gameObject : asset;
-
-                    // Deactivate existing Visual children on this building
-                    for (int i = 0; i < transform.childCount; i++)
-                    {
-                        var child = transform.GetChild(i);
-                        if (child.name.StartsWith("Visual") || (!child.name.Contains("Collider") && !child.name.Contains("Obstacle") && !child.name.Contains("HealthBar") && !child.name.Contains("SelectionIndicator") && !child.name.Contains("RallyPoint")))
-                        {
-                            child.gameObject.SetActive(false);
-                        }
-                    }
-
-                    if (_dynamicVisualInstance != null)
-                    {
-                        DestroyImmediate(_dynamicVisualInstance);
-                        _dynamicVisualInstance = null;
-                    }
-
-                    _dynamicVisualInstance = Instantiate(sourceToInstantiate, transform);
-                    _dynamicVisualInstance.transform.localPosition = Vector3.zero;
-                    _dynamicVisualInstance.transform.localRotation = Quaternion.identity;
-                    _dynamicVisualInstance.name = $"Visual_Age_{_currentAppliedAge}";
-                    _dynamicVisualInstance.SetActive(true);
-
-                    // Strictly strip ALL extraneous gameplay components (Colliders, Obstacles, MonoBehaviours) from the visual instance
-                    var components = _dynamicVisualInstance.GetComponentsInChildren<Component>(true);
-                    for (int i = 0; i < components.Length; i++)
-                    {
-                        var comp = components[i];
-                        if (comp == null) continue;
-                        if (comp is Transform || comp is MeshFilter || comp is MeshRenderer || comp is SkinnedMeshRenderer || comp is Animation || comp is Animator)
-                        {
-                            continue;
-                        }
-                        DestroyImmediate(comp);
-                    }
+                    var comp = components[i];
+                    if (comp == null) continue;
+                    if (comp is Transform || comp is MeshFilter || comp is Renderer || comp is Animation || comp is Animator) continue;
+                    if (pass == 0 && !(comp is MonoBehaviour)) continue;
+                    DestroySafe(comp);
                 }
-#endif
             }
-            finally
-            {
-                _isSwapping = false;
-            }
+        }
+
+        private static void DestroySafe(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Destroy(o);
+            else DestroyImmediate(o);
         }
     }
 }

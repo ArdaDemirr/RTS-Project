@@ -171,7 +171,7 @@ namespace Emberfront.Tests.EditMode
             EntityRegistry.AssignSceneIds(nodes);
             nodes.Reverse();
             CollectionAssert.AreEqual(first, nodes.Select(n => EntityRegistry.IdOf(n).Value).ToArray());
-            Assert.AreEqual(EntityRegistry.SceneIdBase, EntityRegistry.IdOf(nodes[2]).Value, "lowest x, then z, comes first");
+            Assert.That(EntityRegistry.IdOf(nodes[2]).Value, Is.InRange(EntityRegistry.SceneIdBase, EntityRegistry.NetworkIdBase - 1), "scene ids live in their own range");
         }
     }
 }

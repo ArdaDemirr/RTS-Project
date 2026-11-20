@@ -84,19 +84,62 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        public const float PollInterval = 0.25f;
+        private bool _dirty;
+        private float _lastRefreshTime;
+
         private void OnEnable()
         {
             SelectionManager.OnStanceChangedStatic += Refresh;
+            // resource / age / tech changes re-evaluate affordability while the panel stays open (U5)
+            PlayerState.OnResourcesChanged += OnEconomyChanged;
+            PlayerState.OnAgeChanged += OnAgeChangedEvt;
+            PlayerState.OnTechResearched += OnTechEvt;
+            PlayerState.OnPopulationChanged += OnPopEvt;
+            _lastRefreshTime = Time.unscaledTime;
+            EnsurePanelsBlockClicks();
+        }
+
+        /// <summary>Scenes baked before HUDBuilder fixed it have non-raycast panel plates: make every HUD plate block map clicks.</summary>
+        private void EnsurePanelsBlockClicks()
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            foreach (var img in canvas.rootCanvas.GetComponentsInChildren<Image>(true))
+            {
+                if (img != null && img.name == "MidBackground") img.raycastTarget = true;
+            }
         }
 
         private void OnDisable()
         {
             SelectionManager.OnStanceChangedStatic -= Refresh;
+            PlayerState.OnResourcesChanged -= OnEconomyChanged;
+            PlayerState.OnAgeChanged -= OnAgeChangedEvt;
+            PlayerState.OnTechResearched -= OnTechEvt;
+            PlayerState.OnPopulationChanged -= OnPopEvt;
+        }
+
+        private void OnEconomyChanged(PlayerSlot slot, ResourceBag bag) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnAgeChangedEvt(PlayerSlot slot, int age) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+
+        /// <summary>Pure: refresh when an event marked the grid dirty, or as a cheap poll for changes with no event
+        /// (a prerequisite building finishing, etc.).</summary>
+        public static bool ShouldRefresh(bool dirty, float now, float lastRefresh, float interval)
+        {
+            return dirty || now - lastRefresh >= interval;
         }
 
         private void Update()
         {
             if (!gameObject.activeInHierarchy) return;
+
+            if (ShouldRefresh(_dirty, Time.unscaledTime, _lastRefreshTime, PollInterval))
+            {
+                Refresh();
+            }
 
             // Check Tab key for switching worker tabs
             if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && tabHeaderRow != null && tabHeaderRow.activeSelf)
@@ -157,6 +200,8 @@ namespace Emberfront.UI.TacticalHUD
 
         public void Refresh()
         {
+            _dirty = false;
+            _lastRefreshTime = Time.unscaledTime;
             ClearAllSlots();
 
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
@@ -201,10 +246,11 @@ namespace Emberfront.UI.TacticalHUD
 
         public static string FormatCostClean(ResourceBag bag)
         {
-            var parts = new List<string>(3);
+            var parts = new List<string>(4);
             if (bag.Food > 0) parts.Add($"{bag.Food} Gıda");
             if (bag.Wood > 0) parts.Add($"{bag.Wood} Odun");
             if (bag.Gold > 0) parts.Add($"{bag.Gold} Altın");
+            if (bag.Stone > 0) parts.Add($"{bag.Stone} Taş");
             if (parts.Count == 0) return "Ücretsiz";
             return string.Join(" | ", parts);
         }
@@ -235,7 +281,7 @@ namespace Emberfront.UI.TacticalHUD
                     Subtitle = costClean,
                     HotkeyText = GridKeyLabels[i],
                     Hotkey = GridKeys[i],
-                    IsEnabled = true,
+                    IsEnabled = canAfford || isPlacing,
                     IsActive = isPlacing,
                     CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
                     OnClick = () =>
@@ -450,6 +496,19 @@ namespace Emberfront.UI.TacticalHUD
             };
         }
 
+        /// <summary>Runtime styling (baked HUD is never rebuilt): shrink to fit 2 lines, anchored at the slot bottom, below the title.</summary>
+        private static void StyleCostText(TextMeshProUGUI cost)
+        {
+            cost.enableAutoSizing = true;
+            cost.fontSizeMin = 6f;
+            cost.fontSizeMax = 10f;
+            cost.textWrappingMode = TextWrappingModes.Normal;
+            cost.overflowMode = TextOverflowModes.Truncate;
+            var rt = cost.rectTransform;
+            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, 2f);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, 22f);
+        }
+
         private void ApplySlotDataToUI()
         {
             for (int i = 0; i < 12; i++)
@@ -482,7 +541,8 @@ namespace Emberfront.UI.TacticalHUD
                     if (title != null) title.text = data.Title;
                     if (cost != null)
                     {
-                        cost.text = data.Subtitle;
+                        StyleCostText(cost);
+                        cost.text = data.Subtitle.Replace(" | ", "  ");
                         cost.color = data.CostColor;
                     }
                 }

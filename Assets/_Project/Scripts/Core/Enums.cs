@@ -18,7 +18,8 @@ namespace Emberfront.Core
     {
         Wood = 0,
         Food = 1,
-        Gold = 2
+        Gold = 2,
+        Stone = 3
     }
 
     public enum ArmorClass : byte

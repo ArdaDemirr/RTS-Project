@@ -26,6 +26,18 @@ namespace Emberfront.Gameplay
         [Tooltip("Speed threshold above which unit is considered moving.")]
         [SerializeField] private float movingThreshold = 0.05f;
 
+        // Locomotion follows real ground travel of the transform, not agent.velocity: crowd avoidance keeps reporting a
+        // velocity (0.5-7 m/s) for stopped / blocked agents that never move, which played "walking in place" (U1).
+        public const float LocomotionThreshold = 0.25f;     // m/s of measured travel below which the unit stands
+        private const float LocomotionSmoothing = 0.08f;    // s
+        private const float MaxPlausibleSpeed = 20f;        // clamp teleports / warps
+        private Vector3 _lastPosition;
+        private bool _hasLastPosition;
+        private float _measuredSpeed;
+
+        /// <summary>Smoothed measured ground speed (m/s) of this unit's transform.</summary>
+        public float LocomotionSpeed => _measuredSpeed;
+
         private NavMeshAgent _agent;
         private UnitMovement _movement;
         private UnitCombat _combat;
@@ -105,6 +117,7 @@ namespace Emberfront.Gameplay
                 case 1: SetGatheringActivity(ResourceType.Wood, true); break;
                 case 2: SetGatheringActivity(ResourceType.Gold, true); break;
                 case 3: SetGatheringActivity(ResourceType.Food, true); break;
+                case 6: SetGatheringActivity(ResourceType.Stone, true); break;
                 case 4: SetBuildingActivity(true); break;
                 case 5: SetWorking(true); break;
                 default: SetWorking(false); break;
@@ -224,11 +237,36 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>Exponentially smoothed ground (XZ) speed from one frame's displacement; teleports are clamped.</summary>
+        public static float SmoothLocomotionSpeed(float previous, Vector3 displacement, float deltaTime)
+        {
+            if (deltaTime <= 0f) return previous;
+            displacement.y = 0f;
+            float raw = displacement.magnitude / deltaTime;
+            if (raw > MaxPlausibleSpeed) return previous;   // warp / teleport, not walking
+            float k = 1f - Mathf.Exp(-deltaTime / LocomotionSmoothing);
+            return previous + (raw - previous) * k;
+        }
+
+        public static bool IsLocomoting(float measuredSpeed, float threshold)
+        {
+            return measuredSpeed > threshold;
+        }
+
         /// <summary>Speed sent by the host; set on clients, whose NavMeshAgent is off. Negative = not used.</summary>
         public float RemoteSpeed { get; set; } = -1f;
 
         private void Update()
         {
+            // measure every frame (even without an animator) so LocomotionSpeed stays fresh for other readers
+            Vector3 pos = transform.position;
+            if (_hasLastPosition)
+            {
+                _measuredSpeed = SmoothLocomotionSpeed(_measuredSpeed, pos - _lastPosition, Time.deltaTime);
+            }
+            _lastPosition = pos;
+            _hasLastPosition = true;
+
             EnsureAnimator();
             if (animator == null || animator.runtimeAnimatorController == null) return;
 
@@ -237,21 +275,16 @@ namespace Emberfront.Gameplay
 
             if (RemoteSpeed >= 0f)
             {
+                // online client: agent is off; the host's replicated speed drives it
                 currentSpeed = RemoteSpeed;
-                isMoving = RemoteSpeed > movingThreshold;
+                isMoving = RemoteSpeed > Mathf.Max(movingThreshold, LocomotionThreshold);
             }
-            else if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh)
+            else
             {
-                currentSpeed = _agent.velocity.magnitude;
-                isMoving = currentSpeed > movingThreshold || (_agent.hasPath && !_agent.isStopped && _agent.remainingDistance > _agent.stoppingDistance);
-            }
-            else if (_movement != null)
-            {
-                isMoving = _movement.IsMoving;
-                if (isMoving && _agent != null)
-                {
-                    currentSpeed = _agent.speed;
-                }
+                // host / offline, with or without NavMeshAgent (soldiers, cavalry, animals, workers)
+                currentSpeed = _measuredSpeed;
+                isMoving = IsLocomoting(_measuredSpeed, Mathf.Max(movingThreshold, LocomotionThreshold));
+                if (!isMoving) currentSpeed = 0f;
             }
 
             bool isActionCommitted = (_combat != null && _combat.IsAttackLocked) ||
@@ -337,7 +370,7 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Specialized gathering activity: Wood -> Chopping (Axe), Gold -> Mining (Pickaxe), Food -> Gathering (Bare hands).
+        /// Specialized gathering activity: Wood -> Chopping (Axe), Gold/Stone -> Mining (Pickaxe), Food -> Gathering (Bare hands).
         /// </summary>
         public void SetGatheringActivity(ResourceType resType, bool isHarvesting)
         {
@@ -348,9 +381,11 @@ namespace Emberfront.Gameplay
             int workType = 0;
             if (resType == ResourceType.Wood) workType = 1;
             else if (resType == ResourceType.Gold) workType = 2;
+            else if (resType == ResourceType.Stone) workType = 2;   // same pickaxe animation as gold
             else if (resType == ResourceType.Food) workType = 3;
 
-            if (isHarvesting) ActivityCode = (byte)(workType == 0 ? 5 : workType);
+            // Replicated code: 1 wood, 2 gold, 3 food, 6 stone (4 build, 5 generic work).
+            if (isHarvesting) ActivityCode = (byte)(resType == ResourceType.Stone ? 6 : workType == 0 ? 5 : workType);
 
             if (animator != null)
             {
