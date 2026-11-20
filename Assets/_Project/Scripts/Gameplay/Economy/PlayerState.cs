@@ -127,7 +127,7 @@ namespace Emberfront.Gameplay
                     var start = GameDatabase.Config.match.start_resources;
                     if (start != null)
                     {
-                        resources = new ResourceBag(start.wood, start.food, start.gold);
+                        resources = new ResourceBag(start.wood, start.food, start.gold, start.stone);
                     }
                     maxPopulation = GameDatabase.Config.match.max_population;
 
@@ -264,6 +264,9 @@ namespace Emberfront.Gameplay
                     break;
                 case ResourceType.Gold:
                     resources.Gold += amount;
+                    break;
+                case ResourceType.Stone:
+                    resources.Stone += amount;
                     break;
             }
 

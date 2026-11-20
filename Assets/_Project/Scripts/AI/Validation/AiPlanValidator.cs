@@ -224,6 +224,6 @@ namespace Emberfront.AI.Validation
             c.Message = message;
         }
 
-        static string Fmt(ResourceBag b) => $"{b.Food}f/{b.Wood}w/{b.Gold}g";
+        static string Fmt(ResourceBag b) => $"{b.Food}f/{b.Wood}w/{b.Gold}g/{b.Stone}s";
     }
 }

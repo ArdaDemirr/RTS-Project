@@ -87,10 +87,11 @@ namespace Emberfront.UI.TacticalHUD
 
             // Resources container: starts at 0 padding (x=10 from left edge of screen)
             var resContainer = CreatePanel(topBarGo.transform, "ResourcesContainer", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10, 0), new Vector2(500, 38));
-            var foodTxt = CreateText(resContainer.transform, "FoodText", "Gıda: 200", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(110, 34), new Color(0.4f, 1f, 0.4f), FontStyles.Bold);
-            var woodTxt = CreateText(resContainer.transform, "WoodText", "Odun: 150", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(112, 0), new Vector2(110, 34), new Color(0.95f, 0.75f, 0.35f), FontStyles.Bold);
-            var goldTxt = CreateText(resContainer.transform, "GoldText", "Altın: 100", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(224, 0), new Vector2(110, 34), new Color(1f, 0.88f, 0.25f), FontStyles.Bold);
-            var popTxt = CreateText(resContainer.transform, "PopText", "Nüfus: 4/10", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(336, 0), new Vector2(130, 34), new Color(0.4f, 0.85f, 1f), FontStyles.Bold);
+            var foodTxt = CreateText(resContainer.transform, "FoodText", "Gıda: 200", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(98, 34), new Color(0.4f, 1f, 0.4f), FontStyles.Bold);
+            var woodTxt = CreateText(resContainer.transform, "WoodText", "Odun: 150", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(100, 0), new Vector2(98, 34), new Color(0.95f, 0.75f, 0.35f), FontStyles.Bold);
+            var goldTxt = CreateText(resContainer.transform, "GoldText", "Altın: 100", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(200, 0), new Vector2(98, 34), new Color(1f, 0.88f, 0.25f), FontStyles.Bold);
+            var stoneTxt = CreateText(resContainer.transform, "StoneText", "Taş: 100", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300, 0), new Vector2(98, 34), new Color(0.78f, 0.78f, 0.82f), FontStyles.Bold);
+            var popTxt = CreateText(resContainer.transform, "PopText", "Nüfus: 4/10", 15, font, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(400, 0), new Vector2(130, 34), new Color(0.4f, 0.85f, 1f), FontStyles.Bold);
 
             // Center: Age Indicator
             var ageContainer = CreatePanel(topBarGo.transform, "AgeContainer", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260, 38));
@@ -101,7 +102,7 @@ namespace Emberfront.UI.TacticalHUD
             var menuBtn = CreateButton(topBarGo.transform, "MenuBtn", sButtonRed, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-12, 0), new Vector2(95, 32));
             CreateText(menuBtn.transform, "BtnText", "Menü", 13, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(85, 26), Color.white, FontStyles.Bold);
 
-            topBarUI.BindReferences(foodTxt, woodTxt, goldTxt, popTxt, ageTxt, timerTxt);
+            topBarUI.BindReferences(foodTxt, woodTxt, goldTxt, stoneTxt, popTxt, ageTxt, timerTxt);
 
             // -------------------------------------------------------------
             // B. ACTION GRID (EXACTLY 500x300, Docked to (0, 0), 4x3 Buttons Sized 104x62)
@@ -506,7 +507,7 @@ namespace Emberfront.UI.TacticalHUD
             bgImg.type = Image.Type.Sliced;
             bgImg.pixelsPerUnitMultiplier = ppuMultiplier;
             bgImg.color = tintColor ?? new Color(0.95f, 0.95f, 0.95f, 1.0f);
-            bgImg.raycastTarget = false;
+            bgImg.raycastTarget = true; // panel plates must swallow clicks so the map behind never reacts
             return bgImg;
         }
 

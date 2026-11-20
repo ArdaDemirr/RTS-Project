@@ -68,6 +68,7 @@ GameObject:
   - component: {fileID: 5657327782347444943}
   - component: {fileID: 2440135506104857456}
   - component: {fileID: 751318286676961902}
+  - component: {fileID: 6762108940963508984}
   m_Layer: 8
   m_Name: home tower
   m_TagString: Untagged
@@ -167,6 +168,7 @@ MonoBehaviour:
   obstacle: {fileID: 0}
   selectable: {fileID: 0}
   boxCollider: {fileID: 0}
+  customVision: -1
 --- !u!114 &2440135506104857456
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -208,6 +210,32 @@ MonoBehaviour:
       Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
   _Ready:
     RawValue: 0
+  _Position: {x: 0, y: 0, z: 0}
+  _Yaw: 0
+  _QueueIds: []
+  _QueueCounts: 
+  _QueueLength: 0
+  _QueueProgress: 0
+  _HasRally:
+    RawValue: 0
+  _RallyPos: {x: 0, y: 0, z: 0}
+--- !u!114 &6762108940963508984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2238967661147088813}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73cbbfe2fb567fa45a9f4cbe9323a3dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.BuildingAgeVisuals
+  age1Visual: {fileID: 0}
+  age2Visual: {fileID: 0}
+  age3Visual: {fileID: 0}
+  age2Prefab: {fileID: 8189717324710871406, guid: 3758d21686e0ccb4d910b2d44c9268e1, type: 3}
+  age3Prefab: {fileID: 0}
 --- !u!1 &4388632371153978840
 GameObject:
   m_ObjectHideFlags: 0

@@ -17,8 +17,9 @@ Single source of truth for every AI component. If code and this file disagree, t
 - JSON, UTF-8, **snake_case keys everywhere** (Unity DTO fields are snake_case too, so `JsonUtility` works as is).
 - Ids are GameData ids (`Assets/_Project/Resources/GameData/*.json`): units `worker, spearman, archer, cavalry,
   swordsman, knight, rifleman, horse_archer, horse_rifleman`; buildings: every id in `buildings.json`; the AI may BUILD only
-  those payable with food/wood/gold and not a starter, wall or gate (`agent/config.py` reads the list from the file;
-  today `house, barracks, archery_range, stable, farm, lumber_camp, mining_camp, blacksmith, windmill, church, market`); techs `age_2, iron_weapons, fletching, wheelbarrow`.
+  those that are not a starter, wall or gate (`agent/config.py` reads the list from the file: `house, barracks, archery_range,
+  stable, farm, lumber_camp, mining_camp, blacksmith, windmill, church, market`, plus the stone buildings `watch_tower, castle,
+  wonder` once its payable-resource set includes stone); techs `age_2, iron_weapons, fletching, wheelbarrow`.
   Python reads the same files (env `RTS_GAMEDATA_DIR`, default `../Assets/_Project/Resources/GameData` relative to `ai/`).
 
 ## Zones
@@ -26,6 +27,11 @@ Single source of truth for every AI component. If code and this file disagree, t
 `south_west, south, south_east, west, center, east, north_west, north, north_east` (+z = north, +x = east).
 Zone id is used in `visible_enemies[].zone`, `recent_events[].zone`, `own_army[].zones` and `target_zone`.
 `zones.json` centers (128 m map) are outdated; do not use them for positions.
+
+## Resources
+`resources` has `wood, food, gold` (required) and `stone` (optional so older snapshots stay valid; Unity always sends it).
+Stone is gathered from `stone_mine` nodes, dropped at the Town Center or a Mining Camp, and pays for Watch Tower,
+Castle, Wonder, Wall and Gate. `estimate_plan_cost` reports all four resources (missing stone counts as 0).
 
 ## Unit stances
 `own_army[].stances` (optional, so older snapshots stay valid) is a map of stance to unit count for that unit type:

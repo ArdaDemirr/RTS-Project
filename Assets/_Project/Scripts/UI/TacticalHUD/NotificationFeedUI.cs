@@ -394,11 +394,13 @@ namespace Emberfront.UI.TacticalHUD
             int w = Mathf.Max(0, cost.Wood - have.Wood);
             int f = Mathf.Max(0, cost.Food - have.Food);
             int g = Mathf.Max(0, cost.Gold - have.Gold);
-            if (w + f + g == 0) return null;
+            int s = Mathf.Max(0, cost.Stone - have.Stone);
+            if (w + f + g + s == 0) return null;
             var parts = new List<string>();
             if (f > 0) parts.Add(f + " <color=#E8806A>Yiyecek</color>");
             if (w > 0) parts.Add(w + " <color=#C9A26B>Odun</color>");
             if (g > 0) parts.Add(g + " <color=#FFD84A>Altın</color>");
+            if (s > 0) parts.Add(s + " <color=#C8C8D2>Taş</color>");
             var sb = new StringBuilder(displayName);
             sb.Append(building ? " inşa etmek için ek " : " üretmek için ek ");
             sb.Append(string.Join(", ", parts)).Append(" gerekiyor.");

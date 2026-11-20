@@ -159,6 +159,7 @@ GameObject:
   - component: {fileID: 5051565614680044735}
   - component: {fileID: 6553570618176802580}
   - component: {fileID: 5141348904059174732}
+  - component: {fileID: 4678352132261326115}
   m_Layer: 8
   m_Name: Wall_Door_Age_1
   m_TagString: Untagged
@@ -258,6 +259,7 @@ MonoBehaviour:
   obstacle: {fileID: 0}
   selectable: {fileID: 0}
   boxCollider: {fileID: 0}
+  customVision: -1
 --- !u!114 &6553570618176802580
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -299,3 +301,29 @@ MonoBehaviour:
       Data: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000u
   _Ready:
     RawValue: 0
+  _Position: {x: 0, y: 0, z: 0}
+  _Yaw: 0
+  _QueueIds: []
+  _QueueCounts: 
+  _QueueLength: 0
+  _QueueProgress: 0
+  _HasRally:
+    RawValue: 0
+  _RallyPos: {x: 0, y: 0, z: 0}
+--- !u!114 &4678352132261326115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9089232545224782546}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73cbbfe2fb567fa45a9f4cbe9323a3dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.BuildingAgeVisuals
+  age1Visual: {fileID: 0}
+  age2Visual: {fileID: 0}
+  age3Visual: {fileID: 0}
+  age2Prefab: {fileID: 2535386380011699864, guid: 2549ad1a0e106cd489d54ef23845c1db, type: 3}
+  age3Prefab: {fileID: 0}

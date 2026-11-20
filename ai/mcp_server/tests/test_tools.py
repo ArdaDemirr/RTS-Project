@@ -30,7 +30,7 @@ def test_fixtures_valid(name):
 def test_resources(monkeypatch):
     use(monkeypatch, "cavalry_north.json")
     r = server.get_player_resources()
-    assert r == {"wood": 320, "food": 410, "gold": 180, "population": {"current": 14, "cap": 20}}
+    assert r == {"wood": 320, "food": 410, "gold": 180, "stone": 0, "population": {"current": 14, "cap": 20}}
 
 
 def test_army_excludes_workers(monkeypatch):
@@ -92,7 +92,7 @@ def test_estimate_affordable(monkeypatch):
     use(monkeypatch, "cavalry_north.json")
     r = server.estimate_plan_cost([{"kind": "unit", "id": "archer", "count": 2}])
     assert r["affordable"] is True and r["shortage"] == {}
-    assert r["available"] == {"wood": 320, "food": 410, "gold": 180}
+    assert r["available"] == {"wood": 320, "food": 410, "gold": 180, "stone": 0}
 
 
 def test_estimate_shortage(monkeypatch):
@@ -100,9 +100,22 @@ def test_estimate_shortage(monkeypatch):
     r = server.estimate_plan_cost(
         [{"kind": "building", "id": "barracks"}, {"kind": "tech", "id": "age_2"}]
     )
-    assert r["total"] == {"wood": 150, "food": 300, "gold": 150}
+    assert r["total"] == {"wood": 150, "food": 300, "gold": 150, "stone": 0}
     assert r["affordable"] is False
     assert r["shortage"] == {"wood": 140, "food": 280, "gold": 150}
+
+
+def test_estimate_stone_building(monkeypatch, tmp_path):
+    snap = json.loads((FIX / "cavalry_north.json").read_text(encoding="utf-8"))
+    snap["resources"]["stone"] = 100
+    jsonschema.validate(snap, SCHEMA)
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps(snap), encoding="utf-8")
+    monkeypatch.setenv("RTS_SESSION_FILE", str(f))
+    assert server.get_player_resources()["stone"] == 100
+    r = server.estimate_plan_cost([{"kind": "building", "id": "watch_tower"}])
+    assert r["total"]["stone"] == 125 and r["available"]["stone"] == 100
+    assert r["affordable"] is False and r["shortage"] == {"stone": 25}
 
 
 def test_estimate_count_clamped(monkeypatch):
@@ -213,7 +226,7 @@ def test_estimate_accepts_flat_single_item(monkeypatch):
     use(monkeypatch, "poor_economy.json")
     flat = server.estimate_plan_cost(unit_type="archer", count=3)
     assert flat == server.estimate_plan_cost([{"kind": "unit", "id": "archer", "count": 3}])
-    assert server.estimate_plan_cost(tech_id="age_2")["total"] == {"wood": 0, "food": 0, "gold": 0} | \
+    assert server.estimate_plan_cost(tech_id="age_2")["total"] == {"wood": 0, "food": 0, "gold": 0, "stone": 0} | \
         server.estimate_plan_cost([{"kind": "tech", "id": "age_2"}])["total"]
     assert server.estimate_plan_cost(building_type="house")["total"]["wood"] > 0
     # garbage stays an error: unknown id, two kinds at once, nothing usable

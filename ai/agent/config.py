@@ -44,36 +44,65 @@ def gamedata_dir() -> Path:
     return resolve_ai_path(env("RTS_GAMEDATA_DIR"), "../Assets/_Project/Resources/GameData")
 
 
-# Ids from ai/contracts/README.md (used to drop hallucinated actions).
-UNIT_IDS = {"worker", "spearman", "archer", "cavalry", "swordsman", "knight", "rifleman",
-            "horse_archer", "horse_rifleman"}
-_FALLBACK_BUILDINGS = {"town_center", "house", "barracks", "archery_range", "stable", "farm", "lumber_camp",
-                       "mining_camp"}
-# The game has food, wood and gold only (ResourceBag); a building that costs anything else cannot be paid.
-_PAYABLE = {"food", "wood", "gold"}
+# The game has food, wood, gold and stone (ResourceBag); a building that costs anything else cannot be paid.
+_PAYABLE = {"food", "wood", "gold", "stone"}
 # Placed by dragging / not worth an AI plan: walls and gates.
 _NOT_AI_BUILT = {"wall", "wall_door"}
+
+
+def _read_gamedata_rows(filename: str, key: str) -> list[dict]:
+    path = gamedata_dir() / filename
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"GameData file not found: {path}") from e
+    except Exception as e:
+        raise RuntimeError(f"GameData file unreadable at {path}: {e}") from e
+
+    if not isinstance(data, dict) or key not in data or not isinstance(data[key], list):
+        raise RuntimeError(f"GameData file unreadable at {path}: missing or invalid key '{key}'")
+    return data[key]
+
+
+def load_unit_ids() -> set[str]:
+    """All unit ids, read from units.json."""
+    path = gamedata_dir() / "units.json"
+    rows = _read_gamedata_rows("units.json", "units")
+    try:
+        return {u["id"] for u in rows}
+    except Exception as e:
+        raise RuntimeError(f"GameData file unreadable at {path}: {e}") from e
+
+
+def load_tech_ids() -> set[str]:
+    """All tech ids, read from techs.json."""
+    path = gamedata_dir() / "techs.json"
+    rows = _read_gamedata_rows("techs.json", "techs")
+    try:
+        return {t["id"] for t in rows}
+    except Exception as e:
+        raise RuntimeError(f"GameData file unreadable at {path}: {e}") from e
 
 
 def load_building_ids() -> tuple[set[str], set[str]]:
     """(all building ids, ids an AI BUILD action may use), read from buildings.json like rag/build_kb.py does, so
     the list follows the game data. AI-buildable = not a starter building (the Town Center is given, not built),
-    not a wall/gate, and payable with food/wood/gold (every current building is; the old stone prices became wood/gold).
-    Falls back to the original 8 ids if the file cannot be read."""
+    not a wall/gate, and payable with food/wood/gold/stone (every current building is).
+    """
+    path = gamedata_dir() / "buildings.json"
+    rows = _read_gamedata_rows("buildings.json", "buildings")
     try:
-        with open(gamedata_dir() / "buildings.json", encoding="utf-8") as f:
-            rows = json.load(f)["buildings"]
         allb = {b["id"] for b in rows}
         ok = {b["id"] for b in rows if not b.get("starter") and b["id"] not in _NOT_AI_BUILT
               and set(b.get("cost") or {}) <= _PAYABLE}
-        if ok:
-            return allb, ok
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return set(_FALLBACK_BUILDINGS), _FALLBACK_BUILDINGS - {"town_center"}
+        return allb, ok
+    except Exception as e:
+        raise RuntimeError(f"GameData file unreadable at {path}: {e}") from e
 
 
+UNIT_IDS = load_unit_ids()
 ALL_BUILDING_IDS, BUILDING_IDS = load_building_ids()
-TECH_IDS = {"age_2", "iron_weapons", "fletching", "wheelbarrow"}
+TECH_IDS = load_tech_ids()
 ZONES = {"south_west", "south", "south_east", "west", "center", "east", "north_west", "north",
          "north_east"}

@@ -66,7 +66,7 @@ namespace Emberfront.AI.Snapshot
             var ps = PlayerState.Get(slot);
             if (ps == null) return new ResourcesDto();
             var r = ps.Resources;
-            return new ResourcesDto { wood = Mathf.Max(0, r.Wood), food = Mathf.Max(0, r.Food), gold = Mathf.Max(0, r.Gold) };
+            return new ResourcesDto { wood = Mathf.Max(0, r.Wood), food = Mathf.Max(0, r.Food), gold = Mathf.Max(0, r.Gold), stone = Mathf.Max(0, r.Stone) };
         }
 
         public static PopulationDto BuildPopulation(PlayerSlot slot)

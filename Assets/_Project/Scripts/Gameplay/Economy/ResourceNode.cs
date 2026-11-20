@@ -179,6 +179,7 @@ namespace Emberfront.Gameplay
         {
             if (string.Equals(res, "food", StringComparison.OrdinalIgnoreCase)) return ResourceType.Food;
             if (string.Equals(res, "gold", StringComparison.OrdinalIgnoreCase)) return ResourceType.Gold;
+            if (string.Equals(res, "stone", StringComparison.OrdinalIgnoreCase)) return ResourceType.Stone;
             return ResourceType.Wood;
         }
 
@@ -379,6 +380,11 @@ namespace Emberfront.Gameplay
                 RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.6f, new Color(1f, 0.85f, 0.2f), 1.3f);
                 Destroy(gameObject, 0.2f);
             }
+            else if (resourceType == ResourceType.Stone)
+            {
+                RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.6f, new Color(0.62f, 0.62f, 0.66f), 1.3f);
+                Destroy(gameObject, 0.2f);
+            }
             else if (TryGetComponent<Unit>(out _))
             {
                 // a hunted animal's carcass: AnimalAI sinks it and then despawns the networked unit
@@ -460,7 +466,8 @@ namespace Emberfront.Gameplay
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = resourceType == ResourceType.Wood ? Color.green :
-                          resourceType == ResourceType.Food ? Color.yellow : Color.magenta;
+                          resourceType == ResourceType.Food ? Color.yellow :
+                          resourceType == ResourceType.Stone ? Color.gray : Color.magenta;
             Gizmos.DrawWireSphere(transform.position, harvestRadius);
         }
     }

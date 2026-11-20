@@ -366,5 +366,140 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNull(Gatherer.PickReachableNode(nodes, origin, Vector3.zero, 15f, 2, n => { checks++; return n == b; }));
             Assert.AreEqual(2, checks);
         }
+
+        // --- U8: "gathering" worker standing still forever (no-progress watchdog) ---
+
+        private static int TicksUntilStall(StallWatchdog w, System.Func<int, Vector3> positionAt, int maxTicks, float dt = 0.1f)
+        {
+            for (int i = 0; i < maxTicks; i++)
+            {
+                if (w.Tick(positionAt(i), dt)) return i;
+            }
+            return -1;
+        }
+
+        [Test]
+        public void StallWatchdog_StandingStill_FiresAfterWindow_ThenRearms()
+        {
+            var w = new StallWatchdog();
+            Vector3 spot = new Vector3(10f, 0f, 4f);
+            int first = TicksUntilStall(w, i => spot, 100);
+            Assert.GreaterOrEqual(first, 0, "a motionless worker must be detected");
+            Assert.LessOrEqual(first * 0.1f, StallWatchdog.DefaultWindow + 0.2f);
+
+            // re-armed: fires again one window later (so the caller can escalate step by step)
+            int second = TicksUntilStall(w, i => spot, 100);
+            Assert.GreaterOrEqual(second, 0);
+        }
+
+        [Test]
+        public void StallWatchdog_WalkingInPlaceJitter_Fires_RealWalkingNeverFires()
+        {
+            var jitter = new StallWatchdog();
+            Assert.GreaterOrEqual(TicksUntilStall(jitter, i => new Vector3((i % 2) * 0.2f, 0f, 0f), 100), 0,
+                "avoidance jitter against a blocked path is not progress");
+
+            var walker = new StallWatchdog();
+            Assert.AreEqual(-1, TicksUntilStall(walker, i => new Vector3(i * 0.35f, 0f, 0f), 300),
+                "a worker that keeps walking (3.5 m/s) must never be flagged");
+
+            var vertical = new StallWatchdog();
+            Assert.GreaterOrEqual(TicksUntilStall(vertical, i => new Vector3(0f, i * 0.5f, 0f), 100), 0,
+                "only ground (XZ) travel counts");
+        }
+
+        [Test]
+        public void StalledApproach_ParkedOutOfReach_RetargetsInsteadOfStandingForever()
+        {
+            float reach = 2.4f + Gatherer.PartialPathReachBonus;
+            int maxWaits = Gatherer.MaxNearWaitStalls;
+            float margin = Gatherer.NearQueueMargin;
+            // stalled but already within the extended reach: just start chopping
+            Assert.AreEqual(StallDecision.Arrive, Gatherer.DecideStalledApproach(3.2f, reach, 0, maxWaits, margin));
+            // parked far from the tree (U8: slot sampled out of reach, no path): retarget right away
+            Assert.AreEqual(StallDecision.GiveUp, Gatherer.DecideStalledApproach(reach + margin + 1f, reach, 0, maxWaits, margin));
+        }
+
+        [Test]
+        public void StalledApproach_QueuedNextToBusyNode_WaitsBoundedTimes_BeforeRetargeting()
+        {
+            float reach = 2.4f + Gatherer.PartialPathReachBonus;
+            float queued = reach + 1.5f;   // behind the gatherers already chopping
+            int waits = 0, guard = 0;
+            StallDecision d;
+            while ((d = Gatherer.DecideStalledApproach(queued, reach, waits, Gatherer.MaxNearWaitStalls, Gatherer.NearQueueMargin))
+                   == StallDecision.Repath && guard++ < 100)
+            {
+                waits++;
+            }
+            Assert.AreEqual(Gatherer.MaxNearWaitStalls, waits, "waiting in the queue must not count as stuck at first");
+            Assert.AreEqual(StallDecision.GiveUp, d, "but must still end (retarget) if the queue never moves");
+        }
+
+        // U8 regression: all woodcutters idled at the town center with 27 live trees within 15 m
+        [Test]
+        public void PickResumeNode_AfterGiveUp_FindsNearestReachableSameTypeNearLastWorkSpot()
+        {
+            Vector3 lastTree = new Vector3(20, 0, 0);
+            Vector3 worker = new Vector3(0, 0, 0);   // at the town center after the drop-off
+            var depleted = CreateTestNode("tree", ResourceType.Wood, 1, 1f, lastTree);
+            depleted.Harvest(1);
+            var blocked = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(14, 0, 0));
+            var reachable = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(18, 0, 3));
+            var farther = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(30, 0, 5));
+            var gold = CreateTestNode("gold_mine", ResourceType.Gold, 100, 1f, new Vector3(10, 0, 0));
+            var otherForest = CreateTestNode("tree", ResourceType.Wood, 100, 1f, new Vector3(-30, 0, 0));
+            var nodes = new List<ResourceNode> { depleted, blocked, reachable, farther, gold, otherForest };
+
+            var picked = Gatherer.PickResumeNode(nodes, ResourceType.Wood, lastTree, worker, Gatherer.ResumeSearchRadius, 8,
+                n => n != blocked);
+            Assert.AreSame(reachable, picked);
+
+            Assert.IsNull(Gatherer.PickResumeNode(nodes, ResourceType.Wood, lastTree, worker, Gatherer.ResumeSearchRadius, 8,
+                n => false), "nothing reachable -> only then Idle");
+
+            var stone = CreateTestNode("rock", ResourceType.Stone, 100, 1f, new Vector3(22, 0, 0));
+            Assert.AreSame(stone, Gatherer.PickResumeNode(new List<ResourceNode> { gold, stone }, ResourceType.Stone, lastTree,
+                worker, Gatherer.ResumeSearchRadius, 8, n => true));
+        }
+
+        [Test]
+        public void StalledDropoff_OrbitsBoundedTimes_ThenGivesUp()
+        {
+            float depositReach = 3.5f + 3.0f;
+            Assert.AreEqual(StallDecision.Arrive, Gatherer.DecideStalledDropoff(5f, depositReach, 0, Gatherer.MaxDropoffStalls));
+
+            int stalls = 0, guard = 0;
+            StallDecision d;
+            while ((d = Gatherer.DecideStalledDropoff(20f, depositReach, stalls, Gatherer.MaxDropoffStalls)) == StallDecision.Repath && guard++ < 100)
+            {
+                stalls++;
+            }
+            Assert.AreEqual(StallDecision.GiveUp, d, "an unreachable drop-off must end in Idle, not an endless 'busy' state");
+            Assert.AreEqual(Gatherer.MaxDropoffStalls, stalls);
+        }
+
+        [Test]
+        public void HarvestTimedOut_ZeroRateOrNoGain_EndsHarvesting()
+        {
+            Assert.IsTrue(Gatherer.HarvestTimedOut(0f, 0f, Gatherer.HarvestNoGainTimeout));
+            Assert.IsFalse(Gatherer.HarvestTimedOut(1f, 5f, Gatherer.HarvestNoGainTimeout));
+            Assert.IsTrue(Gatherer.HarvestTimedOut(1f, Gatherer.HarvestNoGainTimeout + 0.1f, Gatherer.HarvestNoGainTimeout));
+            // a slow node (0.1/s -> one unit per 10 s) gets at least 3 units' worth of time
+            Assert.IsFalse(Gatherer.HarvestTimedOut(0.1f, 20f, Gatherer.HarvestNoGainTimeout));
+        }
+
+        [Test]
+        public void PickReachableNode_WorksForEveryResourceType()
+        {
+            foreach (ResourceType type in new[] { ResourceType.Wood, ResourceType.Food, ResourceType.Gold, ResourceType.Stone })
+            {
+                var origin = CreateTestNode("node", type, 100, 1f, new Vector3(0, 0, 0));
+                var other = CreateTestNode("node", type, 100, 1f, new Vector3(3, 0, 0));
+                var nodes = new List<ResourceNode> { origin, other };
+                var picked = Gatherer.PickReachableNode(nodes, origin, Vector3.zero, 15f, 8, n => n != origin);
+                Assert.AreSame(other, picked, $"retarget must work for {type}");
+            }
+        }
     }
 }

@@ -34,6 +34,7 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private Color p2Color = new Color(0.95f, 0.22f, 0.22f, 1.0f); // Toy Soldier Red (P2)
         [SerializeField] private Color selectedColor = Color.white; // Gleaming white for all selected entities
         [SerializeField] private Color goldColor = new Color(1.0f, 0.88f, 0.15f, 1.0f); // Yellow for Gold nodes
+        [SerializeField] private Color stoneColor = new Color(0.72f, 0.72f, 0.78f, 1.0f); // Light grey for Stone nodes
         [SerializeField] private Color woodColor = new Color(0.12f, 0.45f, 0.15f, 1.0f); // Dark Green for Trees
         [SerializeField] private Color animalColor = new Color(0.45f, 0.26f, 0.12f, 1.0f); // Dark Brown for Animal Herds
         [SerializeField] private Color berryColor = new Color(0.85f, 0.35f, 0.20f, 1.0f); // Warm Red-Orange for Berry Bushes
@@ -603,7 +604,7 @@ namespace Emberfront.UI.TacticalHUD
             var fogGrid = visService != null ? visService.GridOf(localSlot) : null;
             bool hasSelection = selMgr == null || selMgr.SelectedCount > 0;
 
-            // 1. Draw Resource Nodes (Trees = dark green, Gold = yellow, Carcass = dark brown, Berries = warm red)
+            // 1. Draw Resource Nodes (Trees = dark green, Gold = yellow, Stone = light grey, Carcass = dark brown, Berries = warm red)
             var nodes = ResourceNode.AllNodes;
             if (nodes != null)
             {
@@ -630,6 +631,11 @@ namespace Emberfront.UI.TacticalHUD
                     else if (node.ResourceType == ResourceType.Gold)
                     {
                         blip.color = goldColor;
+                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
+                    }
+                    else if (node.ResourceType == ResourceType.Stone)
+                    {
+                        blip.color = stoneColor;
                         blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
                     }
                     else if (node.ResourceType == ResourceType.Wood)

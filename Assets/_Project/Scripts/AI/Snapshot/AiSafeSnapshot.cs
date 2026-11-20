@@ -26,6 +26,7 @@ namespace Emberfront.AI.Snapshot
         public int wood;
         public int food;
         public int gold;
+        public int stone;
     }
 
     [Serializable]

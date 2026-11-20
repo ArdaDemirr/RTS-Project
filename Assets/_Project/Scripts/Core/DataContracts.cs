@@ -9,8 +9,9 @@ namespace Emberfront.Core
         public int wood;
         public int food;
         public int gold;
+        public int stone;
 
-        public ResourceBag ToResourceBag() => new ResourceBag(wood, food, gold);
+        public ResourceBag ToResourceBag() => new ResourceBag(wood, food, gold, stone);
     }
 
     [Serializable]
@@ -150,7 +151,7 @@ namespace Emberfront.Core
     {
         public int max_population = 50;
         public int queue_max_items = 5;
-        public CostDef start_resources = new CostDef { food = 200, wood = 200, gold = 100 };
+        public CostDef start_resources = new CostDef { food = 200, wood = 200, gold = 100, stone = 100 };
         public StartEntityDef[] start_units = Array.Empty<StartEntityDef>();
         public StartEntityDef[] start_buildings = Array.Empty<StartEntityDef>();
         public bool surrender_enabled = true;

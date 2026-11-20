@@ -67,14 +67,10 @@
     - **Özel Bağlantı Zinciri:** Forward! (Theme 3) -> The Battle Begins (Theme 2) -> Boss Battle (Theme 4) dinamik kenetlenmesi.
     - **Savaş Histerezisi & Kriz Algılama:** Çatışma bitiminde 6 saniye savaş temposu korunur, Şehir Merkezi ağır hasar aldığında veya çoklu yangında Evil Alchemy devreye girer.
     - **Subtle Desibel Kalibrasyonu:** Barışta %18, gerilimde %25, savaşta %36, krizde %40 hedef ses seviyesi.
-  - [ ] **6.3.3. Oyun İçi SFX (İnşa, Vuruş, Seçim):**
-    - İnşa tamamlanma, kılıç/ok vuruş ve arayüz etkileşim sesleri.
 
 ---
 
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
-- [ ] **7.1. Özel İmleçler (Custom Contextual Mouse Cursors):**
-  - Aksiyona göre değişen özel imleçler (Düşmana tutunca Kılıç, madene/ağaca Kazma/Balta, boş zemine İntikal Oku, binaya İnşa Çekici).
 - [ ] **7.3. Oyun Ekonomisi ve Kaynak Dengelemesi (Resource Balance):**
   - Bina maliyetleri, birim üretim süreleri, toplama hızları ve kaynak dağılımının dengeli ve akıcı bir oyun döngüsü için kalibre edilmesi.
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):**
@@ -85,6 +81,9 @@
 ---
 
 ## ✅ Tamamlanan Özellikler (Completed)
+
+- [x] **Özel Bağlamsal İmleçler (7.1) (Can):**
+  - Kodla çizilmiş 32x32 imleçler (`CursorArt`, görsel dosya yok) ve `CursorService` (çalışma anında kurulur, ~20 Hz): düşman/hayvan üstünde kılıç (askerî birim seçiliyken), kaynak düğümünde kazma (işçi seçiliyken; `ResourceNode` genel, yeni kaynak türleri de çalışır), kendi yarım/hasarlı binasında çekiç (işçi), boş zeminde hedef halkası (intikal/rally), geçersiz bina yerleşiminde kırmızı yasak imi. UI üzerinde varsayılan ok.
 
 - [x] **Genel Üretim Kuyruğu (1.2) (Can):**
   - Üst orta, üst barın hemen altında (`GlobalQueueUI`, çalışma anında kurulur, saniyede 5 yenilenir): yerel oyuncunun tüm binalarındaki üretim/araştırma öğeleri tek yatay şeritte (en fazla 10 kutu, fazlası başlıkta `+N`). Her binanın en öndeki öğesinde dairesel pasta dolumu; yığın `xN`. Sağ tık: `CancelQueueCommand` ile iptal + iade (CommandBus, istemcide de çalışır). Sol tık: binayı seçer ve kamerayı odaklar. Not: kutular simge yerine Türkçe isim metni gösterir (birim ikon sprite'ı yok).
@@ -130,3 +129,5 @@
   - Client'ta bina/birim/nüfus/çağ bildirimleri çoğaltılmış durumdan algılanır; "kaynak yetersiz" mesajı yalnızca host/offline'da (`CommandBus.OnResult`) çalışır, client için `NotifyShortage` hazır ama butonlara bağlanmadı.
 - [x] **MCP 3D Viewport ile AI Komutan Panelini Birleştirme (7.7) (Can):**
   - AI taktik tavsiye verdiğinde portre konuşur (`PostAdvice` → ağız fonemleri + baş hareketi); konuşma süresi metin uzunluğuna bağlandı, AI düşünürken portre şeridinde "Düşünüyor..." görünür, hata/iptalde temizlenir.
+- [x] **Oyun İçi SFX (6.3.3) (Can):**
+  - Ses dosyası yok: `SfxSynth` sesleri kodla üretir (yumuşak, plastik/oyuncak tınılı kısa sesler, önbellekli `AudioClip`), `SfxService` çalışma anında kurulur (12 AudioSource havuzu, ses seviyesi, ses başına bekleme süresi). Seçim tıkı, hareket/saldırı onayı (`CommandBus.OnResult`), bina yerleştirme, bina tamamlanma, birim eğitimi, vuruş/ölüm tıkırtısı, yetersiz kaynak/nüfus vızıltısı ve çağ atlama fanfarı; yalnızca yerel oyuncuyu ilgilendiren olaylar çalınır.

@@ -195,5 +195,39 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNotNull(unit);
             Assert.AreEqual(UnitRole.Worker, unit.Role);
         }
+
+        // U1: idle builders packed together; avoidance reported agent.velocity 0.5-7 m/s with zero displacement,
+        // and the walk animation followed that velocity ("walking in place" for > 70 s).
+        [Test]
+        public void Locomotion_FollowsRealDisplacement_NotAgentVelocity()
+        {
+            const float dt = 1f / 60f;
+            float speed = 0f;
+            for (int i = 0; i < 600; i++)   // 10 s standing in a crowd: no displacement at all
+            {
+                speed = UnitAnimator.SmoothLocomotionSpeed(speed, Vector3.zero, dt);
+            }
+            Assert.IsFalse(UnitAnimator.IsLocomoting(speed, UnitAnimator.LocomotionThreshold));
+
+            for (int i = 0; i < 30; i++)    // walking 3.5 m/s
+            {
+                speed = UnitAnimator.SmoothLocomotionSpeed(speed, new Vector3(3.5f * dt, 0f, 0f), dt);
+            }
+            Assert.IsTrue(UnitAnimator.IsLocomoting(speed, UnitAnimator.LocomotionThreshold));
+            Assert.AreEqual(3.5f, speed, 0.2f);
+
+            float jitter = 0f;               // avoidance nudges back and forth a few mm per frame
+            for (int i = 0; i < 600; i++)
+            {
+                jitter = UnitAnimator.SmoothLocomotionSpeed(jitter, new Vector3((i % 2 == 0 ? 1f : -1f) * 0.002f, 0f, 0f), dt);
+            }
+            Assert.IsFalse(UnitAnimator.IsLocomoting(jitter, UnitAnimator.LocomotionThreshold));
+
+            float warped = UnitAnimator.SmoothLocomotionSpeed(0f, new Vector3(30f, 0f, 0f), dt);
+            Assert.AreEqual(0f, warped, 1e-4f, "a warp/teleport is not walking");
+
+            float falling = UnitAnimator.SmoothLocomotionSpeed(0f, new Vector3(0f, -1f, 0f), dt);
+            Assert.AreEqual(0f, falling, 1e-4f, "only ground travel counts");
+        }
     }
 }

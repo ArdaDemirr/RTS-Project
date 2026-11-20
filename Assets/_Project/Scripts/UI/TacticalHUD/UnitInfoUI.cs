@@ -548,6 +548,7 @@ namespace Emberfront.UI.TacticalHUD
                 ResourceType.Wood => "Ağaç (Odun Kaynağı)",
                 ResourceType.Food => "Gıda Kaynağı",
                 ResourceType.Gold => "Altın Madeni",
+                ResourceType.Stone => "Taş Ocağı",
                 _ => $"{node.ResourceType} Kaynağı"
             };
 
@@ -703,6 +704,7 @@ namespace Emberfront.UI.TacticalHUD
             ResourceType.Wood => "Odun",
             ResourceType.Food => "Yiyecek",
             ResourceType.Gold => "Altın",
+            ResourceType.Stone => "Taş",
             _ => t.ToString()
         };
 
