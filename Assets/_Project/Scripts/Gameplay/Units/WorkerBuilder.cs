@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Emberfront.Gameplay
@@ -56,6 +57,12 @@ namespace Emberfront.Gameplay
         private float _approachAngle;
         private bool _ownsMoveOrder;
 
+        // TASKS 3.2 / 5.1: sites placed with Shift (or the rest of a wall line), built one after another in placement order
+        private readonly List<ConstructionSite> _buildQueue = new List<ConstructionSite>();
+
+        /// <summary>Sites waiting after the current one, in placement order.</summary>
+        public IReadOnlyList<ConstructionSite> QueuedSites => _buildQueue;
+
         public WorkerBuildState State => _state;
         /// <summary>True while a move order issued by this builder is outstanding (cleared when the task ends).</summary>
         public bool OwnsMoveOrder => _ownsMoveOrder;
@@ -89,9 +96,8 @@ namespace Emberfront.Gameplay
             {
                 if (_state != WorkerBuildState.Idle)
                 {
-                    // the site was destroyed under us: also drop our walk towards it
-                    HaltOwnMove();
-                    CancelTask();
+                    // the site was destroyed under us: also drop our walk towards it, then go on with the queue
+                    AbandonTask();
                 }
                 return;
             }
@@ -138,8 +144,7 @@ namespace Emberfront.Gameplay
                 }
                 else
                 {
-                    HaltOwnMove();
-                    CancelTask();
+                    AbandonTask();   // unreachable site: skip to the next queued one
                     return;
                 }
             }
@@ -256,6 +261,42 @@ namespace Emberfront.Gameplay
         public void CommandBuild(ConstructionSite site)
         {
             if (site == null || site.IsComplete) return;
+            _buildQueue.Clear();   // a plain order replaces any Shift-queued sites
+            StartBuild(site);
+        }
+
+        /// <summary>
+        /// TASKS 3.2 Shift placement: a busy builder appends the site to its queue (built in placement order after
+        /// the current one); a builder with no build/repair task starts it at once.
+        /// </summary>
+        public void QueueBuild(ConstructionSite site)
+        {
+            if (site == null || site.IsComplete) return;
+            if (site == _targetSite || _buildQueue.Contains(site)) return;
+            bool busy = (_targetSite != null && !_targetSite.IsComplete) || _targetBuilding != null;
+            if (busy) _buildQueue.Add(site);
+            else StartBuild(site);
+        }
+
+        /// <summary>Pops the next queued site that still needs building (placement order) and starts it.</summary>
+        public bool StartNextQueued()
+        {
+            while (_buildQueue.Count > 0)
+            {
+                var next = _buildQueue[0];
+                _buildQueue.RemoveAt(0);
+                if (next != null && !next.IsComplete)
+                {
+                    StartBuild(next);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void StartBuild(ConstructionSite site)
+        {
+            if (site == null || site.IsComplete) return;
 
             // Cancel any active gathering
             var gatherer = GetComponent<Gatherer>();
@@ -295,6 +336,7 @@ namespace Emberfront.Gameplay
         public void CommandRepair(Building building)
         {
             if (building == null || building.CurrentHp >= building.MaxHp || building.CurrentHp <= 0) return;
+            _buildQueue.Clear();   // a plain order replaces any Shift-queued sites
 
             // Cancel any active gathering
             var gatherer = GetComponent<Gatherer>();
@@ -449,6 +491,7 @@ namespace Emberfront.Gameplay
             _targetBuilding = null;
             _repairAcc = 0f;
             _state = WorkerBuildState.Idle;
+            StartNextQueued();
         }
 
         /// <summary>
@@ -458,13 +501,20 @@ namespace Emberfront.Gameplay
         public void AbandonTask()
         {
             HaltOwnMove();
-            CancelTask();
+            DropCurrent();
+            StartNextQueued();   // Shift-queued sites survive a vanished one
         }
 
         /// <summary>
-        /// Cancels current construction or repair order (e.g. ordered to move, attack, or died).
+        /// Cancels current construction or repair order (e.g. ordered to move, attack, or died), and the build queue.
         /// </summary>
         public void CancelTask()
+        {
+            _buildQueue.Clear();
+            DropCurrent();
+        }
+
+        private void DropCurrent()
         {
             if (_targetSite != null)
             {
@@ -503,6 +553,10 @@ namespace Emberfront.Gameplay
             var finishedSite = _targetSite;
             _targetSite = null;
             _state = WorkerBuildState.Idle;
+            StepOutOfFootprint(finishedSite);
+
+            // TASKS 3.2 / 5.1: Shift-queued sites come first, in placement order
+            if (StartNextQueued()) return;
 
             var owner = _unit != null ? _unit.Owner : Core.PlayerSlot.P1;
 
@@ -522,6 +576,40 @@ namespace Emberfront.Gameplay
             {
                 CommandBuild(nextSite);
             }
+        }
+
+        /// <summary>Pure: a point inside the footprint bounds is moved (XZ) just past the nearest edge; outside points are unchanged.</summary>
+        public static Vector3 PushOutsideBounds(Vector3 pos, Bounds b, float margin)
+        {
+            if (pos.x < b.min.x || pos.x > b.max.x || pos.z < b.min.z || pos.z > b.max.z) return pos;
+            float dl = pos.x - b.min.x, dr = b.max.x - pos.x, db = pos.z - b.min.z, dt = b.max.z - pos.z;
+            float m = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));
+            if (m == dl) pos.x = b.min.x - margin;
+            else if (m == dr) pos.x = b.max.x + margin;
+            else if (m == db) pos.z = b.min.z - margin;
+            else pos.z = b.max.z + margin;
+            return pos;
+        }
+
+        /// <summary>A builder left standing inside the finished footprint (walls) walks to the nearest free NavMesh point outside it.</summary>
+        private void StepOutOfFootprint(ConstructionSite site)
+        {
+            if (site == null || _movement == null) return;
+            var col = site.GetComponentInChildren<Collider>(true);
+            Bounds b;
+            if (col != null && col.enabled) b = col.bounds;
+            else
+            {
+                var rend = site.GetComponentInChildren<Renderer>(true);
+                if (rend == null) return;
+                b = rend.bounds;
+            }
+            b.Expand(new Vector3(0.2f, 0f, 0.2f));
+            Vector3 pos = transform.position;
+            Vector3 outside = PushOutsideBounds(pos, b, 0.8f);
+            if (outside == pos) return;
+            if (UnityEngine.AI.NavMesh.SamplePosition(outside, out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas)) outside = hit.position;
+            _movement.MoveTo(outside);
         }
 
         private void OnDisable()

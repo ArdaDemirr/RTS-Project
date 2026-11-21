@@ -197,6 +197,7 @@ namespace Emberfront.UI.TacticalHUD
             else
             {
                 ClearTarget();
+                return;
             }
         }
 
@@ -939,12 +940,39 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        /// <summary>Defensive buildings (watch tower, castle, town center: BuildingDefense) reuse the attack icon row.</summary>
+        private void UpdateBuildingDefenceChips(Building building)
+        {
+            if (!building.IsConstructed || !GameDatabase.TryGetBuilding(building.CanonicalBuildingId, out var dDef) || !dDef.HasAttack) return;
+            _attackStatRowRt.gameObject.SetActive(_showExtendedDetails);
+            if (_atkIconImg != null) _atkIconImg.sprite = UiIconCatalog.GetFeature("stat_ranged");
+            if (_atkValTxt != null) _atkValTxt.text = dDef.attack.damage.ToString();
+            if (_atkHoverTrigger != null) _atkHoverTrigger.SetContent("Savunma Hasarı", "Binanın menzile giren düşman birimlerine ok başına verdiği hasar.");
+            if (_rngChipGo != null) _rngChipGo.SetActive(true);
+            else
+            {
+                if (_rngIconImg != null) _rngIconImg.gameObject.SetActive(true);
+                if (_rngValTxt != null) _rngValTxt.gameObject.SetActive(true);
+            }
+            if (_rngValTxt != null) _rngValTxt.text = $"{InfoStatRows.Num(dDef.attack.range)}m";
+            if (_rngHoverTrigger != null) _rngHoverTrigger.SetContent("Savunma Menzili", "Binanın kenarından itibaren atış menzili (metre).");
+            if (_rofChipGo != null) _rofChipGo.SetActive(true);
+            else
+            {
+                if (_rofIconImg != null) _rofIconImg.gameObject.SetActive(true);
+                if (_rofValTxt != null) _rofValTxt.gameObject.SetActive(true);
+            }
+            if (_rofValTxt != null) _rofValTxt.text = $"{InfoStatRows.Num(dDef.attack.interval)}s";
+            if (_rofHoverTrigger != null) _rofHoverTrigger.SetContent("Atış Aralığı", "İki atış arasındaki bekleme süresi (saniye).");
+        }
+
         private void UpdateIconRowsForBuilding(Building building)
         {
             if (_attackStatRowRt == null || _defenceStatRowRt == null) return;
 
             _attackStatRowRt.gameObject.SetActive(false);
             _defenceStatRowRt.gameObject.SetActive(_showExtendedDetails);
+            UpdateBuildingDefenceChips(building);
 
             if (_armChipGo != null) _armChipGo.SetActive(true);
             else
@@ -1214,7 +1242,7 @@ namespace Emberfront.UI.TacticalHUD
         private static string ResourceLabel(ResourceType t) => t switch
         {
             ResourceType.Wood => "Odun",
-            ResourceType.Food => "Yiyecek",
+            ResourceType.Food => "Gıda",
             ResourceType.Gold => "Altın",
             ResourceType.Stone => "Taş",
             _ => t.ToString()

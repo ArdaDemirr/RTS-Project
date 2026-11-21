@@ -1,7 +1,6 @@
 """Tool-calling agent loop -> schema-valid ActionPlan + explanation + trace + evidence."""
 from __future__ import annotations
 
-import ast
 import asyncio
 import json
 import logging
@@ -12,17 +11,18 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from .config import ACTION_PLAN_SCHEMA_PATH, ALL_BUILDING_IDS, BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
+from .config import ACTION_PLAN_SCHEMA_PATH, BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
+from .intents import SEARCH_TOOL, plan_tools
 from .llm.base import LLMReply, ToolCall
 from .mcp_client import ToolExecutor, ToolResult
 from .router import KNOWLEDGE, LIVE_STATE
+from .validation import resolve_plan_ids, validate_tool_args
 
 log = logging.getLogger("agent.loop")
 
 MAX_STEPS = 6            # tool-calling rounds (LLM turns that request tools)
 MAX_CALLS_PER_STEP = 4   # extra calls in one turn are refused
 TOOL_RESULT_CHARS = 2500  # truncate tool output fed back to the model
-SEARCH_TOOL = "search_game_knowledge"
 
 PLAN_SCHEMA = json.loads(ACTION_PLAN_SCHEMA_PATH.read_text(encoding="utf-8"))
 _validator = Draft202012Validator(PLAN_SCHEMA)
@@ -88,58 +88,6 @@ FINAL_SCHEMA = final_answer_schema()
 
 EMPTY_PLAN = {"summary": "No valid plan could be produced.", "confidence": 0.0, "actions": []}
 
-# Coverage check (evaluation/results/summary.md): llama3.1:8b often answered combat questions without looking at the
-# visible enemies or the counter rules. Hint first: the likely tools are named in the first user message. Nudge as
-# fallback: if the model still skipped one, it is asked once to call it before answering. The model makes the call.
-COVERAGE = [
-    ("get_visible_enemies", re.compile(r"\b(enem\w*|attack\w*|threat\w*|defend\w*|cavalry|i can see|"
-                                       r"d[uü][sş]man\w*|sald[ıi]r\w*|rakip\w*)", re.I),
-     "the question is about enemies, so check which enemies are visible"),
-    (SEARCH_TOOL, re.compile(r"\b(counter\w*|effective|strong\w*|weak\w*|help against|good against|"
-                             r"kar[sş][ıi]\b|etkili)", re.I),
-     "the question is about counters or unit strengths, so look up the game rules"),
-    ("get_army_status", re.compile(r"\b(my army|my forces|my units|move my|ordum\w*|birimlerim\w*|"
-                                  r"(should|can|could) i (attack|defend|fight|push|hold|retreat)|attack now|"
-                                  r"defend\w*|pasif\w*|passive|stances?|duru[sş]\w*)", re.I),
-     "the question is about your own army, so check it"),
-    ("get_player_resources", re.compile(r"\b(afford\w*|costs?|can i (train|build|buy|research))\b", re.I),
-     "the question is about affordability, so check your resources"),
-    ("estimate_plan_cost", re.compile(r"\b(afford\w*|costs?|can i (train|build|buy|research))\b", re.I),
-     "the question is about affordability, so estimate the plan cost"),
-]
-
-
-def coverage_missing(question: str, called: set[str], names: set[str],
-                     route: str = LIVE_STATE) -> list[tuple[str, str]]:
-    """Tools the question clearly needs but the model never called (only tools that exist).
-    On the knowledge route only search_game_knowledge is ever suggested (no live-state tools)."""
-    return [(tool, why) for tool, rx, why in COVERAGE
-            if tool in names and tool not in called and rx.search(question)
-            and (route != KNOWLEDGE or tool == SEARCH_TOOL)]
-
-
-def coverage_hint(question: str, names: set[str], route: str, skip: set[str] = frozenset()) -> str:
-    """One line naming the tools the question likely needs ('' when nothing matches). `skip`: already fetched."""
-    missing = coverage_missing(question, set(skip), names, route)
-    if not missing:
-        return ""
-    return "\nTools this question likely needs: " + ", ".join(f"{t} ({why})" for t, why in missing) + "."
-
-
-# Prefetch (latency): every LLM round trip costs ~1-2 s with llama3.1:8b, and a coverage nudge costs a whole extra
-# final answer. Hinted tools that are read-only and take no arguments are therefore run before the
-# first LLM turn and their results are put into the question message. Tools that need arguments the model must choose
-# (search_game_knowledge query, estimate_plan_cost items) and any further checks stay real LLM tool calls.
-# Prefetched calls are marked origin="prefetch" in the tool trace so evaluation can count LLM-chosen calls apart.
-PREFETCH_TOOLS = {"get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
-                  "get_base_status", "get_recent_events"}
-
-
-def prefetch_plan(question: str, names: set[str], route: str) -> list[str]:
-    """Hinted tools that are safe to run before the first LLM turn (read-only, no arguments)."""
-    return [t for t, _ in coverage_missing(question, set(), names, route) if t in PREFETCH_TOOLS]
-
-
 @dataclass
 class AgentResult:
     plan: dict[str, Any]
@@ -204,6 +152,7 @@ def normalize_plan(obj: dict[str, Any]) -> dict[str, Any]:
             for k in ("unit_type", "building_type", "tech_id", "target_zone"):
                 if isinstance(b.get(k), str):
                     b[k] = b[k].strip().lower().replace(" ", "_")
+            b = resolve_plan_ids(b)  # near-miss ids ("spearmen", "age_ii") -> GameData ids
             if isinstance(b.get("count"), (str, float)):
                 try:
                     b["count"] = int(float(b["count"]))
@@ -301,80 +250,6 @@ def short_explanation(text: str, limit_sentences: int = 3) -> str:
 
 # ---------------------------------------------------------------- the loop
 
-def coerce_args(args: dict[str, Any]) -> dict[str, Any]:
-    """llama3.1 sometimes sends a list/object argument as a string, either JSON or a Python literal
-    ("[{'kind': 'unit', ...}]"). Turn such strings back into the list/dict; anything else is left as it is."""
-    out = {}
-    for k, v in args.items():
-        if isinstance(v, str) and v.strip()[:1] in ("[", "{"):
-            try:
-                v = json.loads(v)
-            except ValueError:
-                try:
-                    lit = ast.literal_eval(v.strip())
-                    if isinstance(lit, (list, dict)):
-                        v = lit
-                except (ValueError, SyntaxError, MemoryError, RecursionError):
-                    pass
-        out[k] = v
-    return out
-
-
-_KIND_OF = {**{u: "unit" for u in UNIT_IDS}, **{b: "building" for b in ALL_BUILDING_IDS}, **{t: "tech" for t in TECH_IDS}}
-_QUERY_ALIASES = ("q", "text", "question", "topic", "keywords", "ids", "id", "search")
-
-
-def _cost_item(el: Any) -> dict[str, Any] | None:
-    """One estimate_plan_cost item in a shape small models send -> {kind, id, count} (None if not readable)."""
-    if isinstance(el, dict):
-        if "id" in el:
-            if "kind" not in el and el["id"] in _KIND_OF:
-                return {**el, "kind": _KIND_OF[el["id"]]}
-            return el
-        for key, kind in (("unit_type", "unit"), ("building_type", "building"), ("tech_id", "tech")):
-            if isinstance(el.get(key), str):
-                return {"kind": kind, "id": el[key], "count": el.get("count", 1)}
-        return el
-    if isinstance(el, str) and el in _KIND_OF:
-        return {"kind": _KIND_OF[el], "id": el, "count": 1}
-    if isinstance(el, (list, tuple)):
-        ids = [x for x in el if isinstance(x, str) and x in _KIND_OF]
-        nums = [x for x in el if isinstance(x, int) and not isinstance(x, bool)]
-        if len(ids) == 1:
-            return {"kind": _KIND_OF[ids[0]], "id": ids[0], "count": nums[0] if nums else 1}
-    return None
-
-
-def normalize_tool_args(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Small local models (llama3.2:3b) often send right intent in the wrong shape. Only reshapes arguments of the
-    call the model itself chose; ids are never invented (unknown ids still fail in the tool)."""
-    if name == "estimate_plan_cost" and isinstance(args.get("items"), dict):  # one item without the list
-        args = {**args, "items": [args["items"]]}
-    if name == "estimate_plan_cost" and isinstance(args.get("items"), list):
-        items, raw, i = [], args["items"], 0
-        while i < len(raw):  # flat ["spearman", 5, "archer", 2]
-            el = raw[i]
-            nxt = raw[i + 1] if i + 1 < len(raw) else None
-            if isinstance(el, str) and el in _KIND_OF and isinstance(nxt, int) and not isinstance(nxt, bool):
-                items.append({"kind": _KIND_OF[el], "id": el, "count": nxt})
-                i += 2
-                continue
-            item = _cost_item(el)
-            if item is not None:
-                items.append(item)
-            i += 1
-        if items:
-            return {**args, "items": items}
-    if name == SEARCH_TOOL and not isinstance(args.get("query"), str):
-        for key in _QUERY_ALIASES:
-            v = args.get(key)
-            if isinstance(v, list):
-                v = " ".join(str(x) for x in v)
-            if isinstance(v, str) and v.strip():
-                return {"query": v.strip().replace("_", " ")[:300]}
-    return args
-
-
 async def _timed_call(tools: ToolExecutor, names: set[str], name: str, args: dict[str, Any]) -> tuple[ToolResult, int]:
     t0 = time.perf_counter()
     if name not in names:
@@ -390,7 +265,7 @@ async def _timed_call(tools: ToolExecutor, names: set[str], name: str, args: dic
 async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
                     max_steps: int = MAX_STEPS, prefetch: bool = False) -> AgentResult:
     """Raises LLMUnavailable if no provider answers (gateway -> 503).
-    prefetch=True runs the hinted argument-free tools before the first LLM turn (see PREFETCH_TOOLS)."""
+    prefetch=True runs the required argument-free tools of the question's intents before the first LLM turn."""
     res = AgentResult(plan=dict(EMPTY_PLAN), explanation="")
     tool_failed: list[str] = []
     evidence: dict[str, float] = {}
@@ -402,8 +277,11 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         schemas = []
         res.warnings.append("Game tools are unavailable; confidence is limited.")
     names = {s["function"]["name"] for s in schemas}
+    by_name = {s["function"]["name"]: s for s in schemas}
 
-    pre = prefetch_plan(question, names, route) if prefetch else []
+    # Deterministic intent router (intents.py): tools named in the hint, nudged once if skipped, prefetched.
+    tool_plan = plan_tools(question, route, schemas)
+    pre = list(tool_plan.prefetch) if prefetch else []
     cache: dict[str, str] = {}  # tool name -> payload of an argument-free call already made in this request
 
     def record(name: str, args: dict[str, Any], result: ToolResult, ms: int, extra: dict[str, Any]) -> str:
@@ -419,7 +297,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         return json.dumps({"error": result.error, "note": "Tool failed. Say confidence is limited."})
 
     user = (f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}" + language_line(question)
-            + coverage_hint(question, names, route, skip=set(pre)))
+            + tool_plan.hint(skip=pre))
     if pre:
         # The prefetched results go INSIDE the user message, not as tool messages after it: Ollama's llama3.1
         # template shows the tool schemas only when a user message is the last message. With tool messages after
@@ -467,7 +345,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
             if plan_args is not None:
                 answer = json.dumps(plan_args)
         if answer is not None:
-            missing = [] if nudged else coverage_missing(question, {t["tool"] for t in res.tool_trace}, names, route)
+            missing = [] if nudged else tool_plan.missing({t["tool"] for t in res.tool_trace})
             if not missing:
                 final_text = answer
                 break
@@ -490,7 +368,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
                                        "result_count": next(t["result_count"] for t in res.tool_trace
                                                             if t["tool"] == tc.name), "cached": True})
             else:
-                tc.arguments = normalize_tool_args(tc.name, coerce_args(tc.arguments))
+                tc.arguments = validate_tool_args(tc.name, tc.arguments, by_name.get(tc.name))
                 result, ms = await _timed_call(tools, names, tc.name, tc.arguments)
                 payload = record(tc.name, tc.arguments, result, ms, {})
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": payload})

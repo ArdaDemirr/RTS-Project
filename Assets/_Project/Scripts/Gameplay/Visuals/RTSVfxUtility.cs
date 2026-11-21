@@ -16,14 +16,19 @@ namespace Emberfront.Gameplay
         {
             if (_particleMat != null) return _particleMat;
 
-            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                         ?? Shader.Find("Particles/Standard Unlit")
-                         ?? Shader.Find("Universal Render Pipeline/Unlit")
-                         ?? Shader.Find("Sprites/Default");
-
-            _particleMat = new Material(shader);
-            _particleMat.name = "M_RTS_ProceduralParticle";
+            // Soft round transparent particle (smoke, fire, dust, sparks): alpha from colorOverLifetime fades it out.
+            _particleMat = RuntimeShaders.NewSoftParticleMaterial();
             return _particleMat;
+        }
+
+        private static Material _shardMat;
+
+        /// <summary>Opaque square particles: plastic shards are meant to look like hard little chips.</summary>
+        private static Material GetShardMaterial()
+        {
+            if (_shardMat != null) return _shardMat;
+            _shardMat = new Material(RuntimeShaders.ParticlesUnlit) { name = "M_RTS_ShardParticle" };
+            return _shardMat;
         }
 
         private static void SafeDestroy(GameObject go, float delay)
@@ -94,49 +99,161 @@ namespace Emberfront.Gameplay
             curve.AddKey(1f, 0.1f);
             sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, curve);
 
-            // 2. Rising Dark Smoke Child
+            // 2. Rising smoke child: soft light-grey toy puffs (readable on the dark toy-room floor, still few particles)
             var smokeGo = new GameObject("Smoke_Child");
             smokeGo.transform.SetParent(fireGo.transform, false);
-            smokeGo.transform.localPosition = Vector3.up * (0.3f * scale);
+            smokeGo.transform.localPosition = Vector3.up * (0.4f * scale);
+            ConfigureSmokePuffs(smokeGo, scale, burst: 0);
 
-            var smokePs = smokeGo.AddComponent<ParticleSystem>();
+            ps.Play();
+            smokeGo.GetComponent<ParticleSystem>().Play();
+            fireGo.AddComponent<FireSmokeIntensity>().Capture();
+
+            return fireGo;
+        }
+
+        /// <summary>Light-grey smoke start colours (toy-like puffs; alpha fades over life).</summary>
+        public static readonly Color SmokeLight = new Color(0.86f, 0.86f, 0.88f, 0.85f);
+        public static readonly Color SmokeShade = new Color(0.68f, 0.68f, 0.72f, 0.8f);
+        public const float SmokeLifetime = 3.2f;
+
+        /// <summary>
+        /// Adds a smoke particle system to go: big soft light-grey puffs that rise slowly, swell and fade.
+        /// burst = 0 loops (damage smoke), burst above 0 is a one-shot puff of that many particles.
+        /// </summary>
+        public static ParticleSystem ConfigureSmokePuffs(GameObject go, float scale, int burst)
+        {
+            var smokePs = go.AddComponent<ParticleSystem>();
             smokePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var smokeRenderer = smokeGo.GetComponent<ParticleSystemRenderer>();
+            var smokeRenderer = go.GetComponent<ParticleSystemRenderer>();
             smokeRenderer.material = GetParticleMaterial();
+            smokeRenderer.sortingFudge = 2f;   // draw behind the flames
 
             var smMain = smokePs.main;
             smMain.playOnAwake = false;
-            smMain.duration = 1.0f;
-            smMain.loop = true;
-            smMain.startLifetime = 1.6f;
-            smMain.startSpeed = new ParticleSystem.MinMaxCurve(1.5f * scale, 2.8f * scale);
-            smMain.startSize = new ParticleSystem.MinMaxCurve(0.6f * scale, 1.4f * scale);
-            smMain.startColor = new Color(0.2f, 0.2f, 0.22f, 0.55f);
-            smMain.gravityModifier = -0.2f;
+            smMain.duration = burst > 0 ? 0.4f : 1.0f;
+            smMain.loop = burst <= 0;
+            smMain.startLifetime = new ParticleSystem.MinMaxCurve(SmokeLifetime * 0.8f, SmokeLifetime);
+            smMain.startSpeed = burst > 0
+                ? new ParticleSystem.MinMaxCurve(1.0f * scale, 2.6f * scale)
+                : new ParticleSystem.MinMaxCurve(0.7f * scale, 1.3f * scale);
+            smMain.startSize = new ParticleSystem.MinMaxCurve(1.6f * scale, 2.6f * scale);
+            smMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            smMain.startColor = new ParticleSystem.MinMaxGradient(SmokeLight, SmokeShade);
+            smMain.gravityModifier = -0.05f;
             smMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            smMain.maxParticles = burst > 0 ? Mathf.Max(burst, 1) : 40;
 
             var smEmission = smokePs.emission;
-            smEmission.rateOverTime = 12f * scale;
+            if (burst > 0)
+            {
+                smEmission.rateOverTime = 0f;
+                smEmission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)burst) });
+            }
+            else
+            {
+                smEmission.rateOverTime = 5f * Mathf.Max(0.5f, scale);
+            }
 
             var smShape = smokePs.shape;
-            smShape.shapeType = ParticleSystemShapeType.Cone;
-            smShape.angle = 20f;
-            smShape.radius = 0.3f * scale;
+            smShape.shapeType = burst > 0 ? ParticleSystemShapeType.Sphere : ParticleSystemShapeType.Cone;
+            smShape.angle = 18f;
+            smShape.radius = (burst > 0 ? 0.8f : 0.3f) * scale;
 
             var smCol = smokePs.colorOverLifetime;
             smCol.enabled = true;
             var smGrad = new Gradient();
             smGrad.SetKeys(
-                new GradientColorKey[] { new GradientColorKey(new Color(0.25f, 0.25f, 0.25f), 0f), new GradientColorKey(new Color(0.12f, 0.12f, 0.14f), 1f) },
-                new GradientAlphaKey[] { new GradientAlphaKey(0.4f, 0f), new GradientAlphaKey(0.5f, 0.4f), new GradientAlphaKey(0f, 1f) }
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.9f, 0.9f, 0.92f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.12f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0f, 1f) }
             );
             smCol.color = smGrad;
 
-            ps.Play();
-            smokePs.Play();
+            // puffs swell as they rise (toy cotton-ball look)
+            var smSize = smokePs.sizeOverLifetime;
+            smSize.enabled = true;
+            var sizeCurve = new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(0.35f, 1f), new Keyframe(1f, 1.45f));
+            smSize.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
 
-            return fireGo;
+            var rot = smokePs.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
+
+            return smokePs;
         }
+
+        /// <summary>One-shot cloud of light-grey smoke (building collapse). Auto-destroys itself.</summary>
+        public static GameObject SpawnSmokeBurst(Vector3 worldPos, float scale = 1f, int count = 14)
+        {
+            var go = new GameObject("SmokeBurst_VFX");
+            go.transform.position = worldPos;
+            var ps = ConfigureSmokePuffs(go, scale, Mathf.Clamp(count, 1, 60));
+            ps.Play();
+            SafeDestroy(go, SmokeLifetime + 0.6f);
+            return go;
+        }
+
+        /// <summary>
+        /// Damage severity 0..1 (0 = barely hurt, 1 = nearly destroyed) scales an effect made by CreateFireSmokeEffect:
+        /// bigger particles and more of them as the building burns down.
+        /// </summary>
+        public static void SetFireSmokeIntensity(GameObject fireSmoke, float severity01)
+        {
+            if (fireSmoke == null) return;
+            var state = fireSmoke.GetComponent<FireSmokeIntensity>();
+            if (state == null) { state = fireSmoke.AddComponent<FireSmokeIntensity>(); state.Capture(); }
+            state.Apply(severity01);
+        }
+
+        /// <summary>Size factor for a damage severity (0..1).</summary>
+        public static float IntensitySizeFactor(float severity01) => Mathf.Lerp(0.75f, 1.4f, Mathf.Clamp01(severity01));
+        /// <summary>Emission factor for a damage severity (0..1).</summary>
+        public static float IntensityRateFactor(float severity01) => Mathf.Lerp(0.6f, 1.8f, Mathf.Clamp01(severity01));
+
+        /// <summary>Remembers the base size/rate of each particle system of a fire-smoke effect so intensity can rescale it.</summary>
+        public class FireSmokeIntensity : MonoBehaviour
+        {
+            ParticleSystem[] _systems;
+            ParticleSystem.MinMaxCurve[] _baseSize;
+            float[] _baseRate;
+            public float Severity { get; private set; } = -1f;
+
+            public void Capture()
+            {
+                _systems = GetComponentsInChildren<ParticleSystem>(true);
+                _baseSize = new ParticleSystem.MinMaxCurve[_systems.Length];
+                _baseRate = new float[_systems.Length];
+                for (int i = 0; i < _systems.Length; i++)
+                {
+                    _baseSize[i] = _systems[i].main.startSize;
+                    _baseRate[i] = _systems[i].emission.rateOverTime.constant;
+                }
+            }
+
+            public void Apply(float severity01)
+            {
+                if (_systems == null) Capture();
+                severity01 = Mathf.Clamp01(severity01);
+                if (Mathf.Abs(severity01 - Severity) < 0.01f) return;
+                Severity = severity01;
+                float k = IntensitySizeFactor(severity01), r = IntensityRateFactor(severity01);
+                for (int i = 0; i < _systems.Length; i++)
+                {
+                    var ps = _systems[i];
+                    if (ps == null) continue;
+                    var main = ps.main;
+                    var b = _baseSize[i];
+                    main.startSize = new ParticleSystem.MinMaxCurve(b.constantMin * k, b.constantMax * k);
+                    var em = ps.emission;
+                    em.rateOverTime = _baseRate[i] * r;
+                }
+            }
+        }
+
+        /// <summary>Plastic shard colour of a team (P1 blue, P2 red, neutral grey).</summary>
+        public static Color TeamShardColor(Emberfront.Core.PlayerSlot owner) =>
+            owner == Emberfront.Core.PlayerSlot.P1 ? new Color(0.18f, 0.55f, 1f) :
+            owner == Emberfront.Core.PlayerSlot.P2 ? new Color(1f, 0.25f, 0.22f) : new Color(0.75f, 0.72f, 0.65f);
 
         /// <summary>
         /// Spawns a one-shot dust, smoke and debris explosion puff when a rock/gold node is depleted.
@@ -295,7 +412,7 @@ namespace Emberfront.Gameplay
 
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            go.GetComponent<ParticleSystemRenderer>().material = GetParticleMaterial();
+            go.GetComponent<ParticleSystemRenderer>().material = GetShardMaterial();
 
             var main = ps.main;
             main.playOnAwake = false;
@@ -408,6 +525,13 @@ namespace Emberfront.Gameplay
             main.startSize = new ParticleSystem.MinMaxCurve(0.15f * scale, 0.4f * scale);
             main.startColor = new Color(1f, 0.95f, 0.7f, 0.95f);
             main.gravityModifier = 0.1f;
+
+            var slashFade = ps.colorOverLifetime;
+            slashFade.enabled = true;
+            var slashGrad = new Gradient();
+            slashGrad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                              new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            slashFade.color = slashGrad;
 
             var emission = ps.emission;
             emission.rateOverTime = 0;

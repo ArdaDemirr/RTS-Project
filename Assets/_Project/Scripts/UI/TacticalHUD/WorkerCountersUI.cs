@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Emberfront.Core;
 using Emberfront.Gameplay;
+using Emberfront.Network.Sync;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,7 +25,21 @@ namespace Emberfront.UI.TacticalHUD
             return otherTaskBusy ? WorkerJob.Busy : WorkerJob.Idle;
         }
 
-        /// <summary>Client: only the replicated animation activity (1 wood, 2 gold, 3 food, 4 build, 5 work, 6 stone) and speed exist.</summary>
+        /// <summary>Client: the worker's order replicated by the host (UnitNetSync.Job); build/repair count as busy.</summary>
+        public static WorkerJob FromNetJob(NetWorkerJob job)
+        {
+            switch (job)
+            {
+                case NetWorkerJob.None: return WorkerJob.Idle;
+                case NetWorkerJob.Food: return WorkerJob.Food;
+                case NetWorkerJob.Wood: return WorkerJob.Wood;
+                case NetWorkerJob.Gold: return WorkerJob.Gold;
+                case NetWorkerJob.Stone: return WorkerJob.Stone;
+                default: return WorkerJob.Busy;
+            }
+        }
+
+        /// <summary>Client fallback before the host's first state: only the replicated animation activity (1 wood, 2 gold, 3 food, 4 build, 5 work, 6 stone) and speed exist.</summary>
         public static WorkerJob FromReplicated(byte activity, float speed)
         {
             switch (activity)
@@ -62,8 +77,8 @@ namespace Emberfront.UI.TacticalHUD
     /// <summary>
     /// Worker badges left of the top bar resource texts: how many workers gather food / wood / gold / stone, plus
     /// idle/total next to the population. Click a badge to cycle through those workers (camera focuses).
-    /// Built at runtime (no scene edit); refreshed 4x per second. On a client the Gatherer is off, so only
-    /// workers currently harvesting (replicated activity) are counted per resource: an estimate.
+    /// Built at runtime (no scene edit); refreshed 4x per second. On a client the Gatherer is off, so the worker's
+    /// job replicated by the host (UnitNetSync.Job) is used; the animation-activity estimate is only a fallback.
     /// </summary>
     public class WorkerCountersUI : MonoBehaviour
     {
@@ -160,7 +175,7 @@ namespace Emberfront.UI.TacticalHUD
             if (_topBar == null) return;
         }
 
-        /// <summary>Fills the per-job lists and counts from the live units (host: Gatherer, client: replicated activity).</summary>
+        /// <summary>Fills the per-job lists and counts from the live units (host: Gatherer, client: replicated job).</summary>
         public void Collect()
         {
             for (int i = 0; i < _units.Length; i++) { if (_units[i] == null) _units[i] = new List<Unit>(); _units[i].Clear(); }
@@ -189,6 +204,7 @@ namespace Emberfront.UI.TacticalHUD
                 return WorkerCounts.FromGatherer(g.State, node != null, node != null ? node.ResourceType : ResourceType.Wood,
                     g.CarriedType, busy);
             }
+            if (u.TryGetComponent<WorkerJobReplica>(out var replica) && replica.HasValue) return WorkerCounts.FromNetJob(replica.Job);
             var anim = u.Animator;
             if (anim == null) return WorkerJob.Idle;
             return WorkerCounts.FromReplicated(anim.ActivityCode, anim.RemoteSpeed);

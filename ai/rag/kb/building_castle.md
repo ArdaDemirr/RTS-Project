@@ -10,3 +10,4 @@ Requires: Town Center.
 Trains: none.
 Researches: none.
 Resource drop-off: none.
+Defence: when completed it shoots arrows at the nearest enemy unit within 13 m of its walls, 14 damage (minus target armor) every 1.5 s (about 9.3 damage per second). It ignores animals and does not shoot buildings.

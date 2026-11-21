@@ -564,13 +564,9 @@ namespace Emberfront.UI.TacticalHUD
             // Resources/ShaderRefs/URP_Lit.mat exists so the URP Lit shader is always included in builds.
             var backdropRenderer = backdropGo.GetComponent<Renderer>();
             Material backdropMat = null;
-            var urpLitRef = Resources.Load<Material>("ShaderRefs/URP_Lit");
+            var urpLitRef = Emberfront.Gameplay.RuntimeShaders.RefMaterial("ShaderRefs/URP_Lit");
             if (urpLitRef != null) backdropMat = new Material(urpLitRef) { name = "StudioBackdrop_Mat" };
-            else
-            {
-                var litShader = Shader.Find("Universal Render Pipeline/Lit");
-                if (litShader != null) backdropMat = new Material(litShader) { name = "StudioBackdrop_Mat" };
-            }
+            else backdropMat = new Material(Emberfront.Gameplay.RuntimeShaders.Lit) { name = "StudioBackdrop_Mat" };
             if (backdropMat != null) backdropRenderer.sharedMaterial = backdropMat;
             else backdropMat = backdropRenderer.material;
             _backdropMat = backdropMat;

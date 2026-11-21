@@ -21,14 +21,60 @@ namespace Emberfront.UI.TacticalHUD
             { "lumber_camp", "Kereste Kampı" }, { "mining_camp", "Maden Kampı" },
             { "blacksmith", "Demirci" }, { "market", "Pazar" }, { "windmill", "Değirmen" },
             { "church", "Kilise" }, { "castle", "Kale" }, { "wonder", "Harika" },
-            { "watchtower", "Gözetleme Kulesi" }, { "wall", "Sur" }, { "walldoor", "Sur Kapısı" },
+            { "watchtower", "Gözetleme Kulesi" }, { "watch_tower", "Gözetleme Kulesi" }, { "wall_door", "Sur Kapısı" }, { "wall", "Sur" }, { "walldoor", "Sur Kapısı" },
         };
 
         static readonly Dictionary<string, string> Techs = new Dictionary<string, string>
         {
-            { "age_2", "Çağ II" }, { "iron_weapons", "Demir Silahlar" },
+            { "age_1", "Çağ I" }, { "age_2", "Çağ II" }, { "age_3", "Çağ III" }, { "age_4", "Çağ IV" }, { "iron_weapons", "Demir Silahlar" },
             { "fletching", "Ok Yapımı" }, { "wheelbarrow", "El Arabası" },
         };
+
+        static readonly Dictionary<string, string> Descriptions = new Dictionary<string, string>
+        {
+            // birimler
+            { "worker", "Kaynak toplar, bina yapar ve onarır." },
+            { "spearman", "Süvarilere karşı güçlü, ucuz ön saf askeri." },
+            { "archer", "Uzaktan ok yağdırır; yakın dövüşte zayıftır." },
+            { "cavalry", "Hızlı süvari; okçuları ve işçileri avlar." },
+            { "swordsman", "Dayanıklı piyade; mızraklılara karşı iyidir." },
+            { "knight", "Ağır zırhlı şövalye; sahanın en sağlam birimi." },
+            { "rifleman", "Tüfekle zırhı deler, uzaktan ağır vurur." },
+            { "horse_archer", "Atın üstünden ok atar; vur-kaç taktiğinin ustası." },
+            { "horse_rifleman", "Hızlı ve ateş gücü yüksek atlı tüfekçi." },
+            // binalar
+            { "town_center", "Köyün kalbi: işçi üretir, kaynakları toplar, çağ atlatır." },
+            { "house", "Nüfus sınırını artırır; daha çok birim için Ev kur." },
+            { "barracks", "Mızraklı ve kılıççı gibi piyadeleri eğitir." },
+            { "archery_range", "Okçu ve atlı okçu eğitir." },
+            { "stable", "Süvari ve şövalye eğitir." },
+            { "farm", "Tükenmeyen Gıda kaynağı; işçi çalıştırır." },
+            { "lumber_camp", "Odun teslim noktası; oduncular yakında çalışsın." },
+            { "mining_camp", "Altın ve Taş teslim noktası; madenciler yakında çalışsın." },
+            { "watch_tower", "Çevreyi gözetler ve yaklaşan düşmana ok atar." },
+            { "blacksmith", "Askerlerin saldırı ve zırh gücünü geliştirir." },
+            { "windmill", "Çiftliklerin Gıda üretimini hızlandırır." },
+            { "church", "Kutsal yapı; birimlere destek ve iyileştirme sağlar." },
+            { "market", "Kaynak takası yapılan pazar yeri." },
+            { "castle", "Güçlü savunma yapısı; özel birimler eğitir." },
+            { "wonder", "Zafer için dikilen büyük harika; korumayı unutma!" },
+            { "wall", "Düşman akınını yavaşlatan sağlam sur." },
+            { "wall_door", "Surda kendi birimlerinin geçtiği kapı." },
+            // teknolojiler
+            { "age_2", "İkinci Çağ'a geçer; yeni bina ve birimlerin kilidini açar." },
+            { "iron_weapons", "Piyade ve süvarilerin saldırı gücünü artırır." },
+            { "fletching", "Okçuların menzilini ve hasarını artırır." },
+            { "wheelbarrow", "İşçilerin taşıma kapasitesini ve hızını artırır." },
+        };
+
+        /// <summary>Turkish one-line description for a unit/building/tech id; the JSON text only when the id is unknown.</summary>
+        public static string Description(string id, string fallback)
+        {
+            if (!string.IsNullOrEmpty(id) && Descriptions.TryGetValue(Normalize(id), out var tr)) return tr;
+            return fallback;
+        }
+
+        static string Normalize(string id) => id.Trim().ToLowerInvariant().Replace(' ', '_');
 
         static string Lookup(Dictionary<string, string> map, string key, string fallback)
         {
@@ -37,7 +83,35 @@ namespace Emberfront.UI.TacticalHUD
             return fallback;
         }
 
+        public static string BuildingName(string id, string fallback = null) => Lookup(Buildings, Building.NormalizeBuildingId(id), fallback ?? id);
+
+        /// <summary>Turkish name of a building id (normalized) or a unit id; false when the id is unknown.</summary>
+        public static bool TryName(string id, out string name)
+        {
+            name = null;
+            if (string.IsNullOrEmpty(id)) return false;
+            name = Lookup(Buildings, Building.NormalizeBuildingId(id), null) ?? Lookup(Buildings, id, null) ?? Lookup(Units, id, null) ?? Lookup(Techs, id, null);
+            return name != null;
+        }
+
+        // Gameplay cannot reference UI: hand it this table so its texts (e.g. "Önce Kışla inşa edilmeli") use the same names
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+        static void RegisterWithGameplay()
+        {
+            BuildingPlacementManager.DisplayNameProvider = id => TryName(id, out var n) ? n : null;
+            BuildingPlacementManager.AgeNameProvider = id => TechName(id, null);
+        }
+
+        /// <summary>Name of a prerequisite id (building first, then tech).</summary>
+        public static string RequirementName(string id)
+        {
+            string b = Lookup(Buildings, Building.NormalizeBuildingId(id), null);
+            return b ?? Lookup(Techs, id, id);
+        }
+
         public static string UnitName(string idOrName, string fallback = null) => Lookup(Units, idOrName, fallback ?? idOrName);
+        /// <summary>The one age name used everywhere: "Çağ I", "Çağ II", ...</summary>
+        public static string AgeName(int age) => Lookup(Techs, "age_" + age, "Çağ " + age);
         public static string TechName(string id, string fallback = null) => Lookup(Techs, id, fallback ?? id);
 
         public static string UnitTitle(Unit u)

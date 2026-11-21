@@ -17,13 +17,21 @@ namespace Emberfront.Gameplay
         {
             if (_particleMat == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                             ?? Shader.Find("Particles/Standard Unlit")
-                             ?? Shader.Find("Sprites/Default");
-                _particleMat = new Material(shader);
-                _particleMat.SetColor("_BaseColor", Color.white);
+                // Soft round transparent particle; alpha from colorOverLifetime fades it out.
+                _particleMat = RuntimeShaders.NewSoftParticleMaterial();
             }
             return _particleMat;
+        }
+
+        /// <summary>Fades particles out over their lifetime (alpha 1 until holdUntil, then to 0).</summary>
+        private static void AddAlphaFade(ParticleSystem ps, float holdUntil)
+        {
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, holdUntil), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
         }
 
         /// <summary>
@@ -75,6 +83,8 @@ namespace Emberfront.Gameplay
             );
             main.startColor = new ParticleSystem.MinMaxGradient(grad);
 
+            AddAlphaFade(psSparks, 0.7f);
+
             var emission = psSparks.emission;
             emission.enabled = true;
             emission.rateOverTime = 0;
@@ -113,6 +123,13 @@ namespace Emberfront.Gameplay
             dustMain.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
             dustMain.gravityModifier = 0.05f;
             dustMain.startColor = new Color(0.9f, 0.85f, 0.75f, 0.35f);
+
+            var dustFade = psDust.colorOverLifetime;
+            dustFade.enabled = true;
+            var dustGrad = new Gradient();
+            dustGrad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                             new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            dustFade.color = dustGrad;
 
             var dustEmission = psDust.emission;
             dustEmission.enabled = true;
@@ -157,6 +174,7 @@ namespace Emberfront.Gameplay
             main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.12f);
             main.gravityModifier = 1.0f;
             main.startColor = new Color(1f, 0.8f, 0.2f, 0.9f);
+            AddAlphaFade(ps, 0.5f);
 
             var emission = ps.emission;
             emission.enabled = true;

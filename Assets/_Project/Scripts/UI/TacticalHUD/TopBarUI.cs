@@ -498,14 +498,7 @@ namespace Emberfront.UI.TacticalHUD
             else if (ageText != null)
             {
                 if (_ageIconImage != null) _ageIconImage.gameObject.SetActive(false);
-                string roman = p.Age switch
-                {
-                    1 => "Çağ I",
-                    2 => "Çağ II",
-                    3 => "Çağ III",
-                    4 => "Çağ IV",
-                    _ => $"Çağ {p.Age}"
-                };
+                string roman = UiNames.AgeName(p.Age);
                 ageText.text = roman;
             }
         }

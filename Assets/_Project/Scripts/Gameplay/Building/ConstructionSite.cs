@@ -60,6 +60,14 @@ namespace Emberfront.Gameplay
         public int AssignedWorkerCount => _assignedWorkers.Count;
 
         public event Action<ConstructionSite> OnConstructionCompleted;
+        /// <summary>Static twin of <see cref="OnConstructionCompleted"/>; also fires on clients (Complete() runs from network progress).</summary>
+        public static event Action<ConstructionSite> AnyConstructionCompleted;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            AnyConstructionCompleted = null;
+        }
         public event Action<float> OnProgressChanged;
 
         private static readonly List<ConstructionSite> _allSites = new List<ConstructionSite>();
@@ -223,11 +231,10 @@ namespace Emberfront.Gameplay
 
         private void SetupScaffolding()
         {
-#if UNITY_EDITOR
             if (_scaffoldInstance != null || !Application.isPlaying) return;
 
-            const string scaffoldPath = "Assets/ThirdParty/KayKit_Medieval_Hexagon_Pack_1.0_FREE/Assets/fbx(unity)/buildings/neutral/building_scaffolding.fbx";
-            var scaffoldAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(scaffoldPath);
+            // Build-safe: Resources/RuntimeAssetCatalog references building_scaffolding.fbx (AssetDatabase is editor only).
+            var scaffoldAsset = RuntimeAssetCatalog.Instance != null ? RuntimeAssetCatalog.Instance.scaffoldPrefab : null;
             if (scaffoldAsset != null)
             {
                 _scaffoldInstance = Instantiate(scaffoldAsset, transform);
@@ -245,7 +252,6 @@ namespace Emberfront.Gameplay
                     SafeDestroy(c);
                 }
             }
-#endif
         }
 
         private void Update()
@@ -333,13 +339,9 @@ namespace Emberfront.Gameplay
             _currentStageIndex = stage;
             string path = StagePrefabPaths[stage];
             GameObject stagePrefab = null;
-#if UNITY_EDITOR
-            stagePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
-#endif
-            if (stagePrefab == null)
-            {
-                stagePrefab = Resources.Load<GameObject>($"building_stage_{stage + 1}");
-            }
+            // Build-safe: Resources/RuntimeAssetCatalog references building_stage_1..4 (AssetDatabase is editor only).
+            stagePrefab = RuntimeAssetCatalog.StagePrefab(stage);
+            if (stagePrefab == null) Debug.LogWarning($"[ConstructionSite] RuntimeAssetCatalog has no construction stage {stage + 1} ({path}).");
 
             if (stagePrefab != null)
             {
@@ -445,6 +447,7 @@ namespace Emberfront.Gameplay
             }
 
             OnConstructionCompleted?.Invoke(this);
+            AnyConstructionCompleted?.Invoke(this);
             Debug.Log($"[ConstructionSite] {_building.BuildingName} completed construction and is now fully operational!");
         }
 

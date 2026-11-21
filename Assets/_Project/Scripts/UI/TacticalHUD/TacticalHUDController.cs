@@ -79,14 +79,9 @@ namespace Emberfront.UI.TacticalHUD
 
                 topBarBanners = bannersGo.AddComponent<TopBarBannersUI>();
 
-                Sprite nameBarSprite = null;
-#if UNITY_EDITOR
-                nameBarSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/name_bar.png");
-#endif
-                if (nameBarSprite == null)
-                {
-                    nameBarSprite = Resources.Load<Sprite>("name_bar");
-                }
+                // Build-safe: Resources/RuntimeAssetCatalog references Gui_parts/name_bar.png (AssetDatabase is editor only).
+                var assetCatalog = Emberfront.Gameplay.RuntimeAssetCatalog.Instance;
+                Sprite nameBarSprite = assetCatalog != null ? assetCatalog.nameBarSprite : null;
 
                 TMPro.TMP_FontAsset font = null;
                 if (topBar != null)

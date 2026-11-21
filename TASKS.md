@@ -21,10 +21,6 @@
 ---
 
 ### ⚔️ 3. Oynanış & RTS Kontrolleri (Gameplay)
-- [ ] **3.1. Shift ile Çoklu Sıralı Rota (Waypoint Queuing):**
-  - Shift tuşuna basılı tutarak haritada veya minimap üzerinde sağ tıklandığında sıralı hareket noktaları (A -> B -> C rotası) oluşturma ve birimin sırayla intikal etmesi.
-- [ ] **3.2. Shift ile Çoklu Bina Yerleştirme (Multi-Building Placement):**
-  - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
 - [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
   - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
 - [ ] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
@@ -39,9 +35,6 @@
 ---
 
 ### 🧱 5. Duvar & Kapı Sistemi (Wall & Gate)
-- [ ] **5.1. Sürükleyerek Duvar Örme (AoE Tarzı Duvar & Otomatik Kapı):**
-  - Sol tıkla basılı tutup sürükleyerek hat boyunca duvar çekme mekaniği.
-  - Sur hattının merkezine veya yol güzergahına otomatik sur kapısı (Gate) yerleştirme.
 
 ---
 
@@ -85,8 +78,6 @@
 ---
 
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
-- [ ] **7.3. Oyun Ekonomisi ve Kaynak Dengelemesi (Resource Balance):**
-  - Bina maliyetleri, birim üretim süreleri, toplama hızları ve kaynak dağılımının dengeli ve akıcı bir oyun döngüsü için kalibre edilmesi.
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):**
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
@@ -114,6 +105,15 @@
   - `TopBarUI`: `(aktif işçi sayısı) [Kaynak İkonu]: Miktar` dizilimi, ortada Çağ metni yerine `age_1 / age_2` Çağ ikonu (alttaki `WorkerCountersUI` kutularına dokunulmadan).
   - `ActionGridUI` & `ProductionQueueUI`: İnşa menüsünde bina ikonları, bina seçildiğinde silah bazlı asker üretim ikonları ve teknoloji ikonları, askeri birim seçildiğinde formasyon/duruş/emir ikonları.
   - `UnitInfoUI`: Sol tarafta 108x108 altın çerçeveli portre (alt kenarında AoE3 turkuaz can barı), altında oyuncu bayrağı (`flag_p1`/`flag_p2`), üstte kalp (Can), kanatlı çizme (Hız), kalkan (Zırh) ve silah tipi ikonlu özet şerit, sağ üstte `[+]` detay açma/kapama butonu.
+- [x] **İnfo Kartı Stat Satırları (1.5) (Can):**
+  - Birim kartı: saldırı/menzil/aralık, zırh, hız, görüş, duruş, güçlü/zayıf satırları; savunma binalarında (Gözetleme Kulesi, Kale, Şehir Merkezi) saldırı ikon satırında savunma hasarı/menzili/atış aralığı.
+  - Not (birleştirme): Can'ın portre (`UnitPortraitCache`), bayrak, `[+]` kutusu (`InfoCardExtras`) ve ahşap çerçeve/bronz kenarlık (`HudFrameArt`, `HudFrameBootstrap`) çalışması Arda'nın AoE3 portre/ikon düzeniyle çakıştığı için devre dışı (kod duruyor, çalışma anında kurulmuyor).
+
+- [x] **Shift ile Çoklu Bina Yerleştirme (3.2) (Can):**
+  - Shift basılıyken yerleştirme modu açık kalır; her temel ayrı ayrı doğrulanır ve ücretlendirilir (kaynak bitince olağan "yetersiz kaynak" reddi, mod kapanır). Shift bırakılınca veya sağ tıkla mod biter. Seçili işçiler temelleri yerleştirme sırasıyla inşa eder (`WorkerBuilder` inşa kuyruğu, `BuildCommand.Queue`), sonra boşta/çiftlik/yakın şantiye.
+- [x] **Sürükleyerek Duvar Örme & Otomatik Kapı (5.1) (Can):**
+  - Sur seçiliyken sol tıkla basılı tutup sürükle: parçalar hat boyunca sur uzunluğuna oturur, her parça yeşil/kırmızı önizlenir, imleç yanında parça sayısı ve toplam maliyet. Bırakınca uygun ve karşılanabilir tüm parçalar tek `BuildLineCommand` ile gönderilir (host her parçayı ayrı ayrı ön koşul/çağ/yer/maliyet kontrolüyle yerleştirir); işçiler sırayla örer. 5+ parçalı hatta ortaya kapı (kapı fiyatıyla; kapının ön koşulu olan bitmiş sur yoksa düz sur). Bitmiş kapı yakınında kendi birimi varken NavMesh engelini açar (`WallGate`).
+
 - [x] **Özel Bağlamsal İmleçler (7.1) (Can):**
   - Kodla çizilmiş 32x32 imleçler (`CursorArt`, görsel dosya yok) ve `CursorService` (çalışma anında kurulur, ~20 Hz): düşman/hayvan üstünde kılıç (askerî birim seçiliyken), kaynak düğümünde kazma (işçi seçiliyken; `ResourceNode` genel, yeni kaynak türleri de çalışır), kendi yarım/hasarlı binasında çekiç (işçi), boş zeminde hedef halkası (intikal/rally), geçersiz bina yerleşiminde kırmızı yasak imi. UI üzerinde varsayılan ok.
 
@@ -156,6 +156,10 @@
   - Rally noktasında direk + takım renginde (P1 mavi, P2 kırmızı) bez sancak ve kalkan amblemi; binadan sancağa kesikli çizgi (yalnızca yerel görsel). Kaynak rally'sinde sancak kaynağın dibinde belirir. (Can)
 - [x] **Sağ Tık İntikal Cilası (7.2):**
   - Hareket halkası genişleyip solan çift halkalı (dalgalanma) ping efektine kavuştu (`GroundMarker`). (Can)
+- [x] **Shift ile Çoklu Sıralı Rota (3.1) (Can):**
+  - Shift + sağ tık (harita veya minimap) sıralı hareket noktası ekler (A -> B -> C); birimler sırayla yürür (`UnitMovement` waypoint kuyruğu, `MoveCommand.Queue` host'ta uygulanır, ağda çalışır). Shift'siz emir/Dur rotayı siler; işteki işçi/asker Shift'le görevini bırakıp yeni rota başlatır. Seçili birimlerin rotası kesikli yeşil çizgi + nokta diskleriyle gösterilir (yalnızca yerel görsel).
+- [x] **Yerel Ön Kontrol & Önkoşullar (1.3 ek) (Can):**
+  - Butona/kısayola basınca YEREL ön kontrol: kaynak/önkoşul (çağ, gerekli bina) yoksa komut gönderilmez, bildirim + "yetersiz kaynak" sesi çalar (client'ta da; `SfxService.PlayNotEnoughResources`, host'ta çift ses engellendi). Eksik bina önkoşulu Arda'nın `HoverTooltipUI` gereksinim satırında kırmızı gösterilir. Can'ın eski `TooltipUI` kartı Arda'nın `HoverTooltipUI`'ı ile değiştirildi (yalnızca `TooltipText` yardımcıları kullanılıyor).
 - [x] **Sistem Bildirimleri & Chat Entegrasyonu (1.4) (Can):**
   - Sol ekranda (sohbet kutusunun altında) kendi kendini kuran bildirim akışı (`NotificationFeedUI`): `[Bina] inşası tamamlandı.`, `[Birim] eğitildi.` (tekrarlar `(x3)` ile birleşir), nüfus tıkanınca `Daha fazla birim için Ev inşa edin!` (30 sn'de bir), `N. Çağ'a ulaşıldı!` ve `[Birim/Bina] üretmek/inşa etmek için ek [Miktar] [Kaynak] gerekiyor.`; bina, çağ ve nüfus mesajları sohbet geçmişine de "Sistem" olarak yazılır.
   - Client'ta bina/birim/nüfus/çağ bildirimleri çoğaltılmış durumdan algılanır; "kaynak yetersiz" mesajı yalnızca host/offline'da (`CommandBus.OnResult`) çalışır, client için `NotifyShortage` hazır ama butonlara bağlanmadı.
@@ -163,3 +167,5 @@
   - AI taktik tavsiye verdiğinde portre konuşur (`PostAdvice` → ağız fonemleri + baş hareketi); konuşma süresi metin uzunluğuna bağlandı, AI düşünürken portre şeridinde "Düşünüyor..." görünür, hata/iptalde temizlenir.
 - [x] **Oyun İçi SFX (6.3.3) (Can):**
   - Ses dosyası yok: `SfxSynth` sesleri kodla üretir (yumuşak, plastik/oyuncak tınılı kısa sesler, önbellekli `AudioClip`), `SfxService` çalışma anında kurulur (12 AudioSource havuzu, ses seviyesi, ses başına bekleme süresi). Seçim tıkı, hareket/saldırı onayı (`CommandBus.OnResult`), bina yerleştirme, bina tamamlanma, birim eğitimi, vuruş/ölüm tıkırtısı, yetersiz kaynak/nüfus vızıltısı ve çağ atlama fanfarı; yalnızca yerel oyuncuyu ilgilendiren olaylar çalınır.
+- [x] **Oyun Ekonomisi ve Kaynak Dengelemesi (7.3) (Can):**
+  - `tools/balance/analyze.py` ile gelir/maliyet/birim verimi/yapı sırası simülasyonu/harita kaynak analizi; Dragoon'dan zayıf Horse Archer ucuzlatıldı, ev maliyeti 60 odun, altın 0.8 / taş 0.75 hız ve taş 500 miktar. Ayrıntı: `tools/balance/REPORT.md`.

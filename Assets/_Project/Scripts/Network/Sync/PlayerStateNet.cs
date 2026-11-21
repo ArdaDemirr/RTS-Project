@@ -28,7 +28,7 @@ namespace Emberfront.Network.Sync
         }
 
         // index = Result.Reason; strings are MatchController.EndReason values
-        static readonly string[] Reasons = { "town_center_destroyed", "surrender" };
+        static readonly string[] Reasons = { "town_center_destroyed", "surrender", "opponent_left" };
 
         [Networked] public Economy P1 { get; set; }
         [Networked] public Economy P2 { get; set; }
@@ -54,7 +54,7 @@ namespace Emberfront.Network.Sync
             if (mc != null) mc.NetworkElapsed = Elapsed;
             var m = Match;
             if (m.Over && mc != null && !mc.IsOver)
-                mc.ApplyNetworkResult((PlayerSlot)m.Winner, Reasons[m.Reason < Reasons.Length ? m.Reason : 0], m.Duration,
+                mc.ApplyNetworkResult((PlayerSlot)m.Winner, Reasons[m.Reason >= 0 && m.Reason < Reasons.Length ? m.Reason : 0], m.Duration,
                     new[] { m.Produced1, m.Produced2 }, new[] { m.Lost1, m.Lost2 }, new[] { m.Gathered1, m.Gathered2 });
         }
 

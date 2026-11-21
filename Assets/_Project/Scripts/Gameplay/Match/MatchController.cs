@@ -28,8 +28,6 @@ namespace Emberfront.Gameplay
         readonly bool[] _hadTownCenter = new bool[2];
         readonly HashSet<Unit> _knownUnits = new HashSet<Unit>();
         readonly HashSet<Unit> _deadUnits = new HashSet<Unit>();
-        readonly ResourceBag[] _lastResources = new ResourceBag[2];
-        readonly bool[] _hasLastResources = new bool[2];
         float _startTime, _nextCheck, _surrenderArmedUntil;
         bool _halted;                                  // session lost mid-match (N7): stop judging, the network notice takes over
         PlayerSlot _localAtEnd = PlayerSlot.P1;        // the slot we played as; GameAuthority resets to P1 once the session closes
@@ -40,12 +38,12 @@ namespace Emberfront.Gameplay
         {
             _startTime = Time.time;
             foreach (var u in Unit.Active) if (u != null) _knownUnits.Add(u);   // starting units are not "produced"
-            PlayerState.OnResourcesChanged += OnResourcesChanged;
+            Gatherer.ResourceDeposited += OnResourceDeposited;
         }
 
         void OnDestroy()
         {
-            PlayerState.OnResourcesChanged -= OnResourcesChanged;
+            Gatherer.ResourceDeposited -= OnResourceDeposited;
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;   // never leave the editor/next scene frozen
         }
@@ -129,19 +127,11 @@ namespace Emberfront.Gameplay
             }
         }
 
-        void OnResourcesChanged(PlayerSlot slot, ResourceBag bag)
+        // Only real deposits count: refunds, rewards and spending never touch this.
+        void OnResourceDeposited(PlayerSlot slot, ResourceType type, int amount)
         {
-            if (IsOver || !IsPlayer(slot)) return;
-            int i = (int)slot;
-            if (_hasLastResources[i])
-            {
-                // shortcut: positive deltas count as "gathered" (a cancelled-queue refund counts too); hook Gatherer deposits if the report needs exact numbers
-                int gained = Mathf.Max(0, bag.Wood - _lastResources[i].Wood) + Mathf.Max(0, bag.Food - _lastResources[i].Food) + Mathf.Max(0, bag.Gold - _lastResources[i].Gold)
-                    + Mathf.Max(0, bag.Stone - _lastResources[i].Stone);
-                Stats.ResourcesGathered[i] += gained;
-            }
-            _lastResources[i] = bag;
-            _hasLastResources[i] = true;
+            if (IsOver || amount <= 0 || !IsPlayer(slot)) return;
+            Stats.ResourcesGathered[(int)slot] += amount;
         }
 
         static bool IsPlayer(PlayerSlot s) => s == PlayerSlot.P1 || s == PlayerSlot.P2;
@@ -165,17 +155,25 @@ namespace Emberfront.Gameplay
 
             const float w = 360, h = 250;
             var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
-            GUI.Box(r, GUIContent.none);
-            GUI.Box(r, GUIContent.none);   // two layers: darker background
+            // explicit colours (not the IMGUI skin): the client screen drew a black box when GUI.color/skin differed
+            var prevColor = GUI.color; var prevBg = GUI.backgroundColor; var prevContent = GUI.contentColor;
+            GUI.backgroundColor = Color.white; GUI.contentColor = Color.white;
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = new Color(0.13f, 0.13f, 0.16f, 0.94f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = Color.white;
             var title = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             string headline = Winner == PlayerSlot.None ? "BERABERE" : Winner == local ? "ZAFER" : "YENİLGİ";
             title.normal.textColor = Winner == local ? new Color(1f, 0.85f, 0.3f) : Winner == PlayerSlot.None ? Color.white : new Color(0.9f, 0.3f, 0.3f);
             GUI.Label(new Rect(r.x, r.y + 12, w, 40), headline, title);
 
             var body = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.UpperCenter };
+            body.normal.textColor = Color.white;
             int me = (int)local, them = 1 - me;
             string reason = EndReason == "opponent_left" ? (Winner == local ? "Rakip oyundan ayrıldı" : "Oyundan ayrıldın")
-                : EndReason == "surrender" ? (Winner == local ? "Rakip teslim oldu" : "Teslim oldun") : (Winner == local ? "Düşman Ana Bina yıkıldı" : "Ana Binan yıkıldı");
+                : EndReason == "surrender" ? (Winner == local ? "Rakip teslim oldu" : "Teslim oldun")
+                : EndReason == "town_center_destroyed" ? (Winner == local ? "Düşman Ana Bina yıkıldı" : "Ana Binan yıkıldı") : "Maç sona erdi";
             GUI.Label(new Rect(r.x, r.y + 60, w, 120),
                 $"{reason}\nSüre: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +
                 $"Üretilen birim: {Stats.UnitsProduced[me]}  (düşman {Stats.UnitsProduced[them]})\n" +
@@ -196,6 +194,7 @@ namespace Emberfront.Gameplay
                 Application.Quit();
 #endif
             }
+            GUI.color = prevColor; GUI.backgroundColor = prevBg; GUI.contentColor = prevContent;
         }
     }
 

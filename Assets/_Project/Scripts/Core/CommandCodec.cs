@@ -50,6 +50,7 @@ namespace Emberfront.Core
                 CommandType.Demolish => new DemolishCommand(),
                 CommandType.Deposit => new DepositCommand(),
                 CommandType.SetStance => new SetStanceCommand(),
+                CommandType.BuildLine => new BuildLineCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

@@ -70,12 +70,8 @@ namespace Emberfront.Gameplay
         int _next;
         readonly SfxCooldown _cooldown = new SfxCooldown();
 
-        readonly HashSet<ProductionQueue> _queues = new HashSet<ProductionQueue>();
-        readonly HashSet<ConstructionSite> _sites = new HashSet<ConstructionSite>();
         BuildingPlacementManager _placement;
-        SelectionManager _selection;
         Object _lastPrimary;
-        float _nextScan;
 
         public float MasterVolume { get => masterVolume; set => masterVolume = Mathf.Clamp01(value); }
         public bool SfxEnabled { get => sfxEnabled; set => sfxEnabled = value; }
@@ -120,6 +116,9 @@ namespace Emberfront.Gameplay
             Building.OnAnyBuildingDamaged += HandleBuildingDamaged;
             TechManager.OnAgeAdvanced += HandleAgeAdvanced;
             PlayerState.OnAgeChanged += HandleAgeAdvanced;
+            ProductionQueue.AnyUnitProduced += HandleUnitProduced;
+            ConstructionSite.AnyConstructionCompleted += HandleConstructionCompleted;
+            SelectionManager.SelectionChanged += HandleSelectionChanged;
         }
 
         void OnDisable()
@@ -129,6 +128,9 @@ namespace Emberfront.Gameplay
             Building.OnAnyBuildingDamaged -= HandleBuildingDamaged;
             TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
             PlayerState.OnAgeChanged -= HandleAgeAdvanced;
+            ProductionQueue.AnyUnitProduced -= HandleUnitProduced;
+            ConstructionSite.AnyConstructionCompleted -= HandleConstructionCompleted;
+            SelectionManager.SelectionChanged -= HandleSelectionChanged;
             Unhook();
         }
 
@@ -139,12 +141,7 @@ namespace Emberfront.Gameplay
 
         void Update()
         {
-            if (Time.unscaledTime >= _nextScan)
-            {
-                _nextScan = Time.unscaledTime + 0.5f;
-                ScanForInstanceEvents();
-            }
-            PollSelection();
+            HookPlacement();
         }
 
         // ---- Public API ----
@@ -152,6 +149,16 @@ namespace Emberfront.Gameplay
         public static void PlaySfx(SfxId id, float volume = 1f, float pitch = 1f)
         {
             if (_instance != null) _instance.Play(id, volume, pitch);
+        }
+
+        float _lastLocalBuzz = float.NegativeInfinity;
+
+        /// <summary>Local "not enough resources" buzz (UI pre-check, works on clients). Suppresses the host's CommandBus buzz for 1s.</summary>
+        public static void PlayNotEnoughResources()
+        {
+            if (_instance == null) return;
+            _instance._lastLocalBuzz = Time.unscaledTime;
+            _instance.Play(SfxId.NotEnoughResources);
         }
 
         public void Play(SfxId id, float volume = 1f, float pitch = 1f)
@@ -189,7 +196,9 @@ namespace Emberfront.Gameplay
             if (!result.Ok)
             {
                 if (result.Code == ErrorCodes.InsufficientResources || result.Code == ErrorCodes.PopCapExceeded)
-                    Play(SfxId.NotEnoughResources);
+                {
+                    if (Time.unscaledTime - _lastLocalBuzz > 1f) Play(SfxId.NotEnoughResources);
+                }
                 return;
             }
             if (cmd.Type == CommandType.Move)
@@ -236,66 +245,35 @@ namespace Emberfront.Gameplay
             if (b == null || IsLocal(b.Owner)) Play(SfxId.BuildComplete);
         }
 
-        void HandleUnitProduced(Unit unit)
+        void HandleUnitProduced(Building producer, Unit unit)
         {
             if (unit != null && IsLocal(unit.Owner)) Play(SfxId.UnitTrained);
         }
 
-        // ---- Instance-event discovery (runs twice a second; subscribe once per object) ----
-
-        void ScanForInstanceEvents()
+        // BuildingPlacementManager has no static event yet: follow its Instance (a reference compare per frame, no scanning).
+        void HookPlacement()
         {
             var pm = BuildingPlacementManager.Instance;
-            if (pm != _placement)
-            {
-                if (_placement != null) _placement.OnBuildingPlaced -= HandleBuildingPlaced;
-                _placement = pm;
-                if (_placement != null) _placement.OnBuildingPlaced += HandleBuildingPlaced;
-            }
-
-            var sites = ConstructionSite.AllSites;
-            for (int i = 0; i < sites.Count; i++)
-            {
-                var s = sites[i];
-                if (s != null && _sites.Add(s)) s.OnConstructionCompleted += HandleConstructionCompleted;
-            }
-            _sites.RemoveWhere(s => s == null);
-
-            var buildings = Building.Active;
-            for (int i = 0; i < buildings.Count; i++)
-            {
-                var bld = buildings[i];
-                if (bld == null) continue;
-                if (bld.TryGetComponent(out ProductionQueue q) && _queues.Add(q)) q.OnUnitProduced += HandleUnitProduced;
-            }
-            _queues.RemoveWhere(q => q == null);
+            if (pm == _placement) return;
+            if (_placement != null) _placement.OnBuildingPlaced -= HandleBuildingPlaced;
+            _placement = pm;
+            if (_placement != null) _placement.OnBuildingPlaced += HandleBuildingPlaced;
         }
 
         void Unhook()
         {
             if (_placement != null) _placement.OnBuildingPlaced -= HandleBuildingPlaced;
             _placement = null;
-            foreach (var s in _sites) if (s != null) s.OnConstructionCompleted -= HandleConstructionCompleted;
-            foreach (var q in _queues) if (q != null) q.OnUnitProduced -= HandleUnitProduced;
-            _sites.Clear();
-            _queues.Clear();
         }
 
-        // Selection has no static event; click sound when the primary selection changes to something.
-        void PollSelection()
+        // Click sound when the primary selection changes to something.
+        void HandleSelectionChanged()
         {
-            if (_selection == null)
-            {
-                if (Time.unscaledTime < _nextScan) return; // avoid a FindAnyObjectByType every frame
-                _selection = SelectionManager.Instance;
-                if (_selection == null) return;
-            }
-            Object primary = _selection.PrimarySelected;
-            if (primary != _lastPrimary)
-            {
-                _lastPrimary = primary;
-                if (primary != null) Play(SfxId.Select);
-            }
+            var sel = SelectionManager.Instance;
+            Object primary = sel != null ? sel.PrimarySelected : null;
+            if (primary == _lastPrimary) return;
+            _lastPrimary = primary;
+            if (primary != null) Play(SfxId.Select);
         }
     }
 }

@@ -43,16 +43,33 @@ namespace Emberfront.Data
         private static readonly Dictionary<string, ResourceNodeTypeDef> _nodes = new Dictionary<string, ResourceNodeTypeDef>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, Dictionary<ArmorClass, float>> _multipliers = new Dictionary<string, Dictionary<ArmorClass, float>>(StringComparer.OrdinalIgnoreCase);
 
-        public static GameConfigDef Config { get; private set; } = new GameConfigDef();
-        public static ZoneMapDef Zones { get; private set; } = new ZoneMapDef();
+        private static bool _loading;
+        private static GameConfigDef _config = new GameConfigDef();
+        private static ZoneMapDef _zones = new ZoneMapDef();
 
-        public static IReadOnlyCollection<UnitDef> Units => _units.Values;
-        public static IReadOnlyCollection<BuildingDef> Buildings => _buildings.Values;
-        public static IReadOnlyCollection<TechDef> Techs => _techs.Values;
-        public static IReadOnlyCollection<ResourceNodeTypeDef> Nodes => _nodes.Values;
+        // Every accessor loads on first use, so nothing can read empty data before LoadAll ran.
+        private static void EnsureLoaded()
+        {
+            if (!_isLoaded && !_loading) LoadAll();
+        }
+
+        public static GameConfigDef Config { get { EnsureLoaded(); return _config; } private set { _config = value; } }
+        public static ZoneMapDef Zones { get { EnsureLoaded(); return _zones; } private set { _zones = value; } }
+
+        public static IReadOnlyCollection<UnitDef> Units { get { EnsureLoaded(); return _units.Values; } }
+        public static IReadOnlyCollection<BuildingDef> Buildings { get { EnsureLoaded(); return _buildings.Values; } }
+        public static IReadOnlyCollection<TechDef> Techs { get { EnsureLoaded(); return _techs.Values; } }
+        public static IReadOnlyCollection<ResourceNodeTypeDef> Nodes { get { EnsureLoaded(); return _nodes.Values; } }
         public static bool IsLoaded => _isLoaded;
 
         public static void LoadAll()
+        {
+            _loading = true;
+            try { LoadAllInternal(); }
+            finally { _loading = false; }
+        }
+
+        private static void LoadAllInternal()
         {
             _units.Clear();
             _buildings.Clear();
@@ -78,7 +95,11 @@ namespace Emberfront.Data
             var asset = Resources.Load<TextAsset>("GameData/config");
             if (asset != null)
             {
-                Config = JsonUtility.FromJson<GameConfigDef>(asset.text) ?? new GameConfigDef();
+                _config = JsonUtility.FromJson<GameConfigDef>(asset.text) ?? new GameConfigDef();
+            }
+            else
+            {
+                Debug.LogError("[DATA] GameData/config.json not found in Resources: start resources, population cap and start units are unavailable.");
             }
         }
 
@@ -143,34 +164,53 @@ namespace Emberfront.Data
             }
         }
 
+        [Serializable]
+        private class CombatRow
+        {
+            public float worker = 1f, infantry = 1f, ranged = 1f, cavalry = 1f, building = 1f;
+        }
+
         private static void LoadCombat()
         {
-            // Set up hardcoded counter multipliers based on combat.json specifications
-            // This ensures reliable pure evaluation without complex nested JSON parsing in Unity
-            _multipliers["worker"] = new Dictionary<ArmorClass, float>
+            var asset = Resources.Load<TextAsset>("GameData/combat");
+            if (asset == null)
             {
-                { ArmorClass.Worker, 1.0f }, { ArmorClass.Infantry, 1.0f }, { ArmorClass.Ranged, 1.0f }, { ArmorClass.Cavalry, 1.0f }, { ArmorClass.Building, 0.5f }
-            };
-            _multipliers["spearman"] = new Dictionary<ArmorClass, float>
+                Debug.LogError("[DATA] GameData/combat.json not found in Resources: all damage multipliers fall back to 1.0.");
+                return;
+            }
+
+            // JsonUtility cannot read dictionaries keyed by unit id, so slice each attacker's object out of
+            // "multipliers" and let JsonUtility fill a fixed row (one field per ArmorClass).
+            string json = asset.text;
+            int key = json.IndexOf("\"multipliers\"", StringComparison.Ordinal);
+            int pos = key < 0 ? -1 : json.IndexOf('{', key);
+            if (pos < 0)
             {
-                { ArmorClass.Worker, 1.0f }, { ArmorClass.Infantry, 1.0f }, { ArmorClass.Ranged, 1.0f }, { ArmorClass.Cavalry, 2.0f }, { ArmorClass.Building, 0.6f }
-            };
-            _multipliers["archer"] = new Dictionary<ArmorClass, float>
+                Debug.LogError("[DATA] combat.json has no 'multipliers' object: all damage multipliers fall back to 1.0.");
+                return;
+            }
+
+            int i = pos + 1;
+            while (i < json.Length)
             {
-                { ArmorClass.Worker, 1.0f }, { ArmorClass.Infantry, 1.5f }, { ArmorClass.Ranged, 1.0f }, { ArmorClass.Cavalry, 1.0f }, { ArmorClass.Building, 0.4f }
-            };
-            _multipliers["cavalry"] = new Dictionary<ArmorClass, float>
-            {
-                { ArmorClass.Worker, 1.2f }, { ArmorClass.Infantry, 1.0f }, { ArmorClass.Ranged, 1.5f }, { ArmorClass.Cavalry, 1.0f }, { ArmorClass.Building, 0.5f }
-            };
-            _multipliers["swordsman"] = new Dictionary<ArmorClass, float>
-            {
-                { ArmorClass.Worker, 1.0f }, { ArmorClass.Infantry, 1.0f }, { ArmorClass.Ranged, 1.0f }, { ArmorClass.Cavalry, 1.0f }, { ArmorClass.Building, 2.0f }
-            };
-            _multipliers["knight"] = new Dictionary<ArmorClass, float>
-            {
-                { ArmorClass.Worker, 1.2f }, { ArmorClass.Infantry, 1.0f }, { ArmorClass.Ranged, 1.5f }, { ArmorClass.Cavalry, 1.0f }, { ArmorClass.Building, 0.6f }
-            };
+                int q1 = json.IndexOf('"', i);
+                int open = q1 < 0 ? -1 : json.IndexOf('{', q1);
+                int close = json.IndexOf('}', i);
+                if (q1 < 0 || open < 0 || (close >= 0 && close < q1)) break; // end of "multipliers"
+                int q2 = json.IndexOf('"', q1 + 1);
+                string attacker = json.Substring(q1 + 1, q2 - q1 - 1);
+                int end = json.IndexOf('}', open);
+                var row = JsonUtility.FromJson<CombatRow>(json.Substring(open, end - open + 1));
+                _multipliers[attacker] = new Dictionary<ArmorClass, float>
+                {
+                    { ArmorClass.Worker, row.worker }, { ArmorClass.Infantry, row.infantry }, { ArmorClass.Ranged, row.ranged },
+                    { ArmorClass.Cavalry, row.cavalry }, { ArmorClass.Building, row.building }
+                };
+                i = end + 1;
+            }
+
+            if (_multipliers.Count == 0)
+                Debug.LogError("[DATA] combat.json 'multipliers' parsed to nothing: all damage multipliers fall back to 1.0.");
         }
 
         private static void LoadZones()
@@ -178,7 +218,7 @@ namespace Emberfront.Data
             var asset = Resources.Load<TextAsset>("GameData/zones");
             if (asset != null)
             {
-                Zones = JsonUtility.FromJson<ZoneMapDef>(asset.text) ?? new ZoneMapDef();
+                _zones = JsonUtility.FromJson<ZoneMapDef>(asset.text) ?? new ZoneMapDef();
             }
         }
 
@@ -194,6 +234,16 @@ namespace Emberfront.Data
 
             foreach (var b in _buildings.Values)
             {
+                // optional "attack" block (BuildingDefense): JsonUtility fills it with zeros when absent;
+                // a half-filled block is a data mistake, so say so instead of silently never shooting
+                if (b.attack == null) b.attack = new BuildingAttackDef();
+                var a = b.attack;
+                bool anySet = a.damage != 0 || a.range != 0f || a.interval != 0f;
+                if (anySet && !b.HasAttack)
+                {
+                    Debug.LogWarning($"[DATA] Building '{b.id}' has an incomplete attack block (damage {a.damage}, range {a.range}, interval {a.interval}): it will not shoot.");
+                }
+
                 if (b.requires != null)
                 {
                     foreach (var req in b.requires)

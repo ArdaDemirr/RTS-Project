@@ -69,11 +69,7 @@ namespace Emberfront.Gameplay
 
         private void BuildMarkerMesh()
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-
-            _ringMaterial = new Material(shader);
+            _ringMaterial = new Material(RuntimeShaders.Unlit);
             _ringMaterial.color = markerColor;
 
             if (_ringMaterial.HasProperty("_Surface")) _ringMaterial.SetFloat("_Surface", 1);

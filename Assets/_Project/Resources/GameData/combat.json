@@ -7,7 +7,10 @@
     "archer":    { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
     "cavalry":   { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.5 },
     "swordsman": { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.0, "building": 2.0 },
-    "knight":    { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.6 }
+    "knight":    { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.6 },
+    "rifleman":  { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
+    "horse_archer":   { "worker": 1.0, "infantry": 1.25, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
+    "horse_rifleman": { "worker": 1.0, "infantry": 1.25, "ranged": 1.0, "cavalry": 1.0, "building": 0.5 }
   },
   "damage_formula": "max(1, round(base_damage * multiplier + tech_bonus - target_armor))",
   "aggro_range": { "default": 10.0, "worker": 0.0, "archer": 12.0 },

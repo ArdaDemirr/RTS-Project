@@ -47,14 +47,27 @@ namespace Emberfront.Core
         public static bool BuildPrereqMet(IPlayerStateView player, BuildingDef def)
         {
             if (player == null || def == null) return false;
-            if (player.Age < def.age) return false;
-            if (def.requires == null || def.requires.Length == 0) return true;
+            return BuildPrereqProblem(player, def, out _) == null;
+        }
+
+        /// <summary>
+        /// Why <paramref name="def"/> cannot be placed yet, or null when it can. Returns <see cref="ErrorCodes.AgeTooLow"/>
+        /// (missingId = "age_N") or <see cref="ErrorCodes.MissingPrerequisite"/> (missingId = the first required building id
+        /// the player has no COMPLETED copy of; IPlayerStateView.HasRequiredBuilding counts finished buildings only).
+        /// </summary>
+        public static string BuildPrereqProblem(IPlayerStateView player, BuildingDef def, out string missingId)
+        {
+            missingId = null;
+            if (player == null || def == null) return ErrorCodes.MissingPrerequisite;
+            if (player.Age < def.age) { missingId = "age_" + def.age; return ErrorCodes.AgeTooLow; }
+            if (def.requires == null) return null;
 
             foreach (var req in def.requires)
             {
-                if (!player.HasRequiredBuilding(req)) return false;
+                if (string.IsNullOrEmpty(req)) continue;
+                if (!player.HasRequiredBuilding(req)) { missingId = req; return ErrorCodes.MissingPrerequisite; }
             }
-            return true;
+            return null;
         }
 
         public static bool TechPrereqMet(IPlayerStateView player, TechDef def)

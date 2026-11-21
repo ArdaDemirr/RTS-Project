@@ -87,14 +87,19 @@ namespace Emberfront.Gameplay
             Refresh();
         }
 
-        // shortcut: recomputes every source each tick (~50 units, a few hundred cells each); track only moved units if this ever shows in the profiler
+        // Incremental: per-grid FogVisionTracker keeps cached footprints + per-cell ref counts; only moved/new/removed sources are recomputed.
+        const float MoveThreshold = 0.02f;   // metres; sources moving less keep their cached footprint
+        readonly FogVisionTracker[] _trackers = new FogVisionTracker[2];
+
         public void Refresh()
         {
             if (_grids == null) return;
             for (int i = 0; i < _grids.Length; i++)
             {
                 var g = _grids[i];
-                if (g != null) g.BeginRefresh();
+                if (g == null) { _trackers[i] = null; continue; }
+                if (_trackers[i] == null || _trackers[i].Grid != g) _trackers[i] = new FogVisionTracker(g, MoveThreshold);
+                _trackers[i].BeginPass();
             }
 
             var units = Unit.Active;
@@ -102,7 +107,7 @@ namespace Emberfront.Gameplay
             {
                 var u = units[i];
                 if (u == null || u.IsDead || GridOf(u.Owner) == null) continue;
-                GridOf(u.Owner).Reveal(u.transform.position, VisionOf(u));
+                _trackers[(int)u.Owner].Submit(u, u.transform.position, VisionOf(u));
             }
             var buildings = Building.Active;
             for (int i = 0; i < buildings.Count; i++)
@@ -110,8 +115,9 @@ namespace Emberfront.Gameplay
                 var b = buildings[i];
                 if (b == null || b.IsDead || GridOf(b.Owner) == null) continue;
                 float r = b.EffectiveVisionRadius;
-                if (r > 0f) GridOf(b.Owner).Reveal(b.transform.position, r);
+                if (r > 0f) _trackers[(int)b.Owner].Submit(b, b.transform.position, r);
             }
+            for (int i = 0; i < _trackers.Length; i++) _trackers[i]?.EndPass();
 
             ApplyToLocalView();
             if (Debug.isDebugBuild && GameAuthority.IsOnline && Time.unscaledTime >= _nextDiagLog) LogDiagnostics();   // editor/dev builds only: it reveals enemy positions

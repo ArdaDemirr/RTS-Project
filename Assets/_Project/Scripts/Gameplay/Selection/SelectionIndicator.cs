@@ -289,16 +289,11 @@ namespace Emberfront.Gameplay
         {
             float feetLocalY = DetectFeetLocalY();
 
-            Material beamMat = null;
-#if UNITY_EDITOR
-            beamMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/_Project/Art/Materials/M_SelectionBeam_Civ.mat");
-#endif
+            // Build-safe: Resources/RuntimeAssetCatalog references M_SelectionBeam_Civ.mat (AssetDatabase is editor only).
+            Material beamMat = RuntimeAssetCatalog.Instance != null ? RuntimeAssetCatalog.Instance.selectionBeamMaterial : null;
             if (beamMat == null)
             {
-                Shader sh = Shader.Find("Custom/SelectionBeam")
-                         ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
-                beamMat = new Material(sh);
+                beamMat = new Material(RuntimeShaders.SelectionBeam);
                 beamMat.SetColor("_Color", new Color(1.0f, 0.82f, 0.22f, 0.18f));
                 beamMat.SetFloat("_ScrollSpeed",      0.0f);
                 beamMat.SetFloat("_BottomFade",       0.04f);
@@ -335,16 +330,11 @@ namespace Emberfront.Gameplay
         {
             float feetLocalY = DetectFeetLocalY();
 
-            Material ringMat = null;
-#if UNITY_EDITOR
-            ringMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/_Project/Art/Materials/M_SelectionGroundRing.mat");
-#endif
+            // Build-safe: Resources/RuntimeAssetCatalog references M_SelectionGroundRing.mat (AssetDatabase is editor only).
+            Material ringMat = RuntimeAssetCatalog.Instance != null ? RuntimeAssetCatalog.Instance.selectionGroundRingMaterial : null;
             if (ringMat == null)
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                         ?? Shader.Find("Sprites/Default");
-                ringMat = new Material(sh);
+                ringMat = new Material(RuntimeShaders.ParticlesUnlit);
                 ringMat.SetFloat("_Surface", 1);
                 ringMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
                 ringMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
@@ -492,21 +482,14 @@ namespace Emberfront.Gameplay
             var mf = go.AddComponent<MeshFilter>();
             var mr = go.AddComponent<MeshRenderer>();
 
-            Material ringMat = null;
-#if UNITY_EDITOR
-            ringMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/_Project/Art/Materials/M_SelectionGroundRing.mat");
-#endif
+            Material ringMat = RuntimeAssetCatalog.Instance != null ? RuntimeAssetCatalog.Instance.selectionGroundRingMaterial : null;
             if (ringMat != null)
             {
                 mr.material = ringMat;
             }
             else
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                         ?? Shader.Find("Universal Render Pipeline/Unlit")
-                         ?? Shader.Find("Sprites/Default");
-                var mat = new Material(sh);
+                var mat = new Material(RuntimeShaders.ParticlesUnlit);
                 mat.SetFloat("_Surface", 1);
                 mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
                 mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

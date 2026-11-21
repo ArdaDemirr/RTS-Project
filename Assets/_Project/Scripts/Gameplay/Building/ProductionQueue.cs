@@ -117,6 +117,27 @@ namespace Emberfront.Gameplay
 
         public event Action OnQueueChanged;
         public event Action<Unit> OnUnitProduced;
+        /// <summary>Static twin of <see cref="OnUnitProduced"/>: (producing building, unit). Raised wherever the instance event is.</summary>
+        public static event Action<Building, Unit> AnyUnitProduced;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            AnyUnitProduced = null;
+        }
+
+        /// <summary>Units present this soon after scene load are the initial roster, not produced units.</summary>
+        public const float ClientBaselineSeconds = 5f;
+
+        /// <summary>Client side of <see cref="AnyUnitProduced"/> (the producing building is not known there, so it is null).
+        /// Called by Unit when a replicated unit gets its owner; never on the authority, so no double fire.</summary>
+        public static void ReportClientUnitAppeared(Unit unit, float timeSinceLoad = -1f)
+        {
+            if (unit == null || unit.Role == UnitRole.Animal) return;
+            if (timeSinceLoad < 0f) timeSinceLoad = Time.timeSinceLevelLoad;
+            if (timeSinceLoad < ClientBaselineSeconds) return;
+            AnyUnitProduced?.Invoke(null, unit);
+        }
         public event Action<string> OnResearchCompleted;
 
         private void Awake()
@@ -159,32 +180,7 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // Fallbacks if GameDatabase is loading
-                if (bId == "town_center")
-                {
-                    trainableUnits.Add("worker");
-                    researchableTechs.Add("age_2");
-                    researchableTechs.Add("wheelbarrow");
-                }
-                else if (bId == "barracks")
-                {
-                    trainableUnits.Add("spearman");
-                    trainableUnits.Add("swordsman");
-                    researchableTechs.Add("iron_weapons");
-                }
-                else if (bId == "archery_range")
-                {
-                    trainableUnits.Add("archer");
-                    trainableUnits.Add("rifleman");
-                    researchableTechs.Add("fletching");
-                }
-                else if (bId == "stable")
-                {
-                    trainableUnits.Add("cavalry");
-                    trainableUnits.Add("knight");
-                    trainableUnits.Add("horse_archer");
-                    trainableUnits.Add("horse_rifleman");
-                }
+                Debug.LogError($"[ProductionQueue] Building '{bId}' is not in buildings.json: it can train/research nothing.");
             }
         }
 
@@ -477,25 +473,21 @@ namespace Emberfront.Gameplay
             if (!string.IsNullOrEmpty(prefabPath))
             {
                 var prefab = UnitPrefabCatalog.Find(unitDefId) ?? Resources.Load<GameObject>(prefabPath);
-#if UNITY_EDITOR
-                if (prefab == null)
-                {
-                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-                }
+                // Build-safe fallback (was editor-only AssetDatabase): worker aliases use the catalog's worker prefab.
                 if (prefab == null && (unitDefId.ToLowerInvariant() == "worker" || unitDefId.ToLowerInvariant() == "peasant"))
                 {
-                    prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Worker.prefab");
+                    prefab = UnitPrefabCatalog.Find("worker");
                 }
-#endif
                 if (prefab != null)
                 {
                     spawnedGo = EntitySpawner.Instantiate(prefab, spawnPos, Quaternion.LookRotation(transform.forward, Vector3.up));
                 }
             }
 
-            // Fallback dynamic unit creation if prefab not found
+            // No prefab: keep a bare placeholder so production does not stall, but say loudly that the data is broken.
             if (spawnedGo == null)
             {
+                Debug.LogError($"[ProductionQueue] No prefab for unit '{unitDefId}' (path '{prefabPath}', UnitPrefabCatalog has none): spawning an invisible placeholder. Add it to the catalog.");
                 spawnedGo = new GameObject($"Unit_{unitDefId}");
                 spawnedGo.transform.position = spawnPos;
                 spawnedGo.AddComponent<NavMeshAgent>();
@@ -544,6 +536,7 @@ namespace Emberfront.Gameplay
                 // Dispatch to rally point
                 DispatchToRally(spawnedUnit);
                 OnUnitProduced?.Invoke(spawnedUnit);
+                AnyUnitProduced?.Invoke(_building, spawnedUnit);
             }
         }
 

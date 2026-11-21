@@ -10,3 +10,4 @@ Requires: none.
 Trains: Worker.
 Researches: Age II, Wheelbarrow.
 Resource drop-off: wood, food, gold, stone.
+Defence: when completed it shoots arrows at the nearest enemy unit within 10 m of its walls, 6 damage (minus target armor) every 2.0 s (about 3.0 damage per second). It ignores animals and does not shoot buildings.

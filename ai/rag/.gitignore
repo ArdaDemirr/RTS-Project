@@ -1,0 +1,3 @@
+# dense-vector cache, rebuilt on demand from kb/ (machine/model specific)
+embeddings_cache.npz
+embeddings_cache.npz.tmp.npz

@@ -109,15 +109,34 @@ namespace Emberfront.Tests.EditMode
             StringAssert.Contains("50 Altın", _costs[i].text);
         }
 
-        [Test]
-        public void StableSlot_IsEnabled_WithHotkeyS()
+        ActionSlotData StableSlot()
         {
             _grid.SetWorkerTab(1);
             int i = SlotOf("Ahır");
             Assert.GreaterOrEqual(i, 0);
             var slotData = (object[])typeof(ActionGridUI).GetField("_slotData", Priv).GetValue(_grid);
-            var data = (ActionSlotData)slotData[i];
-            Assert.IsTrue(data.IsEnabled, "stable button must be clickable (no age lock: buildings.json age 1)");
+            return (ActionSlotData)slotData[i];
+        }
+
+        [Test]
+        public void StableSlot_BlockedWithoutBarracks_EnabledOnceACompletedBarracksExists()
+        {
+            // rich player so only the prerequisite (buildings.json: stable requires barracks) decides
+            New("Test_PlayerState_P1").AddComponent<PlayerState>().ResetForTest(new ResourceBag(5000, 5000, 5000, 5000), 0, 50);
+
+            var data = StableSlot();
+            Assert.IsFalse(data.IsEnabled, "stable needs a completed barracks");
+            Assert.AreEqual("S", data.HotkeyText);
+
+            var unfinished = New("Test_Barracks_Site").AddComponent<Building>();
+            unfinished.Initialize("barracks", "Barracks", 700, new Vector2Int(5, 5));
+            unfinished.SetOwner(PlayerSlot.P1);
+            typeof(Building).GetField("isConstructed", Priv).SetValue(unfinished, false);
+            Assert.IsFalse(StableSlot().IsEnabled, "a barracks under construction does not unlock the stable");
+
+            typeof(Building).GetField("isConstructed", Priv).SetValue(unfinished, true);
+            data = StableSlot();
+            Assert.IsTrue(data.IsEnabled, "stable is clickable once a barracks is finished (no age lock: age 1)");
             Assert.AreEqual("S", data.HotkeyText);
         }
 

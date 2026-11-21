@@ -1,0 +1,136 @@
+using Emberfront.Core;
+using Emberfront.Gameplay;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Emberfront.Tests.EditMode
+{
+    [TestFixture]
+    public class GateAndDamageFxTests
+    {
+        // ── Gate pathing rules ──────────────────────────────────────────
+
+        [Test]
+        public void AreaMask_AllowsOnlyOwnTeamsGateLinks()
+        {
+            int p1 = WallGate.AreaMaskFor(NavMeshAll, PlayerSlot.P1);
+            Assert.AreNotEqual(0, p1 & (1 << WallGate.P1GateArea), "P1 may use P1 gates");
+            Assert.AreEqual(0, p1 & (1 << WallGate.P2GateArea), "P1 may not use P2 gates");
+            Assert.AreNotEqual(0, p1 & 1, "walkable area stays on");
+
+            int p2 = WallGate.AreaMaskFor(NavMeshAll, PlayerSlot.P2);
+            Assert.AreNotEqual(0, p2 & (1 << WallGate.P2GateArea));
+            Assert.AreEqual(0, p2 & (1 << WallGate.P1GateArea));
+
+            int neutral = WallGate.AreaMaskFor(NavMeshAll, PlayerSlot.None);
+            Assert.AreEqual(0, neutral & WallGate.AllGateAreasMask, "animals never use gates");
+
+            // idempotent: re-applying the same team does not change the mask
+            Assert.AreEqual(p1, WallGate.AreaMaskFor(p1, PlayerSlot.P1));
+            // a unit that changes team (conversion) loses the old gate area
+            Assert.AreEqual(p2, WallGate.AreaMaskFor(p1, PlayerSlot.P2));
+        }
+
+        const int NavMeshAll = -1;
+
+        [Test]
+        public void MayCross_OnlyTheGateOwner()
+        {
+            Assert.IsTrue(WallGate.MayCross(PlayerSlot.P1, PlayerSlot.P1));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.P1, PlayerSlot.P2));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.P2, PlayerSlot.None));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.None, PlayerSlot.None));
+            Assert.AreEqual(-1, WallGate.GateAreaFor(PlayerSlot.None));
+        }
+
+        [Test]
+        public void LinkEndpoints_CrossTheGateThroughItsThickness()
+        {
+            WallGate.LinkEndpoints(new Vector3(10, 0, 5), Quaternion.identity, 0.8f, 1.0f, 0f, out var a, out var b);
+            Assert.That(a.z, Is.EqualTo(5f - 1.8f).Within(1e-4f));
+            Assert.That(b.z, Is.EqualTo(5f + 1.8f).Within(1e-4f));
+            Assert.That(a.x, Is.EqualTo(10f).Within(1e-4f));
+
+            // wall turned 90 degrees (runs along world Z): the link crosses along world X, lanes spread along Z
+            WallGate.LinkEndpoints(Vector3.zero, Quaternion.Euler(0, 90, 0), 0.8f, 1.0f, 0.9f, out a, out b);
+            Assert.That(Mathf.Abs(a.x - b.x), Is.EqualTo(3.6f).Within(1e-3f));
+            Assert.That(a.z, Is.EqualTo(-0.9f).Within(1e-3f));
+            Assert.That(b.z, Is.EqualTo(-0.9f).Within(1e-3f));
+        }
+
+        [Test]
+        public void Lanes_AreCentredInsideTheDoorway()
+        {
+            int n = WallGate.LanesPerAgentType;
+            float first = WallGate.LaneOffset(0, n, WallGate.DoorWidth);
+            float last = WallGate.LaneOffset(n - 1, n, WallGate.DoorWidth);
+            Assert.That(first, Is.EqualTo(-last).Within(1e-4f));
+            Assert.Less(Mathf.Abs(first), WallGate.DoorWidth * 0.5f);
+            Assert.AreEqual(0f, WallGate.LaneOffset(0, 1, WallGate.DoorWidth));
+        }
+
+        // ── Damage smoke / fire ─────────────────────────────────────────
+
+        [Test]
+        public void DamageSmoke_IsLightGreyBigAndLongLived()
+        {
+            var parent = new GameObject("FxParent");
+            try
+            {
+                var fx = RTSVfxUtility.CreateFireSmokeEffect(parent.transform, Vector3.zero, 1f);
+                var smoke = fx.transform.Find("Smoke_Child").GetComponent<ParticleSystem>();
+                var main = smoke.main;
+                Assert.GreaterOrEqual(main.startColor.colorMin.grayscale, 0.6f, "smoke is light grey, not black");
+                Assert.GreaterOrEqual(main.startColor.colorMin.a, 0.7f, "smoke is readable");
+                Assert.GreaterOrEqual(main.startSize.constantMax, 2f, "puffs bigger than ~1 m");
+                Assert.GreaterOrEqual(main.startLifetime.constantMax, 2.5f, "puffs linger");
+                Assert.LessOrEqual(main.maxParticles, 60, "still cheap");
+            }
+            finally { Object.DestroyImmediate(parent); }
+        }
+
+        [Test]
+        public void FireSmoke_GrowsWithDamage()
+        {
+            var parent = new GameObject("FxParent");
+            try
+            {
+                var fx = RTSVfxUtility.CreateFireSmokeEffect(parent.transform, Vector3.zero, 1f);
+                var smoke = fx.transform.Find("Smoke_Child").GetComponent<ParticleSystem>();
+
+                RTSVfxUtility.SetFireSmokeIntensity(fx, 0f);
+                float lowSize = smoke.main.startSize.constantMax, lowRate = smoke.emission.rateOverTime.constant;
+                RTSVfxUtility.SetFireSmokeIntensity(fx, 1f);
+                float highSize = smoke.main.startSize.constantMax, highRate = smoke.emission.rateOverTime.constant;
+
+                Assert.Greater(highSize, lowSize);
+                Assert.Greater(highRate, lowRate);
+
+                // back to light damage returns the same numbers (scaled from the stored base, no drift)
+                RTSVfxUtility.SetFireSmokeIntensity(fx, 0f);
+                Assert.That(smoke.main.startSize.constantMax, Is.EqualTo(lowSize).Within(1e-4f));
+            }
+            finally { Object.DestroyImmediate(parent); }
+        }
+
+        [Test]
+        public void SmokeBurst_IsOneShotWithRequestedPuffs()
+        {
+            var go = new GameObject("BurstHost");
+            try
+            {
+                var ps = RTSVfxUtility.ConfigureSmokePuffs(go, 1f, 12);
+                Assert.IsFalse(ps.main.loop);
+                Assert.AreEqual(12, (int)ps.emission.GetBurst(0).count.constant);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void ShardColour_FollowsTheTeam()
+        {
+            Assert.Greater(RTSVfxUtility.TeamShardColor(PlayerSlot.P1).b, RTSVfxUtility.TeamShardColor(PlayerSlot.P1).r);
+            Assert.Greater(RTSVfxUtility.TeamShardColor(PlayerSlot.P2).r, RTSVfxUtility.TeamShardColor(PlayerSlot.P2).b);
+        }
+    }
+}

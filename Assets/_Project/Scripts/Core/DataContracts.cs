@@ -59,8 +59,14 @@ namespace Emberfront.Core
         public bool starter;
         public bool optional;
         public string description;
+        // Optional: buildings with an "attack" object shoot arrows at nearby enemy units (BuildingDefense).
+        // JsonUtility always creates this object, so a missing block reads as all zeros = no attack.
+        public BuildingAttackDef attack = new BuildingAttackDef();
 
         public ResourceBag CostBag => cost?.ToResourceBag() ?? ResourceBag.Zero;
+
+        /// <summary>True when the building has usable attack data (damage, range and interval all above zero).</summary>
+        public bool HasAttack => attack != null && attack.damage > 0 && attack.range > 0f && attack.interval > 0f;
 
         public static string NormalizeId(string rawId)
         {
@@ -86,6 +92,15 @@ namespace Emberfront.Core
             return lower;
         }
     }
+    [Serializable]
+    public class BuildingAttackDef
+    {
+        public int damage;          // per arrow, before target armor
+        public float range;         // metres from the building's edge (footprint radius is added)
+        public float interval;      // seconds between shots
+        public bool vs_building;    // reserved: shoot enemy buildings too (not used yet, units only)
+    }
+
     [Serializable]
     public class TechEffectDef
     {

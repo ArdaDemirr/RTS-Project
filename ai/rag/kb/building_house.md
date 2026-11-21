@@ -4,7 +4,7 @@ type: building
 title: House
 ---
 House is an Age 1 building. Increases the population cap by 5 (maximum population is 50).
-Cost: 50 wood. HP: 250. Build time: 15 s.
+Cost: 60 wood. HP: 250. Build time: 15 s.
 Population bonus: +5.
 Requires: Town Center.
 Trains: none.

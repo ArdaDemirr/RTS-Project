@@ -106,3 +106,8 @@ ALL_BUILDING_IDS, BUILDING_IDS = load_building_ids()
 TECH_IDS = load_tech_ids()
 ZONES = {"south_west", "south", "south_east", "west", "center", "east", "north_west", "north",
          "north_east"}
+
+
+# --- RAG retrieval mode (read by rag/dense.py; the rag package reads the same env names directly) ---
+RAG_MODE = env("RAG_MODE", "auto").strip().lower()  # auto (hybrid if the embedder is reachable) | hybrid | bm25
+RAG_EMBED_MODEL = env("RAG_EMBED_MODEL", "nomic-embed-text")  # Ollama embedding model

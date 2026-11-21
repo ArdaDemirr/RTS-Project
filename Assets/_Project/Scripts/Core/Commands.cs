@@ -20,7 +20,8 @@ namespace Emberfront.Core
         Repair = 11,  // workers help an unfinished construction site or repair a damaged own building
         Demolish = 12,
         Deposit = 13,
-        SetStance = 14   // UnitStance as a byte (Core does not know the Gameplay enum)
+        SetStance = 14,  // UnitStance as a byte (Core does not know the Gameplay enum)
+        BuildLine = 15   // TASKS 5.1 wall drag: several pieces, each validated and charged on its own by the host
     }
 
     public abstract class GameCommand
@@ -51,6 +52,12 @@ namespace Emberfront.Core
         public Vector3 Target;
         public bool Queue;
         public byte Formation;   // formation chosen in the issuer's UI; the executor (host) lays out the slots
+        // One formation across split commands (CommandBus splits >32 ids): this part holds slots
+        // [GroupStart, GroupStart + Units.Length) of a GroupSize-unit layout facing FacingYaw. GroupSize 0 = standalone.
+        public ushort GroupSize;
+        public ushort GroupStart;
+        public bool HasFacing;
+        public float FacingYaw;
 
         public override void Write(BinaryWriter writer)
         {
@@ -66,6 +73,10 @@ namespace Emberfront.Core
             writer.Write(Target.z);
             writer.Write(Queue);
             writer.Write(Formation);
+            writer.Write(GroupSize);
+            writer.Write(GroupStart);
+            writer.Write(HasFacing);
+            writer.Write(FacingYaw);
         }
 
         public override void Read(BinaryReader reader)
@@ -80,6 +91,10 @@ namespace Emberfront.Core
             Target = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             Queue = reader.ReadBoolean();
             Formation = reader.ReadByte();
+            GroupSize = reader.ReadUInt16();
+            GroupStart = reader.ReadUInt16();
+            HasFacing = reader.ReadBoolean();
+            FacingYaw = reader.ReadSingle();
         }
     }
 
@@ -155,6 +170,7 @@ namespace Emberfront.Core
         public string BuildingDefId = string.Empty;
         public Vector3 Position;
         public float Yaw;
+        public bool Queue;   // TASKS 3.2 Shift placement: append to the workers' build queue instead of replacing their task
 
         public override void Write(BinaryWriter writer)
         {
@@ -170,6 +186,7 @@ namespace Emberfront.Core
             writer.Write(Position.y);
             writer.Write(Position.z);
             writer.Write(Yaw);
+            writer.Write(Queue);
         }
 
         public override void Read(BinaryReader reader)
@@ -184,6 +201,61 @@ namespace Emberfront.Core
             BuildingDefId = reader.ReadString();
             Position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             Yaw = reader.ReadSingle();
+            Queue = reader.ReadBoolean();
+        }
+    }
+
+    /// <summary>
+    /// TASKS 5.1: one dragged wall line. Every piece is checked (prereq/age, spot, fog) and charged on its own by the
+    /// host, like a BuildCommand; pieces that fail are skipped. Workers build the pieces in this order.
+    /// </summary>
+    public class BuildLineCommand : GameCommand
+    {
+        public const int MaxPieces = 64;
+
+        public override CommandType Type => CommandType.BuildLine;
+
+        public EntityId[] Workers = Array.Empty<EntityId>();
+        public string[] DefIds = Array.Empty<string>();      // per piece: "wall" or the gate id
+        public Vector3[] Positions = Array.Empty<Vector3>();
+        public float Yaw;
+        public bool Queue;   // Shift held: append to the workers' build queue
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            byte count = (byte)Math.Min(Workers?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Workers[i].Value);
+            int pieces = Math.Min(Math.Min(DefIds?.Length ?? 0, Positions?.Length ?? 0), MaxPieces);
+            writer.Write((byte)pieces);
+            for (int i = 0; i < pieces; i++)
+            {
+                writer.Write(DefIds[i] ?? string.Empty);
+                writer.Write(Positions[i].x);
+                writer.Write(Positions[i].y);
+                writer.Write(Positions[i].z);
+            }
+            writer.Write(Yaw);
+            writer.Write(Queue);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            byte count = reader.ReadByte();
+            Workers = new EntityId[count];
+            for (int i = 0; i < count; i++) Workers[i] = new EntityId(reader.ReadInt32());
+            byte pieces = reader.ReadByte();
+            DefIds = new string[pieces];
+            Positions = new Vector3[pieces];
+            for (int i = 0; i < pieces; i++)
+            {
+                DefIds[i] = reader.ReadString();
+                Positions[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            }
+            Yaw = reader.ReadSingle();
+            Queue = reader.ReadBoolean();
         }
     }
 

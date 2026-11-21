@@ -111,14 +111,14 @@ namespace Emberfront.Tests.EditMode
             _feed.HandleAge(PlayerSlot.P1, 2);
             _feed.HandleAge(PlayerSlot.P1, 2);
             Assert.AreEqual(1, _feed.Model.Entries.Count);
-            StringAssert.Contains("2. Çağ", _feed.Model.Entries[0].Display);
+            StringAssert.Contains("Çağ II", _feed.Model.Entries[0].Display);
         }
 
         [Test]
         public void ShortageText_ListsOnlyMissingResources()
         {
             string t = NotificationFeedUI.ShortageText("Okçu", new ResourceBag(25, 0, 45), new ResourceBag(100, 0, 20), false);
-            StringAssert.Contains("Okçu üretmek için ek 25 ", t);
+            StringAssert.Contains("Okçu eğitmek için ek 25 ", t);
             StringAssert.Contains("Altın", t);
             StringAssert.DoesNotContain("Odun", t);
             Assert.IsNull(NotificationFeedUI.ShortageText("Ev", new ResourceBag(50, 0, 0), new ResourceBag(50, 0, 0), true));

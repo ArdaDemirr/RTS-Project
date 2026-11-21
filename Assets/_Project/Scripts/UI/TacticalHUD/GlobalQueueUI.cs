@@ -115,6 +115,22 @@ namespace Emberfront.UI.TacticalHUD
         TMP_FontAsset _font;
         float _next;
 
+        void OnEnable()
+        {
+            ProductionQueue.AnyUnitProduced += HandleProduced;
+            ConstructionSite.AnyConstructionCompleted += HandleSiteDone;
+        }
+
+        void OnDisable()
+        {
+            ProductionQueue.AnyUnitProduced -= HandleProduced;
+            ConstructionSite.AnyConstructionCompleted -= HandleSiteDone;
+        }
+
+        // refresh on the next frame instead of waiting out the interval (the interval poll still drives the progress pies)
+        void HandleProduced(Building producer, Unit unit) => _next = 0f;
+        void HandleSiteDone(ConstructionSite site) => _next = 0f;
+
         void Update()
         {
             if (Time.unscaledTime < _next) return;

@@ -32,11 +32,18 @@ namespace Emberfront.Network.Sync
         [Networked] public NetworkBool HasRally { get; set; }
         [Networked] public Vector3 RallyPos { get; set; }
 
+        // building defence (BuildingDefense): shots fired so far + last aim point; clients replay new shots as visual arrows
+        [Networked] public int ShotCount { get; set; }
+        [Networked] public Vector3 ShotTarget { get; set; }
+
         Building _building;
         ProductionQueue _queue;
         RallyPoint _rally;
+        BuildingDefense _defense;
         bool _siteBuilt;
         bool _hpSynced;
+        bool _gateChecked;
+        BuildingDamageFX _fx;
         readonly List<string> _ids = new List<string>(5);
         readonly List<int> _counts = new List<int>(5);
 
@@ -45,8 +52,28 @@ namespace Emberfront.Network.Sync
             _building = GetComponent<Building>();
             _queue = GetComponent<ProductionQueue>();
             EntityRegistry.Assign(_building, new Emberfront.Core.EntityId(EntityRegistry.NetworkIdBase + (int)Object.Id.Raw));
+            // Building.Awake adds it too; make sure every peer can show damage fires and the collapse
+            _fx = GetComponent<BuildingDamageFX>();
+            if (_fx == null) _fx = gameObject.AddComponent<BuildingDamageFX>();
             if (HasStateAuthority) WriteState();
         }
+
+        /// <summary>
+        /// Client safety net: if the host's despawn arrives before this peer turned the replicated HP 0 into a collapse,
+        /// play the destruction visuals (ruins, fire, smoke, shards) now. The host never does this (it already collapsed
+        /// locally), and a client that already collapsed is skipped, so nothing plays twice.
+        /// </summary>
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (HasStateAuthority || !hasState || _building == null) return;
+            if (!ShouldPlayDestructionOnDespawn(Ready, Hp, _fx != null && _fx.DestructionPlayed)) return;
+            BuildingDamageFX.PlayDestructionVisuals(transform.position, transform.rotation, _building.SizeInTiles, Owner);
+            if (_fx != null) _fx.MarkDestructionPlayed();
+        }
+
+        /// <summary>Pure rule for the despawn fallback: a replicated building at 0 HP that has not collapsed on this peer yet.</summary>
+        public static bool ShouldPlayDestructionOnDespawn(bool ready, int replicatedHp, bool alreadyPlayed) =>
+            ready && replicatedHp <= 0 && !alreadyPlayed;
 
         public override void FixedUpdateNetwork()
         {
@@ -77,6 +104,9 @@ namespace Emberfront.Network.Sync
             if (_rally == null) _rally = GetComponent<RallyPoint>();
             HasRally = _rally != null && _rally.HasCustomRally;
             RallyPos = HasRally ? _rally.Position : Vector3.zero;
+
+            if (_defense == null) _defense = GetComponent<BuildingDefense>();
+            if (_defense != null) { ShotCount = _defense.ShotCount; ShotTarget = _defense.LastShotTarget; }
             Ready = true;
         }
 
@@ -101,9 +131,19 @@ namespace Emberfront.Network.Sync
 
             var site = _building.Site;
             if (site != null && !site.IsComplete) site.ApplyNetworkProgress(Progress);
-            // after progress: construction rescales HP too. Damage raises the under-attack event, demolish does not
+            // after progress: construction rescales HP too. Damage raises the under-attack event, demolish does not.
+            // HP reaching 0 runs Building.Die here, so BuildingDamageFX plays the collapse (ruins, fire, smoke, shards)
+            // on this client too; the host only despawns the object once its own collapse finished.
+            if (_fx == null) _fx = GetComponent<BuildingDamageFX>();
             _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced);
             _hpSynced = true;
+
+            // gate door visual (the host adds WallGate when placing the site; the pathing part only runs on the host)
+            if (!_gateChecked && DefId.Length > 0)
+            {
+                _gateChecked = true;
+                if (WallGate.IsGateId(DefId.ToString()) && GetComponent<WallGate>() == null) gameObject.AddComponent<WallGate>();
+            }
 
             if (_queue == null) _queue = GetComponent<ProductionQueue>();   // Initialize may add it later
             if (_queue != null)
@@ -116,6 +156,9 @@ namespace Emberfront.Network.Sync
 
             if (_rally == null) _rally = GetComponent<RallyPoint>();   // Initialize may add it later
             if (_rally != null) _rally.ApplyNetworkRally(HasRally, RallyPos);
+
+            if (_defense == null) _defense = GetComponent<BuildingDefense>();   // Awake/Initialize add it from the def
+            if (_defense != null) _defense.ApplyRemoteShots(ShotCount, ShotTarget);
         }
     }
 }
