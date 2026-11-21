@@ -27,6 +27,10 @@
   - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
 - [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
   - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
+- [ ] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
+  - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
+  - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
+  - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
 
 ---
 
