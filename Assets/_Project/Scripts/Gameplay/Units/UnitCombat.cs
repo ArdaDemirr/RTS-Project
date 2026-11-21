@@ -494,12 +494,15 @@ namespace Emberfront.Gameplay
             if (_unit.Role == UnitRole.Ranged)
             {
                 // Determine projectile: Rifleman uses fast tracer Bullet, Archer uses ballistic Arrow
-                bool isRifleman = _unit.UnitId == "rifleman";
+                bool isRifleman = _unit.UnitId == "rifleman" || _unit.UnitId == "horse_rifleman";
                 ProjectileType pType = isRifleman ? ProjectileType.Bullet : ProjectileType.Arrow;
                 Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
 
                 if (isRifleman)
                 {
+                    // Gunshot SFX
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomGunFire(), transform.position, 0.8f);
+
                     // Muzzle flash at barrel tip
                     Vector3 muzzlePos = transform.position + Vector3.up * 1.3f + transform.forward * 0.9f;
                     RTSVfxUtility.SpawnCombatImpactFX(muzzlePos, new Color(1.0f, 0.9f, 0.4f), 0.45f);
@@ -507,28 +510,35 @@ namespace Emberfront.Gameplay
                 }
                 else
                 {
+                    // Bow release SFX (Medieval Action Bow + TomMusic Bow Attacks)
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBowShoot(), transform.position, 0.75f);
+
                     Projectile.Spawn(pType, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
                 }
             }
             else if (_unit.Role == UnitRole.Mage)
             {
                 // Magic Spell Attack -> Launch Fireball
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellCast(), transform.position, 0.8f);
                 Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
                 Projectile.Spawn(ProjectileType.Fireball, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
             }
             else
             {
-                // Melee Strike -> Slash VFX + direct damage
+                // Melee Strike -> Slash VFX + direct damage + Sword SFX
                 RTSVfxUtility.SpawnSlashFX(transform.position, transform.forward, 0.9f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSwordSwing(), transform.position, 0.65f);
 
                 if (targetUnit != null && !targetUnit.IsDead)
                 {
                     targetUnit.TakeDamage(finalDamage, _unit);
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSwordHit(), targetUnit.transform.position, 0.75f);
                     RTSVfxUtility.SpawnCombatImpactFX(targetUnit.transform.position + Vector3.up * 0.9f, new Color(1f, 0.9f, 0.4f), 0.75f);
                 }
                 else if (targetBuilding != null && !targetBuilding.IsDead)
                 {
                     targetBuilding.TakeDamage(finalDamage);
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSwordHit(), targetBuilding.transform.position, 0.75f);
                     RTSVfxUtility.SpawnCombatImpactFX(targetBuilding.transform.position + Vector3.up * 1.5f, new Color(1f, 0.8f, 0.2f), 1.0f);
                 }
             }

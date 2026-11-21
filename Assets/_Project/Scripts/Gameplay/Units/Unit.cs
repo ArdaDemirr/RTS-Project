@@ -154,6 +154,11 @@ namespace Emberfront.Gameplay
                 gameObject.AddComponent<UnitCombat>();
             }
 
+            if (role != UnitRole.Animal && GetComponent<UnitFootstepAudio>() == null)
+            {
+                gameObject.AddComponent<UnitFootstepAudio>();
+            }
+
             if (GetComponent<UnitHealthBar>() == null)
             {
                 gameObject.AddComponent<UnitHealthBar>();
@@ -261,6 +266,7 @@ namespace Emberfront.Gameplay
             if (role != UnitRole.Animal)
             {
                 if (GetComponent<UnitCombat>() == null) gameObject.AddComponent<UnitCombat>();
+                if (GetComponent<UnitFootstepAudio>() == null) gameObject.AddComponent<UnitFootstepAudio>();
             }
 
             if (GetComponent<UnitHealthBar>() == null)

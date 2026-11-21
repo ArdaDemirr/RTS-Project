@@ -192,7 +192,10 @@ namespace Emberfront.Gameplay
                     Play(SfxId.NotEnoughResources);
                 return;
             }
-            if (cmd.Type == CommandType.Move) Play(SfxId.MoveAck);
+            if (cmd.Type == CommandType.Move)
+            {
+                // Muted on user request - right-click move command produces no sound
+            }
             else if (cmd.Type == CommandType.Attack) Play(SfxId.AttackAck);
         }
 
@@ -201,12 +204,18 @@ namespace Emberfront.Gameplay
             if (victim == null) return;
             bool involvesLocal = IsLocal(victim.Owner) || (attacker != null && IsLocal(attacker.Owner));
             if (!involvesLocal) return;
+
+            // Only play if within earshot of the camera (combat sounds follow proximity)
+            if (!SoundEffectCatalog.IsWithinEarshot(victim.transform.position)) return;
+
             Play(victim.IsDead ? SfxId.Death : SfxId.Hit);
         }
 
         void HandleBuildingDamaged(Building building, int damage)
         {
             if (building == null || !IsLocal(building.Owner)) return;
+            if (!SoundEffectCatalog.IsWithinEarshot(building.transform.position)) return;
+
             Play(SfxId.Hit, 0.8f, 0.8f);
         }
 

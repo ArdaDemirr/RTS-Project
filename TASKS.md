@@ -48,8 +48,24 @@
 ### 🔊 6. Ses, Müzik & Seslendirme
 - [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.2. Birim Seslendirmeleri (Voice Lines):**
-  - İşçiler ve askerler seçildiğinde, emir verildiğinde veya saldırıya uğradığında konuşacakları tematik oyuncak replikleri (*"Emredersiniz!", "Hazırım!", "Hücum!"*).
+- [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
+  - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
+    - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).
+    - Saldırı Emri (Attack Order): Agresif savaş naraları (`Voice_Male_Attack`).
+    - Hasar Alma (Hit): Fiziksel darbe ve acı inlemeleri (`Voice_Male_Hit`).
+    - Ölüm (Death): Ağır can çekişme ve ölüm çığlıkları (`Voice_Male_Pain`).
+    - İşçi Toplama / İnşa: Efor ve çalışma sesleri (`Voice_Male_Effort`).
+  - `CavalryAudioService`: Atlı birimler için akıllı dinamik hareket ve tepki sistemi:
+    - Tek bir atlı birim hareket ederken `Horse gallop (loop)`, birden fazla atlı birim birlikte hareket ederken `Horses gallop (loop)` devreye girer.
+    - Atlılar yavaşladığında veya yürüdüğünde `Horse trotting (loop)` / `Horses Trotting (loop)` sesi çalar.
+    - Atlı birimler hasar aldığında veya seçildiğinde `Horse neighing 1-3` kişneme sesleri çıkarır.
+  - **Silah & Çatışma Akustiği (`UnitCombat` & `Projectile`):**
+    - Okçular için yay gerilip fırlatılma (`Bow.wav`) ve hedefe saplanma/çarpma (`Arrow 1-8.wav`) sesleri.
+    - Tüfekçiler ve Atlı Tüfekçiler için gerçek namlu patlama (`Pistol_01_Fire 1-5`) ve mermi sekme/isabet (`Ricochet 1-2`) sesleri.
+    - Yakın dövüş birimleri için kılıç savurma (`Sword Swish 1-2`) ve metal/zırh darbe (`Sword 1-7`) sesleri.
+  - **Savaş Alanı & Doğa Ambiyansı (`AmbienceService`):**
+    - Çatışma anında arka planda yükselen dinamik savaş uğultusu ve kalabalık (`Battle (loop)` ve `Battle crowd (loop)`).
+    - Ağaçlık ve ormanlık alanlara girildiğinde eski ambiyansa harmanlanan derin orman ve gece sesleri (`Forest ambient (loop)` ve `Forest at night (loop)`).
 - [ ] **6.3. Ses ve Müzik Sistemi:**
   - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Age of Empires Standartlarında):**
     - **Sürekli Hava Tabanı (Continuous Air Bed):** Ses asla yapay bir 0.0 sessizliğe düşmez; açık hava atmosferik rüzgar tabanı (`baseWindFloor = 0.18f`) her zaman aktiftir ve yavaş sinüs dalgasıyla (~22sn periyotlu `breezeSwell`) organik şekilde nefes alıp verir.

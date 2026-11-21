@@ -52,6 +52,17 @@ namespace Emberfront.Gameplay
         private AudioSource _srcWindForest;
         private AudioSource _srcForestBirds;
         private AudioSource _srcCicadas;
+        private AudioSource _srcForestAmbient;
+        private AudioSource _srcForestDay;
+        private AudioSource _srcForestNight;
+        private AudioSource _srcBattleLoop;
+        private AudioSource _srcBattleCrowd;
+
+        // Combat Ambience Tracking
+        private float _lastLocalCombatTime = -999f;
+        private Vector3 _lastLocalCombatPos = Vector3.zero;
+        private float _combatIntensity = 0f;
+        [SerializeField] private float combatDecayDuration = 3.0f;
 
         // State
         private float _currentZoom01 = 0.5f;
@@ -76,6 +87,12 @@ namespace Emberfront.Gameplay
         public float WindForestVolume => _srcWindForest != null ? _srcWindForest.volume : 0f;
         public float ForestBirdsVolume => _srcForestBirds != null ? _srcForestBirds.volume : 0f;
         public float CicadasVolume => _srcCicadas != null ? _srcCicadas.volume : 0f;
+        public float ForestAmbientVolume => _srcForestAmbient != null ? _srcForestAmbient.volume : 0f;
+        public float ForestDayVolume => _srcForestDay != null ? _srcForestDay.volume : 0f;
+        public float ForestNightVolume => _srcForestNight != null ? _srcForestNight.volume : 0f;
+        public float BattleLoopVolume => _srcBattleLoop != null ? _srcBattleLoop.volume : 0f;
+        public float BattleCrowdVolume => _srcBattleCrowd != null ? _srcBattleCrowd.volume : 0f;
+        public float CombatIntensity => _combatIntensity;
 
         public static AudioClip FireMediumClip => AmbienceCatalog.Instance != null ? AmbienceCatalog.Instance.fireMedium : null;
         public static AudioClip FireBigClip => AmbienceCatalog.Instance != null ? AmbienceCatalog.Instance.fireBig : null;
@@ -113,6 +130,27 @@ namespace Emberfront.Gameplay
             InitializeAudioSources();
         }
 
+        private void OnEnable()
+        {
+            Unit.OnAnyUnitDamaged += HandleAnyUnitDamaged;
+        }
+
+        private void OnDisable()
+        {
+            Unit.OnAnyUnitDamaged -= HandleAnyUnitDamaged;
+        }
+
+        private void HandleAnyUnitDamaged(Unit victim, int damage, Unit attacker)
+        {
+            if (victim == null) return;
+            // Only trigger battle ambience if combat is taking place within earshot of the camera viewport!
+            if (SoundEffectCatalog.IsWithinEarshot(victim.transform.position))
+            {
+                _lastLocalCombatTime = Time.time;
+                _lastLocalCombatPos = victim.transform.position;
+            }
+        }
+
         private void OnDestroy()
         {
             if (_instance == this)
@@ -126,10 +164,15 @@ namespace Emberfront.Gameplay
             var catalog = AmbienceCatalog.Instance;
             if (catalog == null) return;
 
-            _srcWindCalm    = EnsureAudioSource(ref _srcWindCalm, "Src_WindCalm", catalog.windCalm);
-            _srcWindForest  = EnsureAudioSource(ref _srcWindForest, "Src_WindForest", catalog.windForest);
-            _srcForestBirds = EnsureAudioSource(ref _srcForestBirds, "Src_ForestBirds", catalog.forestBirds);
-            _srcCicadas     = EnsureAudioSource(ref _srcCicadas, "Src_Cicadas", catalog.cicadas);
+            _srcWindCalm      = EnsureAudioSource(ref _srcWindCalm, "Src_WindCalm", catalog.windCalm);
+            _srcWindForest    = EnsureAudioSource(ref _srcWindForest, "Src_WindForest", catalog.windForest);
+            _srcForestBirds   = EnsureAudioSource(ref _srcForestBirds, "Src_ForestBirds", catalog.forestBirds);
+            _srcCicadas       = EnsureAudioSource(ref _srcCicadas, "Src_Cicadas", catalog.cicadas);
+            _srcForestAmbient = EnsureAudioSource(ref _srcForestAmbient, "Src_ForestAmbient", catalog.forestAmbient);
+            _srcForestDay     = EnsureAudioSource(ref _srcForestDay, "Src_ForestDay", catalog.forestDay);
+            _srcForestNight   = EnsureAudioSource(ref _srcForestNight, "Src_ForestNight", catalog.forestNight);
+            _srcBattleLoop    = EnsureAudioSource(ref _srcBattleLoop, "Src_BattleLoop", catalog.battleLoop);
+            _srcBattleCrowd   = EnsureAudioSource(ref _srcBattleCrowd, "Src_BattleCrowd", catalog.battleCrowd);
         }
 
         private AudioSource EnsureAudioSource(ref AudioSource src, string childName, AudioClip clip)
@@ -202,10 +245,33 @@ namespace Emberfront.Gameplay
 
             float effectiveMaster = ambienceEnabled ? masterVolume : 0.0f;
 
+            // 4. Dynamic Combat & Battle Ambience
+            // Swords clashing (battleLoop) & battle crowd screams MUST ONLY be audible
+            // when combat is actively taking place within earshot of the camera viewport!
+            bool hasLocalCombat = (Time.time - _lastLocalCombatTime < combatDecayDuration) &&
+                                  SoundEffectCatalog.IsWithinEarshot(_lastLocalCombatPos, 42.0f);
+
+            float targetCombat = hasLocalCombat ? 1.0f : 0.0f;
+            // Fade out rapidly when panning camera away from the battle
+            float combatFadeSpeed = hasLocalCombat ? volumeFadeSpeed : volumeFadeSpeed * 4.0f;
+            _combatIntensity = Mathf.MoveTowards(_combatIntensity, targetCombat, Time.deltaTime * combatFadeSpeed);
+
+            float targetBattleLoop = _combatIntensity * 0.28f;
+            float targetBattleCrowd = _combatIntensity * 0.22f;
+
+            // 5. Forest ambient loops (enhanced woodland bed without crickets)
+            float targetForestAmbient = _currentTreeDensity * 0.24f * (1.0f - (_combatIntensity * 0.5f));
+            float targetForestDay = _currentTreeDensity * 0.22f * (1.0f - (_combatIntensity * 0.5f));
+
             ApplySmoothVolume(_srcWindCalm, targetWindCalm * effectiveMaster);
             ApplySmoothVolume(_srcWindForest, targetWindForest * effectiveMaster);
             ApplySmoothVolume(_srcForestBirds, targetForestBirds * effectiveMaster);
-            ApplySmoothVolume(_srcCicadas, targetCicadas * effectiveMaster);
+            ApplySmoothVolume(_srcCicadas, 0.0f); // Crickets/cicadas silenced per user request
+            ApplySmoothVolume(_srcForestAmbient, targetForestAmbient * effectiveMaster);
+            ApplySmoothVolume(_srcForestDay, targetForestDay * effectiveMaster);
+            ApplySmoothVolume(_srcForestNight, 0.0f); // Night insect loop silenced per user request
+            ApplySmoothVolume(_srcBattleLoop, targetBattleLoop * effectiveMaster);
+            ApplySmoothVolume(_srcBattleCrowd, targetBattleCrowd * effectiveMaster);
         }
 
         private void UpdateCameraAndFocalPoint()

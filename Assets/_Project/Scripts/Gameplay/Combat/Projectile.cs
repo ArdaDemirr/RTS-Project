@@ -160,18 +160,22 @@ namespace Emberfront.Gameplay
             if (projectileType == ProjectileType.Fireball)
             {
                 RTSVfxUtility.SpawnMagicExplosionFX(hitPos, new Color(1.0f, 0.45f, 0.08f), 1.2f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellImpact(), hitPos, 0.85f);
             }
             else if (projectileType == ProjectileType.MagicOrb)
             {
                 RTSVfxUtility.SpawnMagicExplosionFX(hitPos, new Color(0.2f, 0.8f, 1.0f), 0.9f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellImpact(), hitPos, 0.85f);
             }
             else if (projectileType == ProjectileType.Bullet)
             {
                 RTSVfxUtility.SpawnCombatImpactFX(hitPos, new Color(1.0f, 0.9f, 0.3f), 0.65f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBulletRicochet(), hitPos, 0.75f);
             }
             else // Arrow
             {
                 RTSVfxUtility.SpawnCombatImpactFX(hitPos, new Color(1.0f, 0.85f, 0.35f), 0.8f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomArrowHit(), hitPos, 0.75f);
             }
 
             // Deliver damage

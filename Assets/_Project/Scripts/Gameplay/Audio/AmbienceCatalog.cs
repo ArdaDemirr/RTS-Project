@@ -27,6 +27,23 @@ namespace Emberfront.Gameplay
         [Tooltip("Subtle evening/night nature ambience loop")]
         public AudioClip night;
 
+        [Header("Enhanced Forest & Woodland Ambience (Stereo 2D)")]
+        [Tooltip("Atmospheric forest woodland loop")]
+        public AudioClip forestAmbient;
+
+        [Tooltip("Sunny daytime forest ambience loop with gentle breeze and birds (TomMusic)")]
+        public AudioClip forestDay;
+
+        [Tooltip("Deep forest nighttime insects and woodland night loop (Deprecated/Muted)")]
+        public AudioClip forestNight;
+
+        [Header("Dynamic Battlefield Ambience Loops (Stereo 2D)")]
+        [Tooltip("Continuous clashing battle action loop for active combat")]
+        public AudioClip battleLoop;
+
+        [Tooltip("Distant shouting battlefield crowd loop for active combat")]
+        public AudioClip battleCrowd;
+
         [Header("Positional SFX Loops (Mono 3D)")]
         [Tooltip("Medium fire / campfire crackle loop for damaged buildings")]
         public AudioClip fireMedium;

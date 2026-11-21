@@ -97,6 +97,7 @@ namespace Emberfront.Gameplay
         private float _repathTimer = 0f;
         private float _stuckTimer = 0f;
         private float _orbitAngleOffset = 0f;
+        private float _gatherSfxTimer = 0.2f;
         private PlayerSlot _owner = PlayerSlot.P1;
 
         // Interior trees of a dense forest: the trees' carved obstacles leave no walkable point next to them, so the
@@ -466,6 +467,7 @@ namespace Emberfront.Gameplay
 
                 state = GatherState.Harvesting;
                 _gatherProgressAcc = 0f;
+                _gatherSfxTimer = 0.2f;
             }
             else
             {
@@ -737,6 +739,14 @@ namespace Emberfront.Gameplay
 
             FaceTarget(_targetNode.transform.position);
 
+            // Rate-limited gathering swing sound (Axe chop for Wood, Pickaxe mine for Stone/Gold)
+            _gatherSfxTimer -= Time.deltaTime;
+            if (_gatherSfxTimer <= 0f)
+            {
+                _gatherSfxTimer = 1.05f;
+                PlayGatherAudio(_targetNode.ResourceType);
+            }
+
             _harvestNoGainTimer += Time.deltaTime;
             if (HarvestTimedOut(_targetNode.GatherRate, _harvestNoGainTimer, HarvestNoGainTimeout))
             {
@@ -806,6 +816,35 @@ namespace Emberfront.Gameplay
                     }
                     HeadToDropoff();
                 }
+            }
+        }
+
+        private void PlayGatherAudio(ResourceType rType)
+        {
+            var catalog = SoundEffectCatalog.Instance;
+            if (catalog == null) return;
+
+            AudioClip clip = null;
+            float volume = 0.65f;
+            switch (rType)
+            {
+                case ResourceType.Wood:
+                    clip = catalog.GetRandomWoodChop();
+                    break;
+                case ResourceType.Stone:
+                case ResourceType.Gold:
+                    clip = catalog.GetRandomMine();
+                    break;
+                case ResourceType.Food:
+                default:
+                    clip = catalog.GetRandomWoodChop() ?? catalog.GetRandomMine();
+                    volume = 0.5f;
+                    break;
+            }
+
+            if (clip != null)
+            {
+                SoundEffectCatalog.PlayAtPosition(clip, transform.position, volume);
             }
         }
 
