@@ -168,9 +168,13 @@ namespace Emberfront.Gameplay
         public Vector3 TargetCameraLocalPos => _targetCameraLocalPos;
         public float InitialRotationY => _initialRotationY;
         public Vector3 InitialCameraLocalPos => _initialCameraLocalPos;
+        public static RTSCameraController Instance { get; private set; }
 
         private void Awake()
         {
+            Instance = this;
+            EnsureRigAudioListener();
+
             // Keep the view over the real map: without this the camera can pan off the terrain until only sky is left
             var terrain = Terrain.activeTerrain;
             if (terrain != null)
@@ -207,6 +211,29 @@ namespace Emberfront.Gameplay
             }
 
             ClampTargetHeight();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void EnsureRigAudioListener()
+        {
+            // For classic RTS spatial audio, AudioListener belongs on the camera rig at ground look-at point
+            // so directional stereo panning and distance attenuation naturally match what is on the player's screen.
+            AudioListener childListener = null;
+            if (targetCamera != null) childListener = targetCamera.GetComponent<AudioListener>();
+            if (childListener == null) childListener = GetComponentInChildren<AudioListener>();
+
+            var rigListener = GetComponent<AudioListener>();
+            if (rigListener == null) rigListener = gameObject.AddComponent<AudioListener>();
+            rigListener.enabled = true;
+
+            if (childListener != null && childListener != rigListener)
+            {
+                childListener.enabled = false;
+            }
         }
 
 #if UNITY_EDITOR

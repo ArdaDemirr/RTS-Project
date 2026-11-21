@@ -184,8 +184,8 @@ namespace Emberfront.Gameplay
                 _fireAudioSource.loop = true;
                 _fireAudioSource.spatialBlend = 1.0f; // 3D positional sound
                 _fireAudioSource.rolloffMode = AudioRolloffMode.Linear;
-                _fireAudioSource.minDistance = 12.0f;
-                _fireAudioSource.maxDistance = 55.0f;
+                _fireAudioSource.minDistance = 6.0f;
+                _fireAudioSource.maxDistance = 42.0f;
                 _fireAudioSource.dopplerLevel = 0f;
             }
 
@@ -293,8 +293,8 @@ namespace Emberfront.Gameplay
                     ruinsAudio.loop = true;
                     ruinsAudio.spatialBlend = 1.0f;
                     ruinsAudio.rolloffMode = AudioRolloffMode.Linear;
-                    ruinsAudio.minDistance = 12.0f;
-                    ruinsAudio.maxDistance = 55.0f;
+                    ruinsAudio.minDistance = 6.0f;
+                    ruinsAudio.maxDistance = 42.0f;
                     ruinsAudio.volume = Mathf.Clamp(0.85f * sc, 0.65f, 1.0f);
                     ruinsAudio.clip = bigFireClip;
                     if (Application.isPlaying) ruinsAudio.Play();

@@ -59,9 +59,10 @@ namespace Emberfront.Gameplay
         private AudioSource _srcBattleCrowd;
 
         // Combat Ambience Tracking
-        private float _lastCombatTime = -999f;
+        private float _lastLocalCombatTime = -999f;
+        private Vector3 _lastLocalCombatPos = Vector3.zero;
         private float _combatIntensity = 0f;
-        [SerializeField] private float combatDecayDuration = 6.0f;
+        [SerializeField] private float combatDecayDuration = 3.0f;
 
         // State
         private float _currentZoom01 = 0.5f;
@@ -141,7 +142,13 @@ namespace Emberfront.Gameplay
 
         private void HandleAnyUnitDamaged(Unit victim, int damage, Unit attacker)
         {
-            _lastCombatTime = Time.time;
+            if (victim == null) return;
+            // Only trigger battle ambience if combat is taking place within earshot of the camera viewport!
+            if (SoundEffectCatalog.IsWithinEarshot(victim.transform.position))
+            {
+                _lastLocalCombatTime = Time.time;
+                _lastLocalCombatPos = victim.transform.position;
+            }
         }
 
         private void OnDestroy()
@@ -239,10 +246,15 @@ namespace Emberfront.Gameplay
             float effectiveMaster = ambienceEnabled ? masterVolume : 0.0f;
 
             // 4. Dynamic Combat & Battle Ambience
-            bool inCombat = (Time.time - _lastCombatTime < combatDecayDuration) ||
-                            (MusicService.Instance != null && (MusicService.Instance.CurrentMood == MusicMood.Combat || MusicService.Instance.CurrentMood == MusicMood.Crisis));
-            float targetCombat = inCombat ? 1.0f : 0.0f;
-            _combatIntensity = Mathf.MoveTowards(_combatIntensity, targetCombat, Time.deltaTime * volumeFadeSpeed);
+            // Swords clashing (battleLoop) & battle crowd screams MUST ONLY be audible
+            // when combat is actively taking place within earshot of the camera viewport!
+            bool hasLocalCombat = (Time.time - _lastLocalCombatTime < combatDecayDuration) &&
+                                  SoundEffectCatalog.IsWithinEarshot(_lastLocalCombatPos, 42.0f);
+
+            float targetCombat = hasLocalCombat ? 1.0f : 0.0f;
+            // Fade out rapidly when panning camera away from the battle
+            float combatFadeSpeed = hasLocalCombat ? volumeFadeSpeed : volumeFadeSpeed * 4.0f;
+            _combatIntensity = Mathf.MoveTowards(_combatIntensity, targetCombat, Time.deltaTime * combatFadeSpeed);
 
             float targetBattleLoop = _combatIntensity * 0.28f;
             float targetBattleCrowd = _combatIntensity * 0.22f;

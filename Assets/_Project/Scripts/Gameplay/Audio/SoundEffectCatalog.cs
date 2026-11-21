@@ -241,33 +241,56 @@ namespace Emberfront.Gameplay
             }
         }
 
-        public const float MaxAudibleDistance = 55.0f;
+        public const float MaxAudibleDistance = 42.0f;
 
         /// <summary>
-        /// Returns true if the given world position is within audible range of the camera viewport.
+        /// Gets the ground-level focal point that the player is actively looking at.
+        /// </summary>
+        public static Vector3 GetGroundFocalPoint()
+        {
+            if (RTSCameraController.Instance != null)
+            {
+                return RTSCameraController.Instance.transform.position;
+            }
+
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+                Plane ground = new Plane(Vector3.up, Vector3.zero);
+                if (ground.Raycast(ray, out float enter))
+                {
+                    return ray.GetPoint(enter);
+                }
+                return cam.transform.position;
+            }
+            return Vector3.zero;
+        }
+
+        /// <summary>
+        /// Returns true if the given world position is within audible range of the camera viewport ground center.
         /// </summary>
         public static bool IsWithinEarshot(Vector3 position, float maxDistance = MaxAudibleDistance)
         {
             var cam = Camera.main;
-            if (cam == null) return true;
-            return (position - cam.transform.position).sqrMagnitude <= (maxDistance * maxDistance);
+            if (cam == null && RTSCameraController.Instance == null) return true;
+
+            Vector3 focal = GetGroundFocalPoint();
+            float dx = position.x - focal.x;
+            float dz = position.z - focal.z;
+            return (dx * dx + dz * dz) <= (maxDistance * maxDistance);
         }
 
         /// <summary>
         /// Plays a sound effect in 100% 3D space with natural distance attenuation and directional panning.
         /// Sounds outside the camera's viewport reach are automatically culled and completely silent.
         /// </summary>
-        public static void PlayAtPosition(AudioClip clip, Vector3 position, float volume = 0.8f, float minDistance = 12f, float maxDistance = MaxAudibleDistance)
+        public static void PlayAtPosition(AudioClip clip, Vector3 position, float volume = 0.8f, float minDistance = 6f, float maxDistance = MaxAudibleDistance)
         {
             if (clip == null) return;
 
-            // Distance culling: If far away from the camera, do not instantiate or play
-            var cam = Camera.main;
-            if (cam != null)
-            {
-                float distSqr = (position - cam.transform.position).sqrMagnitude;
-                if (distSqr > maxDistance * maxDistance) return;
-            }
+            // Distance culling: If outside camera viewport reach on ground plane, do not instantiate or play
+            if (!IsWithinEarshot(position, maxDistance)) return;
 
             var go = new GameObject("Audio_" + clip.name);
             go.transform.position = position;

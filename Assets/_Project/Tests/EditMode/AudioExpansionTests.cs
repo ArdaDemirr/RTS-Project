@@ -113,7 +113,7 @@ namespace Emberfront.Tests.EditMode
         {
             var cam = Camera.main;
             GameObject tempCam = null;
-            if (cam == null)
+            if (cam == null && RTSCameraController.Instance == null)
             {
                 tempCam = new GameObject("TestMainCam");
                 cam = tempCam.AddComponent<Camera>();
@@ -121,11 +121,12 @@ namespace Emberfront.Tests.EditMode
                 cam.transform.position = new Vector3(100f, 25f, 100f);
             }
 
-            Vector3 nearPosition = cam.transform.position + cam.transform.forward * 10f;
-            Vector3 farPosition = cam.transform.position + cam.transform.right * 200f;
+            Vector3 focal = SoundEffectCatalog.GetGroundFocalPoint();
+            Vector3 nearPosition = focal + Vector3.forward * 5f;
+            Vector3 farPosition = focal + Vector3.right * 150f;
 
-            Assert.IsTrue(SoundEffectCatalog.IsWithinEarshot(nearPosition, 55f), "Position near camera should be within earshot.");
-            Assert.IsFalse(SoundEffectCatalog.IsWithinEarshot(farPosition, 55f), "Position 200m away should NOT be within earshot.");
+            Assert.IsTrue(SoundEffectCatalog.IsWithinEarshot(nearPosition, 42f), "Position near camera focal point should be within earshot.");
+            Assert.IsFalse(SoundEffectCatalog.IsWithinEarshot(farPosition, 42f), "Position 150m away should NOT be within earshot.");
 
             if (tempCam != null) Object.DestroyImmediate(tempCam);
         }
