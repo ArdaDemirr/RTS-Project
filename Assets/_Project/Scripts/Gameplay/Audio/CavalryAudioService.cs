@@ -123,22 +123,29 @@ namespace Emberfront.Gameplay
             if (victim.Owner != GameAuthority.LocalSlot && (attacker == null || attacker.Owner != GameAuthority.LocalSlot))
                 return;
 
-            PlayHorseNeigh();
+            if (!SoundEffectCatalog.IsWithinEarshot(victim.transform.position)) return;
+
+            PlayHorseNeighAt(victim.transform.position);
         }
 
         public void PlayHorseNeigh(float volumeMult = 1.0f)
         {
+            PlayHorseNeighAt(transform.position, volumeMult);
+        }
+
+        public void PlayHorseNeighAt(Vector3 position, float volumeMult = 1.0f)
+        {
             if (!audioEnabled || Time.time - _lastNeighTime < 0.35f) return;
+            if (!SoundEffectCatalog.IsWithinEarshot(position)) return;
             _lastNeighTime = Time.time;
 
             var catalog = SoundEffectCatalog.Instance;
             if (catalog == null) return;
 
             AudioClip clip = catalog.GetRandomHorseNeigh();
-            if (clip != null && _neighSource != null)
+            if (clip != null)
             {
-                _neighSource.pitch = Random.Range(0.95f, 1.05f);
-                _neighSource.PlayOneShot(clip, masterVolume * 0.7f * volumeMult);
+                SoundEffectCatalog.PlayAtPosition(clip, position, masterVolume * 0.7f * volumeMult);
             }
         }
 
@@ -184,13 +191,13 @@ namespace Emberfront.Gameplay
                 _targetVolume = targetGallopVolume * 1.15f * masterVolume;
             }
 
-            // Periodic ambient horse neighing when cavalry units are in the field
+            // Periodic ambient horse neighing when cavalry units are in earshot of the camera
             if (Time.time >= _nextAmbientNeighTime)
             {
                 _nextAmbientNeighTime = Time.time + Random.Range(minAmbientNeighInterval, maxAmbientNeighInterval);
-                if (HasAnyLivingCavalry())
+                if (TryGetLivingCavalryNearCamera(out Vector3 nearHorsePos))
                 {
-                    PlayHorseNeigh(Random.Range(0.6f, 0.85f));
+                    PlayHorseNeighAt(nearHorsePos, Random.Range(0.6f, 0.85f));
                 }
             }
 
@@ -243,7 +250,7 @@ namespace Emberfront.Gameplay
             averageSpeed = 0f;
             float totalSpeed = 0f;
 
-            // 1. Check if user has selected cavalry units
+            // 1. Check if user has selected cavalry units in earshot
             var selMgr = SelectionManager.Instance;
             if (selMgr != null && selMgr.SelectedUnits != null && selMgr.SelectedUnits.Count > 0)
             {
@@ -253,7 +260,7 @@ namespace Emberfront.Gameplay
                 {
                     var s = selected[i];
                     if (s == null) continue;
-                    if (s.TryGetComponent<Unit>(out var u) && IsCavalry(u))
+                    if (s.TryGetComponent<Unit>(out var u) && IsCavalry(u) && SoundEffectCatalog.IsWithinEarshot(u.transform.position))
                     {
                         selectedCavalry++;
                         if (u.Movement != null && u.Movement.IsMoving)
@@ -271,7 +278,7 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            // 2. Otherwise check all local player active units
+            // 2. Otherwise check all local player active units in earshot of camera
             var active = Unit.Active;
             if (active == null) return;
 
@@ -279,7 +286,7 @@ namespace Emberfront.Gameplay
             {
                 var u = active[i];
                 if (u == null || !u.isActiveAndEnabled || u.Owner != GameAuthority.LocalSlot) continue;
-                if (!IsCavalry(u)) continue;
+                if (!IsCavalry(u) || !SoundEffectCatalog.IsWithinEarshot(u.transform.position)) continue;
 
                 if (u.Movement != null && u.Movement.IsMoving)
                 {
@@ -294,8 +301,9 @@ namespace Emberfront.Gameplay
             }
         }
 
-        private bool HasAnyLivingCavalry()
+        private bool TryGetLivingCavalryNearCamera(out Vector3 horsePos)
         {
+            horsePos = Vector3.zero;
             var selMgr = SelectionManager.Instance;
             if (selMgr != null && selMgr.SelectedUnits != null)
             {
@@ -303,7 +311,13 @@ namespace Emberfront.Gameplay
                 {
                     var s = selMgr.SelectedUnits[i];
                     if (s != null && s.TryGetComponent<Unit>(out var u) && IsCavalry(u) && !u.IsDead)
-                        return true;
+                    {
+                        if (SoundEffectCatalog.IsWithinEarshot(u.transform.position))
+                        {
+                            horsePos = u.transform.position;
+                            return true;
+                        }
+                    }
                 }
             }
 
@@ -314,7 +328,13 @@ namespace Emberfront.Gameplay
                 {
                     var u = active[i];
                     if (u != null && !u.IsDead && u.Owner == GameAuthority.LocalSlot && IsCavalry(u))
-                        return true;
+                    {
+                        if (SoundEffectCatalog.IsWithinEarshot(u.transform.position))
+                        {
+                            horsePos = u.transform.position;
+                            return true;
+                        }
+                    }
                 }
             }
 

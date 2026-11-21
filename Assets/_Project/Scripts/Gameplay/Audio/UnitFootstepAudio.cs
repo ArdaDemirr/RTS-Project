@@ -45,10 +45,11 @@ namespace Emberfront.Gameplay
 
             // Reusable attached AudioSource for clean spatialized playback
             _audioSource = gameObject.AddComponent<AudioSource>();
-            _audioSource.spatialBlend = 0.75f;
-            _audioSource.minDistance = 4f;
-            _audioSource.maxDistance = 40f;
+            _audioSource.spatialBlend = 1.0f; // 100% 3D spatialized
+            _audioSource.minDistance = 6f;
+            _audioSource.maxDistance = 45f;
             _audioSource.rolloffMode = AudioRolloffMode.Linear;
+            _audioSource.dopplerLevel = 0.0f;
             _audioSource.playOnAwake = false;
 
             // Offset timer so units in a group don't all step at the identical millisecond

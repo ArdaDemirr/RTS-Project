@@ -221,6 +221,18 @@ namespace Emberfront.UI.TacticalHUD
             var oldHeart = transform.Find("AoE3TopHeartIcon");
             if (oldHeart != null) SafeDestroy(oldHeart.gameObject);
 
+            // Deactivate legacy plain-text stat lines so they never bleed through as ghost text
+            if (statsText1 != null)
+            {
+                statsText1.text = "";
+                statsText1.gameObject.SetActive(false);
+            }
+            if (statsText2 != null)
+            {
+                statsText2.text = "";
+                statsText2.gameObject.SetActive(false);
+            }
+
             if (_aoeLayoutBuilt && _portraitIconImg != null && _attackStatRowRt != null) return;
             _aoeLayoutBuilt = true;
 
@@ -816,6 +828,8 @@ namespace Emberfront.UI.TacticalHUD
                 statsText1.color = Color.clear;
                 statsText1.alpha = 0f;
                 statsText1.enabled = false;
+                statsText1.text = "";
+                statsText1.gameObject.SetActive(false);
             }
             if (statsText2 != null)
             {
@@ -823,6 +837,8 @@ namespace Emberfront.UI.TacticalHUD
                 statsText2.color = Color.clear;
                 statsText2.alpha = 0f;
                 statsText2.enabled = false;
+                statsText2.text = "";
+                statsText2.gameObject.SetActive(false);
             }
         }
 

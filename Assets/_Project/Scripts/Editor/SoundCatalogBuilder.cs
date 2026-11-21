@@ -50,7 +50,7 @@ namespace Emberfront.Gameplay.Editor
             catalog.battleLoop = LoadSingleClip("Medieval Action - FX Pack 2.0/Battle (loop).wav");
             catalog.battleCrowd = LoadSingleClip("Medieval Action - FX Pack 2.0/Battle crowd (loop).wav");
             catalog.forestAmbient = LoadSingleClip("Medieval Action - FX Pack 2.0/Forest ambient (loop).wav");
-            catalog.forestNight = LoadSingleClip("Medieval Action - FX Pack 2.0/Forest at night (loop).wav");
+            catalog.forestNight = null; // Crickets/cicadas removed per user request
 
             // -----------------------------------------------------------------
             // Free Fantasy SFX Pack By TomMusic Integration
@@ -125,7 +125,17 @@ namespace Emberfront.Gameplay.Editor
             if (ambCatalog != null)
             {
                 ambCatalog.forestAmbient = catalog.forestAmbient;
-                ambCatalog.forestNight = catalog.forestNight;
+                // Crickets/cicadas and night insect loops removed per user request
+                ambCatalog.cicadas = null;
+                ambCatalog.forestNight = null;
+
+                string tomBgs = FindTomMusicBgsRoot();
+                if (!string.IsNullOrEmpty(tomBgs))
+                {
+                    string forestDayPath = Path.Combine(tomBgs, "Forest Day/Forest Day.wav").Replace('\\', '/');
+                    ambCatalog.forestDay = LoadSingleClipDirect(forestDayPath);
+                }
+
                 ambCatalog.battleLoop = catalog.battleLoop;
                 ambCatalog.battleCrowd = catalog.battleCrowd;
                 EditorUtility.SetDirty(ambCatalog);
@@ -136,6 +146,27 @@ namespace Emberfront.Gameplay.Editor
 
             Debug.Log($"[SoundCatalogBuilder] Successfully built and saved SoundEffectCatalog at {CatalogPath}!");
             return catalog;
+        }
+
+        private static string FindTomMusicBgsRoot()
+        {
+            string primary = $"{SfxRoot}/Free Fantasy SFX Pack By TomMusic/Free Fantasy SFX Pack By TomMusic/WAV Files/BGS Loops";
+            if (Directory.Exists(primary)) return primary;
+
+            string fallback = $"{SfxRoot}/Free Fantasy SFX Pack By TomMusic/WAV Files/BGS Loops";
+            if (Directory.Exists(fallback)) return fallback;
+
+            return null;
+        }
+
+        private static AudioClip LoadSingleClipDirect(string fullFilePath)
+        {
+            string assetPath = fullFilePath.Replace('\\', '/');
+            if (assetPath.StartsWith(Application.dataPath))
+            {
+                assetPath = "Assets" + assetPath.Substring(Application.dataPath.Length);
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
         }
 
         private static string FindTomMusicSfxRoot()

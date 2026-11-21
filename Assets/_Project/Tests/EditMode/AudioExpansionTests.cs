@@ -42,7 +42,6 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNotNull(catalog.battleLoop, "battleLoop should be assigned.");
             Assert.IsNotNull(catalog.battleCrowd, "battleCrowd should be assigned.");
             Assert.IsNotNull(catalog.forestAmbient, "forestAmbient should be assigned.");
-            Assert.IsNotNull(catalog.forestNight, "forestNight should be assigned.");
         }
 
         [Test]
@@ -103,9 +102,32 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNotNull(catalog, "AmbienceCatalog.Instance should be loaded from Resources.");
 
             Assert.IsNotNull(catalog.forestAmbient, "AmbienceCatalog.forestAmbient should be assigned.");
-            Assert.IsNotNull(catalog.forestNight, "AmbienceCatalog.forestNight should be assigned.");
+            Assert.IsNotNull(catalog.forestDay, "AmbienceCatalog.forestDay should be assigned.");
             Assert.IsNotNull(catalog.battleLoop, "AmbienceCatalog.battleLoop should be assigned.");
             Assert.IsNotNull(catalog.battleCrowd, "AmbienceCatalog.battleCrowd should be assigned.");
+            Assert.IsNull(catalog.cicadas, "Cicadas (crickets) should be removed from AmbienceCatalog.");
+        }
+
+        [Test]
+        public void SoundEffectCatalog_IsWithinEarshot_FollowsCameraDistance()
+        {
+            var cam = Camera.main;
+            GameObject tempCam = null;
+            if (cam == null)
+            {
+                tempCam = new GameObject("TestMainCam");
+                cam = tempCam.AddComponent<Camera>();
+                cam.tag = "MainCamera";
+                cam.transform.position = new Vector3(100f, 25f, 100f);
+            }
+
+            Vector3 nearPosition = cam.transform.position + cam.transform.forward * 10f;
+            Vector3 farPosition = cam.transform.position + cam.transform.right * 200f;
+
+            Assert.IsTrue(SoundEffectCatalog.IsWithinEarshot(nearPosition, 55f), "Position near camera should be within earshot.");
+            Assert.IsFalse(SoundEffectCatalog.IsWithinEarshot(farPosition, 55f), "Position 200m away should NOT be within earshot.");
+
+            if (tempCam != null) Object.DestroyImmediate(tempCam);
         }
 
         [Test]

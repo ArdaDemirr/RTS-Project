@@ -241,21 +241,44 @@ namespace Emberfront.Gameplay
             }
         }
 
+        public const float MaxAudibleDistance = 55.0f;
+
         /// <summary>
-        /// Plays a sound effect in 3D space with a pleasant blend of spatial attenuation and 2D player presence.
+        /// Returns true if the given world position is within audible range of the camera viewport.
         /// </summary>
-        public static void PlayAtPosition(AudioClip clip, Vector3 position, float volume = 0.8f)
+        public static bool IsWithinEarshot(Vector3 position, float maxDistance = MaxAudibleDistance)
+        {
+            var cam = Camera.main;
+            if (cam == null) return true;
+            return (position - cam.transform.position).sqrMagnitude <= (maxDistance * maxDistance);
+        }
+
+        /// <summary>
+        /// Plays a sound effect in 100% 3D space with natural distance attenuation and directional panning.
+        /// Sounds outside the camera's viewport reach are automatically culled and completely silent.
+        /// </summary>
+        public static void PlayAtPosition(AudioClip clip, Vector3 position, float volume = 0.8f, float minDistance = 12f, float maxDistance = MaxAudibleDistance)
         {
             if (clip == null) return;
+
+            // Distance culling: If far away from the camera, do not instantiate or play
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                float distSqr = (position - cam.transform.position).sqrMagnitude;
+                if (distSqr > maxDistance * maxDistance) return;
+            }
+
             var go = new GameObject("Audio_" + clip.name);
             go.transform.position = position;
             var src = go.AddComponent<AudioSource>();
             src.clip = clip;
             src.volume = Mathf.Clamp01(volume);
-            src.spatialBlend = 0.65f; // Spatialized 3D with 35% 2D floor so it's always audible to player
-            src.minDistance = 6f;
-            src.maxDistance = 50f;
+            src.spatialBlend = 1.0f; // 100% 3D spatialized - zero 2D bleed across the map!
+            src.minDistance = minDistance;
+            src.maxDistance = maxDistance;
             src.rolloffMode = AudioRolloffMode.Linear;
+            src.dopplerLevel = 0.0f;
             src.playOnAwake = false;
             src.Play();
             Destroy(go, clip.length + 0.15f);

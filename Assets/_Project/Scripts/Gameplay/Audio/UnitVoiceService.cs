@@ -169,9 +169,11 @@ namespace Emberfront.Gameplay
         {
             if (!voiceEnabled || victim == null || !IsHumanUnit(victim)) return;
 
-            // Only trigger voices for units involved in local player actions or near camera
+            // Only trigger voices for units involved in local player actions and within earshot of the camera
             bool involvesLocal = victim.Owner == GameAuthority.LocalSlot || (attacker != null && attacker.Owner == GameAuthority.LocalSlot);
             if (!involvesLocal) return;
+
+            if (!SoundEffectCatalog.IsWithinEarshot(victim.transform.position)) return;
 
             var catalog = SoundEffectCatalog.Instance;
             if (catalog == null) return;
@@ -182,7 +184,7 @@ namespace Emberfront.Gameplay
                 {
                     _lastDeathTime = Time.time;
                     AudioClip deathClip = catalog.GetRandomMalePain();
-                    PlayClip(deathClip, 0.95f, Random.Range(0.92f, 1.05f));
+                    SoundEffectCatalog.PlayAtPosition(deathClip, victim.transform.position, 0.95f);
                 }
             }
             else
@@ -191,7 +193,7 @@ namespace Emberfront.Gameplay
                 {
                     _lastHitTime = Time.time;
                     AudioClip hitClip = catalog.GetRandomMaleHit();
-                    PlayClip(hitClip, 0.75f, Random.Range(0.95f, 1.08f));
+                    SoundEffectCatalog.PlayAtPosition(hitClip, victim.transform.position, 0.75f);
                 }
             }
         }

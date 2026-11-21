@@ -366,4 +366,4 @@ MonoBehaviour:
   battleLoop: {fileID: 8300000, guid: 3a2e9ae2cd0c6c34688f8285c09d86ba, type: 3}
   battleCrowd: {fileID: 8300000, guid: e442173304378d4488018a6bd6b9f97c, type: 3}
   forestAmbient: {fileID: 8300000, guid: 10ea5eec3be46954cad78c826d015b83, type: 3}
-  forestNight: {fileID: 8300000, guid: 4211c4040a99e2847922a3333a9c23a3, type: 3}
+  forestNight: {fileID: 0}

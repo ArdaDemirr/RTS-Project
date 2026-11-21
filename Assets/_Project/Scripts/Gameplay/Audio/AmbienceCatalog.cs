@@ -31,7 +31,10 @@ namespace Emberfront.Gameplay
         [Tooltip("Atmospheric forest woodland loop")]
         public AudioClip forestAmbient;
 
-        [Tooltip("Deep forest nighttime insects and woodland night loop")]
+        [Tooltip("Sunny daytime forest ambience loop with gentle breeze and birds (TomMusic)")]
+        public AudioClip forestDay;
+
+        [Tooltip("Deep forest nighttime insects and woodland night loop (Deprecated/Muted)")]
         public AudioClip forestNight;
 
         [Header("Dynamic Battlefield Ambience Loops (Stereo 2D)")]

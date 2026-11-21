@@ -53,6 +53,7 @@ namespace Emberfront.Gameplay
         private AudioSource _srcForestBirds;
         private AudioSource _srcCicadas;
         private AudioSource _srcForestAmbient;
+        private AudioSource _srcForestDay;
         private AudioSource _srcForestNight;
         private AudioSource _srcBattleLoop;
         private AudioSource _srcBattleCrowd;
@@ -86,6 +87,7 @@ namespace Emberfront.Gameplay
         public float ForestBirdsVolume => _srcForestBirds != null ? _srcForestBirds.volume : 0f;
         public float CicadasVolume => _srcCicadas != null ? _srcCicadas.volume : 0f;
         public float ForestAmbientVolume => _srcForestAmbient != null ? _srcForestAmbient.volume : 0f;
+        public float ForestDayVolume => _srcForestDay != null ? _srcForestDay.volume : 0f;
         public float ForestNightVolume => _srcForestNight != null ? _srcForestNight.volume : 0f;
         public float BattleLoopVolume => _srcBattleLoop != null ? _srcBattleLoop.volume : 0f;
         public float BattleCrowdVolume => _srcBattleCrowd != null ? _srcBattleCrowd.volume : 0f;
@@ -160,6 +162,7 @@ namespace Emberfront.Gameplay
             _srcForestBirds   = EnsureAudioSource(ref _srcForestBirds, "Src_ForestBirds", catalog.forestBirds);
             _srcCicadas       = EnsureAudioSource(ref _srcCicadas, "Src_Cicadas", catalog.cicadas);
             _srcForestAmbient = EnsureAudioSource(ref _srcForestAmbient, "Src_ForestAmbient", catalog.forestAmbient);
+            _srcForestDay     = EnsureAudioSource(ref _srcForestDay, "Src_ForestDay", catalog.forestDay);
             _srcForestNight   = EnsureAudioSource(ref _srcForestNight, "Src_ForestNight", catalog.forestNight);
             _srcBattleLoop    = EnsureAudioSource(ref _srcBattleLoop, "Src_BattleLoop", catalog.battleLoop);
             _srcBattleCrowd   = EnsureAudioSource(ref _srcBattleCrowd, "Src_BattleCrowd", catalog.battleCrowd);
@@ -244,16 +247,17 @@ namespace Emberfront.Gameplay
             float targetBattleLoop = _combatIntensity * 0.28f;
             float targetBattleCrowd = _combatIntensity * 0.22f;
 
-            // 5. Forest ambient loops (enhanced woodland bed)
-            float targetForestAmbient = _currentTreeDensity * 0.22f * (1.0f - (_combatIntensity * 0.5f));
-            float targetForestNight = _currentTreeDensity * 0.10f;
+            // 5. Forest ambient loops (enhanced woodland bed without crickets)
+            float targetForestAmbient = _currentTreeDensity * 0.24f * (1.0f - (_combatIntensity * 0.5f));
+            float targetForestDay = _currentTreeDensity * 0.22f * (1.0f - (_combatIntensity * 0.5f));
 
             ApplySmoothVolume(_srcWindCalm, targetWindCalm * effectiveMaster);
             ApplySmoothVolume(_srcWindForest, targetWindForest * effectiveMaster);
             ApplySmoothVolume(_srcForestBirds, targetForestBirds * effectiveMaster);
-            ApplySmoothVolume(_srcCicadas, targetCicadas * effectiveMaster);
+            ApplySmoothVolume(_srcCicadas, 0.0f); // Crickets/cicadas silenced per user request
             ApplySmoothVolume(_srcForestAmbient, targetForestAmbient * effectiveMaster);
-            ApplySmoothVolume(_srcForestNight, targetForestNight * effectiveMaster);
+            ApplySmoothVolume(_srcForestDay, targetForestDay * effectiveMaster);
+            ApplySmoothVolume(_srcForestNight, 0.0f); // Night insect loop silenced per user request
             ApplySmoothVolume(_srcBattleLoop, targetBattleLoop * effectiveMaster);
             ApplySmoothVolume(_srcBattleCrowd, targetBattleCrowd * effectiveMaster);
         }
