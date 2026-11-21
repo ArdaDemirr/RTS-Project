@@ -26,23 +26,17 @@ namespace Emberfront.Gameplay
         [SerializeField] private bool voiceEnabled = true;
 
         [Header("Cooldowns (Seconds)")]
-        [SerializeField] private float selectCooldown = 0.3f;
-        [SerializeField] private float moveCooldown = 0.35f;
         [SerializeField] private float attackCooldown = 0.35f;
         [SerializeField] private float hitCooldown = 0.12f;
         [SerializeField] private float deathCooldown = 0.15f;
-        [SerializeField] private float effortCooldown = 0.4f;
 
         private AudioSource[] _voicePool;
         private int _poolIndex = 0;
         private const int PoolSize = 6;
 
-        private float _lastSelectTime = -999f;
-        private float _lastMoveTime = -999f;
         private float _lastAttackTime = -999f;
         private float _lastHitTime = -999f;
         private float _lastDeathTime = -999f;
-        private float _lastEffortTime = -999f;
 
         private Selectable _lastPrimarySelected;
 
@@ -140,24 +134,15 @@ namespace Emberfront.Gameplay
 
         public void PlaySelectionVoice(Unit unit = null)
         {
-            if (!voiceEnabled || Time.time - _lastSelectTime < selectCooldown) return;
-            _lastSelectTime = Time.time;
-
-            var catalog = SoundEffectCatalog.Instance;
-            if (catalog == null) return;
-
-            // If cavalry unit selected, occasionally trigger horse snort
-            if (unit != null && CavalryAudioService.IsCavalry(unit) && Random.value < 0.25f)
+            // Human voice lines for selection are reserved for custom developer voiceovers (Arda).
+            // Only trigger gentle horse snort if a cavalry unit is selected.
+            if (unit != null && CavalryAudioService.IsCavalry(unit) && Random.value < 0.35f)
             {
                 if (CavalryAudioService.Instance != null)
                 {
                     CavalryAudioService.Instance.PlayHorseNeigh(0.7f);
-                    return;
                 }
             }
-
-            AudioClip clip = catalog.GetRandomMaleSelect();
-            PlayClip(clip, 0.85f);
         }
 
         private void HandleCommandResult(GameCommand cmd, CommandResult result)
@@ -167,31 +152,15 @@ namespace Emberfront.Gameplay
             var catalog = SoundEffectCatalog.Instance;
             if (catalog == null) return;
 
-            if (cmd.Type == CommandType.Move)
-            {
-                if (Time.time - _lastMoveTime >= moveCooldown)
-                {
-                    _lastMoveTime = Time.time;
-                    AudioClip clip = catalog.GetRandomMaleMove();
-                    PlayClip(clip, 0.85f);
-                }
-            }
-            else if (cmd.Type == CommandType.Attack)
+            // Movement and selection voices are reserved for custom voice recordings.
+            // Attack war cries (naralar) are active for aggressive combat response:
+            if (cmd.Type == CommandType.Attack)
             {
                 if (Time.time - _lastAttackTime >= attackCooldown)
                 {
                     _lastAttackTime = Time.time;
                     AudioClip clip = catalog.GetRandomMaleAttack();
                     PlayClip(clip, 0.95f);
-                }
-            }
-            else if (cmd.Type == CommandType.Build || cmd.Type == CommandType.Gather)
-            {
-                if (Time.time - _lastEffortTime >= effortCooldown)
-                {
-                    _lastEffortTime = Time.time;
-                    AudioClip clip = catalog.GetRandomMaleEffort();
-                    PlayClip(clip, 0.75f);
                 }
             }
         }

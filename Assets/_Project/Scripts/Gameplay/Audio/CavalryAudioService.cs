@@ -27,11 +27,14 @@ namespace Emberfront.Gameplay
         [SerializeField] private float fadeSpeed = 3.5f;
         [SerializeField] private float targetGallopVolume = 0.5f;
         [SerializeField] private float slowSpeedThreshold = 5.5f;
+        [SerializeField] private float minAmbientNeighInterval = 9.0f;
+        [SerializeField] private float maxAmbientNeighInterval = 22.0f;
 
         private AudioSource _movementSource;
         private AudioSource _neighSource;
 
         private float _lastNeighTime = -999f;
+        private float _nextAmbientNeighTime = 0f;
         private AudioClip _currentMovementClip;
         private float _targetVolume = 0f;
 
@@ -92,6 +95,8 @@ namespace Emberfront.Gameplay
             _neighSource.loop = false;
             _neighSource.spatialBlend = 0f;
             _neighSource.volume = 0.6f;
+
+            _nextAmbientNeighTime = Time.time + Random.Range(6.0f, 14.0f);
         }
 
         private void OnEnable()
@@ -177,6 +182,16 @@ namespace Emberfront.Gameplay
                     ? (catalog.horseTrottingGroup != null ? catalog.horseTrottingGroup : catalog.horseGallopGroup)
                     : (catalog.horseGallopGroup != null ? catalog.horseGallopGroup : catalog.horseGallopSingle);
                 _targetVolume = targetGallopVolume * 1.15f * masterVolume;
+            }
+
+            // Periodic ambient horse neighing when cavalry units are in the field
+            if (Time.time >= _nextAmbientNeighTime)
+            {
+                _nextAmbientNeighTime = Time.time + Random.Range(minAmbientNeighInterval, maxAmbientNeighInterval);
+                if (HasAnyLivingCavalry())
+                {
+                    PlayHorseNeigh(Random.Range(0.6f, 0.85f));
+                }
             }
 
             // Clip switching with smooth volume crossfade
@@ -277,6 +292,33 @@ namespace Emberfront.Gameplay
             {
                 averageSpeed = totalSpeed / movingCount;
             }
+        }
+
+        private bool HasAnyLivingCavalry()
+        {
+            var selMgr = SelectionManager.Instance;
+            if (selMgr != null && selMgr.SelectedUnits != null)
+            {
+                for (int i = 0; i < selMgr.SelectedUnits.Count; i++)
+                {
+                    var s = selMgr.SelectedUnits[i];
+                    if (s != null && s.TryGetComponent<Unit>(out var u) && IsCavalry(u) && !u.IsDead)
+                        return true;
+                }
+            }
+
+            var active = Unit.Active;
+            if (active != null)
+            {
+                for (int i = 0; i < active.Count; i++)
+                {
+                    var u = active[i];
+                    if (u != null && !u.IsDead && u.Owner == GameAuthority.LocalSlot && IsCavalry(u))
+                        return true;
+                }
+            }
+
+            return false;
         }
     }
 }
