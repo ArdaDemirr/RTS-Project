@@ -102,6 +102,32 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     container.SetActive(true);
                     var item = items[i];
+                    var itemTr = container.transform.Find("ItemIcon");
+                    Image itemImg;
+                    if (itemTr == null)
+                    {
+                        var icGo = new GameObject("ItemIcon", typeof(RectTransform), typeof(Image));
+                        icGo.transform.SetParent(container.transform, false);
+                        icGo.transform.SetAsFirstSibling();
+                        var rt = (RectTransform)icGo.transform;
+                        rt.anchorMin = Vector2.zero;
+                        rt.anchorMax = Vector2.one;
+                        rt.offsetMin = new Vector2(4f, 10f);
+                        rt.offsetMax = new Vector2(-4f, -2f);
+                        itemImg = icGo.GetComponent<Image>();
+                        itemImg.preserveAspect = true;
+                        itemImg.raycastTarget = false;
+                    }
+                    else
+                    {
+                        itemImg = itemTr.GetComponent<Image>();
+                    }
+                    if (itemImg != null)
+                    {
+                        var sp = item.IsTech ? UiIconCatalog.GetTech(item.Id) : UiIconCatalog.GetUnit(item.Id);
+                        itemImg.sprite = sp;
+                        itemImg.enabled = sp != null;
+                    }
                     if (slotCountTexts[i] != null)
                     {
                         slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : (item.IsTech ? UiNames.TechName(item.Id, item.DisplayName) : UiNames.UnitName(item.Id, item.DisplayName));

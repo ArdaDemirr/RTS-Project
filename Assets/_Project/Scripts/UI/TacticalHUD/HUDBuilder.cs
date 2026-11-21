@@ -123,10 +123,10 @@ namespace Emberfront.UI.TacticalHUD
             // Worker Tab Row (Top of Action Grid)
             var tabRowGo = CreatePanel(actionGridGo.transform, "TabHeaderRow", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -18), new Vector2(440, 26));
             var ecoBtn = CreateButton(tabRowGo.transform, "EcoTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(120, 24));
-            CreateText(ecoBtn.transform, "Txt", "Ekonomi [Tab]", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), new Color(1f, 0.9f, 0.4f), FontStyles.Bold);
+            CreateText(ecoBtn.transform, "Txt", "<color=#FFF040>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), Color.white, FontStyles.Bold);
 
             var milBtn = CreateButton(tabRowGo.transform, "MilTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(126, 0), new Vector2(120, 24));
-            CreateText(milBtn.transform, "Txt", "Askeri [Tab]", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), new Color(1f, 0.55f, 0.55f), FontStyles.Bold);
+            CreateText(milBtn.transform, "Txt", "<color=#DCD4C4>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), Color.white, FontStyles.Bold);
 
             var tabTitleTxt = CreateText(tabRowGo.transform, "TabTitle", "EKONOMİ & SİVİL", 13, font, TextAlignmentOptions.MidlineRight, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4, 0), new Vector2(180, 22), new Color(0.95f, 0.95f, 0.95f), FontStyles.Bold);
 

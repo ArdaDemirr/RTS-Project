@@ -11,16 +11,8 @@
 ## ⏳ Sırada Bekleyen Özellikler (Active Backlog)
 
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
-- [ ] **1.3. Zengin Hover Tooltip (Bilgi Kartı Pop-up) Sistemi:**
-  - Butonların (inşa, eğitim, teknoloji) üzerine gelindiğinde açılan altın çerçeveli koyu bilgi kartı:
-    - Başlık ve Kısayol Tuşu: Örn. `TOWN CENTER [Q]`
-    - Dinamik Kaynak Bedeli: Kaynak yetiyorsa beyaz, **yetersizse kırmızı yanan kaynak ikonlu maliyet** (`500 [Odun]`, `200 [Yiyecek], 200 [Altın]`).
-    - İnşa Limiti / Önkoşul: `İnşa Limiti: 1 / 1` (kırmızı/yeşil uyarı).
-    - Etki / Açıklama / Bonuslar: Örn. `Madencilerin altın toplama hızını %20 artırır.`
-- [ ] **1.5. İnfo ve Aksiyon Panellerinin Komple Revizyonu:** (Can: lite stat rows done — saldırı/menzil/aralık, zırh, hız, görüş, duruş, güçlü/zayıf, bina zırh/görüş/üretim satırları; kalan: portre, bayrak, [+] detay butonu, bina savunma menzili/garrison, ActionGrid AoE3 çerçeve estetiği — sahne/prefab gerektirir)
-  - **Birim Bilgi Kartı:** Can barı, hız (çizme), zırh (kalkan), saldırı güçleri (kılıç/yay/kuşatma), birim portresi, oyuncu bayrağı ve `[+]` detay açma butonu.
-  - **Bina Bilgi Kartı:** Bina canı, savunma saldırı menzili, garrison (içeri alma) kapasitesi ve bayrak.
-  - **Aksiyon Izgarası (ActionGrid):** Formasyonlar, duruşlar, inşa butonları ve yeteneklerin AoE3 ahşap/metal çerçeve estetiğine uyarlanması.
+- [ ] **1.6. UI Okunabilirlik İyileştirmesi:**
+  - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
 
 ---
 
@@ -33,6 +25,8 @@
   - Shift tuşuna basılı tutarak haritada veya minimap üzerinde sağ tıklandığında sıralı hareket noktaları (A -> B -> C rotası) oluşturma ve birimin sırayla intikal etmesi.
 - [ ] **3.2. Shift ile Çoklu Bina Yerleştirme (Multi-Building Placement):**
   - Shift'e basılı tutarak peş peşe birden fazla ev, tarla veya kule temeli atabilme; işçinin sırayla hepsini inşa etmesi.
+- [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
+  - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
 
 ---
 
@@ -77,11 +71,29 @@
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
   - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
+- [ ] **7.9. Birim ve Hayvan Ölüm Sonrası Kayma/Takip Düzeltmesi & Yerde Kalma Süresi:**
+  - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
+  - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
+- [ ] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı):**
+  - Atlı, yaya ve okçu birimler birlikte seçilip yürüme (move) emri verildiğinde atlıların tek başına önden kopup gitmesi yerine, grubun ortak hızda ve taktik formasyonda (atlılar önde, yayalar ortada, okçular arkada) toplu halde yürümesi.
+  - Yalnızca saldırı (attack) emri verildiğinde veya çatışmaya girildiğinde hız senkronizasyonunun çözülmesi: atlıların kendi hızıyla önden hücum etmesi, yayaların onları takip etmesi ve okçuların kendi atış menziline kadar ilerleyip oradan ateş açması.
+- [ ] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:**
+  - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
+- [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
+  - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
 
 ---
 
 ## ✅ Tamamlanan Özellikler (Completed)
 
+- [x] **Zengin Hover Tooltip (Bilgi Kartı Pop-up) Sistemi (1.3):**
+  - `HoverTooltipUI` ve `ActionSlotHoverRelay`: İnşa, asker eğitimi, teknoloji, formasyon ve duruş butonlarının üzerine gelindiğinde açılan altın çerçeveli koyu bilgi kartı.
+  - Başlık + kısayol (`TOWN CENTER (Q)`), kaynak ikonlu maliyet satırı (yetiyorsa beyaz, yetersiz olan kaynaklar kırmızı `#FF3830`), çağ/nüfus önkoşul uyarısı ve Türkçe açıklama/anti-birim satırları.
+- [x] **İnfo ve Aksiyon Panellerinin Komple Revizyonu & İkon Entegrasyonu (1.5 & 1.7):**
+  - `UiIconCatalog`: `building icons/` (17 bina), `resource icons/` (Gıda, Odun, Altın, Taş, Nüfus, Çağ I-IV), `unit icons/` (silah/ekipman bazlı 10 birim ikonu) ve `features icons/` (teknoloji, duruş, formasyon, istatistik ikonları) klasörlerinden gerçek 32-bit RGBA Sprite yükleyici.
+  - `TopBarUI`: `(aktif işçi sayısı) [Kaynak İkonu]: Miktar` dizilimi, ortada Çağ metni yerine `age_1 / age_2` Çağ ikonu (alttaki `WorkerCountersUI` kutularına dokunulmadan).
+  - `ActionGridUI` & `ProductionQueueUI`: İnşa menüsünde bina ikonları, bina seçildiğinde silah bazlı asker üretim ikonları ve teknoloji ikonları, askeri birim seçildiğinde formasyon/duruş/emir ikonları.
+  - `UnitInfoUI`: Sol tarafta 108x108 altın çerçeveli portre (alt kenarında AoE3 turkuaz can barı), altında oyuncu bayrağı (`flag_p1`/`flag_p2`), üstte kalp (Can), kanatlı çizme (Hız), kalkan (Zırh) ve silah tipi ikonlu özet şerit, sağ üstte `[+]` detay açma/kapama butonu.
 - [x] **Özel Bağlamsal İmleçler (7.1) (Can):**
   - Kodla çizilmiş 32x32 imleçler (`CursorArt`, görsel dosya yok) ve `CursorService` (çalışma anında kurulur, ~20 Hz): düşman/hayvan üstünde kılıç (askerî birim seçiliyken), kaynak düğümünde kazma (işçi seçiliyken; `ResourceNode` genel, yeni kaynak türleri de çalışır), kendi yarım/hasarlı binasında çekiç (işçi), boş zeminde hedef halkası (intikal/rally), geçersiz bina yerleşiminde kırmızı yasak imi. UI üzerinde varsayılan ok.
 

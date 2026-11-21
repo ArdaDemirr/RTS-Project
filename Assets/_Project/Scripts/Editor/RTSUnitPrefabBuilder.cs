@@ -38,15 +38,6 @@ namespace Emberfront.Editor
         private const string ToolsAnimsPath = "Assets/ThirdParty/KayKit_Character_Animations_1.1/Animations/fbx/Rig_Medium/Rig_Medium_Tools.fbx";
         private const string SpecialAnimsPath = "Assets/ThirdParty/KayKit_Character_Animations_1.1/Animations/fbx/Rig_Medium/Rig_Medium_Special.fbx";
 
-        [InitializeOnLoadMethod]
-        private static void OnEditorLoaded()
-        {
-            EditorApplication.delayCall += () =>
-            {
-                DebugAnimationPaths();
-            };
-        }
-
         [MenuItem("Tools/Emberfront/Debug Animation Paths", priority = 99)]
         public static void DebugAnimationPaths()
         {
