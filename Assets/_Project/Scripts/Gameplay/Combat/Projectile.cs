@@ -168,10 +168,12 @@ namespace Emberfront.Gameplay
             else if (projectileType == ProjectileType.Bullet)
             {
                 RTSVfxUtility.SpawnCombatImpactFX(hitPos, new Color(1.0f, 0.9f, 0.3f), 0.65f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBulletRicochet(), hitPos, 0.75f);
             }
             else // Arrow
             {
                 RTSVfxUtility.SpawnCombatImpactFX(hitPos, new Color(1.0f, 0.85f, 0.35f), 0.8f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomArrowHit(), hitPos, 0.75f);
             }
 
             // Deliver damage
