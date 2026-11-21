@@ -49,6 +49,7 @@ namespace Emberfront.Gameplay
             {
                 var bag = def.CostBag;
                 if (!bag.IsZero) return bag;
+                if (def.starter) return catalogFallback;
             }
             if (_warned.Add(buildingId ?? string.Empty))
                 Debug.LogWarning($"[BuildingCost] '{buildingId}' has no price in buildings.json; using the scene catalog price {catalogFallback}.");

@@ -5,6 +5,7 @@ using Emberfront.Data;
 using Emberfront.Gameplay;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -19,16 +20,23 @@ namespace Emberfront.UI.TacticalHUD
         public bool IsEnabled;
         public bool IsActive; // e.g. active formation
         public Color CostColor = Color.white;
+        public Sprite Icon;
+        public ResourceBag CostBag;
+        public string RequirementLine;
+        public bool RequirementUnmet;
+        public string TooltipDescription;
         public Action OnClick;
     }
 
     /// <summary>
-    /// 4x3 Command Card Grid (12 Action Slots) with AoE/StarCraft keyboard shortcuts (Q-R, A-F, Z-V).
-    /// Dynamically switches between Worker Construction (Economy/Military tabs), Military Formations & Commands,
-    /// and Building Production/Research.
+    /// 4x3 Square Command Card Grid (12 Action Slots, 80x80 square icon buttons) with AoE keyboard shortcuts (Q-R, A-F, Z-V).
+    /// Left and right margins are strictly symmetric; each slot renders a sharp border frame with the full-color icon on top.
     /// </summary>
     public class ActionGridUI : MonoBehaviour
     {
+        public const float ExpandedPanelHeight = 342f;
+        public const float SquareSlotSize = 80f;
+
         [Header("Grid References")]
         [SerializeField] private Button[] slotButtons = new Button[12];
         [SerializeField] private Image[] slotBackgrounds = new Image[12];
@@ -47,7 +55,24 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private Sprite buttonActiveSprite;
 
         private readonly ActionSlotData[] _slotData = new ActionSlotData[12];
+        private readonly Image[] _slotIcons = new Image[12];
+        private readonly GameObject[] _hotkeyBadges = new GameObject[12];
         private int _activeWorkerTab = 0; // 0 = Economy, 1 = Military
+        private int _hoveredSlotIndex = -1;
+        private bool _squareLayoutApplied;
+
+        public Image GetSlotIcon(int index) => (index >= 0 && index < 12) ? _slotIcons[index] : null;
+        public GameObject GetHotkeyBadge(int index) => (index >= 0 && index < 12) ? _hotkeyBadges[index] : null;
+        public ActionSlotData GetSlotData(int index) => (index >= 0 && index < 12) ? _slotData[index] : null;
+
+        public void SetSlotDataForTesting(int index, ActionSlotData data)
+        {
+            if (index >= 0 && index < 12)
+            {
+                _slotData[index] = data;
+                ApplySlotDataToUI();
+            }
+        }
 
         private static readonly Key[] GridKeys = new Key[]
         {
@@ -65,12 +90,14 @@ namespace Emberfront.UI.TacticalHUD
 
         private void Awake()
         {
+            EnsureSquareGridLayout();
             for (int i = 0; i < 12; i++)
             {
                 int index = i;
                 if (slotButtons[i] != null)
                 {
                     slotButtons[i].onClick.AddListener(() => OnSlotClicked(index));
+                    EnsureSlotIconAndHover(index);
                 }
             }
 
@@ -91,16 +118,15 @@ namespace Emberfront.UI.TacticalHUD
         private void OnEnable()
         {
             SelectionManager.OnStanceChangedStatic += Refresh;
-            // resource / age / tech changes re-evaluate affordability while the panel stays open (U5)
             PlayerState.OnResourcesChanged += OnEconomyChanged;
             PlayerState.OnAgeChanged += OnAgeChangedEvt;
             PlayerState.OnTechResearched += OnTechEvt;
             PlayerState.OnPopulationChanged += OnPopEvt;
             _lastRefreshTime = Time.unscaledTime;
+            EnsureSquareGridLayout();
             EnsurePanelsBlockClicks();
         }
 
-        /// <summary>Scenes baked before HUDBuilder fixed it have non-raycast panel plates: make every HUD plate block map clicks.</summary>
         private void EnsurePanelsBlockClicks()
         {
             var canvas = GetComponentInParent<Canvas>();
@@ -111,6 +137,83 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        /// <summary>
+        /// Expands ActionGridPanel upward to 500x342, normalizes MidBackground so left and right borders are equal,
+        /// and centers the 4x3 grid of 80x80 square buttons with equal left and right margins.
+        /// </summary>
+        public void EnsureSquareGridLayout()
+        {
+            var panelRt = transform as RectTransform;
+            if (panelRt != null && panelRt.sizeDelta.y >= 250f && panelRt.sizeDelta.y < ExpandedPanelHeight)
+            {
+                panelRt.sizeDelta = new Vector2(panelRt.sizeDelta.x, ExpandedPanelHeight);
+            }
+
+            // Ensure MidBackground has symmetric left/right offsets so left and right panel margins are strictly equal
+            var midBg = transform.Find("MidBackground") as RectTransform;
+            if (midBg != null)
+            {
+                midBg.anchorMin = Vector2.zero;
+                midBg.anchorMax = Vector2.one;
+                midBg.offsetMin = new Vector2(0f, -12f);
+                midBg.offsetMax = new Vector2(0f, 0f);
+            }
+
+            if (transform.parent != null)
+            {
+                var pq = transform.parent.Find("ProductionQueuePanel") as RectTransform;
+                if (pq != null && pq.anchoredPosition.y < ExpandedPanelHeight)
+                {
+                    pq.anchoredPosition = new Vector2(pq.anchoredPosition.x, ExpandedPanelHeight);
+                }
+            }
+
+            if (tabHeaderRow != null)
+            {
+                var trt = tabHeaderRow.transform as RectTransform;
+                if (trt != null)
+                {
+                    trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1f);
+                    trt.pivot = new Vector2(0.5f, 1f);
+                    trt.anchoredPosition = new Vector2(0f, -16f);
+                    trt.sizeDelta = new Vector2(416f, 26f);
+                }
+            }
+
+            var gridContent = transform.Find("GridContent") as RectTransform;
+            if (gridContent != null)
+            {
+                gridContent.anchorMin = gridContent.anchorMax = new Vector2(0.5f, 0f);
+                gridContent.pivot = new Vector2(0.5f, 0f);
+                gridContent.anchoredPosition = new Vector2(0f, 18f);
+                gridContent.sizeDelta = new Vector2(416f, 264f);
+            }
+
+            // 4 columns of 80px squares with 32px gap -> total width = 4*80 + 3*32 = 416px (left margin = 42px, right margin = 42px)
+            const float pitchX = 112f;
+            const float pitchY = 88f;
+
+            for (int i = 0; i < 12; i++)
+            {
+                var btn = slotButtons[i];
+                if (btn == null) continue;
+                var rt = btn.transform as RectTransform;
+                if (rt == null) continue;
+
+                int r = i / 4;
+                int c = i % 4;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(SquareSlotSize, SquareSlotSize);
+                if (gridContent != null && rt.parent == gridContent)
+                {
+                    float posX = (c - 1.5f) * pitchX;
+                    float posY = (1 - r) * pitchY;
+                    rt.anchoredPosition = new Vector2(posX, posY);
+                }
+            }
+            _squareLayoutApplied = true;
+        }
+
         private void OnDisable()
         {
             SelectionManager.OnStanceChangedStatic -= Refresh;
@@ -118,6 +221,7 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged -= OnAgeChangedEvt;
             PlayerState.OnTechResearched -= OnTechEvt;
             PlayerState.OnPopulationChanged -= OnPopEvt;
+            if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
         }
 
         private void OnEconomyChanged(PlayerSlot slot, ResourceBag bag) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
@@ -125,8 +229,6 @@ namespace Emberfront.UI.TacticalHUD
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
 
-        /// <summary>Pure: refresh when an event marked the grid dirty, or as a cheap poll for changes with no event
-        /// (a prerequisite building finishing, etc.).</summary>
         public static bool ShouldRefresh(bool dirty, float now, float lastRefresh, float interval)
         {
             return dirty || now - lastRefresh >= interval;
@@ -141,13 +243,11 @@ namespace Emberfront.UI.TacticalHUD
                 Refresh();
             }
 
-            // Check Tab key for switching worker tabs
             if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && tabHeaderRow != null && tabHeaderRow.activeSelf)
             {
                 SetWorkerTab(_activeWorkerTab == 0 ? 1 : 0);
             }
 
-            // Check hotkeys for slots
             if (Keyboard.current == null) return;
 
             for (int i = 0; i < 12; i++)
@@ -177,6 +277,133 @@ namespace Emberfront.UI.TacticalHUD
             btn.onClick.RemoveAllListeners();
             int capturedIndex = index;
             btn.onClick.AddListener(() => OnSlotClicked(capturedIndex));
+            EnsureSlotIconAndHover(index);
+        }
+
+        private void EnsureSlotIconAndHover(int index)
+        {
+            var btn = slotButtons[index];
+            if (btn == null) return;
+
+            var rt = btn.transform as RectTransform;
+            if (rt != null)
+            {
+                rt.sizeDelta = new Vector2(SquareSlotSize, SquareSlotSize);
+            }
+
+            // Destroy any old SquareFrame overlay that covered the parent button Image
+            var oldFrame = btn.transform.Find("SquareFrame");
+            if (oldFrame != null)
+            {
+                if (Application.isPlaying) Destroy(oldFrame.gameObject);
+                else DestroyImmediate(oldFrame.gameObject);
+            }
+
+            // Parent button Image (bg) acts as the outer 80x80 square border frame.
+            // Child "SlotIcon" sits inset by 2px ON TOP OF bg so the icon renders in full vivid color!
+            var iconTr = btn.transform.Find("SlotIcon");
+            Image iconImg;
+            if (iconTr == null)
+            {
+                var iconGo = new GameObject("SlotIcon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(btn.transform, false);
+                iconGo.transform.SetAsFirstSibling();
+                iconImg = iconGo.GetComponent<Image>();
+            }
+            else
+            {
+                iconTr.gameObject.SetActive(true);
+                iconTr.SetAsFirstSibling();
+                iconImg = iconTr.GetComponent<Image>() ?? iconTr.gameObject.AddComponent<Image>();
+            }
+
+            var irt = iconImg.rectTransform;
+            irt.anchorMin = Vector2.zero;
+            irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(2f, 2f);
+            irt.offsetMax = new Vector2(-2f, -2f);
+            iconImg.type = Image.Type.Simple;
+            iconImg.preserveAspect = false;
+            iconImg.raycastTarget = false;
+            _slotIcons[index] = iconImg;
+
+            // Hotkey badge plate behind the hotkey text
+            var badgeTr = btn.transform.Find("HotkeyBadge");
+            GameObject badgeGo;
+            if (badgeTr == null)
+            {
+                badgeGo = new GameObject("HotkeyBadge", typeof(RectTransform), typeof(Image), typeof(Outline));
+                badgeGo.transform.SetParent(btn.transform, false);
+            }
+            else
+            {
+                badgeGo = badgeTr.gameObject;
+            }
+
+            var brt = (RectTransform)badgeGo.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0f, 1f);
+            brt.anchoredPosition = new Vector2(2f, -2f);
+            brt.sizeDelta = new Vector2(26f, 18f);
+
+            var bImg = badgeGo.GetComponent<Image>();
+            bImg.color = new Color(0.06f, 0.05f, 0.04f, 0.88f);
+            bImg.raycastTarget = false;
+
+            var bOutline = badgeGo.GetComponent<Outline>() ?? badgeGo.AddComponent<Outline>();
+            bOutline.effectColor = new Color(0.65f, 0.52f, 0.28f, 0.80f);
+            bOutline.effectDistance = new Vector2(1f, -1f);
+
+            _hotkeyBadges[index] = badgeGo;
+
+            // Enforce drawing order:
+            // 0: SlotIcon (full art)
+            // 1: HotkeyBadge (dark backing plate)
+            // 2: Hotkey text (on top of badge)
+            // 3: Title
+            // 4: Cost
+            if (iconImg != null) iconImg.transform.SetSiblingIndex(0);
+            badgeGo.transform.SetSiblingIndex(1);
+            var hk = slotHotkeyTexts[index];
+            if (hk != null)
+            {
+                hk.transform.SetSiblingIndex(2);
+                var hrt = hk.rectTransform;
+                hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 1f);
+                hrt.anchoredPosition = new Vector2(2f, -2f);
+                hrt.sizeDelta = new Vector2(26f, 18f);
+                hk.alignment = TextAlignmentOptions.Center;
+            }
+
+            var relay = btn.gameObject.GetComponent<ActionSlotHoverRelay>() ?? btn.gameObject.AddComponent<ActionSlotHoverRelay>();
+            relay.Bind(this, index);
+        }
+
+        public void OnSlotPointerEnter(int index)
+        {
+            _hoveredSlotIndex = index;
+            var data = (index >= 0 && index < 12) ? _slotData[index] : null;
+            if (data == null)
+            {
+                if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
+                return;
+            }
+
+            var canvas = GetComponentInParent<Canvas>();
+            Transform root = canvas != null ? canvas.rootCanvas.transform : transform.root;
+            var font = (slotTitleTexts[0] != null) ? slotTitleTexts[0].font : null;
+            MiniTooltipUI.EnsureOnCanvas(root, font);
+            var tooltip = HoverTooltipUI.EnsureOnCanvas(root, font);
+            var slotRt = slotButtons[index] != null ? slotButtons[index].GetComponent<RectTransform>() : null;
+            tooltip.ShowForSlot(data, slotRt);
+        }
+
+        public void OnSlotPointerExit(int index)
+        {
+            if (_hoveredSlotIndex == index)
+            {
+                _hoveredSlotIndex = -1;
+                if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
+            }
         }
 
         public void BindTabs(GameObject row, Button eco, Button mil, TextMeshProUGUI title)
@@ -190,16 +417,44 @@ namespace Emberfront.UI.TacticalHUD
             eco.onClick.AddListener(() => SetWorkerTab(0));
             mil.onClick.RemoveAllListeners();
             mil.onClick.AddListener(() => SetWorkerTab(1));
+
+            UpdateTabHeaders();
         }
 
         public void SetWorkerTab(int tabIndex)
         {
             _activeWorkerTab = tabIndex;
+            UpdateTabHeaders();
             Refresh();
+        }
+
+        private void UpdateTabHeaders()
+        {
+            if (tabHeaderRow == null) return;
+
+            var ecoTxt = economyTabButton != null ? economyTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
+            var milTxt = militaryTabButton != null ? militaryTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
+
+            if (ecoTxt != null)
+            {
+                bool active = _activeWorkerTab == 0;
+                string labelColor = active ? "#FFF040" : "#DCD4C4";
+                ecoTxt.text = $"<color={labelColor}>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>";
+                ecoTxt.fontSize = 12.5f;
+            }
+
+            if (milTxt != null)
+            {
+                bool active = _activeWorkerTab == 1;
+                string labelColor = active ? "#FFF040" : "#DCD4C4";
+                milTxt.text = $"<color={labelColor}>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>";
+                milTxt.fontSize = 12.5f;
+            }
         }
 
         public void Refresh()
         {
+            if (!_squareLayoutApplied) EnsureSquareGridLayout();
             _dirty = false;
             _lastRefreshTime = Time.unscaledTime;
             ClearAllSlots();
@@ -207,11 +462,17 @@ namespace Emberfront.UI.TacticalHUD
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
             if (selMgr == null || selMgr.SelectedCount == 0)
             {
+                ApplySlotDataToUI();
+                if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
                 return;
             }
 
             var activeSelectable = selMgr.ActiveSelectedUnit ?? selMgr.PrimarySelected;
-            if (activeSelectable == null) return;
+            if (activeSelectable == null)
+            {
+                ApplySlotDataToUI();
+                return;
+            }
 
             var activeUnit = activeSelectable.GetComponent<Unit>();
             var activeBuilding = activeSelectable.GetComponent<Building>();
@@ -222,6 +483,7 @@ namespace Emberfront.UI.TacticalHUD
                 if (tabHeaderRow != null) tabHeaderRow.SetActive(true);
                 PopulateWorkerSlots();
                 ApplySlotDataToUI();
+                RefreshHoveredTooltip();
                 return;
             }
 
@@ -232,6 +494,7 @@ namespace Emberfront.UI.TacticalHUD
             {
                 PopulateBuildingSlots(activeBuilding);
                 ApplySlotDataToUI();
+                RefreshHoveredTooltip();
                 return;
             }
 
@@ -240,7 +503,27 @@ namespace Emberfront.UI.TacticalHUD
             {
                 PopulateMilitarySlots();
                 ApplySlotDataToUI();
+                RefreshHoveredTooltip();
                 return;
+            }
+
+            ApplySlotDataToUI();
+        }
+
+        private void RefreshHoveredTooltip()
+        {
+            if (_hoveredSlotIndex >= 0 && _hoveredSlotIndex < 12 && HoverTooltipUI.Instance != null && HoverTooltipUI.Instance.IsShowing)
+            {
+                var data = _slotData[_hoveredSlotIndex];
+                if (data != null)
+                {
+                    var slotRt = slotButtons[_hoveredSlotIndex] != null ? slotButtons[_hoveredSlotIndex].GetComponent<RectTransform>() : null;
+                    HoverTooltipUI.Instance.ShowForSlot(data, slotRt);
+                }
+                else
+                {
+                    HoverTooltipUI.Instance.Hide();
+                }
             }
         }
 
@@ -255,6 +538,64 @@ namespace Emberfront.UI.TacticalHUD
             return string.Join(" | ", parts);
         }
 
+        private static string TurkishBuildingDescription(string id, BuildingDef bDef)
+        {
+            return UiIconCatalog.NormalizeBuildingId(id) switch
+            {
+                "town_center" => "Ana üs merkezi. İşçi eğitir, tüm kaynakları kabul eder ve Çağ II araştırmasını yapar.",
+                "house" => "Nüfus kapasitesini +5 artırır (maksimum nüfus 50).",
+                "barracks" => "Piyade birimleri (Mızraklı, Kılıçlı) eğitir ve Demir Silahlar araştırmasını açar.",
+                "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir ve Okçuluk araştırmasını açar.",
+                "stable" => "Hızlı süvari birimleri (Süvari, Şövalye, Atlı Okçu, Atlı Tüfekçi) eğitir.",
+                "farm" => "İşçiler için tükenmeyen sürekli gıda kaynağı sağlar.",
+                "lumber_camp" => "Orman yakınlarında odun teslim noktası.",
+                "mining_camp" => "Maden yakınlarında altın ve taş teslim noktası.",
+                "watch_tower" => "Geniş görüş alanına (34m) sahip erken uyarı ve savunma gözetleme kulesi.",
+                "blacksmith" => "Silah, zırh ve dövme geliştirmelerini araştırır.",
+                "windmill" => "Gıda teslim noktası ve çevre tarlaların üretim merkezi.",
+                "church" => "Çevresindeki geniş bölgeye görüş sağlayan katedral.",
+                "market" => "Kaynak ticareti ve ekonomi araştırmaları için pazar yeri.",
+                "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar ve güçlü savunma sunar.",
+                "wonder" => "Medeniyetin ihtişamını simgeleyen görkemli anıt yapı.",
+                "wall" => "Üssü koruyan taş savunma suru.",
+                "wall_door" => "Dost birimlerin geçişine izin veren güçlendirilmiş sur kapısı.",
+                _ => bDef != null && !string.IsNullOrEmpty(bDef.description) ? bDef.description : "Bina inşa eder."
+            };
+        }
+
+        private static string TurkishUnitDescription(UnitDef uDef)
+        {
+            if (uDef == null) return "";
+            string baseDesc = uDef.id switch
+            {
+                "worker" => "Kaynak toplar ve bina inşa eder. Yakın dövüşte zayıftır.",
+                "spearman" => "Mızraklı piyade. Süvari ve Şövalyelere karşı 2x bonus hasar verir.",
+                "archer" => "Menzilli okçu. Piyadelere karşı üstündür, süvari baskınına karşı kırılgandır.",
+                "cavalry" => "Hızlı hafif süvari. Okçu ve işçileri avlar; mızraklılara karşı zayıftır.",
+                "swordsman" => "Zırhlı ağır piyade. Binalara karşı 2x yıkım hasarı verir.",
+                "knight" => "Yüksek can ve zırha sahip ağır şövalye süvarisi.",
+                "rifleman" => "Uzun menzilli tüfekçi piyade. Yüksek ateş gücüne sahiptir.",
+                "horse_archer" => "Vur-kaç taktiklerine uygun hızlı atlı okçu.",
+                "horse_rifleman" => "Hem yüksek hareket kabiliyeti hem güçlü tüfek ateşine sahip atlı tüfekçi.",
+                _ => uDef.description
+            };
+            string counters = InfoStatRows.CounterLine(uDef.strengths, uDef.weaknesses);
+            return string.IsNullOrEmpty(counters) ? baseDesc : $"{baseDesc}\n• {counters}";
+        }
+
+        private static string TurkishTechDescription(TechDef tDef)
+        {
+            if (tDef == null) return "";
+            return tDef.id switch
+            {
+                "age_2" => "Çağ II'ye geçirir. Kılıçlı, Şövalye, Tüfekçi, Atlı Okçu ve Atlı Tüfekçi birimlerini açar; Şehir Merkezi canını +200 artırır.",
+                "iron_weapons" => "Yakın dövüş birimlerinin (Mızraklı, Kılıçlı, Süvari, Şövalye) saldırı hasarını +2 artırır.",
+                "fletching" => "Okçuların saldırı hasarını +2 ve atış menzilini +1m artırır.",
+                "wheelbarrow" => "İşçilerin kaynak taşıma kapasitesini +5 ve yürüme hızını %10 artırır.",
+                _ => tDef.description
+            };
+        }
+
         private void PopulateWorkerSlots()
         {
             var bpm = BuildingPlacementManager.Instance != null ? BuildingPlacementManager.Instance : UnityEngine.Object.FindAnyObjectByType<BuildingPlacementManager>();
@@ -267,13 +608,34 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             var entries = bpm.AvailableBuildingsList.FindAll(b => b.category == category);
+            var player = PlayerState.Local;
 
             for (int i = 0; i < entries.Count && i < 12; i++)
             {
                 var entry = entries[i];
-                bool canAfford = PlayerState.Local == null || PlayerState.Local.CanAfford(entry.CostBag);
+                bool canAfford = player == null || player.CanAfford(entry.CostBag);
                 bool isPlacing = bpm.IsPlacing && bpm.ActiveBuildingId == entry.buildingId;
                 string costClean = FormatCostClean(entry.CostBag);
+
+                GameDatabase.TryGetBuilding(UiIconCatalog.NormalizeBuildingId(entry.buildingId), out var bDef);
+                string reqLine = "";
+                bool reqUnmet = false;
+                if (bDef != null)
+                {
+                    if (player != null && bDef.age > player.Age)
+                    {
+                        reqLine = $"• Gereksinim: Çağ {bDef.age}";
+                        reqUnmet = true;
+                    }
+                    else if (bDef.pop_bonus > 0)
+                    {
+                        reqLine = $"• Nüfus Katkısı: +{bDef.pop_bonus}  |  Can: {bDef.hp}";
+                    }
+                    else
+                    {
+                        reqLine = $"• Can: {bDef.hp}  |  Görüş: {bDef.vision}m";
+                    }
+                }
 
                 _slotData[i] = new ActionSlotData
                 {
@@ -284,6 +646,11 @@ namespace Emberfront.UI.TacticalHUD
                     IsEnabled = canAfford || isPlacing,
                     IsActive = isPlacing,
                     CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
+                    Icon = UiIconCatalog.GetBuilding(entry.buildingId),
+                    CostBag = entry.CostBag,
+                    RequirementLine = reqLine,
+                    RequirementUnmet = reqUnmet,
+                    TooltipDescription = TurkishBuildingDescription(entry.buildingId, bDef),
                     OnClick = () =>
                     {
                         if (bpm.IsPlacing && bpm.ActiveBuildingId == entry.buildingId)
@@ -304,6 +671,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             var queue = building.GetComponent<ProductionQueue>();
             int slotIdx = 0;
+            var player = PlayerState.Local;
 
             if (queue != null)
             {
@@ -317,6 +685,25 @@ namespace Emberfront.UI.TacticalHUD
                         string costStr = FormatCostClean(uDef.CostBag);
                         int capturedSlot = slotIdx;
 
+                        bool ageLocked = player != null && uDef.age > player.Age;
+                        bool popLocked = player != null && (player.Population + uDef.pop > player.PopCap);
+                        string reqLine;
+                        bool reqUnmet = false;
+                        if (ageLocked)
+                        {
+                            reqLine = $"• Gereksinim: Çağ {uDef.age}";
+                            reqUnmet = true;
+                        }
+                        else if (popLocked)
+                        {
+                            reqLine = $"• Nüfus Yetersiz ({player.Population}/{player.PopCap})";
+                            reqUnmet = true;
+                        }
+                        else
+                        {
+                            reqLine = $"• Nüfus: {uDef.pop}  |  Can: {uDef.hp}  |  Saldırı: {uDef.damage}";
+                        }
+
                         _slotData[slotIdx] = new ActionSlotData
                         {
                             Title = UiNames.UnitName(uDef.id, uDef.name),
@@ -326,6 +713,11 @@ namespace Emberfront.UI.TacticalHUD
                             IsEnabled = canTrain,
                             IsActive = false,
                             CostColor = canTrain ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
+                            Icon = UiIconCatalog.GetUnit(uDef.id),
+                            CostBag = uDef.CostBag,
+                            RequirementLine = reqLine,
+                            RequirementUnmet = reqUnmet,
+                            TooltipDescription = TurkishUnitDescription(uDef),
                             OnClick = () =>
                             {
                                 CommandBus.Submit(new TrainCommand { Building = EntityRegistry.IdOf(building), UnitDefId = uDef.id, Count = 1 });
@@ -337,7 +729,6 @@ namespace Emberfront.UI.TacticalHUD
                 }
 
                 // Researchable Technologies
-                var player = PlayerState.Local;
                 foreach (string techId in queue.ResearchableTechs)
                 {
                     if (slotIdx >= 12) break;
@@ -346,9 +737,14 @@ namespace Emberfront.UI.TacticalHUD
                         bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
                         bool canResearch = queue.CanResearch(techId, out string _);
 
-                        string title = isResearched ? $"{UiNames.TechName(tDef.id, tDef.name)}" : UiNames.TechName(tDef.id, tDef.name);
+                        string title = UiNames.TechName(tDef.id, tDef.name);
                         string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
                         int capturedSlot = slotIdx;
+
+                        bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
+                        string reqLine = isResearched
+                            ? "• Araştırma Tamamlandı"
+                            : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn");
 
                         _slotData[slotIdx] = new ActionSlotData
                         {
@@ -359,6 +755,11 @@ namespace Emberfront.UI.TacticalHUD
                             IsEnabled = canResearch,
                             IsActive = false,
                             CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f)),
+                            Icon = UiIconCatalog.GetTech(tDef.id),
+                            CostBag = isResearched ? ResourceBag.Zero : tDef.CostBag,
+                            RequirementLine = reqLine,
+                            RequirementUnmet = ageLocked,
+                            TooltipDescription = TurkishTechDescription(tDef),
                             OnClick = () =>
                             {
                                 if (!isResearched)
@@ -383,6 +784,8 @@ namespace Emberfront.UI.TacticalHUD
                 IsEnabled = true,
                 IsActive = false,
                 CostColor = new Color(1f, 0.35f, 0.35f),
+                Icon = UiIconCatalog.GetFeature("cmd_demolish"),
+                TooltipDescription = "Seçili binayı yıkarak alanı temizler.",
                 OnClick = () =>
                 {
                     CommandBus.Submit(new DemolishCommand { Building = EntityRegistry.IdOf(building) });
@@ -396,17 +799,14 @@ namespace Emberfront.UI.TacticalHUD
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
             if (selMgr == null) return;
 
-            // Row 1: Line [Q], Box [W], Circle [E], Hollow [R]
-            AddFormationSlot(0, MilitaryFormation.Line, "Çizgi", Key.Q, "Q");
-            AddFormationSlot(1, MilitaryFormation.Box, "Kutu", Key.W, "W");
-            AddFormationSlot(2, MilitaryFormation.Circle, "Daire", Key.E, "E");
-            AddFormationSlot(3, MilitaryFormation.HollowSquare, "Boş Kare", Key.R, "R");
+            AddFormationSlot(0, MilitaryFormation.Line, "Çizgi", "form_line", "Birimleri standart yatay cephe hattında dizerek ateş gücünü maksimize eder.", Key.Q, "Q");
+            AddFormationSlot(1, MilitaryFormation.Box, "Kutu", "form_box", "Zayıf birimleri merkezde koruyan sıkı kare savunma düzeni.", Key.W, "W");
+            AddFormationSlot(2, MilitaryFormation.Circle, "Daire", "form_circle", "Her yönden gelen süvari baskınlarına karşı 360 derece dairesel koruma.", Key.E, "E");
+            AddFormationSlot(3, MilitaryFormation.HollowSquare, "Boş Kare", "form_hollow", "İç kısmı boş bırakılmış geniş taktiksel kare dizilimi.", Key.R, "R");
 
-            // Row 2: Flank [A], Staggered [S], Dur/Stop [D], Devriye/Patrol [F]
-            AddFormationSlot(4, MilitaryFormation.Flank, "Kanat", Key.A, "A");
-            AddFormationSlot(5, MilitaryFormation.Staggered, "Dağınık", Key.S, "S");
+            AddFormationSlot(4, MilitaryFormation.Flank, "Kanat", "form_flank", "Düşmanı iki kanattan kuşatmak için ayrık kol düzeni.", Key.A, "A");
+            AddFormationSlot(5, MilitaryFormation.Staggered, "Dağınık", "form_staggered", "Alan hasarına ve yoğun ateşe karşı aralıklı dağınık düzen.", Key.S, "S");
 
-            // Stop Command (Hotkey D to prevent S conflict with Staggered formation)
             _slotData[6] = new ActionSlotData
             {
                 Title = "Dur",
@@ -416,6 +816,8 @@ namespace Emberfront.UI.TacticalHUD
                 IsEnabled = true,
                 IsActive = false,
                 CostColor = new Color(1f, 0.45f, 0.45f),
+                Icon = UiIconCatalog.GetFeature("cmd_stop"),
+                TooltipDescription = "Seçili birimlerin mevcut hareket ve saldırı emirlerini anında durdurur.",
                 OnClick = () =>
                 {
                     selMgr.StopSelectedUnits();
@@ -423,7 +825,6 @@ namespace Emberfront.UI.TacticalHUD
                 }
             };
 
-            // Patrol Command
             _slotData[7] = new ActionSlotData
             {
                 Title = "Devriye",
@@ -433,20 +834,20 @@ namespace Emberfront.UI.TacticalHUD
                 IsEnabled = true,
                 IsActive = false,
                 CostColor = new Color(0.45f, 0.85f, 1f),
+                Icon = UiIconCatalog.GetFeature("cmd_patrol"),
+                TooltipDescription = "Seçili noktalar arasında devriye gezerek görülen düşmanlara müdahale eder.",
                 OnClick = () =>
                 {
-                    // Patrol command trigger
                 }
             };
 
-            // Row 3: Tactical Stance Modes (Saldırgan [Z], Bölgeni Koru [X], Yerini Koru [C], Pasif [V])
-            AddStanceSlot(8, UnitStance.Aggressive, "Saldırgan", "Atak Modu", Key.Z, "Z");
-            AddStanceSlot(9, UnitStance.Defensive, "Bölgeni Koru", "Savunma", Key.X, "X");
-            AddStanceSlot(10, UnitStance.StandGround, "Yerini Koru", "Sabit Dur", Key.C, "C");
-            AddStanceSlot(11, UnitStance.Passive, "Pasif", "Saldırma", Key.V, "V");
+            AddStanceSlot(8, UnitStance.Aggressive, "Saldırgan", "Atak Modu", "stance_aggressive", "Görüş alanına giren tüm düşmanları otomatik olarak kovalar ve saldırır.", Key.Z, "Z");
+            AddStanceSlot(9, UnitStance.Defensive, "Bölgeni Koru", "Savunma", "stance_defensive", "Yakındaki düşmanlara saldırır ancak konuşlandığı bölgeden fazla uzaklaşmaz.", Key.X, "X");
+            AddStanceSlot(10, UnitStance.StandGround, "Yerini Koru", "Sabit Dur", "stance_stand_ground", "Olduğu noktadan kıpırdamadan yalnızca menziline giren hedeflere saldırır.", Key.C, "C");
+            AddStanceSlot(11, UnitStance.Passive, "Pasif", "Saldırma", "stance_passive", "Saldırıya uğrasa bile kendiliğinden karşılık vermez; yalnızca verilen emri uygular.", Key.V, "V");
         }
 
-        private void AddFormationSlot(int index, MilitaryFormation formation, string label, Key hotkey, string hotkeyLabel)
+        private void AddFormationSlot(int index, MilitaryFormation formation, string label, string iconKey, string desc, Key hotkey, string hotkeyLabel)
         {
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
             bool isActive = selMgr != null && selMgr.CurrentFormation == formation;
@@ -460,6 +861,8 @@ namespace Emberfront.UI.TacticalHUD
                 IsEnabled = true,
                 IsActive = isActive,
                 CostColor = isActive ? new Color(0.4f, 1f, 0.4f) : Color.white,
+                Icon = UiIconCatalog.GetFeature(iconKey),
+                TooltipDescription = desc,
                 OnClick = () =>
                 {
                     if (selMgr != null)
@@ -471,7 +874,7 @@ namespace Emberfront.UI.TacticalHUD
             };
         }
 
-        private void AddStanceSlot(int index, UnitStance stance, string label, string modeDesc, Key hotkey, string hotkeyLabel)
+        private void AddStanceSlot(int index, UnitStance stance, string label, string modeDesc, string iconKey, string desc, Key hotkey, string hotkeyLabel)
         {
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
             bool isActive = selMgr != null && selMgr.GetSelectedUnitsPrimaryStance() == stance;
@@ -485,6 +888,8 @@ namespace Emberfront.UI.TacticalHUD
                 IsEnabled = true,
                 IsActive = isActive,
                 CostColor = isActive ? new Color(0.4f, 1f, 0.4f) : Color.white,
+                Icon = UiIconCatalog.GetFeature(iconKey),
+                TooltipDescription = desc,
                 OnClick = () =>
                 {
                     if (selMgr != null)
@@ -496,17 +901,16 @@ namespace Emberfront.UI.TacticalHUD
             };
         }
 
-        /// <summary>Runtime styling (baked HUD is never rebuilt): shrink to fit 2 lines, anchored at the slot bottom, below the title.</summary>
         private static void StyleCostText(TextMeshProUGUI cost)
         {
             cost.enableAutoSizing = true;
             cost.fontSizeMin = 6f;
-            cost.fontSizeMax = 10f;
-            cost.textWrappingMode = TextWrappingModes.Normal;
+            cost.fontSizeMax = 9.5f;
+            cost.textWrappingMode = TextWrappingModes.NoWrap;
             cost.overflowMode = TextOverflowModes.Truncate;
             var rt = cost.rectTransform;
-            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, 2f);
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, 22f);
+            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, 1f);
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, 14f);
         }
 
         private void ApplySlotDataToUI()
@@ -521,11 +925,25 @@ namespace Emberfront.UI.TacticalHUD
                 var cost = slotCostTexts[i];
 
                 if (btn == null) continue;
+                EnsureSlotIconAndHover(i);
+                var iconImg = _slotIcons[i];
 
                 if (data == null)
                 {
                     btn.interactable = false;
-                    if (bg != null) bg.color = new Color(0.25f, 0.25f, 0.25f, 0.35f);
+                    var badge = _hotkeyBadges[i];
+                    if (badge != null) badge.SetActive(false);
+                    if (bg != null)
+                    {
+                        bg.sprite = null;
+                        bg.type = Image.Type.Simple;
+                        bg.color = new Color(0.14f, 0.11f, 0.08f, 0.68f);
+                    }
+                    if (iconImg != null)
+                    {
+                        iconImg.sprite = null;
+                        iconImg.gameObject.SetActive(false);
+                    }
                     if (hotkey != null) hotkey.text = "";
                     if (title != null) title.text = "";
                     if (cost != null) cost.text = "";
@@ -533,20 +951,59 @@ namespace Emberfront.UI.TacticalHUD
                 else
                 {
                     btn.interactable = data.IsEnabled;
+                    bool hasIcon = data.Icon != null;
+
+                    // Parent bg is the 2px outer border frame behind the icon
                     if (bg != null)
                     {
-                        bg.color = data.IsActive ? new Color(0.2f, 0.9f, 1f, 0.95f) : (data.IsEnabled ? Color.white : new Color(0.55f, 0.45f, 0.45f, 0.65f));
+                        bg.sprite = null;
+                        bg.type = Image.Type.Simple;
+                        bg.color = data.IsActive
+                            ? new Color(1f, 0.88f, 0.28f, 1f)
+                            : (data.IsEnabled ? new Color(0.62f, 0.50f, 0.28f, 0.96f) : new Color(0.32f, 0.24f, 0.20f, 0.75f));
                     }
-                    if (hotkey != null) hotkey.text = $"[{data.HotkeyText}]";
-                    if (title != null) title.text = data.Title;
+
+                    // Child SlotIcon renders ON TOP of bg in full vivid color!
+                    if (iconImg != null)
+                    {
+                        iconImg.gameObject.SetActive(hasIcon);
+                        iconImg.sprite = data.Icon;
+                        iconImg.color = data.IsEnabled ? Color.white : new Color(0.45f, 0.40f, 0.40f, 0.92f);
+                    }
+
+                    var badge = _hotkeyBadges[i];
+                    bool hasHotkey = !string.IsNullOrEmpty(data.HotkeyText);
+                    if (badge != null) badge.SetActive(hasHotkey);
+
+                    if (hotkey != null)
+                    {
+                        hotkey.text = hasHotkey ? $"[{data.HotkeyText}]" : "";
+                        hotkey.fontSize = 12.5f;
+                        hotkey.fontStyle = FontStyles.Bold;
+                        // Bright High-Contrast Electric Cyan for unmistakable readability on dark badge
+                        hotkey.color = new Color(0.24f, 0.92f, 1f, 1f);
+                        hotkey.alignment = TextAlignmentOptions.Center;
+                        var hrt = hotkey.rectTransform;
+                        hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 1f);
+                        hrt.anchoredPosition = new Vector2(2f, -2f);
+                        hrt.sizeDelta = new Vector2(26f, 18f);
+                    }
+
+                    if (title != null)
+                    {
+                        title.text = data.Title;
+                        title.color = hasIcon ? new Color(1f, 1f, 1f, 0.005f) : Color.white;
+                    }
+
                     if (cost != null)
                     {
                         StyleCostText(cost);
-                        cost.text = data.Subtitle.Replace(" | ", "  ");
-                        cost.color = data.CostColor;
+                        cost.text = !string.IsNullOrEmpty(data.Subtitle) ? data.Subtitle.Replace(" | ", "  ") : "";
+                        cost.color = hasIcon ? new Color(data.CostColor.r, data.CostColor.g, data.CostColor.b, 0.005f) : data.CostColor;
                     }
                 }
             }
+            UpdateTabHeaders();
         }
 
         private void ClearAllSlots()
@@ -563,6 +1020,28 @@ namespace Emberfront.UI.TacticalHUD
             {
                 _slotData[index].OnClick?.Invoke();
             }
+        }
+    }
+
+    public class ActionSlotHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        private ActionGridUI _grid;
+        private int _index;
+
+        public void Bind(ActionGridUI grid, int index)
+        {
+            _grid = grid;
+            _index = index;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (_grid != null) _grid.OnSlotPointerEnter(_index);
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_grid != null) _grid.OnSlotPointerExit(_index);
         }
     }
 }

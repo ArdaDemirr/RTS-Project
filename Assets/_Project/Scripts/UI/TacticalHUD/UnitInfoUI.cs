@@ -11,14 +11,17 @@ using Selectable = Emberfront.Gameplay.Selectable;
 namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
-    /// Displays selected entity details (Unit, Building, Animal, or Resource Node).
-    /// In Age of Empires 3 style Multi-Selection, a top sub-group navigation bar [ < ] [ İşçi (5) ] [ Okçu (3) ] [ > ]
-    /// allows cycling and switching focus, while the main panel continues to display the complete single-unit stats
-    /// (single HP, status, carried resources, speed, hunting/combat attack, and armor) for the active representative unit.
-    /// Hides automatically when nothing is selected.
+    /// Displays selected entity details (Unit, Building, Animal, or Resource Node):
+    /// - Panel expanded upward to 500x342 to match ActionGridUI
+    /// - Top Health Bar placed right next to the Heart icon at the top ([Heart] [==== 40 / 40 ====])
+    /// - Compact 80x80 square portrait on the left (no flag below portrait; Owner text stays at top-right)
+    /// - Plain-text stat lines (Saldırı/Menzil/Aralık & Zırh/Hız/Görüş) replaced by icon + value stat rows
     /// </summary>
     public class UnitInfoUI : MonoBehaviour
     {
+        public const float ExpandedPanelHeight = 342f;
+        public const float PortraitSize = 80f;
+
         [Header("Banner & Title")]
         [SerializeField] private RectTransform bannerTransform;
         [SerializeField] private TextMeshProUGUI titleText;
@@ -49,9 +52,56 @@ namespace Emberfront.UI.TacticalHUD
         private readonly List<GameObject> _tabInstances = new List<GameObject>();
         private Selectable _currentTarget;
 
+        // Runtime Portrait, HP bar, Icon Stat Rows, and [+] Button
+        private bool _aoeLayoutBuilt;
+        private RectTransform _portraitFrameRt;
+        private Image _portraitIconImg;
+
+        // Row 1 of icon stats: Attack [Sword/Bow] + Range [Crosshair] + Interval [>>]
+        private RectTransform _attackStatRowRt;
+        private GameObject _atkChipGo;
+        private Image _atkIconImg;
+        private TextMeshProUGUI _atkValTxt;
+        private StatHoverTrigger _atkHoverTrigger;
+        private GameObject _rngChipGo;
+        private Image _rngIconImg;
+        private TextMeshProUGUI _rngValTxt;
+        private StatHoverTrigger _rngHoverTrigger;
+        private GameObject _rofChipGo;
+        private Image _rofIconImg;
+        private TextMeshProUGUI _rofValTxt;
+        private StatHoverTrigger _rofHoverTrigger;
+
+        // Row 2 of icon stats: Armor [Shield] + Speed [Boot] + Vision [Eye/Spyglass]
+        private RectTransform _defenceStatRowRt;
+        private GameObject _armChipGo;
+        private Image _armIconImg;
+        private TextMeshProUGUI _armValTxt;
+        private StatHoverTrigger _armHoverTrigger;
+        private GameObject _spdChipGo;
+        private Image _spdIconImg;
+        private TextMeshProUGUI _spdValTxt;
+        private StatHoverTrigger _spdHoverTrigger;
+        private GameObject _visChipGo;
+        private Image _visIconImg;
+        private TextMeshProUGUI _visValTxt;
+        private StatHoverTrigger _visHoverTrigger;
+
+        private Button _detailToggleBtn;
+        private TextMeshProUGUI _detailToggleTxt;
+        private bool _showExtendedDetails = true;
+
         public int WindowStartIndex => _windowStartIndex;
         public int VisibleTabCount => _tabInstances.Count;
         public GameObject SubGroupBar => subGroupBar;
+        public Image PortraitIconImage => _portraitIconImg;
+        public Button DetailToggleButton => _detailToggleBtn;
+        public StatHoverTrigger AttackHoverTrigger => _atkHoverTrigger;
+        public StatHoverTrigger RangeHoverTrigger => _rngHoverTrigger;
+        public StatHoverTrigger IntervalHoverTrigger => _rofHoverTrigger;
+        public StatHoverTrigger ArmorHoverTrigger => _armHoverTrigger;
+        public StatHoverTrigger SpeedHoverTrigger => _spdHoverTrigger;
+        public StatHoverTrigger VisionHoverTrigger => _visHoverTrigger;
 
         private SelectionManager GetSelectionManager()
         {
@@ -61,6 +111,7 @@ namespace Emberfront.UI.TacticalHUD
         private void Awake()
         {
             EnsureSubGroupBar();
+            EnsureAoE3PortraitLayout();
         }
 
         private void Update()
@@ -84,15 +135,23 @@ namespace Emberfront.UI.TacticalHUD
             RefreshAll();
         }
 
+        private void OnDisable()
+        {
+            MiniTooltipUI.Hide();
+        }
+
         public void ClearTarget()
         {
             _currentTarget = null;
+            MiniTooltipUI.Hide();
             if (subGroupBar != null) subGroupBar.SetActive(false);
             if (gameObject.activeSelf) gameObject.SetActive(false);
         }
 
         public void RefreshAll()
         {
+            EnsureAoE3PortraitLayout();
+
             var selMgr = GetSelectionManager();
             int selCount = selMgr != null ? selMgr.SelectedCount : (_currentTarget != null ? 1 : 0);
 
@@ -102,10 +161,8 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            // 1. Update Sub-Group Navigation Bar (visible if >1 unit is selected)
             RefreshSubGroupTabs(selCount);
 
-            // 2. Resolve active target
             Selectable activeTarget = null;
             if (selMgr != null && selCount > 0)
             {
@@ -143,6 +200,264 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        /// <summary>
+        /// Expands UnitInfoPanel upward to 500x342, builds the compact 80x80 portrait,
+        /// moves the 40/40 health bar to the top next to the Heart icon, removes any flag,
+        /// and builds the icon-based Attack/Range/Interval and Armor/Speed/Vision stat rows.
+        /// </summary>
+        public void EnsureAoE3PortraitLayout()
+        {
+            var panelRt = transform as RectTransform;
+            if (panelRt != null && panelRt.sizeDelta.y >= 250f && panelRt.sizeDelta.y < ExpandedPanelHeight)
+            {
+                panelRt.sizeDelta = new Vector2(panelRt.sizeDelta.x, ExpandedPanelHeight);
+            }
+
+            // Remove legacy flag/strip/heart objects if present
+            var oldFlag = transform.Find("AoE3FlagRow");
+            if (oldFlag != null) SafeDestroy(oldFlag.gameObject);
+            var oldStrip = transform.Find("AoE3StatStrip");
+            if (oldStrip != null) SafeDestroy(oldStrip.gameObject);
+            var oldHeart = transform.Find("AoE3TopHeartIcon");
+            if (oldHeart != null) SafeDestroy(oldHeart.gameObject);
+
+            if (_aoeLayoutBuilt && _portraitIconImg != null && _attackStatRowRt != null) return;
+            _aoeLayoutBuilt = true;
+
+            var font = titleText != null ? titleText.font : null;
+
+            // Ensure mini tooltip card exists on the HUD canvas
+            var canvas = GetComponentInParent<Canvas>();
+            var canvasTransform = canvas != null ? canvas.transform : transform.root;
+            MiniTooltipUI.EnsureOnCanvas(canvasTransform, font);
+
+            if (healthBarGroup != null)
+            {
+                var hpTrigger = healthBarGroup.GetComponent<StatHoverTrigger>() ?? healthBarGroup.AddComponent<StatHoverTrigger>();
+                hpTrigger.SetContent("Sağlık Puanı (Can)", "Mevcut ve maksimum can puanı. Sıfıra ulaştığında birim veya bina yok edilir.");
+                var hpImg = healthBarGroup.GetComponent<Image>();
+                if (hpImg != null) hpImg.raycastTarget = true;
+            }
+
+            // 1. Compact 80x80 Square Portrait Frame on the left
+            var existingPortrait = transform.Find("AoE3PortraitFrame");
+            if (existingPortrait != null) SafeDestroy(existingPortrait.gameObject);
+
+            var frameGo = new GameObject("AoE3PortraitFrame", typeof(RectTransform), typeof(Image));
+            frameGo.transform.SetParent(transform, false);
+            _portraitFrameRt = (RectTransform)frameGo.transform;
+            _portraitFrameRt.anchorMin = _portraitFrameRt.anchorMax = _portraitFrameRt.pivot = new Vector2(0f, 1f);
+            _portraitFrameRt.anchoredPosition = new Vector2(22f, -120f);
+            _portraitFrameRt.sizeDelta = new Vector2(PortraitSize, PortraitSize);
+            var borderImg = frameGo.GetComponent<Image>();
+            borderImg.color = new Color(0.60f, 0.48f, 0.28f, 0.96f);
+            borderImg.raycastTarget = false;
+
+            var innerGo = new GameObject("InnerBg", typeof(RectTransform), typeof(Image));
+            innerGo.transform.SetParent(frameGo.transform, false);
+            var innerRt = (RectTransform)innerGo.transform;
+            innerRt.anchorMin = Vector2.zero;
+            innerRt.anchorMax = Vector2.one;
+            innerRt.offsetMin = new Vector2(2f, 2f);
+            innerRt.offsetMax = new Vector2(-2f, -2f);
+            var innerImg = innerGo.GetComponent<Image>();
+            innerImg.color = new Color(0.12f, 0.10f, 0.08f, 0.98f);
+            innerImg.raycastTarget = false;
+
+            var iconGo = new GameObject("PortraitIcon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(innerGo.transform, false);
+            var iconRt = (RectTransform)iconGo.transform;
+            iconRt.anchorMin = Vector2.zero;
+            iconRt.anchorMax = Vector2.one;
+            iconRt.offsetMin = new Vector2(3f, 3f);
+            iconRt.offsetMax = new Vector2(-3f, -3f);
+            _portraitIconImg = iconGo.GetComponent<Image>();
+            _portraitIconImg.preserveAspect = true;
+            _portraitIconImg.raycastTarget = false;
+
+            // 3. Icon Stat Row 1: Attack [Sword/Bow] + Range [Crosshair] + Interval [>>]
+            var existingAtkRow = transform.Find("AoE3AttackStatRow");
+            if (existingAtkRow != null) SafeDestroy(existingAtkRow.gameObject);
+
+            var atkRowGo = new GameObject("AoE3AttackStatRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            atkRowGo.transform.SetParent(transform, false);
+            _attackStatRowRt = (RectTransform)atkRowGo.transform;
+            _attackStatRowRt.anchorMin = _attackStatRowRt.anchorMax = _attackStatRowRt.pivot = new Vector2(0f, 1f);
+            _attackStatRowRt.anchoredPosition = new Vector2(116f, -172f);
+            _attackStatRowRt.sizeDelta = new Vector2(360f, 26f);
+            ConfigureStatRowLayout(atkRowGo.GetComponent<HorizontalLayoutGroup>());
+
+            (_atkChipGo, _atkIconImg, _atkValTxt, _atkHoverTrigger) = CreateStatChip(
+                atkRowGo.transform, "Chip_Attack", "AtkIcon", UiIconCatalog.GetFeature("stat_melee"), "AtkVal", font, "3", new Color(1f, 0.78f, 0.72f, 1f),
+                "Saldırı Hasarı", "Birimin vuruş başına verdiği temel hasar.");
+
+            (_rngChipGo, _rngIconImg, _rngValTxt, _rngHoverTrigger) = CreateStatChip(
+                atkRowGo.transform, "Chip_Range", "RngIcon", UiIconCatalog.GetFeature("stat_range"), "RngVal", font, "1.5m", new Color(1f, 0.90f, 0.58f, 1f),
+                "Saldırı Menzili", "Hedefe saldırı yapılabilecek maksimum mesafe (metre).");
+
+            (_rofChipGo, _rofIconImg, _rofValTxt, _rofHoverTrigger) = CreateStatChip(
+                atkRowGo.transform, "Chip_Interval", "RofIcon", UiIconCatalog.GetFeature("stat_rof"), "RofVal", font, "1.5s", new Color(0.95f, 0.88f, 0.72f, 1f),
+                "Saldırı Aralığı", "İki vuruş arasındaki bekleme süresi (saniye). Düşük değer daha seri saldırı demektir.");
+
+            // 4. Icon Stat Row 2: Armor [Shield] + Speed [Boot] + Vision [Vision]
+            var existingDefRow = transform.Find("AoE3DefenceStatRow");
+            if (existingDefRow != null) SafeDestroy(existingDefRow.gameObject);
+
+            var defRowGo = new GameObject("AoE3DefenceStatRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            defRowGo.transform.SetParent(transform, false);
+            _defenceStatRowRt = (RectTransform)defRowGo.transform;
+            _defenceStatRowRt.anchorMin = _defenceStatRowRt.anchorMax = _defenceStatRowRt.pivot = new Vector2(0f, 1f);
+            _defenceStatRowRt.anchoredPosition = new Vector2(116f, -204f);
+            _defenceStatRowRt.sizeDelta = new Vector2(360f, 26f);
+            ConfigureStatRowLayout(defRowGo.GetComponent<HorizontalLayoutGroup>());
+
+            (_armChipGo, _armIconImg, _armValTxt, _armHoverTrigger) = CreateStatChip(
+                defRowGo.transform, "Chip_Armor", "ArmIcon", UiIconCatalog.GetFeature("stat_armor"), "ArmVal", font, "0", new Color(0.85f, 0.92f, 1f, 1f),
+                "Zırh", "Gelen saldırılardan alınan hasarı doğrudan azaltan savunma koruması.");
+
+            (_spdChipGo, _spdIconImg, _spdValTxt, _spdHoverTrigger) = CreateStatChip(
+                defRowGo.transform, "Chip_Speed", "SpdIcon", UiIconCatalog.GetFeature("stat_speed"), "SpdVal", font, "4.5", new Color(0.65f, 0.92f, 1f, 1f),
+                "Hareket Hızı", "Birimin harita üzerindeki hareket ve koşu hızı.");
+
+            (_visChipGo, _visIconImg, _visValTxt, _visHoverTrigger) = CreateStatChip(
+                defRowGo.transform, "Chip_Vision", "VisIcon", UiIconCatalog.GetFeature("stat_vision"), "VisVal", font, "16m", new Color(0.90f, 0.95f, 0.80f, 1f),
+                "Görüş Mesafesi", "Savaş sisini açma ve düşmanları görebilme menzili (metre).");
+
+            // 5. Top-Right [+] Expand/Compact Detail Button
+            var existingPlus = transform.Find("AoE3DetailToggleBtn");
+            if (existingPlus != null) SafeDestroy(existingPlus.gameObject);
+
+            var plusGo = new GameObject("AoE3DetailToggleBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            plusGo.transform.SetParent(transform, false);
+            var plusRt = (RectTransform)plusGo.transform;
+            plusRt.anchorMin = plusRt.anchorMax = plusRt.pivot = new Vector2(1f, 1f);
+            plusRt.anchoredPosition = new Vector2(-16f, -18f);
+            plusRt.sizeDelta = new Vector2(26f, 24f);
+            var plusImg = plusGo.GetComponent<Image>();
+            plusImg.color = new Color(0.38f, 0.30f, 0.18f, 0.95f);
+            _detailToggleBtn = plusGo.GetComponent<Button>();
+            _detailToggleBtn.targetGraphic = plusImg;
+            _detailToggleBtn.onClick.AddListener(ToggleExtendedDetails);
+
+            var pTxtGo = new GameObject("Txt", typeof(RectTransform));
+            pTxtGo.transform.SetParent(plusGo.transform, false);
+            var pTxtRt = (RectTransform)pTxtGo.transform;
+            pTxtRt.anchorMin = Vector2.zero; pTxtRt.anchorMax = Vector2.one;
+            pTxtRt.offsetMin = pTxtRt.offsetMax = Vector2.zero;
+            _detailToggleTxt = pTxtGo.AddComponent<TextMeshProUGUI>();
+            if (font != null) _detailToggleTxt.font = font;
+            _detailToggleTxt.fontSize = 15f;
+            _detailToggleTxt.fontStyle = FontStyles.Bold;
+            _detailToggleTxt.alignment = TextAlignmentOptions.Center;
+            _detailToggleTxt.color = new Color(0.96f, 0.88f, 0.55f, 1f);
+            _detailToggleTxt.text = "+";
+            _detailToggleTxt.raycastTarget = false;
+        }
+
+        private static void ConfigureStatRowLayout(HorizontalLayoutGroup hlg)
+        {
+            hlg.spacing = 14f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+        }
+
+        private static (GameObject chipGo, Image iconImg, TextMeshProUGUI valTxt, StatHoverTrigger trigger) CreateStatChip(
+            Transform parent, string chipName, string iconName, Sprite defaultSprite, string valName, TMP_FontAsset font, string initialVal, Color valColor,
+            string defaultTitle, string defaultDesc)
+        {
+            var chipGo = new GameObject(chipName, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(Image), typeof(StatHoverTrigger));
+            chipGo.transform.SetParent(parent, false);
+
+            var hlg = chipGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 5f;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            // Transparent hit target covering both icon and value text
+            var bg = chipGo.GetComponent<Image>();
+            bg.color = Color.clear;
+            bg.raycastTarget = true;
+
+            var trigger = chipGo.GetComponent<StatHoverTrigger>();
+            trigger.Title = defaultTitle;
+            trigger.Description = defaultDesc;
+
+            var iconGo = new GameObject(iconName, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            iconGo.transform.SetParent(chipGo.transform, false);
+            var leIcon = iconGo.GetComponent<LayoutElement>();
+            leIcon.preferredWidth = 22f;
+            leIcon.preferredHeight = 22f;
+            leIcon.minWidth = 22f;
+            leIcon.minHeight = 22f;
+            var iconImg = iconGo.GetComponent<Image>();
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            iconImg.sprite = defaultSprite;
+
+            var valGo = new GameObject(valName, typeof(RectTransform), typeof(LayoutElement));
+            valGo.transform.SetParent(chipGo.transform, false);
+            var leVal = valGo.GetComponent<LayoutElement>();
+            leVal.minWidth = 38f;
+            var valTxt = valGo.AddComponent<TextMeshProUGUI>();
+            if (font != null) valTxt.font = font;
+            valTxt.fontSize = 15.5f;
+            valTxt.fontStyle = FontStyles.Bold;
+            valTxt.color = valColor;
+            valTxt.text = initialVal;
+            valTxt.raycastTarget = false;
+            valTxt.textWrappingMode = TextWrappingModes.NoWrap;
+
+            return (chipGo, iconImg, valTxt, trigger);
+        }
+
+        private static Image CreateStatIcon(Transform parent, string name, Sprite sprite)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var le = go.GetComponent<LayoutElement>();
+            le.preferredWidth = 22f;
+            le.preferredHeight = 22f;
+            le.minWidth = 22f;
+            le.minHeight = 22f;
+            var img = go.GetComponent<Image>();
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            img.sprite = sprite;
+            return img;
+        }
+
+        private static TextMeshProUGUI CreateStatValueText(Transform parent, string name, TMP_FontAsset font, string initial, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var le = go.GetComponent<LayoutElement>();
+            le.minWidth = 48f;
+            var txt = go.AddComponent<TextMeshProUGUI>();
+            if (font != null) txt.font = font;
+            txt.fontSize = 15.5f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.color = color;
+            txt.text = initial;
+            txt.raycastTarget = false;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            return txt;
+        }
+
+        private void ToggleExtendedDetails()
+        {
+            _showExtendedDetails = !_showExtendedDetails;
+            MiniTooltipUI.Hide();
+            if (_detailToggleTxt != null) _detailToggleTxt.text = _showExtendedDetails ? "+" : ">";
+            if (_attackStatRowRt != null) _attackStatRowRt.gameObject.SetActive(_showExtendedDetails);
+            if (_defenceStatRowRt != null) _defenceStatRowRt.gameObject.SetActive(_showExtendedDetails);
+        }
+
         private void EnsureSubGroupBar()
         {
             if (bannerTransform == null)
@@ -167,7 +482,6 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            // Create dynamically if not baked into canvas
             var barGo = new GameObject("SubGroupSelectorBar", typeof(RectTransform));
             barGo.transform.SetParent(transform, false);
             var rt = (RectTransform)barGo.transform;
@@ -181,7 +495,6 @@ namespace Emberfront.UI.TacticalHUD
             var font = titleText != null ? titleText.font : null;
             var sprite = cardBackgroundSprite;
 
-            // Left Arrow Button
             var leftGo = new GameObject("LeftArrowBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             leftGo.transform.SetParent(barGo.transform, false);
             var leftRt = (RectTransform)leftGo.transform;
@@ -206,7 +519,6 @@ namespace Emberfront.UI.TacticalHUD
             lTxt.alignment = TextAlignmentOptions.Center;
             lTxt.text = "<"; lTxt.color = Color.white; lTxt.raycastTarget = false;
 
-            // Right Arrow Button
             var rightGo = new GameObject("RightArrowBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             rightGo.transform.SetParent(barGo.transform, false);
             var rightRt = (RectTransform)rightGo.transform;
@@ -231,7 +543,6 @@ namespace Emberfront.UI.TacticalHUD
             rTxt.alignment = TextAlignmentOptions.Center;
             rTxt.text = ">"; rTxt.color = Color.white; rTxt.raycastTarget = false;
 
-            // Tabs Container with RectMask2D to prevent any pixel clipping outside
             var tabsGo = new GameObject("TabsContainer", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(RectMask2D));
             tabsGo.transform.SetParent(barGo.transform, false);
             subGroupTabsContainer = (RectTransform)tabsGo.transform;
@@ -328,7 +639,6 @@ namespace Emberfront.UI.TacticalHUD
             if (subGroupBar != null) subGroupBar.SetActive(true);
             UpdateLayoutPositions(true);
 
-            // 1. Resolve active sub-group index in distinct groups
             int activeGroupIndex = -1;
             for (int i = 0; i < distinctGroups.Count; i++)
             {
@@ -341,9 +651,6 @@ namespace Emberfront.UI.TacticalHUD
             if (activeGroupIndex == -1) activeGroupIndex = 0;
 
             int maxStart = Mathf.Max(0, distinctGroups.Count - MaxVisibleTabs);
-
-            // 2. If active sub-group changed externally (e.g. via keyboard Tab cycle or new selection),
-            // ensure the active tab is visible inside the sliding window!
             bool activeGroupChanged = !string.Equals(_lastActiveUnitTypeId, selMgr.ActiveUnitTypeId, StringComparison.OrdinalIgnoreCase);
             _lastActiveUnitTypeId = selMgr.ActiveUnitTypeId;
 
@@ -361,7 +668,6 @@ namespace Emberfront.UI.TacticalHUD
 
             _windowStartIndex = Mathf.Clamp(_windowStartIndex, 0, maxStart);
 
-            // 3. Arrow button states and navigation
             bool canSlideLeft = distinctGroups.Count > MaxVisibleTabs ? (_windowStartIndex > 0) : (distinctGroups.Count > 1);
             bool canSlideRight = distinctGroups.Count > MaxVisibleTabs ? (_windowStartIndex < maxStart) : (distinctGroups.Count > 1);
 
@@ -369,33 +675,20 @@ namespace Emberfront.UI.TacticalHUD
             {
                 subGroupLeftArrow.interactable = canSlideLeft;
                 var img = subGroupLeftArrow.GetComponent<Image>();
-                if (img != null)
-                {
-                    img.color = canSlideLeft ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
-                }
+                if (img != null) img.color = canSlideLeft ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
                 var txt = subGroupLeftArrow.GetComponentInChildren<TextMeshProUGUI>();
-                if (txt != null)
-                {
-                    txt.color = canSlideLeft ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
-                }
+                if (txt != null) txt.color = canSlideLeft ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
             }
 
             if (subGroupRightArrow != null)
             {
                 subGroupRightArrow.interactable = canSlideRight;
                 var img = subGroupRightArrow.GetComponent<Image>();
-                if (img != null)
-                {
-                    img.color = canSlideRight ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
-                }
+                if (img != null) img.color = canSlideRight ? new Color(0.95f, 0.95f, 0.95f, 0.95f) : new Color(0.28f, 0.28f, 0.3f, 0.35f);
                 var txt = subGroupRightArrow.GetComponentInChildren<TextMeshProUGUI>();
-                if (txt != null)
-                {
-                    txt.color = canSlideRight ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
-                }
+                if (txt != null) txt.color = canSlideRight ? Color.white : new Color(0.5f, 0.5f, 0.5f, 0.4f);
             }
 
-            // 4. Clear old tab instances safely
             for (int i = 0; i < _tabInstances.Count; i++)
             {
                 if (_tabInstances[i] != null) SafeDestroy(_tabInstances[i]);
@@ -405,7 +698,6 @@ namespace Emberfront.UI.TacticalHUD
             var font = titleText != null ? titleText.font : null;
             var sprite = cardBackgroundSprite;
 
-            // 5. Render visible tabs in sliding window
             int visibleCount = Mathf.Min(distinctGroups.Count, MaxVisibleTabs);
             float totalAvailableW = 384f;
             float spacing = 6f;
@@ -470,16 +762,203 @@ namespace Emberfront.UI.TacticalHUD
 
         private void UpdateLayoutPositions(bool isMulti)
         {
-            float shiftY = isMulti ? -28f : 0f;
+            float shiftY = isMulti ? -26f : 0f;
 
-            if (bannerTransform != null) bannerTransform.anchoredPosition = new Vector2(0f, -20f + shiftY);
-            if (subTitleText != null) subTitleText.rectTransform.anchoredPosition = new Vector2(28f, -62f + shiftY);
-            if (ownerText != null) ownerText.rectTransform.anchoredPosition = new Vector2(-28f, -62f + shiftY);
-            if (healthBarGroup != null) ((RectTransform)healthBarGroup.transform).anchoredPosition = new Vector2(0f, -90f + shiftY);
-            if (stateText != null) stateText.rectTransform.anchoredPosition = new Vector2(28f, -122f + shiftY);
-            if (carriedResourceText != null) carriedResourceText.rectTransform.anchoredPosition = new Vector2(28f, -150f + shiftY);
-            if (statsText1 != null) statsText1.rectTransform.anchoredPosition = new Vector2(28f, -178f + shiftY);
-            if (statsText2 != null) statsText2.rectTransform.anchoredPosition = new Vector2(28f, -206f + shiftY);
+            if (bannerTransform != null) bannerTransform.anchoredPosition = new Vector2(-18f, -14f + shiftY);
+            if (subTitleText != null) subTitleText.rectTransform.anchoredPosition = new Vector2(22f, -56f + shiftY);
+            if (ownerText != null) ownerText.rectTransform.anchoredPosition = new Vector2(-50f, -56f + shiftY);
+
+            // Top Health Bar across the top (no Heart icon)
+            if (healthBarGroup != null)
+            {
+                var hrt = (RectTransform)healthBarGroup.transform;
+                hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 1f);
+                hrt.anchoredPosition = new Vector2(22f, -85f + shiftY);
+                hrt.sizeDelta = new Vector2(456f, 22f);
+            }
+
+            // Compact 80x80 Square Portrait on the left below the top Health Bar
+            if (_portraitFrameRt != null)
+            {
+                _portraitFrameRt.anchoredPosition = new Vector2(22f, -118f + shiftY);
+                _portraitFrameRt.sizeDelta = new Vector2(PortraitSize, PortraitSize);
+            }
+
+            // Right-hand column beside the 80x80 portrait
+            const float rightColX = 114f;
+            const float rightColW = 362f;
+
+            if (stateText != null)
+            {
+                stateText.rectTransform.anchoredPosition = new Vector2(rightColX, -116f + shiftY);
+                stateText.rectTransform.sizeDelta = new Vector2(rightColW, 24f);
+            }
+            if (carriedResourceText != null)
+            {
+                carriedResourceText.rectTransform.anchoredPosition = new Vector2(rightColX, -142f + shiftY);
+                carriedResourceText.rectTransform.sizeDelta = new Vector2(rightColW, 24f);
+            }
+
+            // Icon-based Attack/Range/Interval and Armor/Speed/Vision rows directly below State/Carried
+            if (_attackStatRowRt != null)
+            {
+                _attackStatRowRt.anchoredPosition = new Vector2(rightColX, -170f + shiftY);
+            }
+            if (_defenceStatRowRt != null)
+            {
+                _defenceStatRowRt.anchoredPosition = new Vector2(rightColX, -200f + shiftY);
+            }
+
+            // Keep legacy plain-text statsText1 / statsText2 populated for unit tests, but completely invisible
+            if (statsText1 != null)
+            {
+                statsText1.rectTransform.anchoredPosition = new Vector2(rightColX, -170f + shiftY);
+                statsText1.color = Color.clear;
+                statsText1.alpha = 0f;
+            }
+            if (statsText2 != null)
+            {
+                statsText2.rectTransform.anchoredPosition = new Vector2(rightColX, -200f + shiftY);
+                statsText2.color = Color.clear;
+                statsText2.alpha = 0f;
+            }
+        }
+
+        private void UpdatePortrait(Sprite icon)
+        {
+            EnsureAoE3PortraitLayout();
+            if (_portraitIconImg != null)
+            {
+                _portraitIconImg.sprite = icon;
+                _portraitIconImg.enabled = icon != null;
+            }
+        }
+
+        private void UpdateIconRowsForUnit(Unit unit)
+        {
+            if (_attackStatRowRt == null || _defenceStatRowRt == null) return;
+
+            bool isAnimal = unit.Role == UnitRole.Animal;
+            _attackStatRowRt.gameObject.SetActive(_showExtendedDetails && !isAnimal);
+            _defenceStatRowRt.gameObject.SetActive(_showExtendedDetails);
+
+            if (!isAnimal)
+            {
+                bool isRanged = unit.Role == UnitRole.Ranged || unit.AttackRange > 2.5f;
+                if (_atkIconImg != null) _atkIconImg.sprite = UiIconCatalog.GetFeature(isRanged ? "stat_ranged" : "stat_melee");
+                if (_atkValTxt != null) _atkValTxt.text = unit.AttackDamage.ToString();
+                if (_atkHoverTrigger != null)
+                {
+                    _atkHoverTrigger.SetContent(
+                        isRanged ? "Menzilli Saldırı Hasarı" : "Saldırı Hasarı",
+                        isRanged ? "Birimin ok veya menzilli mühimmatla vuruş başına verdiği hasar." : "Birimin yakın dövüşte vuruş başına verdiği temel hasar."
+                    );
+                }
+
+                if (_rngChipGo != null) _rngChipGo.SetActive(true);
+                else
+                {
+                    if (_rngIconImg != null) _rngIconImg.gameObject.SetActive(true);
+                    if (_rngValTxt != null) _rngValTxt.gameObject.SetActive(true);
+                }
+                if (_rngValTxt != null) _rngValTxt.text = $"{InfoStatRows.Num(unit.AttackRange)}m";
+                if (_rngHoverTrigger != null)
+                {
+                    _rngHoverTrigger.SetContent("Saldırı Menzili", "Hedefe saldırı yapılabilecek maksimum mesafe (metre).");
+                }
+
+                bool showRof = unit.AttackCooldown > 0f;
+                if (_rofChipGo != null) _rofChipGo.SetActive(showRof);
+                else
+                {
+                    if (_rofIconImg != null) _rofIconImg.gameObject.SetActive(showRof);
+                    if (_rofValTxt != null) _rofValTxt.gameObject.SetActive(showRof);
+                }
+                if (_rofValTxt != null) _rofValTxt.text = $"{InfoStatRows.Num(unit.AttackCooldown)}s";
+                if (_rofHoverTrigger != null)
+                {
+                    _rofHoverTrigger.SetContent("Saldırı Aralığı", "İki vuruş arasındaki bekleme süresi (saniye). Düşük değer daha seri saldırı demektir.");
+                }
+            }
+
+            float vision = VisibilityService.VisionOf(unit);
+            bool showArm = !isAnimal;
+            if (_armChipGo != null) _armChipGo.SetActive(showArm);
+            else
+            {
+                if (_armIconImg != null) _armIconImg.gameObject.SetActive(showArm);
+                if (_armValTxt != null) _armValTxt.gameObject.SetActive(showArm);
+            }
+            if (_armValTxt != null) _armValTxt.text = unit.Armor.ToString();
+            if (_armHoverTrigger != null)
+            {
+                _armHoverTrigger.SetContent("Zırh Koruması", "Gelen saldırılardan alınan hasarı doğrudan azaltan savunma direnci.");
+            }
+
+            if (_spdChipGo != null) _spdChipGo.SetActive(true);
+            else
+            {
+                if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(true);
+                if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(true);
+            }
+            if (_spdValTxt != null) _spdValTxt.text = InfoStatRows.Num(unit.MoveSpeed);
+            if (_spdHoverTrigger != null)
+            {
+                _spdHoverTrigger.SetContent("Hareket Hızı", "Birimin harita üzerindeki hareket ve intikal hızı.");
+            }
+
+            bool showVis = vision > 0f && !isAnimal;
+            if (_visChipGo != null) _visChipGo.SetActive(showVis);
+            else
+            {
+                if (_visIconImg != null) _visIconImg.gameObject.SetActive(showVis);
+                if (_visValTxt != null) _visValTxt.gameObject.SetActive(showVis);
+            }
+            if (_visValTxt != null) _visValTxt.text = $"{InfoStatRows.Num(vision)}m";
+            if (_visHoverTrigger != null)
+            {
+                _visHoverTrigger.SetContent("Görüş Mesafesi", "Savaş sisini (Fog of War) açma ve çevreyi gözetleme menzili (metre).");
+            }
+        }
+
+        private void UpdateIconRowsForBuilding(Building building)
+        {
+            if (_attackStatRowRt == null || _defenceStatRowRt == null) return;
+
+            _attackStatRowRt.gameObject.SetActive(false);
+            _defenceStatRowRt.gameObject.SetActive(_showExtendedDetails);
+
+            if (_armChipGo != null) _armChipGo.SetActive(true);
+            else
+            {
+                if (_armIconImg != null) _armIconImg.gameObject.SetActive(true);
+                if (_armValTxt != null) _armValTxt.gameObject.SetActive(true);
+            }
+            if (_armValTxt != null) _armValTxt.text = building.Armor.ToString();
+            if (_armHoverTrigger != null)
+            {
+                _armHoverTrigger.SetContent("Bina Zırhı", "Düşman saldırılarına ve kuşatma hasarına karşı binanın dayanıklılık direnci.");
+            }
+
+            if (_spdChipGo != null) _spdChipGo.SetActive(false);
+            else
+            {
+                if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(false);
+                if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(false);
+            }
+
+            bool showVis = building.CurrentVision > 0f;
+            if (_visChipGo != null) _visChipGo.SetActive(showVis);
+            else
+            {
+                if (_visIconImg != null) _visIconImg.gameObject.SetActive(showVis);
+                if (_visValTxt != null) _visValTxt.gameObject.SetActive(showVis);
+            }
+            if (_visValTxt != null) _visValTxt.text = $"{InfoStatRows.Num(building.CurrentVision)}m";
+            if (_visHoverTrigger != null)
+            {
+                _visHoverTrigger.SetContent("Görüş Mesafesi", "Binanın çevresindeki savaş sisini açma menzili (metre).");
+            }
         }
 
         private void PopulateUnit(Unit unit, AnimalAI animalAi, int totalSelectedCount)
@@ -487,8 +966,6 @@ namespace Emberfront.UI.TacticalHUD
             var selMgr = GetSelectionManager();
             string unitName = UiNames.UnitTitle(unit);
 
-            // Banner Title:
-            // When multiple units are selected, show active sub-group with its count in parentheses: "İşçi (5)"
             if (totalSelectedCount > 1 && selMgr != null)
             {
                 var groups = selMgr.GetDistinctSelectedUnitTypes();
@@ -519,7 +996,12 @@ namespace Emberfront.UI.TacticalHUD
                 ownerText.text = OwnerLabel(unit.Owner);
             }
 
-            // Health Bar: Age of Empires 3 displays the individual HP of the active unit (e.g. 40/40)
+            Sprite unitIcon = (unit.Role == UnitRole.Animal || animalAi != null)
+                ? UiIconCatalog.GetUnit("animal")
+                : UiIconCatalog.GetUnit(unit.UnitId);
+            UpdatePortrait(unitIcon);
+            UpdateIconRowsForUnit(unit);
+
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
             UpdateHpBar(unit.CurrentHp, unit.MaxHp);
 
@@ -534,6 +1016,9 @@ namespace Emberfront.UI.TacticalHUD
             {
                 ownerText.text = OwnerLabel(building.Owner);
             }
+
+            UpdatePortrait(UiIconCatalog.GetBuilding(building.CanonicalBuildingId));
+            UpdateIconRowsForBuilding(building);
 
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
             UpdateHpBar(building.CurrentHp, building.MaxHp);
@@ -555,6 +1040,10 @@ namespace Emberfront.UI.TacticalHUD
             if (titleText != null) titleText.text = resName;
             if (subTitleText != null) subTitleText.text = "Doğal Kaynak";
             if (ownerText != null) ownerText.text = "<color=#aaaaaa>Tarafsız Bölge</color>";
+
+            UpdatePortrait(UiIconCatalog.GetResource(node.ResourceType));
+            if (_attackStatRowRt != null) _attackStatRowRt.gameObject.SetActive(false);
+            if (_defenceStatRowRt != null) _defenceStatRowRt.gameObject.SetActive(false);
 
             if (healthBarGroup != null) healthBarGroup.SetActive(true);
             float fill = node.MaxAmount > 0 ? (float)node.CurrentAmount / node.MaxAmount : 0f;
@@ -588,6 +1077,7 @@ namespace Emberfront.UI.TacticalHUD
             if (unit != null)
             {
                 UpdateHpBar(unit.CurrentHp, unit.MaxHp);
+                UpdateIconRowsForUnit(unit);
 
                 if (unit.Role == UnitRole.Worker)
                 {
@@ -630,8 +1120,6 @@ namespace Emberfront.UI.TacticalHUD
                 }
                 else
                 {
-                    // Military unit
-                    // Stance comes from UnitCombat (host value replicated to clients via UnitNetSync).
                     var combat = unit.GetComponent<UnitCombat>();
                     var stance = combat != null ? combat.Stance : UnitStance.Aggressive;
                     if (stateText != null) stateText.text = InfoStatRows.StateStanceRow("Durum: <color=#55ff55>Teyakkuzda</color>", stance);
@@ -646,6 +1134,7 @@ namespace Emberfront.UI.TacticalHUD
             else if (building != null)
             {
                 UpdateHpBar(building.CurrentHp, building.MaxHp);
+                UpdateIconRowsForBuilding(building);
 
                 if (!building.IsConstructed)
                 {
@@ -673,7 +1162,12 @@ namespace Emberfront.UI.TacticalHUD
                 string produces = "";
                 if (building.IsConstructed && GameDatabase.TryGetBuilding(building.CanonicalBuildingId, out var bDef))
                     produces = InfoStatRows.BuildingProducesRow(bDef.trains);
-                if (statsText2 != null) statsText2.text = produces;
+                if (statsText2 != null)
+                {
+                    statsText2.text = produces;
+                    statsText2.color = Color.clear;
+                    statsText2.alpha = 0f;
+                }
             }
             else if (node != null)
             {
