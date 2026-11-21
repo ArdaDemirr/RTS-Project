@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -29,6 +30,8 @@ import agent.loop
 from agent.loop import EMPTY_PLAN, AgentResult
 from agent.router import BLOCKED, BLOCKED_WARNING, route_question
 from agent.service import AgentService
+from rag import dense
+from rag import search as rag_search
 
 load_env()
 logging.getLogger("agent").setLevel(logging.INFO)
@@ -72,8 +75,30 @@ async def _warmup() -> None:
         log.warning("LLM warm-up failed: %s", e)
 
 
+def _rag_warm() -> None:
+    """Embed the KB now (thread body). dense.warm fails soft (returns False without an embedder), and any other
+    error is logged here, so the thread never raises."""
+    try:
+        ids, bodies, _ = rag_search._build()
+        if not dense.warm(ids, bodies):
+            log.info("RAG warm-up: no embedder, BM25 only")
+    except Exception as e:  # noqa: BLE001
+        log.warning("RAG warm-up failed: %s", e)
+
+
+def start_rag_warm() -> threading.Thread | None:
+    """Start the KB embedding in a daemon thread so startup is never blocked. Only in auto/hybrid mode
+    (bm25 never uses the embedder). Returns the thread (None when skipped)."""
+    if dense.mode() == "bm25":
+        return None
+    t = threading.Thread(target=_rag_warm, name="rag-warm", daemon=True)
+    t.start()
+    return t
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    start_rag_warm()
     warm = asyncio.create_task(_warmup()) if env("GATEWAY_WARMUP", "1") == "1" else None
     yield
     if warm is not None:

@@ -19,19 +19,33 @@ namespace Emberfront.Network.Sync
         [Networked] public int AttackCount { get; set; }     // attack swings so far; clients replay new ones
         [Networked] public byte Activity { get; set; }       // UnitAnimator.ActivityCode: chop/mine/forage/build/work
         [Networked] public byte Stance { get; set; }         // UnitStance chosen via SetStanceCommand (host applies it)
+        [Networked] public byte Job { get; set; }            // NetWorkerJob: the worker's order (gather type / build / repair)
+        [Networked] public byte Shot { get; set; }           // ShotCodec: shot counter + projectile type; clients replay new shots
+        [Networked] public Vector3 ShotTarget { get; set; }  // aim point of the last shot (changes only when a ranged unit fires)
         [Networked] public NetworkBool Ready { get; set; }   // false until the host wrote the first state
 
         Unit _unit;
         UnitCombat _combat;
+        Gatherer _gatherer;
+        WorkerBuilder _builder;
+        WorkerJobReplica _jobReplica;
 
         public override void Spawned()
         {
             _unit = GetComponent<Unit>();
             _combat = GetComponent<UnitCombat>();
+            _gatherer = GetComponent<Gatherer>();
+            _builder = GetComponent<WorkerBuilder>();
             // NetworkId is the same on every peer, so commands can name this unit across machines
             EntityRegistry.Assign(_unit, new Emberfront.Core.EntityId(EntityRegistry.NetworkIdBase + (int)Object.Id.Raw));
             if (HasStateAuthority) WriteState();
-            else StopLocalSimulation();
+            else
+            {
+                StopLocalSimulation();
+                // clients' Gatherer/WorkerBuilder are off: the worker counters read the host's job from here
+                if (_gatherer != null || _builder != null)
+                    _jobReplica = TryGetComponent<WorkerJobReplica>(out var r) ? r : gameObject.AddComponent<WorkerJobReplica>();
+            }
         }
 
         public override void FixedUpdateNetwork()
@@ -52,7 +66,13 @@ namespace Emberfront.Network.Sync
                 AttackCount = _unit.Animator.AttackCount;
                 Activity = _unit.Animator.ActivityCode;
             }
-            if (_combat != null) Stance = (byte)_combat.Stance;
+            if (_combat != null)
+            {
+                Stance = (byte)_combat.Stance;
+                Shot = _combat.ShotCode;
+                ShotTarget = _combat.LastShotTarget;
+            }
+            if (_gatherer != null || _builder != null) Job = (byte)WorkerJobCode.Of(_gatherer, _builder);
             Ready = true;
         }
 
@@ -63,7 +83,12 @@ namespace Emberfront.Network.Sync
             // go through the normal damage/heal path so hit/death animations and health bars react
             if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp);
             else if (Hp > _unit.CurrentHp) _unit.Heal(Hp - _unit.CurrentHp);
-            if (_combat != null) _combat.ApplyNetworkStance((UnitStance)Stance);   // stance buttons show the host's value
+            if (_combat != null)
+            {
+                _combat.ApplyNetworkStance((UnitStance)Stance);   // stance buttons show the host's value
+                _combat.ApplyRemoteShot(Shot, ShotTarget);        // visual-only arrow/bullet/fireball, no damage
+            }
+            if (_jobReplica != null) { _jobReplica.Job = (NetWorkerJob)Job; _jobReplica.HasValue = true; }
             if (_unit.Animator != null)
             {
                 _unit.Animator.RemoteSpeed = Speed;

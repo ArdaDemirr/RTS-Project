@@ -203,9 +203,9 @@
       "trained_at": "stable",
       "age": 2,
       "cost": {
-        "food": 80,
-        "wood": 60,
-        "gold": 50
+        "food": 60,
+        "wood": 50,
+        "gold": 40
       },
       "hp": 90,
       "damage": 10,

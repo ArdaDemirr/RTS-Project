@@ -75,6 +75,12 @@ namespace Emberfront.Gameplay
     [RequireComponent(typeof(Unit))]
     public class Gatherer : MonoBehaviour
     {
+        /// <summary>Raised when a gatherer (workers and farms alike) delivers resources: owner, type, amount.</summary>
+        public static event Action<PlayerSlot, ResourceType, int> ResourceDeposited;
+
+        /// <summary>Test hook: raise the deposit event without a gatherer.</summary>
+        public static void RaiseResourceDepositedForTest(PlayerSlot slot, ResourceType type, int amount) => ResourceDeposited?.Invoke(slot, type, amount);
+
         [Header("Tuning")]
         [SerializeField] private int maxCarryCapacity = 15;
         [SerializeField] private float harvestRange = 2.4f;
@@ -993,6 +999,7 @@ namespace Emberfront.Gameplay
                 if (player != null)
                 {
                     player.AddResource(carriedType, carriedAmount);
+                    ResourceDeposited?.Invoke(Owner, carriedType, carriedAmount);
                 }
 
                 carriedAmount = 0;

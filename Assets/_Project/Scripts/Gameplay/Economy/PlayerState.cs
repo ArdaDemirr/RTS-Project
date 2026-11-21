@@ -74,7 +74,8 @@ namespace Emberfront.Gameplay
         [SerializeField] private int age = 1;
 
         private readonly HashSet<string> _researchedTechs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _completedBuildings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _completedBuildings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // starter seed only
+        private readonly HashSet<string> _seenBuildingTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<IEntityView> _units = new List<IEntityView>();
         private readonly List<IEntityView> _buildings = new List<IEntityView>();
 
@@ -120,41 +121,50 @@ namespace Emberfront.Gameplay
 
         public void InitializeDefaults()
         {
-            try
+            var match = GameDatabase.Config?.match; // GameDatabase loads itself on first access
+            if (match == null || match.start_resources == null)
             {
-                if (GameDatabase.Config?.match != null)
-                {
-                    var start = GameDatabase.Config.match.start_resources;
-                    if (start != null)
-                    {
-                        resources = new ResourceBag(start.wood, start.food, start.gold, start.stone);
-                    }
-                    maxPopulation = GameDatabase.Config.match.max_population;
-
-                    if (GameDatabase.Config.match.start_units != null)
-                    {
-                        int startPop = 0;
-                        foreach (var su in GameDatabase.Config.match.start_units)
-                        {
-                            int cost = GameDatabase.TryGetUnit(su.def, out var uDef) ? uDef.pop : 1;
-                            startPop += cost * su.count;
-                        }
-                        population = startPop;
-                    }
-                }
+                Debug.LogError("[PlayerState] config.json has no match.start_resources: starting resources left at zero.");
+                resources = new ResourceBag(0, 0, 0, 0);
             }
-            catch
+            else
             {
-                // Fallback to defaults if GameDatabase not loaded in isolated tests
-                resources = new ResourceBag(200, 200, 100);
-                maxPopulation = 50;
+                var start = match.start_resources;
+                resources = new ResourceBag(start.wood, start.food, start.gold, start.stone);
+            }
+
+            if (match == null || match.max_population <= 0)
+            {
+                Debug.LogError("[PlayerState] config.json has no valid match.max_population: population limit left at its current value.");
+            }
+            else
+            {
+                maxPopulation = match.max_population;
+            }
+
+            if (match?.start_units != null)
+            {
+                int startPop = 0;
+                foreach (var su in match.start_units)
+                {
+                    startPop += StartUnitPop(su.def) * su.count;
+                }
+                population = startPop;
             }
 
             popCap = Mathf.Min(10, maxPopulation);
             age = 1;
             _researchedTechs.Clear();
             _completedBuildings.Clear();
+            _seenBuildingTypes.Clear();
             _completedBuildings.Add("town_center"); // Starter building
+        }
+
+        private static int StartUnitPop(string unitId)
+        {
+            if (GameDatabase.TryGetUnit(unitId, out var uDef)) return uDef.pop;
+            Debug.LogError("[PlayerState] start_units references unknown unit '" + unitId + "' (not in units.json); counting pop 1.");
+            return 1;
         }
 
         /// <summary>
@@ -183,13 +193,17 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            // Fallback to start_units in config if scene has no active units yet
-            if (totalPop == 0 && GameDatabase.Config?.match?.start_units != null)
+            // Scene has no active units yet: count config.json start_units so the cap check works before they spawn.
+            if (totalPop == 0)
             {
-                foreach (var su in GameDatabase.Config.match.start_units)
+                var startUnits = GameDatabase.Config?.match?.start_units;
+                if (startUnits == null)
                 {
-                    int cost = GameDatabase.TryGetUnit(su.def, out var uDef) ? uDef.pop : 1;
-                    totalPop += cost * su.count;
+                    Debug.LogError("[PlayerState] Scene has no units for " + slot + " and config.json has no match.start_units: population counted as 0.");
+                }
+                else
+                {
+                    foreach (var su in startUnits) totalPop += StartUnitPop(su.def) * su.count;
                 }
             }
 
@@ -313,39 +327,73 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>
+        /// Prerequisite check: true while this player owns at least one COMPLETED, living building of that type.
+        /// Counted live from the replicated Building objects (not a cache), so a destroyed/demolished building stops
+        /// counting at once and host and clients agree. The starter seed ("town_center", see InitializeDefaults/
+        /// ResetForTest) and RegisterBuildingCompleted entries only stand in while no Building of that type has ever been
+        /// seen for this player (isolated tests / sandbox scenes without real buildings).
+        /// </summary>
         public bool HasRequiredBuilding(string buildingDefId)
         {
             if (string.IsNullOrEmpty(buildingDefId)) return true;
             string norm = Building.NormalizeBuildingId(buildingDefId);
-            if (_completedBuildings.Contains(norm) || _completedBuildings.Contains(buildingDefId)) return true;
-
-            var allBuildings = FindObjectsByType<Building>();
-            for (int i = 0; i < allBuildings.Length; i++)
-            {
-                var b = allBuildings[i];
-                if (b != null && b.Owner == slot && b.IsConstructed && (b.CanonicalBuildingId == norm || b.BuildingId == buildingDefId))
-                {
-                    _completedBuildings.Add(norm);
-                    return true;
-                }
-            }
-            return false;
+            if (CompletedCount(buildingDefId) > 0) return true;
+            bool seeded = _completedBuildings.Contains(norm) || _completedBuildings.Contains(buildingDefId);
+            return seeded && !_seenBuildingTypes.Contains(norm);
         }
 
+        /// <summary>Number of this player's completed, living buildings of the given type (live count).</summary>
+        public int CompletedCount(string buildingDefId)
+        {
+            if (string.IsNullOrEmpty(buildingDefId)) return 0;
+            string norm = Building.NormalizeBuildingId(buildingDefId);
+            int n = 0;
+            var active = Building.Active;
+            bool anyLive = false;
+            if (active != null)
+                for (int i = 0; i < active.Count; i++) if (active[i] != null) { anyLive = true; break; }
+            if (anyLive)
+            {
+                for (int i = 0; i < active.Count; i++) n += CountIfMatch(active[i], norm, buildingDefId);
+            }
+            else
+            {
+                // EditMode / before any Building.OnEnable: fall back to a scene scan
+                var all = FindObjectsByType<Building>();
+                for (int i = 0; i < all.Length; i++) n += CountIfMatch(all[i], norm, buildingDefId);
+            }
+            return n;
+        }
+
+        int CountIfMatch(Building b, string norm, string rawId)
+        {
+            if (b == null || b.Owner != slot) return 0;
+            if (!string.Equals(b.CanonicalBuildingId, norm, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(b.BuildingId, rawId, StringComparison.OrdinalIgnoreCase)) return 0;
+            _seenBuildingTypes.Add(norm);   // a real one exists (in any state): the starter seed no longer applies
+            return b.IsConstructed && !b.IsDead ? 1 : 0;
+        }
+
+        /// <summary>
+        /// Records a completed building without a scene object (sandbox/tests). Once a real Building of that type is
+        /// seen for this player, the live count decides instead, so a destroyed one stops counting.
+        /// </summary>
         public void RegisterBuildingCompleted(string buildingDefId)
         {
-            if (!string.IsNullOrEmpty(buildingDefId))
-            {
-                _completedBuildings.Add(buildingDefId);
-                string norm = Building.NormalizeBuildingId(buildingDefId);
-                if (!string.IsNullOrEmpty(norm)) _completedBuildings.Add(norm);
-            }
+            if (string.IsNullOrEmpty(buildingDefId)) return;
+            string norm = Building.NormalizeBuildingId(buildingDefId);
+            // in a real match the Building object exists: scanning marks the type as seen and the live count rules
+            CompletedCount(buildingDefId);
+            if (!string.IsNullOrEmpty(norm) && _seenBuildingTypes.Contains(norm)) return;
+            _completedBuildings.Add(buildingDefId);
+            if (!string.IsNullOrEmpty(norm)) _completedBuildings.Add(norm);
         }
 
+        /// <summary>Kept for callers; a destroyed building drops out of the live count by itself.</summary>
         public void RegisterBuildingDestroyed(string buildingDefId)
         {
-            // Note: If multiple buildings of same type exist, keep until last is destroyed
-            // Simplified for single instance tracking
+            if (!string.IsNullOrEmpty(buildingDefId)) _seenBuildingTypes.Add(Building.NormalizeBuildingId(buildingDefId));
         }
 
         public void RegisterEntityView(IEntityView entity)
@@ -380,6 +428,7 @@ namespace Emberfront.Gameplay
             age = 1;
             _researchedTechs.Clear();
             _completedBuildings.Clear();
+            _seenBuildingTypes.Clear();
             _completedBuildings.Add("town_center");
         }
     }

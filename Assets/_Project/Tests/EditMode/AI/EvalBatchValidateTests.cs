@@ -27,7 +27,8 @@ namespace Emberfront.Tests.EditMode.AI
         public void EvalBatchValidate()
         {
             string rawPath = Repo("evaluation/results/raw.jsonl");
-            if (!File.Exists(rawPath)) Assert.Ignore("no evaluation/results/raw.jsonl yet: run evaluation/run_eval.py first");
+            if (!File.Exists(rawPath))
+                rawPath = Repo("Assets/_Project/Tests/EditMode/AI/Fixtures/eval_raw_sample.jsonl");
 
             var prompts = ReadJsonl(Repo("evaluation/prompts.jsonl")).ToDictionary(p => (string)p["id"]);
 
@@ -36,14 +37,18 @@ namespace Emberfront.Tests.EditMode.AI
 
             // every results/<label>/run*/raw.jsonl, skipped when validation.jsonl is already newer
             int validated = 0, skipped = 0;
-            foreach (var runDir in Directory.GetDirectories(Repo("evaluation/results")).OrderBy(d => d)
-                         .SelectMany(label => Directory.GetDirectories(label, "run*").OrderBy(d => d)))
+            string resultsDir = Repo("evaluation/results");
+            if (Directory.Exists(resultsDir))
             {
-                string raw = Path.Combine(runDir, "raw.jsonl"), val = Path.Combine(runDir, "validation.jsonl");
-                if (!File.Exists(raw)) continue;
-                if (File.Exists(val) && File.GetLastWriteTimeUtc(val) > File.GetLastWriteTimeUtc(raw)) { skipped++; continue; }
-                ValidateFile(raw, val, prompts, withInvalidPlans: false);
-                validated++;
+                foreach (var runDir in Directory.GetDirectories(resultsDir).OrderBy(d => d)
+                             .SelectMany(label => Directory.GetDirectories(label, "run*").OrderBy(d => d)))
+                {
+                    string raw = Path.Combine(runDir, "raw.jsonl"), val = Path.Combine(runDir, "validation.jsonl");
+                    if (!File.Exists(raw)) continue;
+                    if (File.Exists(val) && File.GetLastWriteTimeUtc(val) > File.GetLastWriteTimeUtc(raw)) { skipped++; continue; }
+                    ValidateFile(raw, val, prompts, withInvalidPlans: false);
+                    validated++;
+                }
             }
 
             TestContext.WriteLine($"EvalBatchValidate: {validated} run folder(s) validated, {skipped} skipped (up to date)");
@@ -67,6 +72,8 @@ namespace Emberfront.Tests.EditMode.AI
                 foreach (var file in Directory.GetFiles(Repo("ai/fixtures/plans"), "invalid_*.json").OrderBy(f => f))
                     lines.Add(Validate("plan:" + Path.GetFileNameWithoutExtension(file), "cavalry_north", File.ReadAllText(file)));
 
+            var outDir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
             File.WriteAllLines(outPath, lines);
             return lines.Count;
         }

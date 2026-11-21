@@ -57,9 +57,17 @@ namespace Emberfront.Gameplay
         public string UnitName => unitName;
         public UnitRole Role => role;
         public PlayerSlot Owner => owner;
+        private bool _clientAnnounced;
+
         public void SetOwner(PlayerSlot newOwner)
         {
             owner = newOwner;
+            // client: the first replicated owner of a unit that appeared after match start = a unit the host produced
+            if (!_clientAnnounced && Application.isPlaying && !GameAuthority.IsAuthority)
+            {
+                _clientAnnounced = true;
+                ProductionQueue.ReportClientUnitAppeared(this);
+            }
             if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
         }
         public int MaxHp => maxHp;

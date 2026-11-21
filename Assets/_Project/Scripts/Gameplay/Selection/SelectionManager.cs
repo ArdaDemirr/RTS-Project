@@ -8,16 +8,6 @@ using EntityId = Emberfront.Core.EntityId;
 
 namespace Emberfront.Gameplay
 {
-    public enum MilitaryFormation
-    {
-        Line,          // Tek bir düz çizgi
-        Box,           // İçi dolu dikdörtgen
-        Circle,        // Komple bir daire
-        HollowSquare,  // İçi boş bir kare
-        Flank,         // Kanat
-        Staggered      // Dağınık
-    }
-
     /// <summary>
     /// Central manager for RTS unit selection and group movement orders.
     /// Handles single-click, Shift multi-selection, Age of Empires style drag box,
@@ -72,6 +62,15 @@ namespace Emberfront.Gameplay
         {
             get => currentStance;
             set => SetSelectedUnitsStance(value);
+        }
+
+        /// <summary>Raised whenever the selection set changes (select / deselect / clear / selected object destroyed).</summary>
+        public static event Action SelectionChanged;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            SelectionChanged = null;
         }
 
         public event Action OnStanceChanged;
@@ -681,6 +680,7 @@ namespace Emberfront.Gameplay
             }
             EnsureValidActiveSubGroup();
             OnActiveSubGroupChanged?.Invoke();
+            SelectionChanged?.Invoke();
         }
 
         public void SelectAllIdleWorkers()
@@ -779,6 +779,7 @@ namespace Emberfront.Gameplay
                 {
                     Instance._selectedUnits.Remove(selectable);
                     Instance.EnsureValidActiveSubGroup();
+                    SelectionChanged?.Invoke();
                 }
             }
         }
@@ -1175,6 +1176,9 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            // a box that holds units selects only units (walls/buildings only when there is no unit inside)
+            KeepUnitsIfAny(unitsInBox, s => s.GetComponent<Unit>() != null);
+
             if (!isShiftHeld)
             {
                 DeselectAll();
@@ -1184,6 +1188,14 @@ namespace Emberfront.Gameplay
             {
                 SelectUnit(unitsInBox[i]);
             }
+        }
+
+        /// <summary>Removes the non-units from the list when it contains at least one unit.</summary>
+        public static void KeepUnitsIfAny<T>(List<T> items, System.Func<T, bool> isUnit)
+        {
+            bool any = false;
+            for (int i = 0; i < items.Count; i++) if (isUnit(items[i])) { any = true; break; }
+            if (any) items.RemoveAll(x => !isUnit(x));
         }
 
         private bool IsSelectableInScreenRect(Selectable selectable, Rect screenRect)
@@ -1284,6 +1296,9 @@ namespace Emberfront.Gameplay
                 // Only neutral units selected; ignore order
                 return;
             }
+
+            // any plain (non-Shift) right-click order replaces the units' queued route; a ground move records a new one
+            if (!IsShiftHeld()) _routes.Clear(controllableUnits);
 
             Ray ray = _mainCam.ScreenPointToRay(mousePos);
 
@@ -1470,8 +1485,8 @@ namespace Emberfront.Gameplay
                 // Spawn tactical feedback ground marker
                 GroundMarker.Spawn(targetPos, movePingColor);
 
-                // the executor cancels gather/build/attack tasks and lays out the formation
-                SubmitMove(controllableUnits, targetPos);
+                // the executor cancels gather/build/attack tasks and lays out the formation; Shift appends a waypoint
+                SubmitMove(controllableUnits, targetPos, IsShiftHeld());
             }
         }
 
@@ -1502,13 +1517,36 @@ namespace Emberfront.Gameplay
             _hasActiveMoveTarget = true;
 
             GroundMarker.Spawn(targetPos, movePingColor);
-            SubmitMove(controllableUnits, targetPos);
+            SubmitMove(controllableUnits, targetPos, IsShiftHeld());   // minimap Shift+right-click queues too
+        }
+
+        private static bool IsShiftHeld()
+        {
+            var kb = Keyboard.current;
+            return kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
+        }
+
+        // ── Shift waypoint route view (TASKS 3.1) ──
+        private readonly WaypointRouteBook _routes = new WaypointRouteBook();
+        private WaypointPathView _pathView;
+
+        /// <summary>Local record of the move targets each unit still has ahead (drawn as a dashed path for Shift routes).</summary>
+        public WaypointRouteBook Routes => _routes;
+
+        private void LateUpdate()
+        {
+            _routes.Prune();
+            if (_pathView == null) { _pathView = GetComponent<WaypointPathView>(); if (_pathView == null) _pathView = gameObject.AddComponent<WaypointPathView>(); }
+            _pathView.Draw(_routes, _selectedUnits);
         }
 
         // ── Command helpers: input becomes GameCommands (plan §6.6); CommandExecutor applies them ──
 
-        private void SubmitMove(List<Selectable> units, Vector3 target)
+        private void SubmitMove(List<Selectable> units, Vector3 target, bool queue = false)
         {
+            // local-only route for the queued-path view (a client never sees the host's waypoint queue)
+            _routes.Record(units, target, queue, WaypointRouteBook.ArriveRadiusFor(units.Count, unitFormationSpacing));
+
             for (int i = 0; i < units.Count; i++)
             {
                 var combat = units[i]?.GetComponent<UnitCombat>();
@@ -1517,8 +1555,12 @@ namespace Emberfront.Gameplay
                     combat.SetGuardOrigin(target);
                 }
             }
-            var ids = UnitIds(units, false);
-            if (ids.Length > 0) CommandBus.Submit(new MoveCommand { Units = ids, Target = target, Formation = (byte)currentFormation });
+            var movers = new List<Unit>(units.Count);
+            foreach (var s in units) if (s != null && s.TryGetComponent<Unit>(out var u)) movers.Add(u);
+            if (movers.Count == 0) return;
+            // one shared formation even when CommandBus splits a >32 selection: ids go out in slot order with the facing
+            var fallback = PrimarySelected != null ? PrimarySelected.transform.forward : Vector3.forward;
+            CommandBus.Submit(FormationMath.BuildGroupMove(movers, target, currentFormation, unitFormationSpacing, queue, fallback));
         }
 
         private static bool HasWorker(List<Selectable> units)
@@ -1590,185 +1632,19 @@ namespace Emberfront.Gameplay
             }
         }
 
-        /// <summary>Lays out formation slots around targetPos and moves each unit to its nearest slot. Called by CommandExecutor (MoveCommand).</summary>
-        public void DispatchFormationMove(List<Selectable> units, Vector3 targetPos, MilitaryFormation formation, Vector3? overrideForward = null)
+        /// <summary>Lays out formation slots around targetPos and moves each unit to its nearest slot (FormationMath).</summary>
+        /// <param name="queue">Shift order: append the slot to each unit's waypoint route instead of replacing it.</param>
+        public void DispatchFormationMove(List<Selectable> units, Vector3 targetPos, MilitaryFormation formation, Vector3? overrideForward = null, bool queue = false)
         {
-            int count = units.Count;
-            if (count == 0) return;
-
-            Vector3 groupCenter = Vector3.zero;
-            for (int i = 0; i < count; i++)
+            if (units == null || units.Count == 0) return;
+            Vector3? fwd = overrideForward;
+            if (!fwd.HasValue && PrimarySelected != null)
             {
-                if (units[i] != null) groupCenter += units[i].transform.position;
+                Vector3 c = Vector3.zero; int n = 0;
+                foreach (var u in units) if (u != null) { c += u.transform.position; n++; }
+                if (n > 0) fwd = FormationMath.Facing(c / n, targetPos, PrimarySelected.transform.forward);
             }
-            groupCenter /= count;
-
-            Vector3 forward;
-            if (overrideForward.HasValue)
-            {
-                forward = overrideForward.Value;
-            }
-            else
-            {
-                forward = targetPos - groupCenter;
-                forward.y = 0f;
-                if (forward.sqrMagnitude < 0.04f) forward = (PrimarySelected != null ? PrimarySelected.transform.forward : Vector3.forward);
-                else forward.Normalize();
-            }
-
-            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
-
-            // 1. Calculate all formation target slots
-            List<Vector3> formationSlots = new List<Vector3>(count);
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 slot = CalculateFormationOffset(i, count, targetPos, forward, right, unitFormationSpacing, formation);
-                if (NavMesh.SamplePosition(slot, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas))
-                {
-                    slot = navHit.position;
-                }
-                formationSlots.Add(slot);
-            }
-
-            // 2. Assign each unit to closest slot
-            List<Selectable> unassigned = new List<Selectable>(units);
-            while (unassigned.Count > 0 && formationSlots.Count > 0)
-            {
-                float minDistanceSq = float.MaxValue;
-                int bestUnitIndex = 0;
-                int bestSlotIndex = 0;
-
-                for (int u = 0; u < unassigned.Count; u++)
-                {
-                    Vector3 unitPos = unassigned[u].transform.position;
-                    for (int s = 0; s < formationSlots.Count; s++)
-                    {
-                        float distSq = (unitPos - formationSlots[s]).sqrMagnitude;
-                        if (distSq < minDistanceSq)
-                        {
-                            minDistanceSq = distSq;
-                            bestUnitIndex = u;
-                            bestSlotIndex = s;
-                        }
-                    }
-                }
-
-                var assignedUnit = unassigned[bestUnitIndex];
-                Vector3 targetSlot = formationSlots[bestSlotIndex];
-
-                if (assignedUnit != null && assignedUnit.Movement != null)
-                {
-                    assignedUnit.Movement.MoveTo(targetSlot);
-                    var combat = assignedUnit.GetComponent<UnitCombat>();
-                    if (combat != null)
-                    {
-                        combat.SetGuardOrigin(targetSlot);
-                    }
-                }
-
-                unassigned.RemoveAt(bestUnitIndex);
-                formationSlots.RemoveAt(bestSlotIndex);
-            }
-        }
-
-        private Vector3 CalculateFormationOffset(int index, int total, Vector3 center, Vector3 forward, Vector3 right, float spacing, MilitaryFormation formation)
-        {
-            if (total <= 1) return center;
-
-            switch (formation)
-            {
-                case MilitaryFormation.Line:
-                {
-                    // Tek bir düz çizgi: Single horizontal line perpendicular to facing
-                    float colOffset = (index - (total - 1) * 0.5f) * spacing;
-                    return center + (right * colOffset);
-                }
-
-                case MilitaryFormation.Box:
-                {
-                    // İçi dolu dikdörtgen (Solid rectangle / ranks)
-                    int columns = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(total * 1.5f)));
-                    int rows = Mathf.CeilToInt((float)total / columns);
-                    int r = index / columns;
-                    int c = index % columns;
-                    float xOffset = (c - (columns - 1) * 0.5f) * spacing;
-                    float zOffset = (r - (rows - 1) * 0.5f) * spacing;
-                    return center + (right * xOffset) - (forward * zOffset);
-                }
-
-                case MilitaryFormation.Circle:
-                {
-                    // Komple bir daire (Full circular ring with wide, spacious interior)
-                    float effectiveSpacing = spacing * 1.45f;
-                    float minRadius = spacing * 2.2f;
-                    float radius = Mathf.Max(minRadius, (total * effectiveSpacing) / (2f * Mathf.PI));
-                    float angle = (index * 360f / total) * Mathf.Deg2Rad;
-                    return center + (right * (Mathf.Sin(angle) * radius)) + (forward * (Mathf.Cos(angle) * radius));
-                }
-
-                case MilitaryFormation.HollowSquare:
-                {
-                    // İçi boş bir kare (Hollow square perimeter with wide, open interior)
-                    if (total <= 4)
-                    {
-                        float halfS = spacing * 1.6f;
-                        Vector3[] cSlots = new Vector3[] {
-                            center - right * halfS + forward * halfS,
-                            center + right * halfS + forward * halfS,
-                            center + right * halfS - forward * halfS,
-                            center - right * halfS - forward * halfS
-                        };
-                        return cSlots[index % 4];
-                    }
-
-                    int perSide = Mathf.CeilToInt((total + 4) / 4f);
-                    float effectiveSpacing = spacing * 1.45f;
-                    float minHalf = spacing * 1.8f;
-                    float sideLen = Mathf.Max(minHalf * 2f, (perSide - 1) * effectiveSpacing);
-                    float half = sideLen * 0.5f;
-
-                    int side = index / (perSide - 1);
-                    int posOnSide = index % (perSide - 1);
-                    float frac = (float)posOnSide / Mathf.Max(1, perSide - 1);
-
-                    switch (side % 4)
-                    {
-                        case 0: return center + forward * half + right * Mathf.Lerp(-half, half, frac); // North
-                        case 1: return center + right * half - forward * Mathf.Lerp(-half, half, frac); // East
-                        case 2: return center - forward * half - right * Mathf.Lerp(-half, half, frac); // South
-                        case 3: return center - right * half + forward * Mathf.Lerp(-half, half, frac); // West
-                        default: return center;
-                    }
-                }
-
-                case MilitaryFormation.Flank:
-                {
-                    // Kanat: Two wings on left and right with open center corridor
-                    bool isLeftWing = (index % 2 == 0);
-                    int rank = index / 2;
-                    float flankGap = spacing * 2.4f;
-                    float sideSign = isLeftWing ? -1f : 1f;
-                    int col = rank % 2;
-                    int row = rank / 2;
-                    float sideDist = flankGap + col * (spacing * 1.0f);
-                    return center + (right * (sideSign * sideDist)) - (forward * (row * spacing));
-                }
-
-                case MilitaryFormation.Staggered:
-                {
-                    // Dağınık / Seyrek dama tahtası (Dispersed)
-                    int columns = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(total) * 1.3f));
-                    int r = index / columns;
-                    int c = index % columns;
-                    float stagger = (r % 2 == 1) ? (spacing * 0.75f) : 0f;
-                    float x = (c - (columns - 1) * 0.5f) * (spacing * 1.6f) + stagger;
-                    float z = r * (spacing * 1.5f);
-                    return center + (right * x) - (forward * z);
-                }
-
-                default:
-                    return center;
-            }
+            FormationMath.Dispatch(units, targetPos, formation, unitFormationSpacing, queue, fwd);
         }
 
         public void SelectUnit(Selectable unit)
@@ -1778,6 +1654,7 @@ namespace Emberfront.Gameplay
             _selectedUnits.Add(unit);
             unit.Select();
             EnsureValidActiveSubGroup();
+            SelectionChanged?.Invoke();
         }
 
         public void DeselectUnit(Selectable unit)
@@ -1787,10 +1664,12 @@ namespace Emberfront.Gameplay
             _selectedUnits.Remove(unit);
             unit.Deselect();
             EnsureValidActiveSubGroup();
+            SelectionChanged?.Invoke();
         }
 
         public void DeselectAll()
         {
+            bool hadSelection = _selectedUnits.Count > 0;
             for (int i = _selectedUnits.Count - 1; i >= 0; i--)
             {
                 var unit = _selectedUnits[i];
@@ -1802,6 +1681,7 @@ namespace Emberfront.Gameplay
             _selectedUnits.Clear();
             _activeUnitTypeId = null;
             OnActiveSubGroupChanged?.Invoke();
+            if (hadSelection) SelectionChanged?.Invoke();
         }
 
         public void StopSelectedUnits()

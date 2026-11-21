@@ -39,6 +39,7 @@ namespace Emberfront.Gameplay
                 case GatherCommand c: return Gather(c);
                 case RepairCommand c: return Repair(c);
                 case BuildCommand c: return Build(c);
+                case BuildLineCommand c: return BuildLine(c);
                 case TrainCommand c: return Train(c);
                 case ResearchCommand c: return Research(c);
                 case CancelQueueCommand c: return CancelQueue(c);
@@ -61,23 +62,33 @@ namespace Emberfront.Gameplay
         static CommandResult Move(MoveCommand c)
         {
             if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
-            var selectables = new List<Selectable>(units.Count);
             foreach (var u in units)
             {
-                ClearTasks(u);
-                var sel = u.GetComponent<Selectable>();
-                if (sel != null) selectables.Add(sel);
-            }
-            // shortcut: formation math lives in SelectionManager (UI class); extract to a pure helper before the host runs headless
-            if (SelectionManager.Instance != null && selectables.Count > 0)
-                SelectionManager.Instance.DispatchFormationMove(selectables, c.Target, (MilitaryFormation)c.Formation);
-            else
-                foreach (var u in units)
+                // Shift (Queue) appends a waypoint to a unit that is only walking; a unit busy with a task (gather,
+                // build, attack) drops that task and starts a fresh route, like a plain order.
+                if (!c.Queue || HasTask(u))
                 {
-                    u.Movement?.MoveTo(c.Target);
-                    u.GetComponent<UnitCombat>()?.SetGuardOrigin(c.Target);
+                    ClearTasks(u);
+                    var m = MovementOf(u);
+                    if (m != null) m.DropRoute();
                 }
+            }
+            // formation layout is a pure Gameplay helper (no UI class on the host); a split selection keeps one layout
+            Vector3? facing = c.HasFacing ? FormationMath.ForwardFromYaw(c.FacingYaw) : (Vector3?)null;
+            FormationMath.Dispatch(units, c.Target, (MilitaryFormation)c.Formation, FormationMath.DefaultSpacing, c.Queue, facing, c.GroupSize, c.GroupStart);
             return CommandResult.Success();
+        }
+
+        static UnitMovement MovementOf(Unit u) => u.Movement != null ? u.Movement : u.GetComponent<UnitMovement>();
+
+        static bool HasTask(Unit u)
+        {
+            var g = u.GetComponent<Gatherer>();
+            if (g != null && g.State != GatherState.Idle) return true;
+            var b = u.GetComponent<WorkerBuilder>();
+            if (b != null && (b.TargetSite != null || b.TargetBuilding != null)) return true;
+            var combat = u.GetComponent<UnitCombat>();
+            return combat != null && combat.IsAttacking;
         }
 
         static CommandResult Stop(StopCommand c)
@@ -209,24 +220,90 @@ namespace Emberfront.Gameplay
 
         static CommandResult Build(BuildCommand c)
         {
-            var placement = BuildingPlacementManager.Instance;
-            if (placement == null) return CommandResult.Fail(ErrorCodes.InternalError, "no building catalog in this scene");
-            var entry = placement.FindEntry(c.BuildingDefId);
-            if (entry == null) return CommandResult.Fail(ErrorCodes.UnknownDefId, c.BuildingDefId);
+            // prerequisite verdict first, even when the worker list is bad too (PlaceOne checks it again, cheaply)
+            if (BuildingPlacementManager.PrereqMissing(PlayerState.Get(c.Issuer), c.BuildingDefId, out string missing, out string prereqCode))
+                return CommandResult.Fail(prereqCode, $"{c.BuildingDefId} requires {missing}");
 
             var workers = new List<Unit>();   // empty is allowed: the owner's nearest free worker is sent
             if (c.Workers != null && c.Workers.Length > 0 && !OwnedUnits(c.Workers, c.Issuer, out workers, out var fail)) return fail;
+            return PlaceOne(c.Issuer, c.BuildingDefId, c.Position, c.Yaw, workers, c.Queue, null, out _);
+        }
 
-            if (!SeenBy(c.Issuer, c.Position, mustBeVisible: false)) return CommandResult.Fail(ErrorCodes.TargetNotVisible, "unexplored ground");
-            var rotation = Quaternion.Euler(0f, c.Yaw, 0f);
-            if (!placement.IsSpotFree(c.Position, entry.size, rotation)) return CommandResult.Fail(ErrorCodes.InvalidPosition);
+        /// <summary>BuildLine result code when some pieces were placed and others refused (Ok stays true).</summary>
+        public const string PartialCode = "PARTIAL";
 
-            var player = PlayerState.Get(c.Issuer);
+        /// <summary>
+        /// One building, fully checked and charged: prerequisites/age, catalog, fog, free spot, price. TASKS 3.2/5.1:
+        /// queue appends the site to the workers' build queue instead of replacing their current site.
+        /// </summary>
+        static CommandResult PlaceOne(PlayerSlot issuer, string defId, Vector3 position, float yaw, List<Unit> workers, bool queue,
+            ICollection<Building> ignoreOverlap, out Building placed)
+        {
+            placed = null;
+            // Authoritative prerequisite check (buildings.json requires + age; only completed own buildings count).
+            // Runs before the catalog lookup so it holds even where no placement manager exists.
+            if (BuildingPlacementManager.PrereqMissing(PlayerState.Get(issuer), defId, out string missing, out string prereqCode))
+                return CommandResult.Fail(prereqCode, $"{defId} requires {missing}");
+
+            var placement = BuildingPlacementManager.Instance;
+            if (placement == null) return CommandResult.Fail(ErrorCodes.InternalError, "no building catalog in this scene");
+            var entry = placement.FindEntry(defId);
+            if (entry == null) return CommandResult.Fail(ErrorCodes.UnknownDefId, defId);
+
+            if (!GroundExploredBy(issuer, position)) return CommandResult.Fail(ErrorCodes.TargetNotVisible, "unexplored ground");
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (!placement.IsSpotFree(position, entry.size, rotation, ignoreOverlap)) return CommandResult.Fail(ErrorCodes.InvalidPosition);
+
+            var player = PlayerState.Get(issuer);
             if (placement.DeductsResources && (player == null || !player.TrySpendResources(entry.CostBag)))
                 return CommandResult.Fail(ErrorCodes.InsufficientResources);
 
-            placement.SpawnSite(entry, c.Position, rotation, c.Issuer, workers);
+            placed = placement.SpawnSite(entry, position, rotation, issuer, workers, queue);
             return CommandResult.Success();
+        }
+
+        /// <summary>
+        /// Pure verdict of a wall line: all placed = Success; some = Ok with <see cref="PartialCode"/> and "placed/total"
+        /// plus the first refusal; none = the first refusal.
+        /// </summary>
+        public static CommandResult LineResult(int placed, int total, CommandResult firstFail)
+        {
+            if (placed >= total) return CommandResult.Success();
+            if (placed <= 0) return firstFail;
+            return new CommandResult { Ok = true, Code = PartialCode, Message = $"{placed}/{total} placed; first refusal: {firstFail.Code} {firstFail.Message}" };
+        }
+
+        /// <summary>
+        /// TASKS 5.1 wall line: only wall / gate pieces; each piece goes through <see cref="PlaceOne"/> (prereq, spot,
+        /// price) and a failing piece is skipped. Every piece after the first placed one is queued, so the workers build
+        /// them in line order. Ok when at least one piece was placed, else the first piece's failure.
+        /// </summary>
+        static CommandResult BuildLine(BuildLineCommand c)
+        {
+            int n = Mathf.Min(c.DefIds?.Length ?? 0, c.Positions?.Length ?? 0);
+            if (n == 0 || n > BuildLineCommand.MaxPieces) return CommandResult.Fail(ErrorCodes.InvalidCount, "pieces");
+            for (int i = 0; i < n; i++)
+            {
+                string id = BuildingDef.NormalizeId(c.DefIds[i]);
+                if (id != "wall" && id != "wall_door") return CommandResult.Fail(ErrorCodes.InvalidTarget, $"not a wall piece: {c.DefIds[i]}");
+            }
+
+            var workers = new List<Unit>();
+            if (c.Workers != null && c.Workers.Length > 0 && !OwnedUnits(c.Workers, c.Issuer, out workers, out var fail)) return fail;
+
+            int placed = 0;
+            CommandResult firstFail = default;
+            bool failed = false;
+            var lineSoFar = new List<Building>();   // neighbours of this line touch by design: not an obstacle
+            for (int i = 0; i < n; i++)
+            {
+                var r = PlaceOne(c.Issuer, c.DefIds[i], c.Positions[i], c.Yaw, workers, c.Queue || placed > 0, lineSoFar, out var b);
+                if (r.Ok) { placed++; if (b != null) lineSoFar.Add(b); }
+                else if (!failed) { firstFail = r; failed = true; }
+            }
+            var result = LineResult(placed, n, firstFail);
+            if (result.Ok && result.Code == PartialCode) GameLog.Warn("CMD", $"{c.Issuer} BuildLine partial: {result.Message}");
+            return result;
         }
 
         static CommandResult Train(TrainCommand c)
@@ -315,6 +392,9 @@ namespace Emberfront.Gameplay
             u.GetComponent<Gatherer>()?.CancelGathering();
             u.GetComponent<UnitCombat>()?.CancelAttack();
         }
+
+        /// <summary>Build-site fog rule shared with the client preview: the ground must be explored by the issuer.</summary>
+        public static bool GroundExploredBy(PlayerSlot issuer, Vector3 pos) => SeenBy(issuer, pos, mustBeVisible: false);
 
         /// <summary>Fog rule: units must be in a Visible cell; static things (buildings, nodes) need an Explored cell.</summary>
         static bool SeenBy(PlayerSlot issuer, Vector3 pos, bool mustBeVisible)

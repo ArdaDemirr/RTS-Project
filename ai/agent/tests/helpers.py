@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agent.mcp_client import ToolResult
+from agent.mcp_client import MODEL_PARAMS, ToolResult
 
 TOOL_NAMES = ["get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
               "get_base_status", "get_recent_events", "estimate_plan_cost", "search_game_knowledge"]
@@ -31,8 +31,9 @@ class StubTools:
         self.calls: list[tuple[str, dict]] = []
 
     async def list_tools(self) -> list[dict[str, Any]]:
+        # the parameter schemas the real client shows the model (argument-free tools: none)
         return [{"type": "function", "function": {"name": n, "description": n,
-                                                  "parameters": {"type": "object", "properties": {}}}}
+                                                  "parameters": MODEL_PARAMS.get(n, {"type": "object", "properties": {}})}}
                 for n in TOOL_NAMES]
 
     async def call(self, name: str, args: dict[str, Any]) -> ToolResult:

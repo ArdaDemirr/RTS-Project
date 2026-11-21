@@ -203,6 +203,42 @@ namespace Emberfront.Gameplay
             {
                 gameObject.AddComponent<BuildingAgeVisuals>();
             }
+
+            // buildings.json is the single source of truth for HP (prefabs carry stale values, e.g. tower 500 vs 1020).
+            // Play mode only: EditMode tests build buildings with their own HP numbers.
+            if (Application.isPlaying) ApplyDefinitionStats();
+
+            EnsureDefense();
+        }
+
+        /// <summary>
+        /// Sets max HP from buildings.json (current HP keeps its ratio; full stays full). buildings.json has no armor
+        /// field (armor stays the prefab value) and vision is already read from the def. Returns true when HP changed.
+        /// </summary>
+        public bool ApplyDefinitionStats()
+        {
+            if (!GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) || def.hp <= 0)
+            {
+                Debug.LogWarning($"[DATA] Building '{buildingId}' has no hp in buildings.json; keeping prefab HP {maxHp}.");
+                return false;
+            }
+            if (maxHp == def.hp) return false;
+            float ratio = maxHp > 0 ? Mathf.Clamp01((float)currentHp / maxHp) : 1f;
+            bool wasFull = currentHp >= maxHp;
+            maxHp = def.hp;
+            currentHp = wasFull ? maxHp : Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 0, maxHp);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+            return true;
+        }
+
+        /// <summary>Adds BuildingDefense when buildings.json gives this building an "attack" block (runtime, no prefab edit).</summary>
+        public void EnsureDefense()
+        {
+            if (GetComponent<BuildingDefense>() != null) return;
+            if (GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) && def.HasAttack)
+            {
+                gameObject.AddComponent<BuildingDefense>();
+            }
         }
 
         private void Start()
@@ -247,6 +283,7 @@ namespace Emberfront.Gameplay
             maxHp = hp;
             currentHp = hp;
             sizeInTiles = size;
+            if (Application.isPlaying) ApplyDefinitionStats();   // callers pass prefab/catalog HP; the JSON wins
 
             string bId = CanonicalBuildingId;
             if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
@@ -277,6 +314,8 @@ namespace Emberfront.Gameplay
                 var dropoff = GetComponent<DropoffPoint>() ?? gameObject.AddComponent<DropoffPoint>();
                 dropoff.ConfigureFromBuildingDef();
             }
+
+            EnsureDefense();
 
             if (!_active.Contains(this)) _active.Add(this);
         }

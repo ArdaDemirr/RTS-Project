@@ -91,7 +91,6 @@ namespace Emberfront.UI.TacticalHUD
     public class NotificationFeedUI : MonoBehaviour
     {
         const float PollInterval = 0.4f;
-        const float BaselineSeconds = 3f;      // objects already present right after the HUD appears are not announced
         const float PopDropSeconds = 30f;
 
         static readonly Color White = new Color(0.95f, 0.95f, 0.92f);
@@ -115,14 +114,9 @@ namespace Emberfront.UI.TacticalHUD
         Image[] _bgs;
         TMP_FontAsset _font;
         float _nextPoll;
-        float _baselineUntil;
         int _lastAge = 1;
         bool _popBlocked;
         int _popCeiling = 50;
-        readonly Dictionary<Building, bool> _buildings = new Dictionary<Building, bool>();
-        readonly HashSet<Unit> _units = new HashSet<Unit>();
-        readonly List<Building> _tmpB = new List<Building>();
-        readonly List<Unit> _tmpU = new List<Unit>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => _instance = null;
@@ -142,6 +136,8 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnPopulationChanged += HandlePopulation;
             PlayerState.OnAgeChanged += HandleAge;
             CommandBus.OnResult += HandleCommandResult;
+            ProductionQueue.AnyUnitProduced += HandleUnitProduced;
+            ConstructionSite.AnyConstructionCompleted += HandleSiteCompleted;
         }
 
         void OnDisable()
@@ -149,6 +145,8 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnPopulationChanged -= HandlePopulation;
             PlayerState.OnAgeChanged -= HandleAge;
             CommandBus.OnResult -= HandleCommandResult;
+            ProductionQueue.AnyUnitProduced -= HandleUnitProduced;
+            ConstructionSite.AnyConstructionCompleted -= HandleSiteCompleted;
             if (_instance == this) _instance = null;
         }
 
@@ -180,12 +178,9 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (_container != null) Destroy(_container.gameObject);
             _hud = hud;
-            _buildings.Clear();
-            _units.Clear();
             Model.Clear();
             _lastAge = 1;
             _popBlocked = false;
-            _baselineUntil = Now + BaselineSeconds;
 
             var anyText = hud.GetComponentInChildren<TMP_Text>(true);
             _font = anyText != null ? anyText.font : TMP_Settings.defaultFontAsset;
@@ -267,52 +262,29 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // ── detection from replicated state (works on host and client) ─────
+        // ── detection: static gameplay events (host and client; see ProductionQueue.ReportClientUnitAppeared) ──
 
+        void HandleSiteCompleted(ConstructionSite site)
+        {
+            if (site == null || !site.TryGetComponent(out Building b)) return;
+            var local = GameAuthority.LocalSlot;
+            if (b.Owner != local) return;
+            OnBuildingCompleted(b.CanonicalBuildingId, b.BuildingName);
+        }
+
+        void HandleUnitProduced(Building producer, Unit u)
+        {
+            if (u == null || u.Owner != GameAuthority.LocalSlot || u.Role == UnitRole.Animal) return;
+            OnUnitTrained(u.UnitId, u.UnitName);
+        }
+
+        // only the pop ceiling still needs a light poll (no event for the age-based max population)
         void PollWorld(float now)
         {
             var local = GameAuthority.LocalSlot;
             if (local != PlayerSlot.P1 && local != PlayerSlot.P2) return;
-            bool baseline = now < _baselineUntil;
-
             var ps = PlayerState.Get(local);
             if (ps != null) _popCeiling = Mathf.Max(1, ps.MaxPopulation);
-
-            // buildings: false -> true transition of IsConstructed
-            var bl = Building.Active;
-            _tmpB.Clear();
-            foreach (var kv in _buildings) if (kv.Key == null) _tmpB.Add(kv.Key);
-            for (int i = 0; i < _tmpB.Count; i++) _buildings.Remove(_tmpB[i]);
-            for (int i = 0; i < bl.Count; i++)
-            {
-                var b = bl[i];
-                if (b == null || b.Owner != local || b.IsDead) continue;
-                bool done = b.IsConstructed;
-                if (!_buildings.TryGetValue(b, out bool was))
-                {
-                    _buildings[b] = done;   // first sight: no announcement (placed already built, or construction just started)
-                    continue;
-                }
-                if (!was && done)
-                {
-                    _buildings[b] = true;
-                    if (!baseline) OnBuildingCompleted(b.CanonicalBuildingId, b.BuildingName);
-                }
-                else if (was != done) _buildings[b] = done;
-            }
-
-            // units: a newly appeared own unit = trained (production is the only runtime source)
-            var ul = Unit.Active;
-            _tmpU.Clear();
-            foreach (var u in _units) if (u == null) _tmpU.Add(u);
-            for (int i = 0; i < _tmpU.Count; i++) _units.Remove(_tmpU[i]);
-            for (int i = 0; i < ul.Count; i++)
-            {
-                var u = ul[i];
-                if (u == null || u.Owner != local || u.Role == UnitRole.Animal) continue;
-                if (!_units.Add(u)) continue;
-                if (!baseline) OnUnitTrained(u.UnitId, u.UnitName);
-            }
         }
 
         // ── event handlers (public so tests can feed them) ─────────────────
@@ -378,7 +350,8 @@ namespace Emberfront.UI.TacticalHUD
         /// <summary>Public so other local UI (e.g. a button that refuses a click) can raise the same message on a client.</summary>
         public void NotifyShortage(string defId, ResourceBag cost, ResourceBag have, bool building)
         {
-            string text = ShortageText(NameOf(defId, defId), cost, have, building);
+            bool tech = !building && !GameDatabase.TryGetUnit(defId, out _);
+            string text = ShortageText(NameOf(defId, defId), cost, have, building, tech);
             if (text != null) Model.Post("short:" + defId, text, Red, Now);
         }
 
@@ -389,7 +362,8 @@ namespace Emberfront.UI.TacticalHUD
 
         // ── pure helpers ───────────────────────────────────────────────────
 
-        public static string ShortageText(string displayName, ResourceBag cost, ResourceBag have, bool building)
+        /// <summary>"X inşa etmek / eğitmek / araştırmak için ek ... gerekiyor."</summary>
+        public static string ShortageText(string displayName, ResourceBag cost, ResourceBag have, bool building, bool tech = false)
         {
             int w = Mathf.Max(0, cost.Wood - have.Wood);
             int f = Mathf.Max(0, cost.Food - have.Food);
@@ -397,32 +371,22 @@ namespace Emberfront.UI.TacticalHUD
             int s = Mathf.Max(0, cost.Stone - have.Stone);
             if (w + f + g + s == 0) return null;
             var parts = new List<string>();
-            if (f > 0) parts.Add(f + " <color=#E8806A>Yiyecek</color>");
+            if (f > 0) parts.Add(f + " <color=#E8806A>Gıda</color>");
             if (w > 0) parts.Add(w + " <color=#C9A26B>Odun</color>");
             if (g > 0) parts.Add(g + " <color=#FFD84A>Altın</color>");
             if (s > 0) parts.Add(s + " <color=#C8C8D2>Taş</color>");
             var sb = new StringBuilder(displayName);
-            sb.Append(building ? " inşa etmek için ek " : " üretmek için ek ");
+            sb.Append(building ? " inşa etmek için ek " : tech ? " araştırmak için ek " : " eğitmek için ek ");
             sb.Append(string.Join(", ", parts)).Append(" gerekiyor.");
             return sb.ToString();
         }
 
-        public static string AgeText(int age) => age + ". Çağ'a ulaşıldı!";
+        public static string AgeText(int age) => UiNames.AgeName(age) + " başladı!";
 
-        static readonly Dictionary<string, string> TrNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "town_center", "Şehir Merkezi" }, { "house", "Ev" }, { "barracks", "Kışla" }, { "archery_range", "Okçuluk Alanı" },
-            { "stable", "Ahır" }, { "farm", "Tarla" }, { "lumber_camp", "Oduncu Kampı" }, { "mining_camp", "Madenci Kampı" },
-            { "watch_tower", "Gözlem Kulesi" }, { "blacksmith", "Demirci" }, { "windmill", "Yeldeğirmeni" }, { "church", "Kilise" },
-            { "market", "Pazar" }, { "castle", "Kale" }, { "wonder", "Harika" }, { "wall", "Sur" }, { "wall_door", "Kapı" },
-            { "worker", "İşçi" }, { "spearman", "Mızraklı" }, { "archer", "Okçu" }, { "cavalry", "Süvari" },
-            { "swordsman", "Kılıçlı" }, { "knight", "Şövalye" }, { "rifleman", "Tüfekçi" },
-            { "horse_archer", "Atlı Okçu" }, { "horse_rifleman", "Atlı Tüfekçi" },
-        };
-
+        /// <summary>Turkish building/unit name from the single source (UiNames); fallback when the id is unknown.</summary>
         public static string NameOf(string id, string fallback)
         {
-            if (!string.IsNullOrEmpty(id) && TrNames.TryGetValue(id, out var tr)) return tr;
+            if (!string.IsNullOrEmpty(id) && UiNames.TryName(id, out var tr)) return tr;
             return string.IsNullOrEmpty(fallback) ? (id ?? "?") : fallback;
         }
     }

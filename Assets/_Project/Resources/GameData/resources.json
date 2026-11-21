@@ -4,8 +4,8 @@
   "node_types": [
     { "id": "tree",        "resource": "wood", "amount": 100, "gather_rate": 1.0, "infinite": false, "description": "A tree that can be chopped for wood." },
     { "id": "berry_bush",  "resource": "food", "amount": 200, "gather_rate": 1.1, "infinite": false, "description": "A berry bush; a quick early food source." },
-    { "id": "gold_mine",   "resource": "gold", "amount": 800, "gather_rate": 0.7, "infinite": false, "description": "A gold deposit; slow but valuable." },
-    { "id": "stone_mine",  "resource": "stone", "amount": 600, "gather_rate": 0.9, "infinite": false, "description": "A stone quarry; mined like gold, pays for towers, walls, castles and wonders." },
+    { "id": "gold_mine",   "resource": "gold", "amount": 800, "gather_rate": 0.8, "infinite": false, "description": "A gold deposit; slow but valuable." },
+    { "id": "stone_mine",  "resource": "stone", "amount": 500, "gather_rate": 0.75, "infinite": false, "description": "A stone quarry; mined like gold, pays for towers, walls, castles and wonders." },
     { "id": "farm_field",  "resource": "food", "amount": 0,   "gather_rate": 0.8, "infinite": true,  "description": "Farm field; unlimited food (COULD, requires farm building)." },
     { "id": "food_carcass","resource": "food", "amount": 150, "gather_rate": 1.2, "infinite": false, "description": "Hunted animal carcass; valuable source of food meat." }
   ]

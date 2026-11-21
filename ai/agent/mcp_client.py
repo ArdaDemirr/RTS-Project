@@ -6,6 +6,7 @@ so each match_id gets its own subprocess. A small pool keeps them alive across r
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .config import AI_DIR, gamedata_dir
+from .validation import PLAN_IDS
 
 log = logging.getLogger("agent.mcp")
 
@@ -37,12 +39,25 @@ class ToolExecutor(Protocol):
     async def call(self, name: str, args: dict[str, Any]) -> ToolResult: ...
 
 
-# Parameters the server accepts but the model is not shown (shorter prompt). estimate_plan_cost: the flat single-item
-# form (unit_type/building_type/tech_id + count) stays accepted for models that send it anyway; search top_k keeps
-# its default (3). REQUIRED_PARAMS: shown as required so the model fills them.
-HIDDEN_PARAMS = {"estimate_plan_cost": {"unit_type", "building_type", "tech_id", "count"},
-                 "search_game_knowledge": {"top_k"}}
-REQUIRED_PARAMS = {"estimate_plan_cost": ["items"]}
+# The parameters the model sees: one explicit schema per tool that takes arguments (other tools: the server's
+# schema, compacted). Each is a subset of what the server accepts (a test checks this); ids are enums from
+# config.py's GameData lists (the ids a plan may use). The server applies the defaults (count 1, kind from the id,
+# search top_k 3), so the model fills only what it must choose. validation.validate_tool_args maps near-miss
+# arguments onto this shape before the call.
+MODEL_PARAMS: dict[str, dict[str, Any]] = {
+    "estimate_plan_cost": {
+        "type": "object",
+        "properties": {"items": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string", "enum": sorted(PLAN_IDS)},
+                           "count": {"type": "integer", "default": 1, "description": "how many (1..20)"}},
+            "required": ["id"]}}},
+        "required": ["items"]},
+    "search_game_knowledge": {
+        "type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+    "get_recent_events": {
+        "type": "object", "properties": {"seconds": {"type": "integer", "default": 30}}},
+}
 
 
 def compact_schema(node: Any, defs: dict[str, Any] | None = None) -> Any:
@@ -74,13 +89,12 @@ def compact_schema(node: Any, defs: dict[str, Any] | None = None) -> Any:
 
 
 def mcp_tool_to_openai(tool: Any) -> dict[str, Any]:
-    schema = compact_schema(dict(getattr(tool, "inputSchema", None) or {"type": "object", "properties": {}}))
-    schema.setdefault("type", "object")
-    schema.setdefault("properties", {})
-    for hidden in HIDDEN_PARAMS.get(tool.name, ()):
-        schema["properties"].pop(hidden, None)
-    if tool.name in REQUIRED_PARAMS:
-        schema["required"] = list(REQUIRED_PARAMS[tool.name])
+    if tool.name in MODEL_PARAMS:
+        schema = copy.deepcopy(MODEL_PARAMS[tool.name])
+    else:
+        schema = compact_schema(dict(getattr(tool, "inputSchema", None) or {"type": "object", "properties": {}}))
+        schema.setdefault("type", "object")
+        schema.setdefault("properties", {})
     description = " ".join((tool.description or "").split())[:400]
     return {"type": "function",
             "function": {"name": tool.name, "description": description, "parameters": schema}}

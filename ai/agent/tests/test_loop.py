@@ -264,7 +264,7 @@ async def test_prefetch_never_on_knowledge_route_and_failure_limits_confidence()
 
 
 def test_coerce_args_parses_json_and_python_literal_strings():
-    from agent.loop import coerce_args
+    from agent.validation import parse_string_values as coerce_args
     want = [{"kind": "unit", "id": "archer", "count": 3}]
     assert coerce_args({"items": '[{"kind": "unit", "id": "archer", "count": 3}]'}) == {"items": want}
     assert coerce_args({"items": "[{'kind': 'unit', 'id': 'archer', 'count': 3}]"}) == {"items": want}

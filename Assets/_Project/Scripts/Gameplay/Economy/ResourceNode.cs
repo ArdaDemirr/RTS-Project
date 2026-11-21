@@ -173,7 +173,14 @@ namespace Emberfront.Gameplay
                 gatherRate = def.gather_rate;
                 isInfinite = def.infinite;
             }
+            else if (_warnedUnknownIds.Add(nodeDefId ?? ""))
+            {
+                // resources.json is the single source of truth: an unknown id keeps stale serialized prefab values.
+                Debug.LogWarning($"[ResourceNode] nodeDefId '{nodeDefId}' on '{name}' is not in resources.json: using serialized values ({resourceType} {maxAmount} @ {gatherRate}/s). Fix the prefab/scene id.", this);
+            }
         }
+
+        private static readonly HashSet<string> _warnedUnknownIds = new HashSet<string>();
 
         private static ResourceType ParseResourceType(string res)
         {

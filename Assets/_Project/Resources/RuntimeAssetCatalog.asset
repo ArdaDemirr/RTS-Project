@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea6048570c1c50f42bac6f6cadc1195a, type: 3}
+  m_Name: RuntimeAssetCatalog
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RuntimeAssetCatalog
+  destroyedBuildingPrefab: {fileID: 7165675509671878446, guid: 352f354af32ae9e46b34d8b455a1f485, type: 3}
+  scaffoldPrefab: {fileID: 919132149155446097, guid: 8c4b80c094ed76249b47ce45f9681ce6, type: 3}
+  constructionStagePrefabs:
+  - {fileID: 4998008636638658154, guid: b18f9bb90497eb548b38f7f66828cb34, type: 3}
+  - {fileID: 5094747599237078019, guid: 5dfb492f989048a4eb3be90d85cb4eb7, type: 3}
+  - {fileID: 8569243727835041438, guid: 6058d1586c9718449b55c2e848cf6db5, type: 3}
+  - {fileID: 1364937931415497155, guid: 1bfea624ad8eb4f4da1d6539401e2997, type: 3}
+  showcaseHouseB: {fileID: 8936351165335957482, guid: 07f7a571a167c7149aac48a5eace6935, type: 3}
+  showcaseWatchtowerB: {fileID: 5048579105950329148, guid: e94fa0f853fa9b64ea94079e264abfe3, type: 3}
+  selectionBeamMaterial: {fileID: 2100000, guid: cc669dbb99ba86d41be0f9e06138197a, type: 2}
+  selectionGroundRingMaterial: {fileID: 2100000, guid: 50e9db1707cb06d42a7d6f52b78b2e16, type: 2}
+  nameBarSprite: {fileID: 21300000, guid: fd71a5a709424754f90bd840e377c19d, type: 3}

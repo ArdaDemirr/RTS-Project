@@ -203,7 +203,7 @@ namespace Emberfront.Gameplay
             var col = shaftGo.GetComponent<Collider>();
             if (col != null) SafeDestroy(col);
 
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            var mat = new Material(RuntimeShaders.Unlit);
             mat.color = new Color(0.45f, 0.28f, 0.15f); // Wood brown
             shaftGo.GetComponent<MeshRenderer>().material = mat;
 
@@ -218,7 +218,7 @@ namespace Emberfront.Gameplay
             var tipCol = tipGo.GetComponent<Collider>();
             if (tipCol != null) SafeDestroy(tipCol);
 
-            var tipMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            var tipMat = new Material(RuntimeShaders.Unlit);
             tipMat.color = new Color(0.8f, 0.82f, 0.85f); // Steel
             tipGo.GetComponent<MeshRenderer>().material = tipMat;
 
@@ -243,7 +243,7 @@ namespace Emberfront.Gameplay
             var col = sphereGo.GetComponent<Collider>();
             if (col != null) SafeDestroy(col);
 
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            var mat = new Material(RuntimeShaders.Unlit);
             mat.color = new Color(1.0f, 0.55f, 0.05f, 0.95f);
             sphereGo.GetComponent<MeshRenderer>().material = mat;
 
@@ -268,7 +268,7 @@ namespace Emberfront.Gameplay
             var col = cyl.GetComponent<Collider>();
             if (col != null) SafeDestroy(col);
 
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            var mat = new Material(RuntimeShaders.Unlit);
             mat.color = new Color(1.0f, 0.9f, 0.4f, 1f);
             cyl.GetComponent<MeshRenderer>().material = mat;
 
@@ -292,7 +292,7 @@ namespace Emberfront.Gameplay
             var col = sphereGo.GetComponent<Collider>();
             if (col != null) SafeDestroy(col);
 
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            var mat = new Material(RuntimeShaders.Unlit);
             mat.color = new Color(0.2f, 0.85f, 1.0f, 0.95f);
             sphereGo.GetComponent<MeshRenderer>().material = mat;
 

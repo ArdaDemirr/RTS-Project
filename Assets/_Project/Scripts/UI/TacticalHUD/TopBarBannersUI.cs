@@ -68,6 +68,26 @@ namespace Emberfront.UI.TacticalHUD
             ApplySpritesAndFonts();
         }
 
+        private static Sprite _fallbackSprite;
+
+        private static Sprite FallbackBannerSprite()
+        {
+            if (_fallbackSprite != null) return _fallbackSprite;
+            const int w = 16, h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var gold = new Color(0.78f, 0.62f, 0.25f, 1f);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool edge = x < 1 || y < 1 || x >= w - 1 || y >= h - 1;
+                    float t = y / (float)(h - 1);
+                    tex.SetPixel(x, y, edge ? gold : Color.Lerp(new Color(0.22f, 0.12f, 0.08f, 1f), new Color(0.10f, 0.06f, 0.04f, 1f), 1f - t));
+                }
+            tex.Apply();
+            _fallbackSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return _fallbackSprite;
+        }
+
         private float _lastRefreshTime;
         private const float RefreshInterval = 0.15f;
 
@@ -75,10 +95,9 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (nameBarSprite == null)
             {
-#if UNITY_EDITOR
-                nameBarSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/name_bar.png");
-#endif
-                if (nameBarSprite == null) nameBarSprite = Resources.Load<Sprite>("name_bar");
+                // Build-safe: Resources/RuntimeAssetCatalog references Gui_parts/name_bar.png (AssetDatabase is editor only).
+                var assetCatalog = Emberfront.Gameplay.RuntimeAssetCatalog.Instance;
+                if (assetCatalog != null) nameBarSprite = assetCatalog.nameBarSprite;
             }
             EnsureBanners();
             ApplySpritesAndFonts();
@@ -86,6 +105,9 @@ namespace Emberfront.UI.TacticalHUD
 
         public void ApplySpritesAndFonts()
         {
+            // Without a sprite the Image tints as a flat WHITE rect: if the catalog is missing, fall back to a generated
+            // dark banner with a gold border.
+            if (nameBarSprite == null) nameBarSprite = FallbackBannerSprite();
             if (nameBarSprite != null)
             {
                 if (_workerBannerBg != null)

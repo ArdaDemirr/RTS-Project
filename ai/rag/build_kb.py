@@ -35,6 +35,18 @@ def _doc(source_id: str, kind: str, title: str, body: str) -> str:
     return f"---\nsource_id: {source_id}\ntype: {kind}\ntitle: {title}\n---\n{body.strip()}\n"
 
 
+def _defence_text(buildings) -> str:
+    """One line on defensive buildings (towers shoot arrows) for the counters rule doc."""
+    armed = [b for b in buildings if (b.get("attack") or {}).get("damage", 0) > 0]
+    if not armed:
+        return ""
+    parts = _join(f"{b['name']} ({b['attack']['damage']} damage every {b['attack']['interval']} s, "
+                  f"{b['attack']['range']} m range)" for b in armed)
+    return ("Tower defence: defensive buildings shoot arrows at the nearest enemy unit in range once completed: "
+            + parts + ". A watch tower beats one or two early infantry but loses to 5+ cavalry or to swordsmen "
+            "(the siege role, double damage vs buildings); archers (9 m range) are outranged by a watch tower.\n")
+
+
 def build_docs(data_dir: Path) -> dict[str, str]:
     units = _load(data_dir, "units.json")["units"]
     buildings = _load(data_dir, "buildings.json")["buildings"]
@@ -73,6 +85,14 @@ def build_docs(data_dir: Path) -> dict[str, str]:
             f"Researches: {_join(names[t] for t in b['researches'])}.\n"
             f"Resource drop-off: {_join(b['dropoff'])}."
         )
+        atk = b.get("attack") or {}
+        if atk.get("damage", 0) > 0 and atk.get("range", 0) > 0 and atk.get("interval", 0) > 0:
+            body += (
+                f"\nDefence: when completed it shoots arrows at the nearest enemy unit within {atk['range']} m "
+                f"of its walls, {atk['damage']} damage (minus target armor) every {atk['interval']} s "
+                f"(about {atk['damage'] / atk['interval']:.1f} damage per second). It ignores animals"
+                + ("." if atk.get("vs_building") else " and does not shoot buildings.")
+            )
         docs[f"building_{b['id']}"] = _doc(f"building_{b['id']}", "building", b["name"], body)
 
     for t in techs:
@@ -119,6 +139,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Combat is rock-paper-scissors. Spearmen counter cavalry and knights (double damage). Archers and "
         "riflemen beat spearmen and swordsmen from range. Cavalry and knights beat archers and workers but "
         "lose to spearmen. Swordsmen deal double damage to buildings.\n"
+        + _defence_text(buildings) +
         "Damage multipliers by attacker (from combat data):\n" + "\n".join(lines) + "\n"
         f"Armor classes: {_join(combat['armor_classes'])}.\nDamage formula: {combat['damage_formula']}."))
 

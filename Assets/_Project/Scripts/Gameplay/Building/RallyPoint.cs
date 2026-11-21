@@ -155,10 +155,7 @@ namespace Emberfront.Gameplay
 
         private static Material MakeMat(Color color)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Unlit/Color");
-            var mat = new Material(shader) { color = color };
+            var mat = new Material(RuntimeShaders.Unlit) { color = color };
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             return mat;
         }

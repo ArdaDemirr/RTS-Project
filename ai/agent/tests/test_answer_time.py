@@ -8,9 +8,10 @@ from agent.llm import HybridLLM, LLMRateLimited, LLMUnavailable, make_llm
 from agent.llm import openai_compat
 from agent.llm.fake import FakeLLM, final_reply, tool_reply
 from agent.llm.openai_compat import OpenAICompatLLM, parse_duration
-from agent.loop import FINAL_SCHEMA, normalize_tool_args, run_agent
-from agent.mcp_client import compact_schema, mcp_tool_to_openai
+from agent.loop import FINAL_SCHEMA, run_agent
+from agent.mcp_client import MODEL_PARAMS, compact_schema, mcp_tool_to_openai
 from agent.router import LIVE_STATE
+from agent.validation import validate_tool_args
 
 from .helpers import StubTools
 
@@ -237,27 +238,31 @@ def test_compact_schema_inlines_refs_and_drops_noise():
         description = "Cost.\n    More."
         inputSchema = {"properties": {"items": {"type": "array"}, "unit_type": {"type": "string"},
                                       "count": {"type": "integer"}}, "type": "object"}
-    fn = mcp_tool_to_openai(T())["function"]
-    assert set(fn["parameters"]["properties"]) == {"items"} and fn["parameters"]["required"] == ["items"]
+    fn = mcp_tool_to_openai(T())["function"]  # the explicit model schema replaces the server's wider one
+    assert fn["parameters"] == MODEL_PARAMS["estimate_plan_cost"] and fn["parameters"]["required"] == ["items"]
+    assert fn["parameters"]["properties"]["items"]["items"]["required"] == ["id"]
+    assert "spearman" in fn["parameters"]["properties"]["items"]["items"]["properties"]["id"]["enum"]
     assert fn["description"] == "Cost. More."
 
 
-def test_normalize_tool_args_reshapes_but_never_invents():
-    n = normalize_tool_args
+def test_validate_tool_args_reshapes_but_never_invents():
+    def n(name, args):
+        return validate_tool_args(name, args, {"function": {"parameters": MODEL_PARAMS.get(name, {})}})
     assert n("estimate_plan_cost", {"items": ["spearman", 5]})["items"] == [
         {"kind": "unit", "id": "spearman", "count": 5}]
-    assert n("estimate_plan_cost", {"items": [["tech", "age_2"]]})["items"] == [
-        {"kind": "tech", "id": "age_2", "count": 1}]
+    assert n("estimate_plan_cost", {"items": [["tech", "age_2"]]})["items"] == [{"kind": "tech", "id": "age_2"}]
     assert n("estimate_plan_cost", {"items": [{"unit_type": "archer", "count": 2}]})["items"] == [
         {"kind": "unit", "id": "archer", "count": 2}]
     assert n("estimate_plan_cost", {"items": {"id": "archer", "count": 3}})["items"] == [
         {"id": "archer", "count": 3, "kind": "unit"}]
-    assert n("estimate_plan_cost", {"items": ["mage"]}) == {"items": ["mage"]}  # unknown id: tool reports it
+    assert n("estimate_plan_cost", {"unit_type": "archer", "count": 3}) == {  # flat call
+        "items": [{"kind": "unit", "id": "archer", "count": 3}]}
+    assert n("estimate_plan_cost", {"items": ["mage"]}) == {"items": [{"id": "mage"}]}  # unknown id: tool reports it
     good = {"items": [{"kind": "unit", "id": "archer", "count": 3}]}
     assert n("estimate_plan_cost", good) == good
     assert n("search_game_knowledge", {"q": "cavalry counter"}) == {"query": "cavalry counter"}
     assert n("search_game_knowledge", {"ids": ["farm", "archer"]}) == {"query": "farm archer"}
-    assert n("search_game_knowledge", {"query": "x"}) == {"query": "x"}
+    assert n("search_game_knowledge", {"query": "x", "top_k": 5}) == {"query": "x"}  # server default top_k
 
 
 async def test_several_tool_calls_in_one_turn_are_all_run():

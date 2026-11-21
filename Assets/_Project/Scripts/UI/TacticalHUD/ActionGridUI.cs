@@ -26,6 +26,21 @@ namespace Emberfront.UI.TacticalHUD
         public bool RequirementUnmet;
         public string TooltipDescription;
         public Action OnClick;
+        /// <summary>Disabled only because of resources / prerequisites: still clickable so the local pre-check can give feedback.</summary>
+        public bool PreCheckBlocked;
+        public bool Clickable => IsEnabled || PreCheckBlocked;
+    }
+
+    public enum PreCheckResult { Ok, MissingPrereq, Insufficient }
+
+    /// <summary>Pure local decision made before a command is sent (works on clients, which never get CommandResult).</summary>
+    public static class ActionPreCheck
+    {
+        public static PreCheckResult Evaluate(ResourceBag have, ResourceBag cost, bool prereqMet)
+        {
+            if (!prereqMet) return PreCheckResult.MissingPrereq;
+            return have.Covers(cost) ? PreCheckResult.Ok : PreCheckResult.Insufficient;
+        }
     }
 
     /// <summary>
@@ -118,6 +133,8 @@ namespace Emberfront.UI.TacticalHUD
         private void OnEnable()
         {
             SelectionManager.OnStanceChangedStatic += Refresh;
+            SelectionManager.SelectionChanged += MarkDirty;
+            ConstructionSite.AnyConstructionCompleted += OnSiteDone;   // a finished building can unlock prerequisites
             PlayerState.OnResourcesChanged += OnEconomyChanged;
             PlayerState.OnAgeChanged += OnAgeChangedEvt;
             PlayerState.OnTechResearched += OnTechEvt;
@@ -217,6 +234,8 @@ namespace Emberfront.UI.TacticalHUD
         private void OnDisable()
         {
             SelectionManager.OnStanceChangedStatic -= Refresh;
+            SelectionManager.SelectionChanged -= MarkDirty;
+            ConstructionSite.AnyConstructionCompleted -= OnSiteDone;
             PlayerState.OnResourcesChanged -= OnEconomyChanged;
             PlayerState.OnAgeChanged -= OnAgeChangedEvt;
             PlayerState.OnTechResearched -= OnTechEvt;
@@ -224,6 +243,8 @@ namespace Emberfront.UI.TacticalHUD
             if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
         }
 
+        private void MarkDirty() => _dirty = true;
+        private void OnSiteDone(ConstructionSite site) => _dirty = true;
         private void OnEconomyChanged(PlayerSlot slot, ResourceBag bag) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnAgeChangedEvt(PlayerSlot slot, int age) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
@@ -253,7 +274,7 @@ namespace Emberfront.UI.TacticalHUD
             for (int i = 0; i < 12; i++)
             {
                 var data = _slotData[i];
-                if (data != null && data.IsEnabled && data.Hotkey != Key.None)
+                if (data != null && data.Clickable && data.Hotkey != Key.None)
                 {
                     var keyControl = Keyboard.current[data.Hotkey];
                     if (keyControl != null && keyControl.wasPressedThisFrame)
@@ -404,6 +425,26 @@ namespace Emberfront.UI.TacticalHUD
                 _hoveredSlotIndex = -1;
                 if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
             }
+        }
+
+        /// <summary>Local pre-check for a button/hotkey press. False = do not send the command; notification + buzz already shown.</summary>
+        public static bool PassesLocalPreCheck(string defId, string displayName, ResourceBag cost, bool prereqMet, string missingText, bool building)
+        {
+            var ps = PlayerState.Local;
+            if (ps == null) return true;
+            var result = ActionPreCheck.Evaluate(ps.Resources, cost, prereqMet);
+            if (result == PreCheckResult.Ok) return true;
+            var feed = NotificationFeedUI.Instance;
+            if (result == PreCheckResult.Insufficient)
+            {
+                if (feed != null) feed.NotifyShortage(defId, cost, ps.Resources, building);
+            }
+            else if (feed != null && !string.IsNullOrEmpty(missingText))
+            {
+                feed.Model.Post("prereq:" + defId, missingText, new Color(1f, 0.50f, 0.45f), Time.unscaledTime);
+            }
+            SfxService.PlayNotEnoughResources();
+            return false;
         }
 
         public void BindTabs(GameObject row, Button eco, Button mil, TextMeshProUGUI title)
@@ -637,13 +678,24 @@ namespace Emberfront.UI.TacticalHUD
                     }
                 }
 
+                // building prerequisites (e.g. stable needs barracks): local pre-check, shown in the hover tooltip
+                bool prereqOk = bDef == null || player == null || GameRules.BuildPrereqMet(player, bDef);
+                bool buildOk = canAfford && prereqOk;
+                if (!prereqOk && !reqUnmet)
+                {
+                    string missing = TooltipText.MissingText(entry.displayName, TooltipText.ForBuilding(bDef, entry.displayName, null, player, entry.CostBag).Reqs);
+                    if (!string.IsNullOrEmpty(missing)) reqLine = "• " + missing;
+                    reqUnmet = true;
+                }
+
                 _slotData[i] = new ActionSlotData
                 {
                     Title = entry.displayName,
                     Subtitle = costClean,
                     HotkeyText = GridKeyLabels[i],
                     Hotkey = GridKeys[i],
-                    IsEnabled = canAfford || isPlacing,
+                    IsEnabled = buildOk || isPlacing,
+                    PreCheckBlocked = !buildOk && !isPlacing,
                     IsActive = isPlacing,
                     CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
                     Icon = UiIconCatalog.GetBuilding(entry.buildingId),
@@ -659,12 +711,27 @@ namespace Emberfront.UI.TacticalHUD
                         }
                         else
                         {
+                            var m = TooltipText.ForBuilding(bDef, entry.displayName, null, PlayerState.Local, entry.CostBag);
+                            bool prereqNow = bDef == null || PlayerState.Local == null || GameRules.BuildPrereqMet(PlayerState.Local, bDef);
+                            if (!PassesLocalPreCheck(entry.buildingId, entry.displayName, entry.CostBag, prereqNow, TooltipText.MissingText(entry.displayName, m.Reqs), true))
+                            {
+                                Refresh();
+                                return;
+                            }
                             bpm.StartPlacement(entry.buildingId);
                         }
                         Refresh();
                     }
                 };
             }
+        }
+
+        private static bool UnitAgeMet(PlayerSlot owner, UnitDef def)
+        {
+            var ps = PlayerState.Local;
+            if (ps == null) return true;
+            if (ps.Age >= def.age) return true;
+            return TechManager.Instance != null && TechManager.Instance.GetEffects(owner).IsUnitUnlocked(def.id, def.age);
         }
 
         private void PopulateBuildingSlots(Building building)
@@ -684,6 +751,8 @@ namespace Emberfront.UI.TacticalHUD
                         bool canTrain = queue.CanTrain(unitId, out string _);
                         string costStr = FormatCostClean(uDef.CostBag);
                         int capturedSlot = slotIdx;
+                        string uTitle = UiNames.UnitName(uDef.id, uDef.name);
+                        bool uBlocked = !canTrain && (!UnitAgeMet(building.Owner, uDef) || (PlayerState.Local != null && !PlayerState.Local.CanAfford(uDef.CostBag)));
 
                         bool ageLocked = player != null && uDef.age > player.Age;
                         bool popLocked = player != null && (player.Population + uDef.pop > player.PopCap);
@@ -706,7 +775,8 @@ namespace Emberfront.UI.TacticalHUD
 
                         _slotData[slotIdx] = new ActionSlotData
                         {
-                            Title = UiNames.UnitName(uDef.id, uDef.name),
+                            PreCheckBlocked = uBlocked,
+                            Title = uTitle,
                             Subtitle = costStr,
                             HotkeyText = GridKeyLabels[capturedSlot],
                             Hotkey = GridKeys[capturedSlot],
@@ -720,6 +790,12 @@ namespace Emberfront.UI.TacticalHUD
                             TooltipDescription = TurkishUnitDescription(uDef),
                             OnClick = () =>
                             {
+                                var um = TooltipText.ForUnit(uDef, uTitle, null, PlayerState.Local);
+                                if (!PassesLocalPreCheck(uDef.id, uTitle, uDef.CostBag, UnitAgeMet(building.Owner, uDef), TooltipText.MissingText(uTitle, um.Reqs), false))
+                                {
+                                    Refresh();
+                                    return;
+                                }
                                 CommandBus.Submit(new TrainCommand { Building = EntityRegistry.IdOf(building), UnitDefId = uDef.id, Count = 1 });
                                 Refresh();
                             }
@@ -740,6 +816,8 @@ namespace Emberfront.UI.TacticalHUD
                         string title = UiNames.TechName(tDef.id, tDef.name);
                         string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
                         int capturedSlot = slotIdx;
+                        bool techPrereq = isResearched || GameRules.TechPrereqMet(player, tDef);
+                        bool tBlocked = !isResearched && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
 
                         bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
                         string reqLine = isResearched
@@ -748,6 +826,7 @@ namespace Emberfront.UI.TacticalHUD
 
                         _slotData[slotIdx] = new ActionSlotData
                         {
+                            PreCheckBlocked = tBlocked,
                             Title = title,
                             Subtitle = costStr,
                             HotkeyText = isResearched ? "" : GridKeyLabels[capturedSlot],
@@ -764,6 +843,12 @@ namespace Emberfront.UI.TacticalHUD
                             {
                                 if (!isResearched)
                                 {
+                                    var tm = TooltipText.ForTech(tDef, title, null, PlayerState.Local);
+                                    if (!PassesLocalPreCheck(tDef.id, title, tDef.CostBag, GameRules.TechPrereqMet(PlayerState.Local, tDef), TooltipText.MissingText(title, tm.Reqs), false))
+                                    {
+                                        Refresh();
+                                        return;
+                                    }
                                     CommandBus.Submit(new ResearchCommand { Building = EntityRegistry.IdOf(building), TechId = tDef.id });
                                     Refresh();
                                 }
@@ -1016,7 +1101,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private void OnSlotClicked(int index)
         {
-            if (index >= 0 && index < 12 && _slotData[index] != null && _slotData[index].IsEnabled)
+            if (index >= 0 && index < 12 && _slotData[index] != null && _slotData[index].Clickable)
             {
                 _slotData[index].OnClick?.Invoke();
             }

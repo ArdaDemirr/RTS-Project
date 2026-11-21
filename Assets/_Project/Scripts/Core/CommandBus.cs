@@ -37,14 +37,26 @@ namespace Emberfront.Core
         public static void ReportResult(GameCommand cmd, CommandResult result) => OnResult?.Invoke(cmd, result);
 
         /// <summary>Splits unit lists longer than MaxEntitiesPerCommand into several commands of the same kind.</summary>
-        // shortcut: each part of a split Move forms up on its own around the same point; fine for the rare >32 selection
         public static IEnumerable<GameCommand> Split(GameCommand cmd)
         {
             switch (cmd)
             {
                 case MoveCommand m when m.Units.Length > MaxEntitiesPerCommand:
-                    foreach (var chunk in Chunks(m.Units)) yield return new MoveCommand { Units = chunk, Target = m.Target, Queue = m.Queue, Formation = m.Formation };
+                {
+                    // every part keeps its slot range of ONE formation (the issuer sorted the ids by slot)
+                    int groupSize = m.GroupSize > 0 ? m.GroupSize : m.Units.Length;
+                    int start = m.GroupStart;
+                    foreach (var chunk in Chunks(m.Units))
+                    {
+                        yield return new MoveCommand
+                        {
+                            Units = chunk, Target = m.Target, Queue = m.Queue, Formation = m.Formation,
+                            GroupSize = (ushort)groupSize, GroupStart = (ushort)start, HasFacing = m.HasFacing, FacingYaw = m.FacingYaw
+                        };
+                        start += chunk.Length;
+                    }
                     yield break;
+                }
                 case AttackCommand a when a.Units.Length > MaxEntitiesPerCommand:
                     foreach (var chunk in Chunks(a.Units)) yield return new AttackCommand { Units = chunk, Target = a.Target };
                     yield break;

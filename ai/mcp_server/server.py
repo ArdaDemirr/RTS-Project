@@ -138,7 +138,7 @@ def get_recent_events(seconds: int = 30) -> dict:
 
 
 class PlanItem(BaseModel):
-    kind: Literal["unit", "building", "tech"]
+    kind: Literal["unit", "building", "tech"] | None = Field(default=None, description="optional: taken from the id")
     id: str = Field(description="GameData id, e.g. 'archer', 'barracks', 'age_2'")
     count: int = Field(default=1, description="how many (clamped 1..20)")
 
@@ -168,9 +168,11 @@ def estimate_plan_cost(items: list[PlanItem] | None = None, unit_type: str | Non
             try:
                 it = PlanItem(**it)
             except Exception:
-                raise ToolError("INVALID_ARGUMENT", "item needs kind, id, count")
+                raise ToolError("INVALID_ARGUMENT", "item needs id (and count)")
         if len(it.id) > 64:
             raise ToolError("INVALID_ARGUMENT", "id too long")
+        if it.kind is None:  # ids are unique across the three tables
+            it.kind = next((k for k in ("unit", "building", "tech") if it.id in gd.table(k)), "unit")
         if it.id not in gd.table(it.kind):
             raise ToolError("UNKNOWN_DEF_ID", f"unknown {it.kind} id: {it.id[:64]!r}")
         n = _clamp(it.count, 1, 20)

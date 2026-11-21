@@ -6,6 +6,22 @@ using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
+    /// <summary>
+    /// One-byte projectile shot code for replication: low 6 bits = shot counter (wraps at 64), high 2 bits =
+    /// ProjectileType (Arrow, Fireball, MagicOrb, Bullet). A changed code means a new shot.
+    /// </summary>
+    public static class ShotCodec
+    {
+        public static byte Encode(int shotCount, ProjectileType type)
+            => (byte)((shotCount & 0x3F) | (((int)type & 0x3) << 6));
+
+        public static int DecodeCount(byte code) => code & 0x3F;
+
+        public static ProjectileType DecodeType(byte code) => (ProjectileType)((code >> 6) & 0x3);
+
+        public static bool IsNewShot(byte previous, byte current) => DecodeCount(previous) != DecodeCount(current);
+    }
+
     public enum UnitStance : byte
     {
         Aggressive = 0,   // Saldırgan (Atak): Gördüğü an saldırır, kaçarsa harita boyunca peşinden gider
@@ -108,6 +124,75 @@ namespace Emberfront.Gameplay
             if (stance == networkStance) return;
             stance = networkStance;
             OnNetworkStanceApplied?.Invoke(this);
+        }
+
+        // ---- projectile replication (host records, UnitNetSync sends ShotCode + LastShotTarget, clients replay) ----
+        private int _shotCount;
+        private byte _remoteShotCode;
+        private bool _remoteShotInit;
+
+        /// <summary>Host: shot counter + projectile type packed in one byte (see <see cref="ShotCodec"/>).</summary>
+        public byte ShotCode { get; private set; }
+        /// <summary>Host: where the last projectile was aimed.</summary>
+        public Vector3 LastShotTarget { get; private set; }
+
+        private void RecordShot(ProjectileType type, Vector3 target)
+        {
+            _shotCount++;
+            ShotCode = ShotCodec.Encode(_shotCount, type);
+            LastShotTarget = target;
+        }
+
+        /// <summary>
+        /// Client: a new shot code from the host means this unit fired; show a visual-only projectile (no target,
+        /// zero damage) from the same muzzle the host used. HP still comes only from replicated state.
+        /// </summary>
+        public void ApplyRemoteShot(byte shotCode, Vector3 target)
+        {
+            if (!_remoteShotInit) { _remoteShotInit = true; _remoteShotCode = shotCode; return; }
+            if (!ShotCodec.IsNewShot(_remoteShotCode, shotCode)) return;
+            _remoteShotCode = shotCode;
+            var type = ShotCodec.DecodeType(shotCode);
+            Vector3 muzzle = type == ProjectileType.Bullet
+                ? transform.position + Vector3.up * 1.3f + transform.forward * 0.9f
+                : transform.position + Vector3.up * 1.1f + transform.forward * 0.4f;
+            Projectile.Spawn(type, muzzle, null, null, target, 0, null);
+        }
+
+        /// <summary>
+        /// Authority: an enemy building (tower/castle/town center) shot this unit. Idle military units that are not
+        /// walking somewhere go and attack it through the normal attack path; workers and passive units ignore it.
+        /// </summary>
+        public bool HandleAttackedByBuilding(Building attacker)
+        {
+            if (!GameAuthority.IsAuthority) return false;
+            EnsureReferences();
+            if (attacker == null || attacker.IsDead || _unit == null || _unit.IsDead) return false;
+            if (attacker.Owner == _unit.Owner || attacker.Owner == PlayerSlot.None) return false;
+
+            var col = attacker.GetComponent<Collider>();
+            float dist = col != null && col.enabled
+                ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
+                : Mathf.Max(0f, Vector3.Distance(transform.position, attacker.transform.position) - attacker.FootprintRadius);
+            bool hasLiveTarget = (targetUnit != null && !targetUnit.IsDead) || (targetBuilding != null && !targetBuilding.IsDead);
+            bool moving = _movement != null && _movement.IsMoving;
+
+            if (!ShouldRetaliateAgainstBuilding(_unit.Role, stance, isAttacking, hasLiveTarget, moving, dist, GetEffectiveAttackRange()))
+                return false;
+            CommandAttack(attacker, false);
+            return isAttacking && targetBuilding == attacker;
+        }
+
+        /// <summary>Pure decision for <see cref="HandleAttackedByBuilding"/>.</summary>
+        public static bool ShouldRetaliateAgainstBuilding(UnitRole role, UnitStance stance, bool isAttacking, bool hasLiveTarget,
+            bool isMoving, float distToBuilding, float attackRange)
+        {
+            if (role == UnitRole.Worker || role == UnitRole.Animal || role == UnitRole.Beast) return false;
+            if (stance == UnitStance.Passive) return false;
+            if (isAttacking && hasLiveTarget) return false;      // already fighting something
+            if (isMoving) return false;                          // on a move order: keep walking
+            if (stance == UnitStance.StandGround && distToBuilding > attackRange) return false;
+            return true;
         }
 
         public void SetGuardOrigin(Vector3 origin)
@@ -515,6 +600,7 @@ namespace Emberfront.Gameplay
 
                     Projectile.Spawn(pType, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
                 }
+                RecordShot(pType, targetPos);
             }
             else if (_unit.Role == UnitRole.Mage)
             {
@@ -522,6 +608,7 @@ namespace Emberfront.Gameplay
                 SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellCast(), transform.position, 0.8f);
                 Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
                 Projectile.Spawn(ProjectileType.Fireball, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
+                RecordShot(ProjectileType.Fireball, targetPos);
             }
             else
             {

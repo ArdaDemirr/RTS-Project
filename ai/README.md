@@ -42,9 +42,12 @@ answer 503. The gateway warm-up loads only the Ollama model (also as fallback), 
 Answer format: the system prompt asks for a one-sentence summary, at most 3 actions with reasons under 15 words and
 an explanation of at most 2 sentences (the schema still allows 8 actions; validation is unchanged). Turns without tools
 (the repair turn and the forced answer) use structured output (`response_format` json_schema: grammar-constrained on
-Ollama, best-effort on Groq). Tool schemas are sent compact (pydantic titles, `$ref`, `anyOf null` removed; the flat
-`estimate_plan_cost` form and `top_k` are hidden but still accepted). Several tool calls in one turn are allowed
-(max 4).
+Ollama, best-effort on Groq). Tools that take arguments have explicit per-tool schemas (`MODEL_PARAMS` in `agent/mcp_client.py`; plan ids are
+enums from GameData; the model fills only what it must choose, and the server applies the defaults). Other tools
+get the server schema, compacted. `agent/intents.py` maps question words to the tools they need (hint, one nudge if
+skipped, prefetch only with `AGENT_PREFETCH=1`). `agent/validation.py` maps near-miss arguments and ids onto that
+shape before a call (never inventing values; unknown ids still fail at the tool). Several tool calls in one turn are
+allowed (max 4).
 
 ## Latency settings (env, all optional)
 
@@ -57,3 +60,5 @@ Ollama, best-effort on Groq). Tool schemas are sent compact (pydantic titles, `$
 
 Each LLM call logs `<provider>:<model> <seconds> prompt=<tokens> cached=<tokens> completion=<tokens>` (logger `agent.llm`; Groq also logs its remaining rate-limit budget).
 Before/after numbers: `evaluation/results/latency.md`, answer time per provider/model: `evaluation/results/answer-time.md`.
+
+RAG retrieval: `RAG_MODE=auto|hybrid|bm25` (default `auto`) fuses BM25 with dense embeddings (`RAG_EMBED_MODEL`, default `nomic-embed-text`, needs `ollama pull nomic-embed-text`, ~274 MB) when Ollama serves it, otherwise BM25 only. See `rag/README.md`. Tuned on a 36-question labelled set (`rag/tests/data/retrieval_set.json`, `python -m rag.eval_retrieval [--sweep]`): RRF k=10, dense weight 2, cosine floor 0.4 lifts hit@3 from 21/36 (BM25) to 25/36; the embedder is English-centric, so Turkish paraphrases still fall back on BM25 luck. Results: `evaluation/results/rag-hybrid.md`.

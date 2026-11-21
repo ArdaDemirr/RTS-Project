@@ -175,7 +175,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 123ec2a27e0e6b141814f68f4a28c0fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ResourceNode
-  nodeDefId: kkf_rock_3_j_color1
+  nodeDefId: gold_mine
   resourceType: 2
   maxAmount: 500
   currentAmount: 500

@@ -1,4 +1,4 @@
-"""BM25 search over the markdown knowledge base. No network, no embeddings."""
+"""Search over the markdown knowledge base: BM25, fused with dense embeddings (RRF) when the embedder is reachable."""
 from __future__ import annotations
 
 import re
@@ -7,8 +7,15 @@ from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 
+from rag import dense
+
 KB_DIR = Path(__file__).resolve().parent / "kb"
 MAX_TEXT = 600
+RRF_K = 10
+W_BM25 = 1.0
+W_DENSE = 2.0
+DENSE_ONLY_FLOOR = 0.6  # with no BM25 hit at all, nomic scores nonsense queries 0.43-0.55, so demand more
+MIN_COSINE = 0.4  # dense-only hits below this are ignored (the KB is small, so every doc would otherwise rank)
 
 SYNONYMS = {
     "horse": "cavalry", "horseman": "cavalry", "horsemen": "cavalry", "rider": "cavalry", "mounted": "cavalry",
@@ -93,10 +100,40 @@ def search(query: str, top_k: int = 3) -> list[dict]:
         return []
     scores = bm25.get_scores(tokens)
     order = sorted(range(len(ids)), key=lambda i: (-scores[i], ids[i]))
+    dscores = dense.dense_scores(query[:500], ids, bodies) if dense.mode() != "bm25" else None
+    if dscores is not None:
+        return _fused(ids, bodies, scores, order, dscores, top_k)
     best = scores[order[0]]
     if best <= 0:
         return []
     return [
         {"source_id": ids[i], "score": round(float(scores[i] / best), 4), "text": bodies[i][:MAX_TEXT]}
         for i in order[:top_k] if scores[i] > 0
+    ]
+
+
+def rrf(rankings: list[list[int]], k: int | None = None, weights: list[float] | None = None) -> dict[int, float]:
+    """Weighted reciprocal rank fusion: sum of w/(k + rank) over the rankings each doc appears in."""
+    k = RRF_K if k is None else k
+    out: dict[int, float] = {}
+    for n, ranking in enumerate(rankings):
+        w = weights[n] if weights else 1.0
+        for rank, i in enumerate(ranking, 1):
+            out[i] = out.get(i, 0.0) + w / (k + rank)
+    return out
+
+
+def _fused(ids, bodies, scores, bm_order, dscores, top_k):
+    bm_rank = [i for i in bm_order if scores[i] > 0]
+    d_order = sorted(range(len(ids)), key=lambda i: (-dscores[i], ids[i]))
+    floor = MIN_COSINE if bm_rank else max(MIN_COSINE, DENSE_ONLY_FLOOR)
+    d_rank = [i for i in d_order if dscores[i] >= floor][:max(top_k, 5)]
+    fused = rrf([bm_rank, d_rank], weights=[W_BM25, W_DENSE])
+    if not fused:
+        return []
+    order = sorted(fused, key=lambda i: (-fused[i], ids[i]))
+    best = fused[order[0]]
+    return [
+        {"source_id": ids[i], "score": round(fused[i] / best, 4), "text": bodies[i][:MAX_TEXT]}
+        for i in order[:top_k]
     ]

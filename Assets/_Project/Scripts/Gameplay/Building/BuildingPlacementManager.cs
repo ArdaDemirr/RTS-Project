@@ -121,6 +121,33 @@ namespace Emberfront.Gameplay
         /// <summary>Read-only: is the ghost currently on a placeable spot (CursorService reads this).</summary>
         public bool IsCurrentPositionValid => _isCurrentPositionValid;
         private Vector3 _currentPlacementPosition;
+        private bool _isSpotFree;      // footprint free (affordability aside): a click here is a real placement attempt
+        private bool _shiftChain;      // TASKS 3.2: a Shift placement happened; releasing Shift ends placement mode
+
+        // TASKS 5.1 wall drag
+        private bool _wallDragging;
+        private Vector3 _wallStart;
+        private BuildingPlacementEntry _wallGateEntry;
+        private float _wallYaw;
+        private readonly List<WallPiece> _wallPieces = new List<WallPiece>();
+        private readonly List<bool> _wallValid = new List<bool>();
+        private List<int> _wallTake = new List<int>();
+        private ResourceBag _wallTakeCost;
+        private readonly List<WallGhost> _wallGhosts = new List<WallGhost>();
+
+        class WallGhost
+        {
+            public GameObject Go;
+            public bool IsGate;
+            public readonly List<Material> Materials = new List<Material>();
+        }
+
+        /// <summary>True while a wall line is being dragged (left button held).</summary>
+        public bool IsDraggingWall => _wallDragging;
+        /// <summary>Pieces of the current wall drag preview, in line order.</summary>
+        public IReadOnlyList<WallPiece> WallPreviewPieces => _wallPieces;
+        /// <summary>True when a Shift placement keeps placement mode on until Shift is released.</summary>
+        public bool IsShiftChaining => _shiftChain;
         private float _extraRotationAngle = 0f;
         private Camera _mainCamera;
         private Plane _groundMathPlane;
@@ -144,6 +171,72 @@ namespace Emberfront.Gameplay
 
         public event Action<Building> OnBuildingPlaced;
         public event Action OnPlacementCancelled;
+
+        /// <summary>Raised when placement is refused locally (prereq/age missing): (buildingId, Turkish reason for the HUD).</summary>
+        public static event Action<string, string> PlacementRefused;
+        /// <summary>The last local refusal reason (Turkish), or null. Cleared when a placement starts successfully.</summary>
+        public static string LastRefusalReason { get; private set; }
+
+        // Domain reload is disabled in this project: drop stale listeners/state at every play start.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRefusalState() { PlacementRefused = null; LastRefusalReason = null; }
+
+        // ── Prerequisites (buildings.json "requires" + "age"; only COMPLETED own buildings count) ──
+
+        /// <summary>
+        /// True when the local player may NOT place buildingId yet. missingId is the missing building id
+        /// (e.g. "barracks") or "age_N" when the age is too low. Buildings unknown to buildings.json are never blocked.
+        /// </summary>
+        public static bool PrereqMissing(string buildingId, out string missingId) => PrereqMissing(PlayerState.Local, buildingId, out missingId, out _);
+
+        /// <summary>Same check for any player; errorCode is ErrorCodes.MissingPrerequisite or ErrorCodes.AgeTooLow.</summary>
+        public static bool PrereqMissing(IPlayerStateView player, string buildingId, out string missingId, out string errorCode)
+        {
+            missingId = null; errorCode = null;
+            if (player == null || string.IsNullOrEmpty(buildingId)) return false;
+            if (!GameDatabase.TryGetBuilding(buildingId, out var def) || def == null) return false;
+            errorCode = GameRules.BuildPrereqProblem(player, def, out missingId);
+            return errorCode != null;
+        }
+
+        /// <summary>Turkish HUD text for a missing prerequisite id from <see cref="PrereqMissing(string, out string)"/>.</summary>
+        public static string PrereqReasonText(string missingId, string buildingId = null)
+        {
+            if (string.IsNullOrEmpty(missingId)) return "Gereksinim eksik";
+            string need = DisplayNameOf(missingId);
+            // same wording as the tooltip line (TooltipText.MissingText): "Ahır için gerekli: Kışla."
+            return string.IsNullOrEmpty(buildingId) ? "Gerekli: " + need : DisplayNameOf(buildingId) + " için gerekli: " + need + ".";
+        }
+
+        /// <summary>Full Turkish building name source (set by the UI's UiNames, the single name table); null = unknown id.</summary>
+        public static Func<string, string> DisplayNameProvider;
+        public static Func<string, string> AgeNameProvider;
+
+        static string DisplayNameOf(string buildingId)
+        {
+            if (!string.IsNullOrEmpty(buildingId) && buildingId.StartsWith("age_", StringComparison.Ordinal))
+            {
+                string age = AgeNameProvider?.Invoke(buildingId);   // UiNames.AgeName; roman fallback when the UI is not loaded (EditMode)
+                if (!string.IsNullOrEmpty(age)) return age;
+                return int.TryParse(buildingId.Substring(4), out int n) && n >= 1 && n <= 4 ? "Çağ " + new[] { "I", "II", "III", "IV" }[n - 1] : "Çağ " + buildingId.Substring(4);
+            }
+            string fromUi = DisplayNameProvider?.Invoke(buildingId);
+            if (!string.IsNullOrEmpty(fromUi)) return fromUi;
+            var entry = Instance != null ? Instance.FindEntry(buildingId) : null;
+            if (entry != null && !string.IsNullOrEmpty(entry.displayName)) return entry.displayName;
+            if (GameDatabase.TryGetBuilding(buildingId, out var def) && def != null && !string.IsNullOrEmpty(def.name)) return def.name;
+            return buildingId;
+        }
+
+        /// <summary>Checks the local player's prerequisites; on failure records + raises the refusal and returns false.</summary>
+        bool CheckPrereqOrRefuse(string buildingId)
+        {
+            if (!PrereqMissing(buildingId, out string missing)) return true;
+            LastRefusalReason = PrereqReasonText(missing, buildingId);
+            Debug.LogWarning($"[BuildingPlacementManager] {buildingId}: {LastRefusalReason}");
+            PlacementRefused?.Invoke(buildingId, LastRefusalReason);
+            return false;
+        }
 
         private void Awake()
         {
@@ -223,16 +316,13 @@ namespace Emberfront.Gameplay
             {
                 return entry.prefab;
             }
-#if UNITY_EDITOR
-            if (id == "house_b")
+            // Build-safe: B variants are not in the placement catalog; Resources/RuntimeAssetCatalog references them.
+            var catalog = RuntimeAssetCatalog.Instance;
+            if (catalog != null)
             {
-                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/home_B_red.prefab");
+                if (id == "house_b") return catalog.showcaseHouseB;
+                if (id == "watchtower_b") return catalog.showcaseWatchtowerB;
             }
-            if (id == "watchtower_b")
-            {
-                return AssetDatabase.LoadAssetAtPath<GameObject>($"{FinalBuildingsFolder}/red/watchtower_B_red.prefab");
-            }
-#endif
             return null;
         }
 
@@ -288,9 +378,35 @@ namespace Emberfront.Gameplay
 
             if (IsPlacing)
             {
+                // the prerequisite can be lost while the ghost is up (barracks destroyed): re-check a few times a second
+                _prereqRecheckTimer -= Time.unscaledDeltaTime;
+                if (_prereqRecheckTimer <= 0f)
+                {
+                    _prereqRecheckTimer = 0.25f;
+                    if (!RevalidatePrereq()) return;
+                }
+                if (ShouldEndShiftChain(_shiftChain, IsShiftHeld(), _wallDragging))
+                {
+                    CancelPlacement();
+                    return;
+                }
                 UpdateGhostPositionAndValidation();
                 HandlePlacementInput();
             }
+        }
+
+        private float _prereqRecheckTimer;
+
+        /// <summary>
+        /// While placing: if the local player lost the prerequisite (e.g. the barracks was destroyed), refuse with a reason
+        /// and cancel the ghost. Returns false when placement was cancelled.
+        /// </summary>
+        public bool RevalidatePrereq()
+        {
+            if (_activeEntry == null) return true;
+            if (CheckPrereqOrRefuse(_activeEntry.buildingId)) return true;
+            CancelPlacement();
+            return false;
         }
 
         private void HandleHotkeyInputs()
@@ -300,6 +416,11 @@ namespace Emberfront.Gameplay
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
+                if (_wallDragging)
+                {
+                    CancelWallDrag(Mouse.current != null && Mouse.current.leftButton.isPressed);
+                    return;
+                }
                 if (IsPlacing)
                 {
                     CancelPlacement();
@@ -382,6 +503,9 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            if (!CheckPrereqOrRefuse(entry.buildingId)) return;
+            LastRefusalReason = null;
+
             CancelPlacement();
 
             _activeEntry = entry;
@@ -393,7 +517,7 @@ namespace Emberfront.Gameplay
         {
             if (_ghostInstance != null)
             {
-                Destroy(_ghostInstance);
+                if (Application.isPlaying) Destroy(_ghostInstance); else DestroyImmediate(_ghostInstance);
                 _ghostInstance = null;
             }
 
@@ -401,29 +525,52 @@ namespace Emberfront.Gameplay
             _ghostMaterials.Clear();
             _activeEntry = null;
             _isCurrentPositionValid = false;
+            _isSpotFree = false;
             _extraRotationAngle = 0f;
+            _shiftChain = false;
+            _wallSwallowRelease = false;
+            EndWallDrag();
 
             OnPlacementCancelled?.Invoke();
         }
 
+        static bool IsShiftHeld()
+        {
+            var keyboard = Keyboard.current;
+            return keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+        }
+
+        /// <summary>TASKS 3.2: after a Shift placement, letting go of Shift ends placement mode (not mid wall drag).</summary>
+        public static bool ShouldEndShiftChain(bool chainActive, bool shiftHeld, bool draggingWall)
+            => chainActive && !shiftHeld && !draggingWall;
+
+        /// <summary>TASKS 3.2: a confirmed placement keeps placement mode on only while Shift is held and the price was paid.</summary>
+        public static bool KeepPlacingAfterConfirm(bool shiftHeld, bool affordable) => shiftHeld && affordable;
+
         private void CreateGhost(GameObject sourcePrefab)
         {
-            _ghostInstance = Instantiate(sourcePrefab, _currentPlacementPosition, PlacementRotation);
-            _ghostInstance.name = "Ghost_" + sourcePrefab.name;
+            _ghostInstance = MakeGhost(sourcePrefab, _currentPlacementPosition, PlacementRotation, _ghostRenderers, _ghostMaterials);
+        }
 
-            var componentsToDisable = _ghostInstance.GetComponentsInChildren<MonoBehaviour>();
+        /// <summary>A see-through copy of the prefab with every behaviour, collider and obstacle off.</summary>
+        private GameObject MakeGhost(GameObject sourcePrefab, Vector3 position, Quaternion rotation, List<Renderer> rendererList, List<Material> materialList)
+        {
+            var ghost = Instantiate(sourcePrefab, position, rotation);
+            ghost.name = "Ghost_" + sourcePrefab.name;
+
+            var componentsToDisable = ghost.GetComponentsInChildren<MonoBehaviour>();
             foreach (var comp in componentsToDisable)
             {
                 comp.enabled = false;
             }
 
-            var colliders = _ghostInstance.GetComponentsInChildren<Collider>();
+            var colliders = ghost.GetComponentsInChildren<Collider>();
             foreach (var col in colliders)
             {
                 col.enabled = false;
             }
 
-            var obstacles = _ghostInstance.GetComponentsInChildren<NavMeshObstacle>();
+            var obstacles = ghost.GetComponentsInChildren<NavMeshObstacle>();
             foreach (var obs in obstacles)
             {
                 obs.enabled = false;
@@ -432,20 +579,18 @@ namespace Emberfront.Gameplay
             int ghostLayer = LayerMask.NameToLayer("PlacementGhost");
             if (ghostLayer != -1)
             {
-                SetLayerRecursively(_ghostInstance, ghostLayer);
+                SetLayerRecursively(ghost, ghostLayer);
             }
 
-            _ghostRenderers.Clear();
-            _ghostMaterials.Clear();
+            rendererList?.Clear();
+            materialList.Clear();
 
-            var renderers = _ghostInstance.GetComponentsInChildren<Renderer>();
-            Shader ghostShader = Shader.Find("Universal Render Pipeline/Unlit") 
-                                 ?? Shader.Find("Universal Render Pipeline/Lit") 
-                                 ?? Shader.Find("Standard");
+            var renderers = ghost.GetComponentsInChildren<Renderer>();
+            Shader ghostShader = RuntimeShaders.Unlit;
 
             foreach (var r in renderers)
             {
-                _ghostRenderers.Add(r);
+                rendererList?.Add(r);
                 Material ghostMat = new Material(ghostShader);
                 ghostMat.SetFloat("_Surface", 1.0f);
                 ghostMat.SetFloat("_Blend", 0.0f);
@@ -461,8 +606,9 @@ namespace Emberfront.Gameplay
                 for (int m = 0; m < mats.Length; m++) mats[m] = ghostMat;
                 r.materials = mats;
 
-                _ghostMaterials.Add(ghostMat);
+                materialList.Add(ghostMat);
             }
+            return ghost;
         }
 
         private void UpdateGhostPositionAndValidation()
@@ -505,31 +651,32 @@ namespace Emberfront.Gameplay
                 _ghostInstance.transform.rotation = PlacementRotation;
                 _ghostInstance.SetActive(true);
 
-                _isCurrentPositionValid = CheckPlacementValidity(_currentPlacementPosition, _activeEntry.size);
+                _isSpotFree = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, _currentPlacementPosition)
+                              && IsSpotFree(_currentPlacementPosition, _activeEntry.size, PlacementRotation);
+                _isCurrentPositionValid = _isSpotFree && CanAffordLocal(_activeEntry.CostBag);
                 SetGhostColor(_isCurrentPositionValid ? validColor : invalidColor);
             }
             else
             {
                 _ghostInstance.SetActive(false);
                 _isCurrentPositionValid = false;
+                _isSpotFree = false;
             }
         }
 
-        private bool CheckPlacementValidity(Vector3 position, Vector2Int size)
+        private bool CanAffordLocal(ResourceBag cost)
         {
-            if (deductResourcesOnPlace && PlayerState.Local != null && _activeEntry != null)
-            {
-                if (!PlayerState.Local.CanAfford(_activeEntry.CostBag))
-                {
-                    return false;
-                }
-            }
-
-            return IsSpotFree(position, size, PlacementRotation);
+            return !deductResourcesOnPlace || PlayerState.Local == null || PlayerState.Local.CanAfford(cost);
         }
 
         /// <summary>Ground is walkable and nothing blocks the footprint. The host re-checks this for every BuildCommand.</summary>
-        public bool IsSpotFree(Vector3 position, Vector2Int size, Quaternion rotation)
+        public bool IsSpotFree(Vector3 position, Vector2Int size, Quaternion rotation) => IsSpotFree(position, size, rotation, null);
+
+        /// <summary>
+        /// Same check, but hits on the buildings in <paramref name="ignore"/> do not count (TASKS 5.1: pieces of the same
+        /// wall line touch their neighbours by design).
+        /// </summary>
+        public bool IsSpotFree(Vector3 position, Vector2Int size, Quaternion rotation, ICollection<Building> ignore)
         {
             if (!NavMesh.SamplePosition(position, out _, 2.5f, NavMesh.AllAreas))
             {
@@ -539,9 +686,33 @@ namespace Emberfront.Gameplay
             // Margin check (0.42f) ensures buildings can be placed closely side-by-side without false collisions
             Vector3 halfExtents = new Vector3(size.x * 0.42f, 1.5f, size.y * 0.42f);
             Vector3 center = position + Vector3.up * 1.5f;
-
             Collider[] hits = Physics.OverlapBox(center, halfExtents, rotation, obstacleLayerMask, QueryTriggerInteraction.Ignore);
-            return hits.Length == 0;
+            if (ignore == null || ignore.Count == 0) return hits.Length == 0;
+            foreach (var hit in hits)
+            {
+                var b = hit != null ? hit.GetComponentInParent<Building>() : null;
+                if (b == null || !ignore.Contains(b)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// TASKS 5.1: real length (m) of a building along its local X, from the root BoxCollider the spawned building
+        /// keeps (the catalog size is only a rough grid footprint: the gate is 8 there but 9.7 m in the prefab).
+        /// </summary>
+        public static float FootprintLength(BuildingPlacementEntry entry)
+        {
+            if (entry == null) return 1f;
+            if (entry.prefab != null)
+            {
+                var box = entry.prefab.GetComponent<BoxCollider>();
+                if (box != null)
+                {
+                    float len = Mathf.Abs(box.size.x * entry.prefab.transform.localScale.x);
+                    if (len > 0.1f) return len;
+                }
+            }
+            return Mathf.Max(1f, entry.size.x);
         }
 
         public bool DeductsResources => deductResourcesOnPlace;
@@ -573,9 +744,16 @@ namespace Emberfront.Gameplay
             // Any HUD (uGUI canvas, legacy IMGUI panels) swallows the click: it must not place/cancel on the map behind it
             bool overUi = IsPointerOverBuildMenu(mousePos) || SelectionManager.IsPointerOverUI(mousePos);
 
-            switch (DecideClick(overUi, mouse.leftButton.wasPressedThisFrame, mouse.rightButton.wasPressedThisFrame, _isCurrentPositionValid))
+            if (_activeEntry != null && WallLineLayout.IsWallId(_activeEntry.buildingId))
             {
-                case PlacementClickAction.Place: PlaceBuilding(); break;
+                HandleWallInput(mouse, overUi);
+                return;
+            }
+
+            // a free spot is a real attempt even when the price is short: the order is refused with the usual message
+            switch (DecideClick(overUi, mouse.leftButton.wasPressedThisFrame, mouse.rightButton.wasPressedThisFrame, _isSpotFree))
+            {
+                case PlacementClickAction.Place: ConfirmPlacement(IsShiftHeld()); break;
                 case PlacementClickAction.Cancel: CancelPlacement(); break;
             }
         }
@@ -603,17 +781,8 @@ namespace Emberfront.Gameplay
             return testRect.Contains(guiPos);
         }
 
-        private void PlaceBuilding()
+        private static List<Unit> SelectedLocalWorkers()
         {
-            if (_activeEntry == null || _activeEntry.prefab == null) return;
-
-            // Affordability is checked here for quick feedback; the host checks and spends again when it runs the order
-            if (deductResourcesOnPlace && PlayerState.Local != null && !PlayerState.Local.CanAfford(_activeEntry.CostBag))
-            {
-                Debug.LogWarning($"[BuildingPlacementManager] Yetersiz kaynak! {_activeEntry.CostText} gerekli.");
-                return;
-            }
-
             var selectedWorkers = new List<Unit>();
             if (SelectionManager.Instance != null)
             {
@@ -623,32 +792,254 @@ namespace Emberfront.Gameplay
                     if (unit != null && unit.Role == UnitRole.Worker && unit.Owner == GameAuthority.LocalSlot) selectedWorkers.Add(unit);
                 }
             }
+            return selectedWorkers;
+        }
 
+        /// <summary>Records + raises a local "not enough resources" refusal (Turkish reason for the HUD).</summary>
+        private void RefuseNoResources(string buildingId, ResourceBag cost)
+        {
+            LastRefusalReason = $"Yetersiz kaynak! {BuildingCostLookup.Format(cost)} gerekli";
+            Debug.LogWarning($"[BuildingPlacementManager] {buildingId}: {LastRefusalReason}");
+            PlacementRefused?.Invoke(buildingId, LastRefusalReason);
+        }
+
+        /// <summary>
+        /// Places the active building at the ghost position (the caller checked the spot). TASKS 3.2: with Shift held the
+        /// site is appended to the workers' build queue and placement mode stays on; every placement is charged and
+        /// validated on its own. Out of resources: the order still goes to the host, which refuses it with the usual
+        /// shortage message, and placement mode ends.
+        /// </summary>
+        public void ConfirmPlacement(bool shiftHeld)
+        {
+            if (_activeEntry == null || _activeEntry.prefab == null) return;
+
+            // Prerequisite can be lost while the ghost is up (e.g. the barracks was destroyed); the host re-checks too
+            if (!CheckPrereqOrRefuse(_activeEntry.buildingId)) { CancelPlacement(); return; }
+
+            var entry = _activeEntry;
+            bool affordable = CanAffordLocal(entry.CostBag);
+            if (!affordable) RefuseNoResources(entry.buildingId, entry.CostBag);
+
+            var selectedWorkers = SelectedLocalWorkers();
             if (GameServices.Commands != null)
             {
                 // single command path (plan 6.6): the host validates, spends and places
                 CommandBus.Submit(new BuildCommand
                 {
                     Workers = EntityRegistry.IdsOf(selectedWorkers),
-                    BuildingDefId = _activeEntry.buildingId,
+                    BuildingDefId = entry.buildingId,
                     Position = _currentPlacementPosition,
-                    Yaw = CurrentYAngle
+                    Yaw = CurrentYAngle,
+                    Queue = shiftHeld
                 });
+            }
+            else if (affordable)
+            {
+                // no command transport (isolated tests): place directly
+                if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(entry.CostBag);
+                SpawnSite(entry, _currentPlacementPosition, PlacementRotation, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
+            }
+
+            if (KeepPlacingAfterConfirm(shiftHeld, affordable)) _shiftChain = true;
+            else CancelPlacement();
+        }
+
+        // ── TASKS 5.1 wall drag ────────────────────────────────────────────
+
+        private void HandleWallInput(Mouse mouse, bool overUi)
+        {
+            var phase = _wallDragging ? WallDragPhase.Dragging : _wallSwallowRelease ? WallDragPhase.CancelledHeld : WallDragPhase.Idle;
+            bool left = mouse.leftButton.wasPressedThisFrame;
+            if (phase == WallDragPhase.Idle && overUi) return;
+            switch (WallDragMachine.Step(phase, left, mouse.leftButton.isPressed, mouse.rightButton.wasPressedThisFrame, out var next))
+            {
+                case WallDragEvent.Begin: BeginWallDrag(_currentPlacementPosition); break;
+                case WallDragEvent.Update: UpdateWallDrag(_currentPlacementPosition); break;
+                case WallDragEvent.Commit: UpdateWallDrag(_currentPlacementPosition); CommitWallLine(IsShiftHeld()); break;
+                case WallDragEvent.CancelDrag: CancelWallDrag(next == WallDragPhase.CancelledHeld); break;
+                case WallDragEvent.CancelPlacement: CancelPlacement(); break;
+            }
+            if (phase == WallDragPhase.CancelledHeld) _wallSwallowRelease = next == WallDragPhase.CancelledHeld;
+        }
+
+        private bool _wallSwallowRelease;   // a cancelled drag's left button is still down: ignore it until released
+
+        /// <summary>Drops the whole wall line (no placement, ghosts gone) but stays in wall mode; the held button is ignored until released.</summary>
+        public void CancelWallDrag(bool leftStillHeld)
+        {
+            EndWallDrag();
+            _wallSwallowRelease = leftStillHeld;
+            if (_ghostInstance != null) _ghostInstance.SetActive(true);
+        }
+
+        /// <summary>Starts a wall line at start (left press). The gate is offered only when its prerequisite is met.</summary>
+        public void BeginWallDrag(Vector3 start)
+        {
+            if (_activeEntry == null) return;
+            _wallDragging = true;
+            _wallStart = start;
+            var gate = FindEntry("wall_door");
+            _wallGateEntry = gate != null && !PrereqMissing(gate.buildingId, out _) ? gate : null;
+            UpdateWallDrag(start);
+        }
+
+        /// <summary>Re-lays the pieces from the drag start to end, checks each spot and the running price, recolours the ghosts.</summary>
+        public void UpdateWallDrag(Vector3 end)
+        {
+            if (!_wallDragging || _activeEntry == null) return;
+            if (_ghostInstance != null) _ghostInstance.SetActive(false);
+
+            // real prefab lengths (not the catalog grid size) so the gate and its neighbours touch: no gap, no overlap
+            float segLen = FootprintLength(_activeEntry);
+            float gateLen = _wallGateEntry != null ? FootprintLength(_wallGateEntry) : segLen;
+            _wallYaw = WallLineLayout.YawFor(_wallStart, end, CurrentYAngle);
+            var rotation = Quaternion.Euler(0f, _wallYaw, 0f);
+
+            _wallPieces.Clear();
+            _wallPieces.AddRange(WallLineLayout.Layout(_wallStart, end, segLen, gateLen, _wallGateEntry != null, CurrentYAngle));
+            var terrain = Terrain.activeTerrain;
+            _wallValid.Clear();
+            for (int i = 0; i < _wallPieces.Count; i++)
+            {
+                var piece = _wallPieces[i];
+                if (terrain != null) { piece.Position.y = terrain.SampleHeight(piece.Position); _wallPieces[i] = piece; }
+                var size = piece.IsGate ? _wallGateEntry.size : _activeEntry.size;
+                // same rules as the host's PlaceOne: explored ground + free footprint (prereq: gate offered only if met)
+                bool ok = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, piece.Position)
+                          && (!Application.isPlaying || IsSpotFree(piece.Position, size, rotation));
+                _wallValid.Add(ok);
+            }
+
+            var wallCost = _activeEntry.CostBag;
+            var gateCost = _wallGateEntry != null ? _wallGateEntry.CostBag : wallCost;
+            var have = deductResourcesOnPlace && PlayerState.Local != null ? PlayerState.Local.Resources : new ResourceBag(int.MaxValue / 4, int.MaxValue / 4, int.MaxValue / 4, int.MaxValue / 4);
+            _wallTake = WallLineLayout.AffordablePrefix(_wallPieces, _wallValid, have, wallCost, gateCost);
+            _wallTakeCost = ResourceBag.Zero;
+            foreach (int i in _wallTake) _wallTakeCost = _wallTakeCost + (_wallPieces[i].IsGate ? gateCost : wallCost);
+
+            if (Application.isPlaying) SyncWallGhosts(rotation);
+        }
+
+        private void SyncWallGhosts(Quaternion rotation)
+        {
+            for (int i = 0; i < _wallPieces.Count; i++)
+            {
+                bool isGate = _wallPieces[i].IsGate;
+                if (i < _wallGhosts.Count && (_wallGhosts[i].IsGate != isGate || _wallGhosts[i].Go == null))
+                {
+                    if (_wallGhosts[i].Go != null) Destroy(_wallGhosts[i].Go);
+                    _wallGhosts.RemoveAt(i);
+                }
+                if (i >= _wallGhosts.Count || _wallGhosts[i].IsGate != isGate)
+                {
+                    var prefab = isGate ? _wallGateEntry.prefab : _activeEntry.prefab;
+                    var wg = new WallGhost { IsGate = isGate };
+                    wg.Go = MakeGhost(prefab, _wallPieces[i].Position, rotation, null, wg.Materials);
+                    _wallGhosts.Insert(i, wg);
+                }
+
+                var g = _wallGhosts[i];
+                g.Go.transform.SetPositionAndRotation(_wallPieces[i].Position, rotation);
+                g.Go.SetActive(true);
+                var color = _wallTake.Contains(i) ? validColor : invalidColor;
+                foreach (var mat in g.Materials)
+                {
+                    if (mat == null) continue;
+                    mat.color = color;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+                }
+            }
+            while (_wallGhosts.Count > _wallPieces.Count)
+            {
+                int last = _wallGhosts.Count - 1;
+                if (_wallGhosts[last].Go != null) Destroy(_wallGhosts[last].Go);
+                _wallGhosts.RemoveAt(last);
+            }
+        }
+
+        private void EndWallDrag()
+        {
+            _wallDragging = false;
+            _wallPieces.Clear();
+            _wallValid.Clear();
+            _wallTake.Clear();
+            _wallTakeCost = ResourceBag.Zero;
+            foreach (var g in _wallGhosts)
+            {
+                if (g.Go == null) continue;
+                if (Application.isPlaying) Destroy(g.Go); else DestroyImmediate(g.Go);
+            }
+            _wallGhosts.Clear();
+        }
+
+        /// <summary>
+        /// Left release: every valid, affordable piece goes to the host as one BuildLineCommand (the host checks and
+        /// charges each piece again). Nothing affordable: the first free piece is sent as a plain order so the host
+        /// refuses it with the usual shortage message. Shift keeps wall placement on.
+        /// </summary>
+        public void CommitWallLine(bool shiftHeld)
+        {
+            if (!_wallDragging || _activeEntry == null) { EndWallDrag(); return; }
+
+            var wallEntry = _activeEntry;
+            var gateEntry = _wallGateEntry;
+            var rotation = Quaternion.Euler(0f, _wallYaw, 0f);
+            var workers = SelectedLocalWorkers();
+            bool placedAny = _wallTake.Count > 0;
+
+            if (placedAny)
+            {
+                if (GameServices.Commands != null)
+                {
+                    var ids = new string[_wallTake.Count];
+                    var positions = new Vector3[_wallTake.Count];
+                    for (int k = 0; k < _wallTake.Count; k++)
+                    {
+                        var piece = _wallPieces[_wallTake[k]];
+                        ids[k] = piece.IsGate ? gateEntry.buildingId : wallEntry.buildingId;
+                        positions[k] = piece.Position;
+                    }
+                    CommandBus.Submit(new BuildLineCommand
+                    {
+                        Workers = EntityRegistry.IdsOf(workers),
+                        DefIds = ids,
+                        Positions = positions,
+                        Yaw = _wallYaw,
+                        Queue = shiftHeld
+                    });
+                }
+                else
+                {
+                    int placed = 0;
+                    foreach (int i in _wallTake)
+                    {
+                        var e = _wallPieces[i].IsGate ? gateEntry : wallEntry;
+                        if (deductResourcesOnPlace && PlayerState.Local != null && !PlayerState.Local.TrySpendResources(e.CostBag)) continue;
+                        SpawnSite(e, _wallPieces[i].Position, rotation, GameAuthority.LocalSlot, workers, shiftHeld || placed > 0);
+                        placed++;
+                    }
+                }
             }
             else
             {
-                // no command transport (isolated tests): place directly
-                if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(_activeEntry.CostBag);
-                SpawnSite(_activeEntry, _currentPlacementPosition, PlacementRotation, GameAuthority.LocalSlot, selectedWorkers);
+                int firstFree = _wallValid.IndexOf(true);
+                if (firstFree >= 0)
+                {
+                    var e = _wallPieces[firstFree].IsGate ? gateEntry : wallEntry;
+                    RefuseNoResources(e.buildingId, e.CostBag);
+                    if (GameServices.Commands != null)
+                        CommandBus.Submit(new BuildCommand { Workers = EntityRegistry.IdsOf(workers), BuildingDefId = e.buildingId, Position = _wallPieces[firstFree].Position, Yaw = _wallYaw, Queue = shiftHeld });
+                }
+                else
+                {
+                    EndWallDrag();   // nothing free under the line: stay in wall mode, like a click on a blocked spot
+                    return;
+                }
             }
 
-            var keyboard = Keyboard.current;
-            bool shiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
-
-            if (!shiftHeld)
-            {
-                CancelPlacement();
-            }
+            EndWallDrag();
+            if (KeepPlacingAfterConfirm(shiftHeld, placedAny)) _shiftChain = true;
+            else CancelPlacement();
         }
 
         /// <summary>
@@ -656,6 +1047,13 @@ namespace Emberfront.Gameplay
         /// workers on it, or the owner's nearest free worker when none were given.
         /// </summary>
         public Building SpawnSite(BuildingPlacementEntry entry, Vector3 position, Quaternion rotation, PlayerSlot owner, IReadOnlyList<Unit> workers)
+            => SpawnSite(entry, position, rotation, owner, workers, false);
+
+        /// <summary>
+        /// queue (TASKS 3.2 / 5.1): busy workers append the site to their build queue (built in placement order)
+        /// instead of dropping their current site for it.
+        /// </summary>
+        public Building SpawnSite(BuildingPlacementEntry entry, Vector3 position, Quaternion rotation, PlayerSlot owner, IReadOnlyList<Unit> workers, bool queue)
         {
             GameObject spawned = EntitySpawner.Instantiate(entry.prefab, position, rotation);
             Building buildingComp = spawned.GetComponent<Building>();
@@ -665,6 +1063,9 @@ namespace Emberfront.Gameplay
                 int hp = buildingComp.MaxHp > 0 ? buildingComp.MaxHp : 500;
                 buildingComp.SetOwner(owner);
                 buildingComp.Initialize(entry.buildingId, entry.displayName, hp, entry.size);
+
+                // TASKS 5.1: a gate opens its NavMesh carve for its owner's units (the host does the pathing)
+                if (WallGate.IsGateId(entry.buildingId) && spawned.GetComponent<WallGate>() == null) spawned.AddComponent<WallGate>();
 
                 // Start building construction process
                 var site = buildingComp.StartConstruction();
@@ -678,7 +1079,7 @@ namespace Emberfront.Gameplay
                         if (unit != null && unit.Role == UnitRole.Worker)
                         {
                             var builder = unit.GetComponent<WorkerBuilder>() ?? unit.gameObject.AddComponent<WorkerBuilder>();
-                            builder.CommandBuild(site);
+                            if (queue) builder.QueueBuild(site); else builder.CommandBuild(site);
                             workerAssigned = true;
                         }
                     }
@@ -708,7 +1109,7 @@ namespace Emberfront.Gameplay
                     if (closestWorker != null)
                     {
                         var builder = closestWorker.GetComponent<WorkerBuilder>() ?? closestWorker.gameObject.AddComponent<WorkerBuilder>();
-                        builder.CommandBuild(site);
+                        if (queue) builder.QueueBuild(site); else builder.CommandBuild(site);
                     }
                 }
             }
@@ -806,6 +1207,8 @@ namespace Emberfront.Gameplay
 
         private void OnGUI()
         {
+            DrawWallDragLabel();   // shown with the Tactical HUD too (it has no wall readout of its own)
+
             if (!showDebugUI || SuppressLegacyOnGui)
             {
                 IsMenuVisible = false;
@@ -958,8 +1361,40 @@ namespace Emberfront.Gameplay
             GUI.backgroundColor = Color.white;
         }
 
+        /// <summary>Turkish readout of the current wall drag, e.g. "Sur: 6/7 parça (+ kapı) | 40 Taş".</summary>
+        public string WallDragSummary()
+        {
+            if (!_wallDragging) return null;
+            bool gatePlaced = false;
+            foreach (int i in _wallTake) if (_wallPieces[i].IsGate) gatePlaced = true;
+            string text = $"Sur: {_wallTake.Count}/{_wallPieces.Count} parça{(gatePlaced ? " (+ kapı)" : "")} | {BuildingCostLookup.Format(_wallTakeCost)}";
+            if (_wallTake.Count < _wallPieces.Count) text += "  (kırmızılar konmaz)";
+            return text;
+        }
+
+        private void DrawWallDragLabel()
+        {
+            if (!_wallDragging || Event.current == null || Event.current.type != EventType.Repaint) return;
+            var mouse = Mouse.current;
+            if (mouse == null) return;
+            string text = WallDragSummary();
+            if (string.IsNullOrEmpty(text)) return;
+            Vector2 m = mouse.position.ReadValue();
+            var rect = new Rect(m.x + 18f, Screen.height - m.y + 12f, 300f, 24f);
+            rect.x = Mathf.Clamp(rect.x, 4f, Mathf.Max(4f, Screen.width - rect.width - 4f));
+            if (rect.x > m.x - 4f && m.x + 18f + rect.width > Screen.width - 4f) rect.x = Mathf.Max(4f, m.x - 18f - rect.width);   // flip left of the cursor instead of covering it
+            rect.y = Mathf.Clamp(rect.y, 4f, Mathf.Max(4f, Screen.height - rect.height - 4f));
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.7f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = _wallTake.Count > 0 ? new Color(0.6f, 1f, 0.6f) : new Color(1f, 0.5f, 0.5f);
+            GUI.Label(new Rect(rect.x + 6f, rect.y + 3f, rect.width - 12f, rect.height), text);
+            GUI.color = old;
+        }
+
         private void OnDestroy()
         {
+            EndWallDrag();
             if (Instance == this) Instance = null;
         }
 

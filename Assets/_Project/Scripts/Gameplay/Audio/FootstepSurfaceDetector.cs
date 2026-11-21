@@ -23,7 +23,7 @@ namespace Emberfront.Gameplay
 
                 // Check Water
                 if (nameLower.Contains("water") || nameLower.Contains("river") || nameLower.Contains("lake") ||
-                    nameLower.Contains("sea") || nameLower.Contains("ocean") || hit.collider.CompareTag("Water"))
+                    nameLower.Contains("sea") || nameLower.Contains("ocean") || hitGo.layer == LayerMask.NameToLayer("Water"))
                 {
                     return SurfaceType.Water;
                 }

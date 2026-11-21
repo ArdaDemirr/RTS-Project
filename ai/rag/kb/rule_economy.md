@@ -8,8 +8,8 @@ Starting resources: 200 food, 100 gold, 100 stone, 200 wood, with 4 workers and 
 Resource nodes:
 - tree: gives wood, gather rate 1.0, 100 total
 - berry_bush: gives food, gather rate 1.1, 200 total
-- gold_mine: gives gold, gather rate 0.7, 800 total
-- stone_mine: gives stone, gather rate 0.9, 600 total
+- gold_mine: gives gold, gather rate 0.8, 800 total
+- stone_mine: gives stone, gather rate 0.75, 500 total
 - farm_field: gives food, gather rate 0.8, unlimited
 - food_carcass: gives food, gather rate 1.2, 150 total
 Population cap: Town Center +10, House +5, Castle +20; the maximum population is 50. To get more population, build Houses (50 wood) before the cap blocks training. Cavalry use 2 pop, Knights 3.
