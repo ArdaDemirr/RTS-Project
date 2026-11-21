@@ -186,6 +186,175 @@ MonoBehaviour:
   - {fileID: 8300000, guid: ddf60fbc935a60746a986a4bc4316d26, type: 3}
   - {fileID: 8300000, guid: 17ad3e2131bc31749b3b147475fee31d, type: 3}
   - {fileID: 8300000, guid: 9d2b166163a677947b7748dcde27c330, type: 3}
+  woodChopClips:
+  - {fileID: 8300000, guid: e5853814d17785b468172ec61dea0c46, type: 3}
+  - {fileID: 8300000, guid: 21742fb2e08df7b47b3c542ba5a93eda, type: 3}
+  - {fileID: 8300000, guid: 93b220856ca278044be9b395d338cc97, type: 3}
+  - {fileID: 8300000, guid: 5f91d5ce4b95eb04594cd20ffa69e2cb, type: 3}
+  miningClips:
+  - {fileID: 8300000, guid: 8c42d22c11b79af4b8c7e6e13bdef75b, type: 3}
+  - {fileID: 8300000, guid: 28b4cd07ddc59d94c9b1b8dcbce9dfde, type: 3}
+  - {fileID: 8300000, guid: 6d0bcc727bf4f004a845b5ecdc55f720, type: 3}
+  - {fileID: 8300000, guid: dd7a731ff212fb340a4b352ded1f5e29, type: 3}
+  - {fileID: 8300000, guid: 328301ca220fa6e46b932f5ab4d8747e, type: 3}
+  buildingHammerClips:
+  - {fileID: 8300000, guid: 8c42d22c11b79af4b8c7e6e13bdef75b, type: 3}
+  - {fileID: 8300000, guid: 28b4cd07ddc59d94c9b1b8dcbce9dfde, type: 3}
+  - {fileID: 8300000, guid: 6d0bcc727bf4f004a845b5ecdc55f720, type: 3}
+  - {fileID: 8300000, guid: dd7a731ff212fb340a4b352ded1f5e29, type: 3}
+  - {fileID: 8300000, guid: 328301ca220fa6e46b932f5ab4d8747e, type: 3}
+  footstepDirtWalk:
+  - {fileID: 8300000, guid: d289389220e77584ebafb793334d888a, type: 3}
+  - {fileID: 8300000, guid: a2435fa01aa441e438cafb6e6e051156, type: 3}
+  - {fileID: 8300000, guid: 9cb943bb601a1634ab2ba7deecc0f8b9, type: 3}
+  - {fileID: 8300000, guid: 3ac2d9ca4b1e29b4a84fd4277f250dc7, type: 3}
+  - {fileID: 8300000, guid: 42a4760a2781bf4449f087f8e4f782a8, type: 3}
+  footstepDirtRun:
+  - {fileID: 8300000, guid: 065badad29b014444bc04e8df1f08145, type: 3}
+  - {fileID: 8300000, guid: 6fb43e2bff4ca614797b0bfb5d77e521, type: 3}
+  - {fileID: 8300000, guid: 38343bf987a96a043bd75e42eb180bbd, type: 3}
+  - {fileID: 8300000, guid: dc63528b7a453be4096b4641604fae31, type: 3}
+  - {fileID: 8300000, guid: 55a71bc898694ae4aab03aab7fc9ee57, type: 3}
+  footstepDirtChainWalk:
+  - {fileID: 8300000, guid: 5715321440afd234a9979ffc5ef2c9b0, type: 3}
+  - {fileID: 8300000, guid: 836c75799bcfce6409fd8045c3175c9c, type: 3}
+  - {fileID: 8300000, guid: b85efffe2c532224db8572b5adc7de98, type: 3}
+  - {fileID: 8300000, guid: b13e96bc565f70c45b0ac78e3e20a316, type: 3}
+  - {fileID: 8300000, guid: ca14e276b8a921e4995548d8c79d3fe7, type: 3}
+  footstepDirtChainRun:
+  - {fileID: 8300000, guid: 4a0bf5b9fc280b0428b2156da622c242, type: 3}
+  - {fileID: 8300000, guid: 44e5ad45d030cb64eb03b7e928dd175c, type: 3}
+  - {fileID: 8300000, guid: 89bb9461c6699774c93fd2de349d5000, type: 3}
+  - {fileID: 8300000, guid: 3f14dfdda38fcf8419eb45b3b5831344, type: 3}
+  - {fileID: 8300000, guid: a504c4ab37691d2448c543c7a103c051, type: 3}
+  footstepStoneWalk:
+  - {fileID: 8300000, guid: 0ee650411ef180645802a63df43019a6, type: 3}
+  - {fileID: 8300000, guid: fed714cda33ada14da766665d3d27cd3, type: 3}
+  - {fileID: 8300000, guid: e763f8972d2a9cb45b9a61dada9f6f1e, type: 3}
+  - {fileID: 8300000, guid: 7d610ed20007b014783586601ec37226, type: 3}
+  - {fileID: 8300000, guid: a2f65f93dd331ef408f18195a201cd9a, type: 3}
+  footstepStoneRun:
+  - {fileID: 8300000, guid: 94a73e8a33c62c446ac9f7ddb578c56b, type: 3}
+  - {fileID: 8300000, guid: e943f76fa62981647a80c781364c6bc3, type: 3}
+  - {fileID: 8300000, guid: d079c8c83757a4343bdc4c6b422ddd77, type: 3}
+  - {fileID: 8300000, guid: b0467d782a022114f946315b0c0df7bd, type: 3}
+  - {fileID: 8300000, guid: 24224214bf94f8d439ee875ad72921f1, type: 3}
+  footstepStoneChainWalk:
+  - {fileID: 8300000, guid: 42aaf537a06665d4abee5a2fb2cdeff6, type: 3}
+  - {fileID: 8300000, guid: b553a14f5048ce848b2997449708545f, type: 3}
+  - {fileID: 8300000, guid: 2a9e2a848db530d4ea9b8c57779772f6, type: 3}
+  - {fileID: 8300000, guid: 5becc42e53072ef48b663a43d0d547a8, type: 3}
+  - {fileID: 8300000, guid: 2c4cc4357719df94e96084090c9a6d38, type: 3}
+  footstepStoneChainRun:
+  - {fileID: 8300000, guid: a1308e74f681bea43afd6343c39dbbb2, type: 3}
+  - {fileID: 8300000, guid: 6e92f2122fad8384f9b75e394995578a, type: 3}
+  - {fileID: 8300000, guid: ea419f0c9980ea7408253176362d8c31, type: 3}
+  - {fileID: 8300000, guid: e342133d74a94aa438938e9d87deeb33, type: 3}
+  - {fileID: 8300000, guid: 930355b33c71a194d970ca5b1aceb7c3, type: 3}
+  footstepWoodWalk:
+  - {fileID: 8300000, guid: 06986a8e87f0ea940add3c8afddf58c3, type: 3}
+  - {fileID: 8300000, guid: c9de54462962c5f499ca0eed075ba3df, type: 3}
+  - {fileID: 8300000, guid: ae9ebe4aee8de7443ae9bb9cad0208e8, type: 3}
+  - {fileID: 8300000, guid: 6153b478784fea24782a1fc784dc229b, type: 3}
+  - {fileID: 8300000, guid: 6c91ad9d770a2c748a65401fa7d29d05, type: 3}
+  footstepWoodRun:
+  - {fileID: 8300000, guid: 32354a8296196314ab4ac37b0c58bb62, type: 3}
+  - {fileID: 8300000, guid: c46bc4d0793092b4489d98ea2070d195, type: 3}
+  - {fileID: 8300000, guid: 7732684fa9a3f824fba5910141ec1e67, type: 3}
+  - {fileID: 8300000, guid: 09f2e3084e6a0f042a26b2bb6f45c819, type: 3}
+  - {fileID: 8300000, guid: f0e5ae8920ee07544b10d7b645d3deae, type: 3}
+  footstepWoodChainWalk:
+  - {fileID: 8300000, guid: e5e1392017868f848ae6eff7f0138302, type: 3}
+  - {fileID: 8300000, guid: 2f0604bc180be1d418f1c898fc42568d, type: 3}
+  - {fileID: 8300000, guid: 6d0ad2b6c9bd59648ab234e32ed96c31, type: 3}
+  - {fileID: 8300000, guid: 634d97e8d61f39143b801f974e745cbf, type: 3}
+  - {fileID: 8300000, guid: c9d6c218ca3f9ac4792234985b6245fe, type: 3}
+  footstepWoodChainRun:
+  - {fileID: 8300000, guid: c7ee1ee640e9cf845a0718d9ecd6915f, type: 3}
+  - {fileID: 8300000, guid: 10fe69d9e65eaa0449558786762a2395, type: 3}
+  - {fileID: 8300000, guid: ef73e4698264d714b9c67564fa9518e0, type: 3}
+  - {fileID: 8300000, guid: d486b1bb26ac0c04bb1c8b5f563d916f, type: 3}
+  - {fileID: 8300000, guid: 013141792b538bd4cad4c6d3b73ab8d6, type: 3}
+  footstepWaterWalk:
+  - {fileID: 8300000, guid: bad2ceb83e611124288b3cd66cfb806b, type: 3}
+  - {fileID: 8300000, guid: efb18cfc771db654eb89283824238883, type: 3}
+  - {fileID: 8300000, guid: 79c6487686373df43b90fa9d3bcc9b51, type: 3}
+  - {fileID: 8300000, guid: 7c84c9ecce1b89f4c9fcd08e726cd08c, type: 3}
+  - {fileID: 8300000, guid: b2c562c2086dfa3418e5d2ba8de096e3, type: 3}
+  footstepWaterRun:
+  - {fileID: 8300000, guid: b9a88a0a861192549b94424087a3ebfd, type: 3}
+  - {fileID: 8300000, guid: 7df22c51d04359d498083ef001497de4, type: 3}
+  - {fileID: 8300000, guid: dcc77885250055145ad004582830fe13, type: 3}
+  - {fileID: 8300000, guid: 80c42a8e0d4927b4ea6e99d9702599b0, type: 3}
+  - {fileID: 8300000, guid: 6d7795ef09e09a747bf70277691b02a0, type: 3}
+  footstepWaterChainWalk:
+  - {fileID: 8300000, guid: 1c47eaca7a83e4041b7dcc09e3f078ad, type: 3}
+  - {fileID: 8300000, guid: c301dabb4a611d046b3a9b99ae23d7d8, type: 3}
+  - {fileID: 8300000, guid: d7435064b23ffd0438292b008abd4ea9, type: 3}
+  - {fileID: 8300000, guid: 511f8e4047a3c1644ac8a7ad39543750, type: 3}
+  - {fileID: 8300000, guid: f66f892c1c11d3d429c9d5123c2a6fe1, type: 3}
+  footstepWaterChainRun:
+  - {fileID: 8300000, guid: 7709e8ee20a135c43b02baf7974c9fd6, type: 3}
+  - {fileID: 8300000, guid: 29f31c790cac92346b2efc4282149033, type: 3}
+  - {fileID: 8300000, guid: 90219cf486516334cb3e0c8e57dbda5d, type: 3}
+  - {fileID: 8300000, guid: e755102ba2b194041aa9f83f490dd8ce, type: 3}
+  - {fileID: 8300000, guid: 25f9032e6bf2ef64c89f6a4cd0d976d8, type: 3}
+  bowAttacks:
+  - {fileID: 8300000, guid: 080fa61f9bf0d8b40a68daa000aaa4b4, type: 3}
+  - {fileID: 8300000, guid: 6074d06bd8986984298a9c0851942b19, type: 3}
+  bowImpactHits:
+  - {fileID: 8300000, guid: 11515d491a5f6954b8533b811a228f3e, type: 3}
+  - {fileID: 8300000, guid: 3b3337f048e893d4abf297a31f65fa2d, type: 3}
+  - {fileID: 8300000, guid: 137eecc511664a34599667258ef4ed36, type: 3}
+  bowBlocks:
+  - {fileID: 8300000, guid: fd4c4ab52b4785945998761508e67c17, type: 3}
+  - {fileID: 8300000, guid: e82e6f9f4e523164d845a69933e1a2ca, type: 3}
+  - {fileID: 8300000, guid: b9d16404a7143f14f8f41568f35cdd70, type: 3}
+  swordAttacks:
+  - {fileID: 8300000, guid: 0548a04a744556f45b04fc4cfd918814, type: 3}
+  - {fileID: 8300000, guid: 61de5628c60aa484cb3f0691b0a84646, type: 3}
+  - {fileID: 8300000, guid: d824f2defe2fea94ea82399a43f421db, type: 3}
+  swordImpactHits:
+  - {fileID: 8300000, guid: 7fb4c5713b41f0047adc511720132157, type: 3}
+  - {fileID: 8300000, guid: ae895fc05e26bf2428b4661e0c8f2606, type: 3}
+  - {fileID: 8300000, guid: 917981b4d2126fe4184cea5c77e8717a, type: 3}
+  swordBlocks:
+  - {fileID: 8300000, guid: 877fb691fc223c04cb8bfc35355b182b, type: 3}
+  - {fileID: 8300000, guid: 09a54ddab3976ad4b91dee8979ca475e, type: 3}
+  - {fileID: 8300000, guid: 4f416967273ec5d4c8bebc8f9265df8b, type: 3}
+  swordParries:
+  - {fileID: 8300000, guid: e2c85fabba0dd1242ad63ecb9f14f85c, type: 3}
+  - {fileID: 8300000, guid: c301e717207e8af42b427e7746b16437, type: 3}
+  - {fileID: 8300000, guid: 967f0d83d682e41439809ce9555bb370, type: 3}
+  spellCasts:
+  - {fileID: 8300000, guid: 8d054c457bffb37408d738b5f434c5fc, type: 3}
+  - {fileID: 8300000, guid: 5fa58b3ff01ea03469d05d83a202e1fa, type: 3}
+  - {fileID: 8300000, guid: d5af91010736325419dc48c79cb1144b, type: 3}
+  - {fileID: 8300000, guid: ef30c2b20226b5b4eb3a506505095b18, type: 3}
+  spellImpacts:
+  - {fileID: 8300000, guid: 8fd54f6461f74fc4794095397a82b6c9, type: 3}
+  - {fileID: 8300000, guid: 19cc74ab73dcfad4c8d7ad31e45cf53d, type: 3}
+  - {fileID: 8300000, guid: cf5b818a53e6c384ebc033b5473f591a, type: 3}
+  doorOpenClips:
+  - {fileID: 8300000, guid: d0b36cdf29eb9a042aad8755c0ed19dc, type: 3}
+  - {fileID: 8300000, guid: 5f4a8a02a038f7444b402ba39ea3b82e, type: 3}
+  - {fileID: 8300000, guid: e2306ef4f83966c479d738a4148efbcb, type: 3}
+  - {fileID: 8300000, guid: f2943afdc34f39f47846b43987c1cdc5, type: 3}
+  - {fileID: 8300000, guid: 7211d2f5e9e3b3d4ebe5420641133e06, type: 3}
+  doorCloseClips:
+  - {fileID: 8300000, guid: f581f4487e9691b4694f33b50fe15031, type: 3}
+  - {fileID: 8300000, guid: 512319b9a63a1c949bccc6122b1e86f2, type: 3}
+  - {fileID: 8300000, guid: ce8ba2833fa3fe140ab4b7c7351fb541, type: 3}
+  - {fileID: 8300000, guid: 5fa9ae2d7ff7cc44494d983e42428a63, type: 3}
+  - {fileID: 8300000, guid: 39fbcac9af4f2d8419ffea3a8352cf7e, type: 3}
+  gateOpenClips:
+  - {fileID: 8300000, guid: 39fbcac9af4f2d8419ffea3a8352cf7e, type: 3}
+  - {fileID: 8300000, guid: 7211d2f5e9e3b3d4ebe5420641133e06, type: 3}
+  - {fileID: 8300000, guid: 69c06ee8e85f763429c120e6761007fb, type: 3}
+  gateCloseClips:
+  - {fileID: 8300000, guid: 39fbcac9af4f2d8419ffea3a8352cf7e, type: 3}
+  - {fileID: 8300000, guid: 7211d2f5e9e3b3d4ebe5420641133e06, type: 3}
+  - {fileID: 8300000, guid: 69c06ee8e85f763429c120e6761007fb, type: 3}
   horseGallopSingle: {fileID: 8300000, guid: 0408d7bf973518743b514ff30585f323, type: 3}
   horseGallopGroup: {fileID: 8300000, guid: cb7c078253e2c054f8fca8ac71bb1f4d, type: 3}
   horseTrottingSingle: {fileID: 8300000, guid: 94fa5be4933847841afb72052f03affb, type: 3}

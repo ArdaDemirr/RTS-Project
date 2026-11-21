@@ -31,7 +31,7 @@ namespace Emberfront.Gameplay.Editor
             catalog.malePainVoices = LoadClips("Voices - Essentials/Voice_Male/Voice_Male_Pain", "");
             catalog.maleEffortVoices = LoadClips("Voices - Essentials/Voice_Male/Voice_Male_Effort", "");
 
-            // Weapons
+            // Weapons (Medieval Action FX & Weapons of Choice)
             catalog.bowShoot = LoadSingleClip("Medieval Action - FX Pack 2.0/Bow.wav");
             catalog.arrowHits = LoadClips("Medieval Action - FX Pack 2.0", "Arrow");
             catalog.gunFires = LoadClips("Weapons of Choice FREE - Komposite Sound/GUN", "Pistol_01_Fire");
@@ -46,11 +46,77 @@ namespace Emberfront.Gameplay.Editor
             catalog.horseTrottingGroup = LoadSingleClip("Medieval Action - FX Pack 2.0/Horses Trotting (loop).wav");
             catalog.horseNeighing = LoadClips("Medieval Action - FX Pack 2.0", "Horse neighing");
 
-            // Battle & Forest
+            // Battle & Forest Ambience
             catalog.battleLoop = LoadSingleClip("Medieval Action - FX Pack 2.0/Battle (loop).wav");
             catalog.battleCrowd = LoadSingleClip("Medieval Action - FX Pack 2.0/Battle crowd (loop).wav");
             catalog.forestAmbient = LoadSingleClip("Medieval Action - FX Pack 2.0/Forest ambient (loop).wav");
             catalog.forestNight = LoadSingleClip("Medieval Action - FX Pack 2.0/Forest at night (loop).wav");
+
+            // -----------------------------------------------------------------
+            // Free Fantasy SFX Pack By TomMusic Integration
+            // -----------------------------------------------------------------
+            string tomBase = FindTomMusicSfxRoot();
+            if (!string.IsNullOrEmpty(tomBase))
+            {
+                // Chopping and Mining
+                string chopMineFolder = Path.Combine(tomBase, "Chopping and Mining").Replace('\\', '/');
+                catalog.woodChopClips = LoadClipsDirect(chopMineFolder, "chop");
+                catalog.miningClips = LoadClipsDirect(chopMineFolder, "mine");
+                catalog.buildingHammerClips = catalog.miningClips;
+
+                // Footsteps
+                string dirtFolder = Path.Combine(tomBase, "Footsteps/Dirt").Replace('\\', '/');
+                catalog.footstepDirtWalk = LoadClipsDirect(dirtFolder, "Dirt Walk");
+                catalog.footstepDirtRun = LoadClipsDirect(dirtFolder, "Dirt Run");
+                catalog.footstepDirtChainWalk = LoadClipsDirect(dirtFolder, "Dirt Chain Walk");
+                catalog.footstepDirtChainRun = LoadClipsDirect(dirtFolder, "Dirt Chain Run");
+
+                string stoneFolder = Path.Combine(tomBase, "Footsteps/Stone").Replace('\\', '/');
+                catalog.footstepStoneWalk = LoadClipsDirect(stoneFolder, "Stone Walk");
+                catalog.footstepStoneRun = LoadClipsDirect(stoneFolder, "Stone Run");
+                catalog.footstepStoneChainWalk = LoadClipsDirect(stoneFolder, "Stone Chain Walk");
+                catalog.footstepStoneChainRun = LoadClipsDirect(stoneFolder, "Stone Chain Run");
+
+                string woodFolder = Path.Combine(tomBase, "Footsteps/Wood").Replace('\\', '/');
+                catalog.footstepWoodWalk = LoadClipsDirect(woodFolder, "Wood Walk");
+                catalog.footstepWoodRun = LoadClipsDirect(woodFolder, "Wood Run");
+                catalog.footstepWoodChainWalk = LoadClipsDirect(woodFolder, "Wood Chain Walk");
+                catalog.footstepWoodChainRun = LoadClipsDirect(woodFolder, "Wood Chain Run");
+
+                string waterFolder = Path.Combine(tomBase, "Footsteps/Water").Replace('\\', '/');
+                catalog.footstepWaterWalk = LoadClipsDirect(waterFolder, "Water Walk");
+                catalog.footstepWaterRun = LoadClipsDirect(waterFolder, "Water Run");
+                catalog.footstepWaterChainWalk = LoadClipsDirect(waterFolder, "Water Chain Walk");
+                catalog.footstepWaterChainRun = LoadClipsDirect(waterFolder, "Water Chain Run");
+
+                // Attacks - Bow & Sword
+                string bowFolder = Path.Combine(tomBase, "Attacks/Bow Attacks Hits and Blocks").Replace('\\', '/');
+                catalog.bowAttacks = LoadClipsDirect(bowFolder, "Bow Attack");
+                catalog.bowImpactHits = LoadClipsDirect(bowFolder, "Bow Impact Hit");
+                catalog.bowBlocks = LoadClipsDirect(bowFolder, "Bow Blocked");
+
+                string swordFolder = Path.Combine(tomBase, "Attacks/Sword Attacks Hits and Blocks").Replace('\\', '/');
+                catalog.swordAttacks = LoadClipsDirect(swordFolder, "Sword Attack");
+                catalog.swordImpactHits = LoadClipsDirect(swordFolder, "Sword Impact Hit");
+                catalog.swordBlocks = LoadClipsDirect(swordFolder, "Sword Blocked");
+                catalog.swordParries = LoadClipsDirect(swordFolder, "Sword Parry");
+
+                // Spells
+                string spellsFolder = Path.Combine(tomBase, "Spells").Replace('\\', '/');
+                catalog.spellCasts = LoadClipsDirect(spellsFolder, "Throw");
+                if (catalog.spellCasts == null || catalog.spellCasts.Length == 0)
+                {
+                    catalog.spellCasts = LoadClipsDirect(spellsFolder, "Fireball");
+                }
+                catalog.spellImpacts = LoadClipsDirect(spellsFolder, "Impact");
+
+                // Doors, Gates & Chests
+                string doorsFolder = Path.Combine(tomBase, "Doors Gates and Chests").Replace('\\', '/');
+                catalog.doorOpenClips = LoadClipsDirect(doorsFolder, "Open");
+                catalog.doorCloseClips = LoadClipsDirect(doorsFolder, "Close");
+                catalog.gateOpenClips = LoadClipsDirect(doorsFolder, "Gate");
+                catalog.gateCloseClips = LoadClipsDirect(doorsFolder, "Gate");
+            }
 
             EditorUtility.SetDirty(catalog);
 
@@ -72,6 +138,17 @@ namespace Emberfront.Gameplay.Editor
             return catalog;
         }
 
+        private static string FindTomMusicSfxRoot()
+        {
+            string primary = $"{SfxRoot}/Free Fantasy SFX Pack By TomMusic/Free Fantasy SFX Pack By TomMusic/WAV Files/SFX";
+            if (Directory.Exists(primary)) return primary;
+
+            string fallback = $"{SfxRoot}/Free Fantasy SFX Pack By TomMusic/WAV Files/SFX";
+            if (Directory.Exists(fallback)) return fallback;
+
+            return null;
+        }
+
         private static AudioClip LoadSingleClip(string relativePath)
         {
             string fullPath = $"{SfxRoot}/{relativePath}";
@@ -86,11 +163,14 @@ namespace Emberfront.Gameplay.Editor
         private static AudioClip[] LoadClips(string relativeFolder, string nameFilter)
         {
             string folderPath = $"{SfxRoot}/{relativeFolder}";
-            var list = new List<AudioClip>();
+            return LoadClipsDirect(folderPath, nameFilter);
+        }
 
+        private static AudioClip[] LoadClipsDirect(string folderPath, string nameFilter)
+        {
+            var list = new List<AudioClip>();
             if (!Directory.Exists(folderPath))
             {
-                Debug.LogWarning($"[SoundCatalogBuilder] Folder does not exist: {folderPath}");
                 return list.ToArray();
             }
 
@@ -100,14 +180,21 @@ namespace Emberfront.Gameplay.Editor
             foreach (string file in files)
             {
                 string fileName = Path.GetFileName(file);
-                if (string.IsNullOrEmpty(nameFilter) || fileName.IndexOf(nameFilter, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                if (!string.IsNullOrEmpty(nameFilter) && !fileName.ToLowerInvariant().Contains(nameFilter.ToLowerInvariant()))
                 {
-                    string assetPath = file.Replace("\\", "/");
-                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
-                    if (clip != null)
-                    {
-                        list.Add(clip);
-                    }
+                    continue;
+                }
+
+                string assetPath = file.Replace('\\', '/');
+                if (assetPath.StartsWith(Application.dataPath))
+                {
+                    assetPath = "Assets" + assetPath.Substring(Application.dataPath.Length);
+                }
+
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+                if (clip != null)
+                {
+                    list.Add(clip);
                 }
             }
 
@@ -126,13 +213,19 @@ namespace Emberfront.Gameplay.Editor
 
             foreach (string file in files)
             {
-                string fileName = Path.GetFileName(file);
-                // Exclude "Sword Swish"
-                if (fileName.IndexOf("Swish", System.StringComparison.OrdinalIgnoreCase) < 0)
+                string fileName = Path.GetFileNameWithoutExtension(file);
+                if (fileName.StartsWith("Sword Swish")) continue;
+
+                string assetPath = file.Replace('\\', '/');
+                if (assetPath.StartsWith(Application.dataPath))
                 {
-                    string assetPath = file.Replace("\\", "/");
-                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
-                    if (clip != null) list.Add(clip);
+                    assetPath = "Assets" + assetPath.Substring(Application.dataPath.Length);
+                }
+
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+                if (clip != null)
+                {
+                    list.Add(clip);
                 }
             }
 

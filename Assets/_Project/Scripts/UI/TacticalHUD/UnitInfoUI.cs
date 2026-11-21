@@ -815,12 +815,14 @@ namespace Emberfront.UI.TacticalHUD
                 statsText1.rectTransform.anchoredPosition = new Vector2(rightColX, -170f + shiftY);
                 statsText1.color = Color.clear;
                 statsText1.alpha = 0f;
+                statsText1.enabled = false;
             }
             if (statsText2 != null)
             {
                 statsText2.rectTransform.anchoredPosition = new Vector2(rightColX, -200f + shiftY);
                 statsText2.color = Color.clear;
                 statsText2.alpha = 0f;
+                statsText2.enabled = false;
             }
         }
 

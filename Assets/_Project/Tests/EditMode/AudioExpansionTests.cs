@@ -46,6 +46,57 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void SoundEffectCatalog_TomMusic_ClipsAreLoadedAndAccessible()
+        {
+            var catalog = SoundEffectCatalog.Instance;
+            Assert.IsNotNull(catalog, "SoundEffectCatalog should be available.");
+
+            // Worker Resources & Mining
+            Assert.IsTrue(catalog.woodChopClips != null && catalog.woodChopClips.Length >= 4, "woodChopClips should have 4 clips.");
+            Assert.IsTrue(catalog.miningClips != null && catalog.miningClips.Length >= 5, "miningClips should have 5 clips.");
+            Assert.IsNotNull(catalog.GetRandomWoodChop(), "GetRandomWoodChop should return an AudioClip.");
+            Assert.IsNotNull(catalog.GetRandomMine(), "GetRandomMine should return an AudioClip.");
+            Assert.IsNotNull(catalog.GetRandomBuildingHammer(), "GetRandomBuildingHammer should return an AudioClip.");
+
+            // Footsteps by surface
+            Assert.IsTrue(catalog.footstepDirtWalk != null && catalog.footstepDirtWalk.Length > 0, "footstepDirtWalk should be loaded.");
+            Assert.IsTrue(catalog.footstepStoneWalk != null && catalog.footstepStoneWalk.Length > 0, "footstepStoneWalk should be loaded.");
+            Assert.IsTrue(catalog.footstepWoodWalk != null && catalog.footstepWoodWalk.Length > 0, "footstepWoodWalk should be loaded.");
+            Assert.IsTrue(catalog.footstepWaterWalk != null && catalog.footstepWaterWalk.Length > 0, "footstepWaterWalk should be loaded.");
+
+            Assert.IsNotNull(catalog.GetFootstep(SurfaceType.Dirt, false, false), "Dirt walk footstep should be returned.");
+            Assert.IsNotNull(catalog.GetFootstep(SurfaceType.Stone, true, true), "Stone chain run footstep should be returned.");
+            Assert.IsNotNull(catalog.GetFootstep(SurfaceType.Wood, false, true), "Wood run footstep should be returned.");
+            Assert.IsNotNull(catalog.GetFootstep(SurfaceType.Water, false, false), "Water walk footstep should be returned.");
+
+            // Attacks & Weapons
+            Assert.IsTrue(catalog.bowAttacks != null && catalog.bowAttacks.Length >= 2, "bowAttacks should have 2 clips.");
+            Assert.IsTrue(catalog.swordAttacks != null && catalog.swordAttacks.Length >= 3, "swordAttacks should have 3 clips.");
+            Assert.IsTrue(catalog.swordImpactHits != null && catalog.swordImpactHits.Length >= 3, "swordImpactHits should have 3 clips.");
+            Assert.IsNotNull(catalog.GetRandomBowShoot(), "GetRandomBowShoot should return a clip.");
+        }
+
+        [Test]
+        public void FootstepSurfaceDetector_ReturnsValidSurfaceType()
+        {
+            var surface = FootstepSurfaceDetector.Detect(Vector3.zero);
+            Assert.IsTrue(System.Enum.IsDefined(typeof(SurfaceType), surface), "Detected surface should be a valid SurfaceType enum.");
+        }
+
+        [Test]
+        public void Unit_AutomaticallyAttaches_FootstepAudio()
+        {
+            var go = new GameObject("TestInfantry");
+            var unit = go.AddComponent<Unit>();
+            unit.Initialize("swordsman", "Swordsman", UnitRole.Melee, 120, 14, 5.0f, PlayerSlot.P1, 1.5f, 1.2f, 2, ArmorClass.Infantry);
+
+            var footstep = go.GetComponent<UnitFootstepAudio>();
+            Assert.IsNotNull(footstep, "Pedestrian units should automatically receive UnitFootstepAudio.");
+
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
         public void AmbienceCatalog_ContainsEnhancedClips()
         {
             var catalog = AmbienceCatalog.Instance;

@@ -510,8 +510,8 @@ namespace Emberfront.Gameplay
                 }
                 else
                 {
-                    // Bow release SFX
-                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.bowShoot, transform.position, 0.75f);
+                    // Bow release SFX (Medieval Action Bow + TomMusic Bow Attacks)
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBowShoot(), transform.position, 0.75f);
 
                     Projectile.Spawn(pType, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
                 }
@@ -519,6 +519,7 @@ namespace Emberfront.Gameplay
             else if (_unit.Role == UnitRole.Mage)
             {
                 // Magic Spell Attack -> Launch Fireball
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellCast(), transform.position, 0.8f);
                 Vector3 targetPos = targetUnit != null ? targetUnit.transform.position : targetBuilding.transform.position;
                 Projectile.Spawn(ProjectileType.Fireball, spawnPoint, targetUnit, targetBuilding, targetPos, finalDamage, _unit);
             }

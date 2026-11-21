@@ -160,10 +160,12 @@ namespace Emberfront.Gameplay
             if (projectileType == ProjectileType.Fireball)
             {
                 RTSVfxUtility.SpawnMagicExplosionFX(hitPos, new Color(1.0f, 0.45f, 0.08f), 1.2f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellImpact(), hitPos, 0.85f);
             }
             else if (projectileType == ProjectileType.MagicOrb)
             {
                 RTSVfxUtility.SpawnMagicExplosionFX(hitPos, new Color(0.2f, 0.8f, 1.0f), 0.9f);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellImpact(), hitPos, 0.85f);
             }
             else if (projectileType == ProjectileType.Bullet)
             {

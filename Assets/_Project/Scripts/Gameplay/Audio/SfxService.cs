@@ -192,7 +192,10 @@ namespace Emberfront.Gameplay
                     Play(SfxId.NotEnoughResources);
                 return;
             }
-            if (cmd.Type == CommandType.Move) Play(SfxId.MoveAck);
+            if (cmd.Type == CommandType.Move)
+            {
+                // Muted on user request - right-click move command produces no sound
+            }
             else if (cmd.Type == CommandType.Attack) Play(SfxId.AttackAck);
         }
 

@@ -232,6 +232,7 @@ namespace Emberfront.Gameplay
                 _hammerTimer = hammerEffectInterval;
                 Vector3 sparkPos = transform.position + transform.forward * 0.8f + Vector3.up * 0.4f;
                 ConstructionVFX.SpawnHammerSparks(sparkPos);
+                SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBuildingHammer(), sparkPos, 0.72f);
             }
         }
 
@@ -388,6 +389,7 @@ namespace Emberfront.Gameplay
                     _hammerTimer = hammerEffectInterval;
                     Vector3 sparkPos = transform.position + transform.forward * 0.8f + Vector3.up * 0.4f;
                     ConstructionVFX.SpawnHammerSparks(sparkPos);
+                    SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomBuildingHammer(), sparkPos, 0.72f);
                 }
             }
             else

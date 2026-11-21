@@ -3,9 +3,17 @@ using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
+    public enum SurfaceType
+    {
+        Dirt,
+        Stone,
+        Wood,
+        Water
+    }
+
     /// <summary>
     /// Master ScriptableObject catalog holding references to voice lines, weapon SFX,
-    /// cavalry/horse sounds, and battlefield ambient loops.
+    /// cavalry/horse sounds, footsteps, gathering/mining/building audio, and battlefield ambient loops.
     /// Loaded automatically at runtime via Resources.Load("SoundEffectCatalog").
     /// </summary>
     [CreateAssetMenu(fileName = "SoundEffectCatalog", menuName = "Emberfront/Audio/Sound Effect Catalog")]
@@ -50,6 +58,61 @@ namespace Emberfront.Gameplay
 
         [Tooltip("Blade impacts, clashes, and cuts against armor/flesh")]
         public AudioClip[] swordHits;
+
+        [Header("Worker Resources & Construction (TomMusic)")]
+        [Tooltip("Axe chopping wood audio clips")]
+        public AudioClip[] woodChopClips;
+
+        [Tooltip("Pickaxe mining stone and gold audio clips")]
+        public AudioClip[] miningClips;
+
+        [Tooltip("Building construction and repair hammer audio clips (defaults to mining clips)")]
+        public AudioClip[] buildingHammerClips;
+
+        [Header("Footsteps - Dirt")]
+        public AudioClip[] footstepDirtWalk;
+        public AudioClip[] footstepDirtRun;
+        public AudioClip[] footstepDirtChainWalk;
+        public AudioClip[] footstepDirtChainRun;
+
+        [Header("Footsteps - Stone")]
+        public AudioClip[] footstepStoneWalk;
+        public AudioClip[] footstepStoneRun;
+        public AudioClip[] footstepStoneChainWalk;
+        public AudioClip[] footstepStoneChainRun;
+
+        [Header("Footsteps - Wood")]
+        public AudioClip[] footstepWoodWalk;
+        public AudioClip[] footstepWoodRun;
+        public AudioClip[] footstepWoodChainWalk;
+        public AudioClip[] footstepWoodChainRun;
+
+        [Header("Footsteps - Water")]
+        public AudioClip[] footstepWaterWalk;
+        public AudioClip[] footstepWaterRun;
+        public AudioClip[] footstepWaterChainWalk;
+        public AudioClip[] footstepWaterChainRun;
+
+        [Header("Weapons - Additional Archery (TomMusic)")]
+        public AudioClip[] bowAttacks;
+        public AudioClip[] bowImpactHits;
+        public AudioClip[] bowBlocks;
+
+        [Header("Weapons - Additional Melee (TomMusic)")]
+        public AudioClip[] swordAttacks;
+        public AudioClip[] swordImpactHits;
+        public AudioClip[] swordBlocks;
+        public AudioClip[] swordParries;
+
+        [Header("Spells & Magic (TomMusic)")]
+        public AudioClip[] spellCasts;
+        public AudioClip[] spellImpacts;
+
+        [Header("Doors, Gates & Chests (TomMusic)")]
+        public AudioClip[] doorOpenClips;
+        public AudioClip[] doorCloseClips;
+        public AudioClip[] gateOpenClips;
+        public AudioClip[] gateCloseClips;
 
         [Header("Cavalry & Horses")]
         [Tooltip("Fast galloping loop for a single horse unit")]
@@ -102,12 +165,81 @@ namespace Emberfront.Gameplay
         public AudioClip GetRandomMalePain() => PickRandom(malePainVoices);
         public AudioClip GetRandomMaleEffort() => PickRandom(maleEffortVoices);
 
-        public AudioClip GetRandomSwordSwing() => PickRandom(swordSwings);
-        public AudioClip GetRandomSwordHit() => PickRandom(swordHits);
-        public AudioClip GetRandomArrowHit() => PickRandom(arrowHits);
+        public AudioClip GetRandomWoodChop() => PickRandom(woodChopClips);
+        public AudioClip GetRandomMine() => PickRandom(miningClips);
+        public AudioClip GetRandomBuildingHammer() => PickRandom(buildingHammerClips != null && buildingHammerClips.Length > 0 ? buildingHammerClips : miningClips);
+
+        public AudioClip GetRandomBowShoot()
+        {
+            if (bowAttacks != null && bowAttacks.Length > 0)
+            {
+                if (bowShoot != null && UnityEngine.Random.value < 0.35f) return bowShoot;
+                return PickRandom(bowAttacks);
+            }
+            return bowShoot;
+        }
+
+        public AudioClip GetRandomSwordSwing()
+        {
+            bool hasPack = swordAttacks != null && swordAttacks.Length > 0;
+            if (hasPack && (swordSwings == null || swordSwings.Length == 0 || UnityEngine.Random.value < 0.6f))
+            {
+                return PickRandom(swordAttacks);
+            }
+            return PickRandom(swordSwings);
+        }
+
+        public AudioClip GetRandomSwordHit()
+        {
+            bool hasPack = swordImpactHits != null && swordImpactHits.Length > 0;
+            if (hasPack && (swordHits == null || swordHits.Length == 0 || UnityEngine.Random.value < 0.6f))
+            {
+                return PickRandom(swordImpactHits);
+            }
+            return PickRandom(swordHits);
+        }
+
+        public AudioClip GetRandomArrowHit()
+        {
+            bool hasPack = bowImpactHits != null && bowImpactHits.Length > 0;
+            if (hasPack && (arrowHits == null || arrowHits.Length == 0 || UnityEngine.Random.value < 0.5f))
+            {
+                return PickRandom(bowImpactHits);
+            }
+            return PickRandom(arrowHits);
+        }
+
         public AudioClip GetRandomGunFire() => PickRandom(gunFires);
         public AudioClip GetRandomBulletRicochet() => PickRandom(bulletRicochets);
         public AudioClip GetRandomHorseNeigh() => PickRandom(horseNeighing);
+
+        public AudioClip GetRandomSpellCast() => PickRandom(spellCasts);
+        public AudioClip GetRandomSpellImpact() => PickRandom(spellImpacts);
+
+        public AudioClip GetRandomDoorOpen() => PickRandom(doorOpenClips);
+        public AudioClip GetRandomDoorClose() => PickRandom(doorCloseClips);
+        public AudioClip GetRandomGateOpen() => PickRandom(gateOpenClips);
+        public AudioClip GetRandomGateClose() => PickRandom(gateCloseClips);
+
+        public AudioClip GetFootstep(SurfaceType surface, bool isArmored, bool isRunning)
+        {
+            switch (surface)
+            {
+                case SurfaceType.Stone:
+                    if (isArmored) return PickRandom(isRunning ? footstepStoneChainRun : footstepStoneChainWalk) ?? PickRandom(isRunning ? footstepStoneRun : footstepStoneWalk);
+                    return PickRandom(isRunning ? footstepStoneRun : footstepStoneWalk);
+                case SurfaceType.Wood:
+                    if (isArmored) return PickRandom(isRunning ? footstepWoodChainRun : footstepWoodChainWalk) ?? PickRandom(isRunning ? footstepWoodRun : footstepWoodWalk);
+                    return PickRandom(isRunning ? footstepWoodRun : footstepWoodWalk);
+                case SurfaceType.Water:
+                    if (isArmored) return PickRandom(isRunning ? footstepWaterChainRun : footstepWaterChainWalk) ?? PickRandom(isRunning ? footstepWaterRun : footstepWaterWalk);
+                    return PickRandom(isRunning ? footstepWaterRun : footstepWaterWalk);
+                case SurfaceType.Dirt:
+                default:
+                    if (isArmored) return PickRandom(isRunning ? footstepDirtChainRun : footstepDirtChainWalk) ?? PickRandom(isRunning ? footstepDirtRun : footstepDirtWalk);
+                    return PickRandom(isRunning ? footstepDirtRun : footstepDirtWalk);
+            }
+        }
 
         /// <summary>
         /// Plays a sound effect in 3D space with a pleasant blend of spatial attenuation and 2D player presence.
