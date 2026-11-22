@@ -34,12 +34,8 @@ namespace Emberfront.Gameplay
         static readonly Color32 FogExplored = new Color32(150, 150, 155, 120);
         static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
-        // FOW Snapshots for neutral wildlife (AoE standard): remembers discovery so animals remain visible under explored fog
-        sealed class AnimalSnapshot
-        {
-            public bool WasEverSeen;
-        }
-        readonly Dictionary<GameObject, AnimalSnapshot> _animalSnapshots = new Dictionary<GameObject, AnimalSnapshot>();
+        /// <summary>Wildlife rule: a moving animal is drawn only while its current cell is Visible.</summary>
+        public static bool IsAnimalShown(FogCell cell) => cell == FogCell.Visible;
 
         public FogGrid GridOf(PlayerSlot slot) => slot == PlayerSlot.P1 || slot == PlayerSlot.P2 ? _grids[(int)slot] : null;
 
@@ -247,33 +243,10 @@ namespace Emberfront.Gameplay
 
                 if (u.Role == UnitRole.Animal)
                 {
-                    if (!_animalSnapshots.TryGetValue(u.gameObject, out var snap))
-                    {
-                        snap = new AnimalSnapshot();
-                        _animalSnapshots[u.gameObject] = snap;
-                    }
-
-                    var cell = grid.Get(u.transform.position);
-                    if (cell == FogCell.Visible)
-                    {
-                        snap.WasEverSeen = true;
-                        SetShown(u.gameObject, true);
-                        SetAnimalAnimation(u.gameObject, true);
-                    }
-                    else if (snap.WasEverSeen)
-                    {
-                        // FOW Snapshot: keep explored animals visible as a static snapshot under explored fog
-                        SetShown(u.gameObject, true);
-                        SetAnimalAnimation(u.gameObject, false);
-                        if (SelectionManager.Instance != null && u.TryGetComponent<Selectable>(out var sel) && sel.IsSelected)
-                        {
-                            SelectionManager.Instance.DeselectUnit(sel);
-                        }
-                    }
-                    else
-                    {
-                        SetShown(u.gameObject, false);
-                    }
+                    // Live animals move, so they are drawn only inside current vision (like enemy units); never in explored/black fog.
+                    bool visible = IsAnimalShown(grid.Get(u.transform.position));
+                    SetShown(u.gameObject, visible);   // also deselects an animal that left vision
+                    SetAnimalAnimation(u.gameObject, visible);
                 }
                 else if (u.Owner == local)
                 {

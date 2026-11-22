@@ -128,6 +128,9 @@ namespace Emberfront.UI.TacticalHUD
 #endif
 
             if (sprite == null)
+                sprite = UiSpriteCatalog.Get(assetPath.Substring("Assets/_Project/Art/UI/".Length));
+
+            if (sprite == null)
             {
                 string fullPath = Path.Combine(Application.dataPath, assetPath.Substring("Assets/".Length));
                 if (File.Exists(fullPath))

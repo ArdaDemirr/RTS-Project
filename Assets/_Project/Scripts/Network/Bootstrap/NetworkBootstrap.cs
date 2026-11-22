@@ -128,7 +128,8 @@ namespace Emberfront.Network.Bootstrap
                 SessionName = sessionName,
                 SceneManager = sceneManager,
                 Scene = CurrentSceneInfo(),
-                PlayerCount = 2
+                PlayerCount = 2,
+                CustomPhotonAppSettings = BuildRegionPinnedSettings()
             };
 
             var result = await _runner.StartGame(args);
@@ -178,7 +179,8 @@ namespace Emberfront.Network.Bootstrap
                 GameMode = GameMode.Client,
                 SessionName = sessionName,
                 SceneManager = sceneManager,
-                Scene = CurrentSceneInfo()
+                Scene = CurrentSceneInfo(),
+                CustomPhotonAppSettings = BuildRegionPinnedSettings()
             };
 
             var result = await _runner.StartGame(args);
@@ -370,11 +372,32 @@ namespace Emberfront.Network.Bootstrap
             return "Host oyundan ayrıldı. Maç sona erdi.";
         }
 
+        public const string DefaultRegion = "eu";
+
+        /// <summary>Region code from `-region xx` on the command line, else DefaultRegion.</summary>
+        public static string ResolveRegion()
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++)
+                if (string.Equals(a[i], "-region", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(a[i + 1]))
+                    return a[i + 1].Trim().ToLowerInvariant();
+            return DefaultRegion;
+        }
+
+        // Copy of the global Photon settings (App ID kept) with the region pinned, so host and client always meet in one region.
+        private static Fusion.Photon.Realtime.FusionAppSettings BuildRegionPinnedSettings()
+        {
+            var settings = Fusion.Photon.Realtime.PhotonAppSettings.Global.AppSettings.GetCopy();
+            settings.FixedRegion = ResolveRegion();
+            GameLog.Info("NET", $"Photon region pinned to '{settings.FixedRegion}' (override with -region <code>).");
+            return settings;
+        }
+
         private static string ConnectFailedText(ShutdownReason reason)
         {
             switch (reason)
             {
-                case ShutdownReason.GameNotFound: return "Oda bulunamadı: host oyunda değil ya da oda adı yanlış.";
+                case ShutdownReason.GameNotFound: return "Oda bulunamadı: host oyunda değil, oda adı yanlış ya da bölge (-region) farklı.";
                 case ShutdownReason.GameIsFull: return "Oda dolu (en fazla 2 oyuncu).";
                 case ShutdownReason.GameIdAlreadyExists:
                 case ShutdownReason.ServerInRoom: return "Bu adla bir oda zaten var. Katıl'ı kullan ya da başka bir oda adı dene.";
