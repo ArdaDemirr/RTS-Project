@@ -125,7 +125,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < active.Count; i++)
             {
                 var u = active[i];
-                if (u == null) continue;
+                if (u == null || u.IsGarrisoned) continue;
                 bool animal = u.Role == UnitRole.Animal || u.Role == UnitRole.Beast;
                 _units.Add(u);
                 _candidates.Add(new DefenseCandidate(u.transform.position, u.Owner, u.IsDead, animal));
@@ -142,6 +142,31 @@ namespace Emberfront.Gameplay
             Projectile.Spawn(ProjectileType.Arrow, MuzzlePosition(), target, null, aim, damage, null);
             LastShotTarget = aim;
             ShotCount++;
+
+            // Additional defense arrows based on garrisoned unit count (TASKS 3.6)
+            if (TryGetComponent<BuildingGarrison>(out var garrison) && garrison.Count > 0)
+            {
+                int extraArrows = Mathf.Min(garrison.Count, 8);
+                for (int i = 0; i < extraArrows; i++)
+                {
+                    Unit extraTarget = target;
+                    if (_units.Count > 1)
+                    {
+                        int rndIdx = UnityEngine.Random.Range(0, _units.Count);
+                        var cand = _units[rndIdx];
+                        if (cand != null && !cand.IsDead && !cand.IsGarrisoned && cand.Owner != b.Owner)
+                        {
+                            extraTarget = cand;
+                        }
+                    }
+
+                    Vector3 extraAim = extraTarget.transform.position;
+                    Vector3 jitter = new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.2f, 0.35f), UnityEngine.Random.Range(-0.35f, 0.35f));
+                    Projectile.Spawn(ProjectileType.Arrow, MuzzlePosition() + jitter, extraTarget, null, extraAim, damage, null);
+                    ShotCount++;
+                }
+            }
+
             // the Projectile reports no attacker for building arrows, so tell the unit who shot it (idle soldiers fight back)
             if (target.TryGetComponent<UnitCombat>(out var combat)) combat.HandleAttackedByBuilding(b);
         }
@@ -165,8 +190,13 @@ namespace Emberfront.Gameplay
         {
             if (!_remoteInit) { _remoteInit = true; _remoteShotCount = shotCount; return; }
             if (shotCount == _remoteShotCount) return;
+            int diff = Mathf.Clamp(shotCount - _remoteShotCount, 1, 9);
             _remoteShotCount = shotCount;
-            Projectile.Spawn(ProjectileType.Arrow, MuzzlePosition(), null, null, target, 0, null);
+            for (int i = 0; i < diff; i++)
+            {
+                Vector3 jitter = i == 0 ? Vector3.zero : new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(-0.2f, 0.35f), UnityEngine.Random.Range(-0.35f, 0.35f));
+                Projectile.Spawn(ProjectileType.Arrow, MuzzlePosition() + jitter, null, null, target, 0, null);
+            }
         }
     }
 }

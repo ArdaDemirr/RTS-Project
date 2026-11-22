@@ -54,6 +54,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private Collider unitCollider;
 
         public string UnitId => unitId;
+        public string UnitDefId => unitId;
         public string UnitName => unitName;
         public UnitRole Role => role;
         public PlayerSlot Owner => owner;
@@ -97,6 +98,34 @@ namespace Emberfront.Gameplay
         public NavMeshAgent Agent => agent;
         public Collider Collider => unitCollider;
         public bool IsDead => currentHp <= 0;
+        public bool IsGarrisoned { get; private set; }
+
+        public void SetGarrisoned(bool garrisoned)
+        {
+            IsGarrisoned = garrisoned;
+            if (unitCollider != null) unitCollider.enabled = !garrisoned;
+            else if (TryGetComponent<Collider>(out var col)) col.enabled = !garrisoned;
+
+            if (agent != null)
+            {
+                if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = garrisoned;
+                agent.enabled = !garrisoned;
+            }
+            if (TryGetComponent<Selectable>(out var sel))
+            {
+                if (garrisoned && sel.IsSelected) sel.Deselect();
+                sel.enabled = !garrisoned;
+            }
+            var renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].enabled = !garrisoned;
+            }
+            if (TryGetComponent<UnitHealthBar>(out var hb))
+            {
+                hb.gameObject.SetActive(!garrisoned);
+            }
+        }
 
         public event Action<Unit> OnUnitDestroyed;
         public event Action<int, int> OnHpChanged;
@@ -312,7 +341,7 @@ namespace Emberfront.Gameplay
 
         private void TakeDamage(int damage, Unit attacker, PlayerSlot attackerSlot)
         {
-            if (IsDead) return;
+            if (IsDead || IsGarrisoned) return;
 
             LastAttackerSlot = attackerSlot;
             currentHp = Mathf.Max(0, currentHp - damage);

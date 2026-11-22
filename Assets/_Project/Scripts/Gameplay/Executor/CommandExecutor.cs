@@ -48,6 +48,8 @@ namespace Emberfront.Gameplay
                 case DemolishCommand c: return Demolish(c);
                 case DepositCommand c: return Deposit(c);
                 case SetStanceCommand c: return SetStance(c);
+                case GarrisonCommand c: return Garrison(c);
+                case UngarrisonCommand c: return Ungarrison(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -444,11 +446,56 @@ namespace Emberfront.Gameplay
             return true;
         }
 
+        static CommandResult Garrison(GarrisonCommand c)
+        {
+            if (c.Units == null || c.Units.Length == 0) return CommandResult.Fail(ErrorCodes.InvalidTarget, "no units");
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null || building.IsDead || !building.IsConstructed) return CommandResult.Fail(ErrorCodes.InvalidTarget, "building not ready");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner);
+
+            building.EnsureGarrison();
+            var garrison = building.GetComponent<BuildingGarrison>();
+            if (garrison == null) return CommandResult.Fail(ErrorCodes.InvalidTarget, "cannot garrison");
+            if (garrison.IsFull) return CommandResult.Fail(ErrorCodes.QueueFull);
+
+            if (!OwnedUnits(c.Units, c.Issuer, out var units, out var fail)) return fail;
+            foreach (var u in units)
+            {
+                if (u == null || u.IsDead || u.IsGarrisoned) continue;
+                if (garrison.IsFull) break;
+
+                var ug = u.GetComponent<UnitGarrison>() ?? u.gameObject.AddComponent<UnitGarrison>();
+                ug.OrderGarrison(building, garrison);
+            }
+            return CommandResult.Success();
+        }
+
+        static CommandResult Ungarrison(UngarrisonCommand c)
+        {
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null || building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner);
+
+            var garrison = building.GetComponent<BuildingGarrison>();
+            if (garrison == null || garrison.Count == 0) return CommandResult.Fail(ErrorCodes.InvalidTarget, "garrison empty");
+
+            if (c.Unit.Value != 0)
+            {
+                var targetUnit = EntityRegistry.Resolve<Unit>(c.Unit);
+                garrison.UngarrisonSingleUnit(targetUnit, backToWork: c.BackToWork);
+            }
+            else
+            {
+                garrison.Ungarrison(c.BackToWork);
+            }
+            return CommandResult.Success();
+        }
+
         static void ClearTasks(Unit u)
         {
             u.GetComponent<WorkerBuilder>()?.CancelTask();
             u.GetComponent<Gatherer>()?.CancelGathering();
             u.GetComponent<UnitCombat>()?.CancelAttack();
+            u.GetComponent<UnitGarrison>()?.CancelGarrison();
         }
 
         /// <summary>Build-site fog rule shared with the client preview: the ground must be explored by the issuer.</summary>

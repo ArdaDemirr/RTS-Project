@@ -33,11 +33,11 @@
 ### ⚔️ 3. Oynanış & RTS Kontrolleri (Gameplay)
 - [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
   - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
-- [ ] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
+- [x] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
   - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
   - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
-- [x] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):** (Can)
+- [x] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):**
   - Çatışma sırasında bazı askerlerin hedefe saldıramayıp kilitlenmesi / bug'a girmesi sorununun giderilmesi (hedef takip algoritması, menzil kontrolleri, duruş ve animasyon kilitlerinin çözülmesi).
   - Yapıldı: menzil her yerde hedef kenarına göre ölçülüyor; yakın dövüşçüler hedef etrafına yayılıyor, tıkanınca yandan dolanıyor, ~3 sn takılırsa otomatik hedefi bırakıyor; ölü birimler engel olmuyor.
 
@@ -112,6 +112,20 @@
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
 - [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
   - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
+- [ ] **7.13. Ses & Müzik Seviyesi Dengelemesi (Audio Balance):**
+  - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
+  - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
+- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):**
+  - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
+  - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
+- [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
+  - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
+- [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
+  - Oyun içi farklı aksiyon ve durumlar için özel mouse cursorlarının eklenmesi.
+- [x] **7.17. İnfo Paneli Üstü Garnizon Kuyruğu & Tekil Tahliye & 5'li Slot Gruplaması (Arda):**
+  - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
+  - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
+  - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
 
 ---
 

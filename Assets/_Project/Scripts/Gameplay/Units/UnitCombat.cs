@@ -170,6 +170,7 @@ namespace Emberfront.Gameplay
 
         public float GetEffectiveAttackRange()
         {
+            EnsureReferences();
             float baseAttackRange = _unit != null ? _unit.AttackRange : 1.6f;
             float techRangeBonus = 0f;
             if (_unit != null && TechManager.Instance != null)
@@ -178,9 +179,21 @@ namespace Emberfront.Gameplay
                 techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
             }
             float attackRange = baseAttackRange + techRangeBonus;
-            return (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
-                ? attackRange
-                : Mathf.Min(attackRange, 1.4f) + 0.15f;
+            if (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
+            {
+                return attackRange;
+            }
+
+            // Melee units: add body clearance buffer (attacker's own collider radius + safety margin).
+            // This ensures second-line units, spearmen (1.6m), and cavalry (1.8m) with reach can attack cleanly
+            // without getting blocked by friendly colliders or building NavMesh obstacle carves.
+            float bodyBuffer = 0.55f;
+            Collider col = _unit != null && _unit.Collider != null ? _unit.Collider : GetComponent<Collider>();
+            if (col is CapsuleCollider cap)
+            {
+                bodyBuffer = Mathf.Max(0.5f, cap.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z));
+            }
+            return Mathf.Max(attackRange, 1.6f) + bodyBuffer;
         }
 
         // ---- reach geometry (TASKS 3.7): every range check uses the target's edge, never centre-to-centre ----
@@ -315,7 +328,7 @@ namespace Emberfront.Gameplay
             if (attacker.Owner == _unit.Owner || attacker.Owner == PlayerSlot.None) return false;
 
             float dist = EdgeDistanceTo(attacker);
-            bool hasLiveTarget = (targetUnit != null && !targetUnit.IsDead) || (targetBuilding != null && !targetBuilding.IsDead);
+            bool hasLiveTarget = (targetUnit != null && !targetUnit.IsDead && !targetUnit.IsGarrisoned) || (targetBuilding != null && !targetBuilding.IsDead);
             bool moving = _movement != null && _movement.IsMoving;
 
             if (!ShouldRetaliateAgainstBuilding(_unit.Role, stance, isAttacking, hasLiveTarget, moving, dist, GetEffectiveAttackRange()))
@@ -490,7 +503,7 @@ namespace Emberfront.Gameplay
             }
 
             // Check if current target is invalid or dead
-            if (targetUnit != null && targetUnit.IsDead)
+            if (targetUnit != null && (targetUnit.IsDead || targetUnit.IsGarrisoned))
             {
                 HandleTargetDefeated();
                 return;
@@ -534,6 +547,11 @@ namespace Emberfront.Gameplay
                 : EdgeDistanceTo(targetBuilding, out targetCenter, out targetSurface);
 
             float effectiveRange = GetEffectiveAttackRange();
+            if (targetBuilding != null)
+            {
+                // Buildings have NavMeshObstacle carving extending past their collider; add building clearance margin
+                effectiveRange += 0.5f;
+            }
 
             // Tactical Stance constraints during combat
             bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
@@ -666,7 +684,7 @@ namespace Emberfront.Gameplay
         public void CommandAttack(Unit target, bool isPlayerCommand = true)
         {
             EnsureReferences();
-            if (target == null || target.IsDead || target == _unit) return;
+            if (target == null || target.IsDead || target.IsGarrisoned || target == _unit) return;
             if (_unit != null && _unit.IsDead) return;
 
             // Passive units cannot attack unless explicitly player commanded
@@ -968,7 +986,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < units.Count; i++)
             {
                 var candidate = units[i];
-                if (candidate == null || candidate == _unit || candidate.IsDead) continue;
+                if (candidate == null || candidate == _unit || candidate.IsDead || candidate.IsGarrisoned) continue;
 
                 // Hostility condition: belongs to enemy slot, or is hostile animal
                 bool isHostile = (candidate.Owner != _unit.Owner && candidate.Owner != PlayerSlot.None)

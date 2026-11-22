@@ -22,7 +22,9 @@ namespace Emberfront.Core
         Deposit = 13,
         SetStance = 14,  // UnitStance as a byte (Core does not know the Gameplay enum)
         BuildLine = 15,  // TASKS 5.1 wall drag: several pieces, each validated and charged on its own by the host
-        ConvertToGate = 16   // TASKS 5.2: replace one own wall segment with a gate site in place
+        ConvertToGate = 16,  // TASKS 5.2: replace one own wall segment with a gate site in place
+        Garrison = 17,       // TASKS 3.6 units take shelter inside Town Center, Tower, Castle
+        Ungarrison = 18      // TASKS 3.6 eject units or back to work
     }
 
     public abstract class GameCommand
@@ -518,6 +520,57 @@ namespace Emberfront.Core
             Units = new EntityId[count];
             for (int i = 0; i < count; i++) Units[i] = new EntityId(reader.ReadInt32());
             Stance = reader.ReadByte();
+        }
+    }
+
+    public class GarrisonCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.Garrison;
+
+        public EntityId[] Units = Array.Empty<EntityId>();
+        public EntityId Building;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            byte count = (byte)Math.Min(Units?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Units[i].Value);
+            writer.Write(Building.Value);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            byte count = reader.ReadByte();
+            Units = new EntityId[count];
+            for (int i = 0; i < count; i++) Units[i] = new EntityId(reader.ReadInt32());
+            Building = new EntityId(reader.ReadInt32());
+        }
+    }
+
+    public class UngarrisonCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.Ungarrison;
+
+        public EntityId Building;
+        public bool BackToWork;
+        public EntityId Unit;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Building.Value);
+            writer.Write(BackToWork);
+            writer.Write(Unit.Value);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Building = new EntityId(reader.ReadInt32());
+            BackToWork = reader.ReadBoolean();
+            Unit = new EntityId(reader.ReadInt32());
         }
     }
 }

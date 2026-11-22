@@ -900,6 +900,7 @@ namespace Emberfront.UI.TacticalHUD
                 if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(true);
                 if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(true);
             }
+            if (_spdIconImg != null) _spdIconImg.sprite = UiIconCatalog.GetFeature("stat_speed");
             if (_spdValTxt != null) _spdValTxt.text = InfoStatRows.Num(unit.MoveSpeed);
             if (_spdHoverTrigger != null)
             {
@@ -966,11 +967,30 @@ namespace Emberfront.UI.TacticalHUD
                 _armHoverTrigger.SetContent("Bina Zırhı", "Düşman saldırılarına ve kuşatma hasarına karşı binanın dayanıklılık direnci.");
             }
 
-            if (_spdChipGo != null) _spdChipGo.SetActive(false);
+            if (building.TryGetComponent<BuildingGarrison>(out var garrison) && garrison.Capacity > 0)
+            {
+                if (_spdChipGo != null) _spdChipGo.SetActive(true);
+                else
+                {
+                    if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(true);
+                    if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(true);
+                }
+                if (_spdIconImg != null) _spdIconImg.sprite = UiIconCatalog.GetFeature("stat_garrison");
+                if (_spdValTxt != null) _spdValTxt.text = $"{garrison.Count}/{garrison.Capacity}";
+                if (_spdHoverTrigger != null)
+                {
+                    _spdHoverTrigger.SetContent("Garnizon Kapasitesi", "Binaya sığınmış dost birim sayısı. Sığınan birimler saldırılardan korunur ve binanın ek ok atmasını sağlar.");
+                }
+            }
             else
             {
-                if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(false);
-                if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(false);
+                if (_spdChipGo != null) _spdChipGo.SetActive(false);
+                else
+                {
+                    if (_spdIconImg != null) _spdIconImg.gameObject.SetActive(false);
+                    if (_spdValTxt != null) _spdValTxt.gameObject.SetActive(false);
+                }
+                if (_spdIconImg != null) _spdIconImg.sprite = UiIconCatalog.GetFeature("stat_speed");
             }
 
             bool showVis = building.CurrentVision > 0f;

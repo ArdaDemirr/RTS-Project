@@ -477,5 +477,211 @@ namespace Emberfront.Tests.EditMode
                 Object.DestroyImmediate(attackerGo);
             }
         }
+
+        [Test]
+        public void UnitCombat_MeleeEffectiveRange_IncludesBodyClearance_AndAllowsSecondRankAttack()
+        {
+            var go = new GameObject("KnightTest");
+            try
+            {
+                var col = go.AddComponent<CapsuleCollider>();
+                col.radius = 0.5f;
+
+                var u = go.AddComponent<Unit>();
+                u.Initialize("knight", "Knight", UnitRole.Melee, 120, 15, 3.5f, PlayerSlot.P1, range: 1.8f);
+
+                var combat = go.GetComponent<UnitCombat>() ?? go.AddComponent<UnitCombat>();
+                float effRange = combat.GetEffectiveAttackRange();
+
+                // Base range (1.8) + body clearance (0.5) must give at least 2.2m reach so second-rank units and cavalry don't jam
+                Assert.GreaterOrEqual(effRange, 2.2f, "Effective range should include body buffer to prevent multi-unit blocking");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void GarrisonCommand_And_UngarrisonCommand_RoundTripCodec()
+        {
+            var gCmd = new GarrisonCommand
+            {
+                Issuer = PlayerSlot.P1,
+                Building = new Emberfront.Core.EntityId(42),
+                Units = new[] { new Emberfront.Core.EntityId(101), new Emberfront.Core.EntityId(102) }
+            };
+
+            byte[] gBytes = CommandCodec.Encode(gCmd);
+            var decodedG = CommandCodec.Decode(gBytes) as GarrisonCommand;
+            Assert.IsNotNull(decodedG);
+            Assert.AreEqual(PlayerSlot.P1, decodedG.Issuer);
+            Assert.AreEqual(42, decodedG.Building.Value);
+            Assert.AreEqual(2, decodedG.Units.Length);
+            Assert.AreEqual(101, decodedG.Units[0].Value);
+            Assert.AreEqual(102, decodedG.Units[1].Value);
+
+            var uCmd = new UngarrisonCommand
+            {
+                Issuer = PlayerSlot.P1,
+                Building = new Emberfront.Core.EntityId(42),
+                BackToWork = true,
+                Unit = new Emberfront.Core.EntityId(99)
+            };
+
+            byte[] uBytes = CommandCodec.Encode(uCmd);
+            var decodedU = CommandCodec.Decode(uBytes) as UngarrisonCommand;
+            Assert.IsNotNull(decodedU);
+            Assert.AreEqual(42, decodedU.Building.Value);
+            Assert.IsTrue(decodedU.BackToWork);
+            Assert.AreEqual(99, decodedU.Unit.Value);
+        }
+
+        [Test]
+        public void BuildingGarrison_Capacities_MatchExpectedValues()
+        {
+            Assert.AreEqual(15, BuildingGarrison.GetCapacityFor("town_center"));
+            Assert.AreEqual(5, BuildingGarrison.GetCapacityFor("watch_tower"));
+            Assert.AreEqual(20, BuildingGarrison.GetCapacityFor("castle"));
+            Assert.AreEqual(0, BuildingGarrison.GetCapacityFor("barracks"));
+        }
+
+        [Test]
+        public void Unit_WhenGarrisoned_CannotTakeDamage_AndBecomesInvulnerable()
+        {
+            var bGo = new GameObject("TownCenter");
+            var uGo = new GameObject("Worker");
+            try
+            {
+                var bld = bGo.AddComponent<Building>();
+                bld.Initialize("town_center", "Town Center", 2400, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
+                var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
+                garrison.SetCapacity(15);
+
+                var unit = uGo.AddComponent<Unit>();
+                unit.Initialize("worker", "Worker", UnitRole.Worker, 40, 3, 4.0f, PlayerSlot.P1);
+
+                Assert.IsFalse(unit.IsGarrisoned);
+                bool success = garrison.GarrisonUnit(unit);
+                Assert.IsTrue(success);
+                Assert.IsTrue(unit.IsGarrisoned);
+                Assert.AreEqual(1, garrison.Count);
+
+                // Damage while garrisoned should be completely ignored
+                unit.TakeDamage(20);
+                Assert.AreEqual(40, unit.CurrentHp, "Garrisoned unit must take zero damage");
+
+                // Ungarrison
+                var ejected = garrison.Ungarrison(false);
+                Assert.AreEqual(1, ejected.Count);
+                Assert.IsFalse(unit.IsGarrisoned);
+                Assert.AreEqual(0, garrison.Count);
+
+                // Can now take damage
+                unit.TakeDamage(15);
+                Assert.AreEqual(25, unit.CurrentHp);
+            }
+            finally
+            {
+                Object.DestroyImmediate(bGo);
+                Object.DestroyImmediate(uGo);
+            }
+        }
+
+        [Test]
+        public void Ungarrison_BackToWork_RemembersPreviousResourceNode()
+        {
+            var bGo = new GameObject("TownCenter");
+            var nGo = new GameObject("Tree");
+            var uGo = new GameObject("Worker");
+            try
+            {
+                var bld = bGo.AddComponent<Building>();
+                bld.Initialize("town_center", "Town Center", 2400, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
+                var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
+                garrison.SetCapacity(15);
+
+                var node = nGo.AddComponent<ResourceNode>();
+                node.Initialize("tree", ResourceType.Wood, 100, 1.0f);
+
+                var unit = uGo.AddComponent<Unit>();
+                unit.Initialize("worker", "Worker", UnitRole.Worker, 40, 3, 4.0f, PlayerSlot.P1);
+                var gatherer = uGo.GetComponent<Gatherer>() ?? uGo.AddComponent<Gatherer>();
+                gatherer.CommandGather(node);
+
+                Assert.AreEqual(node, gatherer.TargetNode);
+
+                // Garrison worker
+                garrison.GarrisonUnit(unit);
+                Assert.IsTrue(unit.IsGarrisoned);
+
+                // Ungarrison with BackToWork = true
+                garrison.Ungarrison(backToWork: true);
+                Assert.IsFalse(unit.IsGarrisoned);
+                Assert.AreEqual(node, gatherer.TargetNode, "Worker should resume gathering previous resource node");
+            }
+            finally
+            {
+                Object.DestroyImmediate(bGo);
+                Object.DestroyImmediate(nGo);
+                Object.DestroyImmediate(uGo);
+            }
+        }
+
+        [Test]
+        public void BuildingDefense_FiresExtraArrows_WhenUnitsAreGarrisoned()
+        {
+            var bGo = new GameObject("WatchTower");
+            var enemyGo = new GameObject("Enemy");
+            var fGo1 = new GameObject("Friendly1");
+            var fGo2 = new GameObject("Friendly2");
+            try
+            {
+                bGo.AddComponent<BoxCollider>();
+                var bld = bGo.AddComponent<Building>();
+                bld.Initialize("watch_tower", "Watch Tower", 1020, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
+                var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
+                garrison.SetCapacity(5);
+
+                var defense = bGo.GetComponent<BuildingDefense>() ?? bGo.AddComponent<BuildingDefense>();
+
+                // Spawn enemy target
+                var enemyUnit = enemyGo.AddComponent<Unit>();
+                enemyUnit.Initialize("spearman", "Spearman", UnitRole.Melee, 60, 5, 3.5f, PlayerSlot.P2);
+                enemyGo.transform.position = bGo.transform.position + Vector3.forward * 4f;
+
+                // Fire once without garrison
+                defense.Tick(10f); // advance past cooldown
+                int baseShots = defense.ShotCount;
+                Assert.AreEqual(1, baseShots, "Base tower fires 1 arrow");
+
+                // Garrison 2 friendly units
+                var fUnit1 = fGo1.AddComponent<Unit>();
+                fUnit1.Initialize("archer", "Archer", UnitRole.Ranged, 45, 4, 3.5f, PlayerSlot.P1);
+                garrison.GarrisonUnit(fUnit1);
+
+                var fUnit2 = fGo2.AddComponent<Unit>();
+                fUnit2.Initialize("archer", "Archer", UnitRole.Ranged, 45, 4, 3.5f, PlayerSlot.P1);
+                garrison.GarrisonUnit(fUnit2);
+
+                Assert.AreEqual(2, garrison.Count);
+
+                // Fire second volley with 2 garrisoned units
+                defense.Tick(10f);
+                int totalShots = defense.ShotCount;
+                // Should have fired 1 base arrow + 2 extra garrison arrows = 3 new arrows
+                Assert.AreEqual(baseShots + 3, totalShots, "Tower with 2 garrisoned units should fire 1 + 2 = 3 arrows");
+            }
+            finally
+            {
+                Object.DestroyImmediate(bGo);
+                Object.DestroyImmediate(enemyGo);
+                Object.DestroyImmediate(fGo1);
+                Object.DestroyImmediate(fGo2);
+            }
+        }
     }
 }

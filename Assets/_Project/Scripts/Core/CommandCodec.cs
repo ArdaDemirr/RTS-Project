@@ -52,6 +52,8 @@ namespace Emberfront.Core
                 CommandType.SetStance => new SetStanceCommand(),
                 CommandType.BuildLine => new BuildLineCommand(),
                 CommandType.ConvertToGate => new ConvertToGateCommand(),
+                CommandType.Garrison => new GarrisonCommand(),
+                CommandType.Ungarrison => new UngarrisonCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

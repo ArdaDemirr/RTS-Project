@@ -11,18 +11,18 @@ using Selectable = Emberfront.Gameplay.Selectable;
 namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
-    /// Global production queue (TASKS 1.2): one horizontal strip at the top centre listing everything the local player's
-    /// buildings are producing / researching. The first item of each building shows a pie-wipe progress.
-    /// Left click: select building + jump camera. Right click: cancel through CommandBus (works on clients; refund by executor).
-    /// Self-bootstrapping: no scene changes needed. Reads ProductionQueue.Queue, which is network-mirrored on clients.
+    /// Global production queue: anchored bottom-right above the Minimap and MCP panel.
+    /// Always visible with 5 slots (empty or filled). As items complete or get cancelled,
+    /// subsequent productions slide into view. Clicking a slot cancels/refunds that production.
+    /// Visual style is 100% identical to the building-based ProductionQueueUI.
     /// </summary>
     public class GlobalQueueUI : MonoBehaviour
     {
-        public const int MaxSlots = 10;
-        const float RefreshInterval = 0.2f;
-        const float SlotSize = 46f;
-        const float Gap = 4f;
-        const float Pad = 8f;
+        public const int MaxSlots = 5;
+        const float RefreshInterval = 0.15f;
+        const float SlotSize = 48f;
+        const float Gap = 8f;
+        const float Pad = 12f;
 
         public class Entry
         {
@@ -102,7 +102,8 @@ namespace Emberfront.UI.TacticalHUD
         class Slot
         {
             public GameObject Root;
-            public Image Bg, Pie;
+            public Image Bg, Icon, Pie;
+            public GameObject CountBadge;
             public TextMeshProUGUI Label, CountText;
             public SlotClick Click;
         }
@@ -127,7 +128,6 @@ namespace Emberfront.UI.TacticalHUD
             ConstructionSite.AnyConstructionCompleted -= HandleSiteDone;
         }
 
-        // refresh on the next frame instead of waiting out the interval (the interval poll still drives the progress pies)
         void HandleProduced(Building producer, Unit unit) => _next = 0f;
         void HandleSiteDone(ConstructionSite site) => _next = 0f;
 
@@ -136,37 +136,69 @@ namespace Emberfront.UI.TacticalHUD
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + RefreshInterval;
 
-            if (_panel == null && !BuildPanel()) return;
+            if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
             Refresh();
         }
 
         public void Refresh()
         {
-            int total = BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries);
-            bool any = _entries.Count > 0;
-            if (_panel.gameObject.activeSelf != any) _panel.gameObject.SetActive(any);
-            if (!any) return;
+            if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
 
-            float w = Pad * 2f + _entries.Count * SlotSize + (_entries.Count - 1) * Gap;
-            _panel.sizeDelta = new Vector2(Mathf.Max(w, 120f), SlotSize + 26f);
-            _header.text = total > _entries.Count ? $"Üretim ({total}, +{total - _entries.Count})" : $"Üretim ({total})";
+            // Global queue panel is ALWAYS visible per user request
+            if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
 
+            BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries, MaxSlots);
+
+            _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+
+            // Always show all 5 slots: filled or empty frames
             for (int i = 0; i < MaxSlots; i++)
             {
                 var s = _slots[i];
-                bool on = i < _entries.Count;
-                if (s.Root.activeSelf != on) s.Root.SetActive(on);
-                if (!on) continue;
-                var e = _entries[i];
-                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), -20f);
-                s.Label.text = e.Label;
-                s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
-                s.Pie.fillAmount = e.Progress;
-                s.Pie.gameObject.SetActive(e.Active);
-                s.Bg.color = e.IsTech ? new Color(0.35f, 0.25f, 0.5f, 0.95f) : (e.Active ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : new Color(0.15f, 0.15f, 0.15f, 0.9f));
-                var captured = e;
-                s.Click.OnLeft = () => Jump(captured);
-                s.Click.OnRight = () => Cancel(captured);
+                if (!s.Root.activeSelf) s.Root.SetActive(true);
+                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
+
+                if (i < _entries.Count)
+                {
+                    var e = _entries[i];
+                    s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+
+                    var sp = e.IsTech ? UiIconCatalog.GetTech(e.Id) : UiIconCatalog.GetUnit(e.Id);
+                    if (s.Icon != null)
+                    {
+                        s.Icon.sprite = sp;
+                        s.Icon.enabled = sp != null;
+                    }
+                    if (sp != null)
+                    {
+                        s.Label.text = string.Empty;
+                    }
+                    else
+                    {
+                        s.Label.text = e.Label;
+                    }
+
+                    if (s.CountBadge != null) s.CountBadge.SetActive(e.Count > 1);
+                    if (s.CountText != null) s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
+
+                    s.Pie.fillAmount = e.Progress;
+                    s.Pie.gameObject.SetActive(e.Active);
+
+                    var captured = e;
+                    s.Click.OnLeft = () => Cancel(captured);
+                    s.Click.OnRight = () => Cancel(captured);
+                }
+                else
+                {
+                    // Empty slot frame
+                    s.Bg.color = new Color(0.10f, 0.10f, 0.12f, 0.50f);
+                    if (s.Icon != null) s.Icon.enabled = false;
+                    s.Label.text = string.Empty;
+                    if (s.CountBadge != null) s.CountBadge.SetActive(false);
+                    s.Pie.gameObject.SetActive(false);
+                    s.Click.OnLeft = null;
+                    s.Click.OnRight = null;
+                }
             }
         }
 
@@ -191,6 +223,14 @@ namespace Emberfront.UI.TacticalHUD
             var canvas = hud.GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.rootCanvas.transform : hud.transform;
 
+            if (_panel != null)
+            {
+                DestroyImmediate(_panel.gameObject);
+                _panel = null;
+            }
+            var old = parent.Find("GlobalQueuePanel");
+            if (old != null) DestroyImmediate(old.gameObject);
+
             var tmp = hud.GetComponentInChildren<TextMeshProUGUI>(true);
             if (tmp != null) _font = tmp.font;
 
@@ -204,21 +244,26 @@ namespace Emberfront.UI.TacticalHUD
             var go = new GameObject("GlobalQueuePanel", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             _panel = (RectTransform)go.transform;
-            _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 1f);
-            _panel.anchoredPosition = new Vector2(0f, -54f); // below the 48px top bar, clear of banners (left) and AI panel (right)
+            // Docked above Minimap (350x350) and MCP panel (340x386) at bottom-right
+            _panel.anchorMin = new Vector2(1f, 0f);
+            _panel.anchorMax = new Vector2(1f, 0f);
+            _panel.pivot = new Vector2(1f, 0f);
+            _panel.anchoredPosition = new Vector2(-16f, 396f);
+            _panel.sizeDelta = new Vector2(296f, 60f);
+
             var bg = go.GetComponent<Image>();
-            bg.sprite = _white;
-            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.75f);
-            bg.raycastTarget = true; // block world clicks behind the strip (EventSystem IsPointerOverGameObject)
+            bg.sprite = null;
+            bg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
+            bg.raycastTarget = true;
 
             _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
-            var hrt = _header.rectTransform;
-            hrt.anchorMin = new Vector2(0f, 1f); hrt.anchorMax = new Vector2(1f, 1f); hrt.pivot = new Vector2(0.5f, 1f);
-            hrt.anchoredPosition = new Vector2(0f, -2f); hrt.sizeDelta = new Vector2(0f, 16f);
+            _header.gameObject.SetActive(false); // Clean plain panel without title clutter
 
             _slots.Clear();
             for (int i = 0; i < MaxSlots; i++) _slots.Add(MakeSlot(_panel, i));
-            _panel.gameObject.SetActive(false);
+
+            // Always active
+            _panel.gameObject.SetActive(true);
             return true;
         }
 
@@ -229,12 +274,24 @@ namespace Emberfront.UI.TacticalHUD
             go.transform.SetParent(parent, false);
             s.Root = go;
             var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0f);
             rt.sizeDelta = new Vector2(SlotSize, SlotSize);
             s.Bg = go.GetComponent<Image>();
-            s.Bg.sprite = _white;
+            s.Bg.sprite = null;
+            s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
             s.Click = go.GetComponent<SlotClick>();
 
+            // Icon in the center of the slot
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(go.transform, false);
+            var irt = (RectTransform)iconGo.transform;
+            irt.anchorMin = Vector2.zero; irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(4f, 4f); irt.offsetMax = new Vector2(-4f, -4f);
+            s.Icon = iconGo.GetComponent<Image>();
+            s.Icon.preserveAspect = true;
+            s.Icon.raycastTarget = false;
+
+            // Radial Pie progress fill directly over the icon
             var pieGo = new GameObject("Pie", typeof(RectTransform), typeof(Image));
             pieGo.transform.SetParent(go.transform, false);
             var prt = (RectTransform)pieGo.transform;
@@ -245,21 +302,34 @@ namespace Emberfront.UI.TacticalHUD
             s.Pie.fillMethod = Image.FillMethod.Radial360;
             s.Pie.fillOrigin = (int)Image.Origin360.Top;
             s.Pie.fillClockwise = true;
-            s.Pie.color = new Color(1f, 0.85f, 0.3f, 0.45f);
+            s.Pie.color = new Color(1f, 0.85f, 0.28f, 0.45f);
             s.Pie.raycastTarget = false;
 
+            // Fallback Label if no sprite available
             s.Label = MakeText(go.transform, "Label", 9, FontStyles.Bold, Color.white);
             var lrt = s.Label.rectTransform;
             lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.offsetMin = new Vector2(1f, 1f); lrt.offsetMax = new Vector2(-1f, -1f);
             s.Label.overflowMode = TextOverflowModes.Truncate;
 
-            s.CountText = MakeText(go.transform, "Count", 10, FontStyles.Bold, new Color(1f, 0.9f, 0.4f));
-            var crt = s.CountText.rectTransform;
-            crt.anchorMin = new Vector2(1f, 0f); crt.anchorMax = new Vector2(1f, 0f); crt.pivot = new Vector2(1f, 0f);
-            crt.anchoredPosition = new Vector2(-2f, 1f); crt.sizeDelta = new Vector2(30f, 14f);
-            s.CountText.alignment = TextAlignmentOptions.BottomRight;
+            // Count badge with dark pill background for max readability
+            var badgeGo = new GameObject("CountBadge", typeof(RectTransform), typeof(Image));
+            badgeGo.transform.SetParent(go.transform, false);
+            var brt = (RectTransform)badgeGo.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(1f, 0f);
+            brt.anchoredPosition = new Vector2(-2f, 2f);
+            brt.sizeDelta = new Vector2(22f, 15f);
+            var bImg = badgeGo.GetComponent<Image>();
+            bImg.sprite = null;
+            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.92f);
+            bImg.raycastTarget = false;
+            s.CountBadge = badgeGo;
 
-            go.SetActive(false);
+            s.CountText = MakeText(badgeGo.transform, "Count", 11, FontStyles.Bold, new Color(1f, 0.92f, 0.45f));
+            var crt = s.CountText.rectTransform;
+            crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = crt.offsetMax = Vector2.zero;
+            s.CountText.alignment = TextAlignmentOptions.Center;
+
+            go.SetActive(true);
             return s;
         }
 
