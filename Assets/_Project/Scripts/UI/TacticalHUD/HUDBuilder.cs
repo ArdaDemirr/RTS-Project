@@ -162,29 +162,31 @@ namespace Emberfront.UI.TacticalHUD
             // -------------------------------------------------------------
             // C. PRODUCTION QUEUE (WIDTH EXACTLY 500, Sits directly above Action Grid: (0, 300))
             // -------------------------------------------------------------
-            var prodQueueGo = CreatePanel(canvasGo.transform, "ProductionQueuePanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0, 300), new Vector2(500, 72));
+            var prodQueueGo = CreatePanel(canvasGo.transform, "ProductionQueuePanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0, 300), new Vector2(500, 60));
             AddPanelBackground(prodQueueGo, sBgMid, null, 2.0f);
 
             var prodQueueUI = prodQueueGo.AddComponent<ProductionQueueUI>();
-            var qTitleTxt = CreateText(prodQueueGo.transform, "QueueTitle", "Üretim Sırası (0/5)", 12, font, TextAlignmentOptions.TopLeft, new Vector2(24, -6), new Vector2(180, 16), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
+            var qTitleTxt = CreateText(prodQueueGo.transform, "QueueTitle", "", 12, font, TextAlignmentOptions.TopLeft, new Vector2(24, -6), new Vector2(180, 16), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
+            qTitleTxt.gameObject.SetActive(false);
 
-            // 5 Queue Slot Containers (84x46)
+            // 5 Queue Slot Containers (Square 48x48)
             for (int i = 0; i < 5; i++)
             {
-                float posX = 24 + i * (84 + 8);
-                var slotGo = CreatePanel(prodQueueGo.transform, $"QSlot_{i}", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(posX, 10), new Vector2(84, 46));
+                float posX = 20 + i * (48 + 8);
+                var slotGo = CreatePanel(prodQueueGo.transform, $"QSlot_{i}", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(posX, 6), new Vector2(48, 48));
                 var slotBtn = slotGo.AddComponent<Button>();
                 var slotBg = slotGo.AddComponent<Image>();
                 slotBg.sprite = sButtonRed;
                 slotBg.type = Image.Type.Sliced;
                 slotBg.color = new Color(0.95f, 0.95f, 0.95f, 0.92f);
 
-                var countTxt = CreateText(slotGo.transform, "Count", "İşçi", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(80, 22), Color.white, FontStyles.Bold);
+                var countTxt = CreateText(slotGo.transform, "Count", "", 11, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(40, 20), Color.white, FontStyles.Bold);
 
-                // Progress Bar at bottom of slot
+                // Placeholder progress bar reference (now handled by radial pie inside slot)
                 var barBg = CreatePanel(slotGo.transform, "ProgBg", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 3), new Vector2(-6, 6));
                 var barImgBg = barBg.AddComponent<Image>();
                 barImgBg.color = new Color(0.08f, 0.08f, 0.08f, 0.95f);
+                barBg.SetActive(false);
 
                 var fillGo = CreatePanel(barBg.transform, "Fill", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
                 var fillImg = fillGo.AddComponent<Image>();

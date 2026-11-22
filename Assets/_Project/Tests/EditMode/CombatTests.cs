@@ -525,7 +525,8 @@ namespace Emberfront.Tests.EditMode
             {
                 Issuer = PlayerSlot.P1,
                 Building = new Emberfront.Core.EntityId(42),
-                BackToWork = true
+                BackToWork = true,
+                Unit = new Emberfront.Core.EntityId(99)
             };
 
             byte[] uBytes = CommandCodec.Encode(uCmd);
@@ -533,6 +534,7 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNotNull(decodedU);
             Assert.AreEqual(42, decodedU.Building.Value);
             Assert.IsTrue(decodedU.BackToWork);
+            Assert.AreEqual(99, decodedU.Unit.Value);
         }
 
         [Test]

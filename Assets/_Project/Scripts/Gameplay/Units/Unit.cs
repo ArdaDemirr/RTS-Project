@@ -54,6 +54,7 @@ namespace Emberfront.Gameplay
         [SerializeField] private Collider unitCollider;
 
         public string UnitId => unitId;
+        public string UnitDefId => unitId;
         public string UnitName => unitName;
         public UnitRole Role => role;
         public PlayerSlot Owner => owner;

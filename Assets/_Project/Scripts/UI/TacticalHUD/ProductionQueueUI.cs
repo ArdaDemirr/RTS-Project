@@ -48,10 +48,14 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            // Update slot 0 progress bar
-            if (slotProgressBars.Length > 0 && slotProgressBars[0] != null)
+            // Update slot 0 radial progress
+            if (slotContainers.Length > 0 && slotContainers[0] != null)
             {
-                slotProgressBars[0].fillAmount = _boundQueue.CurrentProgress;
+                var pieTr = slotContainers[0].transform.Find("RadialPie");
+                if (pieTr != null && pieTr.TryGetComponent<Image>(out var pieImg))
+                {
+                    pieImg.fillAmount = _boundQueue.CurrentProgress;
+                }
             }
         }
 
@@ -85,13 +89,14 @@ namespace Emberfront.UI.TacticalHUD
 
             if (!gameObject.activeSelf) gameObject.SetActive(true);
 
-            var items = _boundQueue.Queue;
-            int total = items.Count;
-
+            // Hide old "Üretim Sırası (0/5)" header text per user request
             if (queueTitleText != null)
             {
-                queueTitleText.text = $"Üretim Sırası ({total}/5)";
+                queueTitleText.gameObject.SetActive(false);
             }
+
+            var items = _boundQueue.Queue;
+            int total = items.Count;
 
             for (int i = 0; i < 5; i++)
             {
@@ -102,6 +107,8 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     container.SetActive(true);
                     var item = items[i];
+
+                    // 1. Icon setup
                     var itemTr = container.transform.Find("ItemIcon");
                     Image itemImg;
                     if (itemTr == null)
@@ -112,8 +119,8 @@ namespace Emberfront.UI.TacticalHUD
                         var rt = (RectTransform)icGo.transform;
                         rt.anchorMin = Vector2.zero;
                         rt.anchorMax = Vector2.one;
-                        rt.offsetMin = new Vector2(4f, 10f);
-                        rt.offsetMax = new Vector2(-4f, -2f);
+                        rt.offsetMin = new Vector2(4f, 4f);
+                        rt.offsetMax = new Vector2(-4f, -4f);
                         itemImg = icGo.GetComponent<Image>();
                         itemImg.preserveAspect = true;
                         itemImg.raycastTarget = false;
@@ -121,6 +128,9 @@ namespace Emberfront.UI.TacticalHUD
                     else
                     {
                         itemImg = itemTr.GetComponent<Image>();
+                        var rt = (RectTransform)itemTr;
+                        rt.offsetMin = new Vector2(4f, 4f);
+                        rt.offsetMax = new Vector2(-4f, -4f);
                     }
                     if (itemImg != null)
                     {
@@ -128,14 +138,83 @@ namespace Emberfront.UI.TacticalHUD
                         itemImg.sprite = sp;
                         itemImg.enabled = sp != null;
                     }
+
+                    // 2. Radial fill pie (dönen tamamlanan kare)
+                    var pieTr = container.transform.Find("RadialPie");
+                    Image pieImg;
+                    if (pieTr == null)
+                    {
+                        var pieGo = new GameObject("RadialPie", typeof(RectTransform), typeof(Image));
+                        pieGo.transform.SetParent(container.transform, false);
+                        var prt = (RectTransform)pieGo.transform;
+                        prt.anchorMin = Vector2.zero;
+                        prt.anchorMax = Vector2.one;
+                        prt.offsetMin = prt.offsetMax = Vector2.zero;
+                        pieImg = pieGo.GetComponent<Image>();
+                        pieImg.type = Image.Type.Filled;
+                        pieImg.fillMethod = Image.FillMethod.Radial360;
+                        pieImg.fillOrigin = (int)Image.Origin360.Top;
+                        pieImg.fillClockwise = true;
+                        pieImg.color = new Color(1f, 0.85f, 0.28f, 0.45f);
+                        pieImg.raycastTarget = false;
+                    }
+                    else
+                    {
+                        pieImg = pieTr.GetComponent<Image>();
+                    }
+
+                    if (pieImg != null)
+                    {
+                        pieImg.gameObject.SetActive(i == 0);
+                        if (i == 0) pieImg.fillAmount = item.Progress;
+                    }
+
+                    // 3. Count badge with dark backing pill for max readability
+                    var badgeTr = container.transform.Find("CountBadge");
+                    if (badgeTr == null)
+                    {
+                        var bGo = new GameObject("CountBadge", typeof(RectTransform), typeof(Image));
+                        bGo.transform.SetParent(container.transform, false);
+                        var brt = (RectTransform)bGo.transform;
+                        brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(1f, 0f);
+                        brt.anchoredPosition = new Vector2(-2f, 2f);
+                        brt.sizeDelta = new Vector2(22f, 15f);
+                        var bImg = bGo.GetComponent<Image>();
+                        bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.88f);
+                        bImg.raycastTarget = false;
+                        badgeTr = bGo.transform;
+
+                        if (slotCountTexts[i] != null)
+                        {
+                            slotCountTexts[i].transform.SetParent(badgeTr, false);
+                            var crt = slotCountTexts[i].rectTransform;
+                            crt.anchorMin = Vector2.zero;
+                            crt.anchorMax = Vector2.one;
+                            crt.offsetMin = crt.offsetMax = Vector2.zero;
+                            slotCountTexts[i].alignment = TextAlignmentOptions.Center;
+                            slotCountTexts[i].fontSize = 11;
+                            slotCountTexts[i].fontStyle = FontStyles.Bold;
+                            slotCountTexts[i].color = new Color(1f, 0.92f, 0.45f);
+                        }
+                    }
+
+                    if (badgeTr != null)
+                    {
+                        badgeTr.gameObject.SetActive(item.Count > 1);
+                    }
                     if (slotCountTexts[i] != null)
                     {
-                        slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : (item.IsTech ? UiNames.TechName(item.Id, item.DisplayName) : UiNames.UnitName(item.Id, item.DisplayName));
+                        slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : string.Empty;
                     }
+
+                    // 4. Hide old linear progress bar
                     if (slotProgressBars[i] != null)
                     {
-                        slotProgressBars[i].gameObject.SetActive(i == 0);
-                        if (i == 0) slotProgressBars[i].fillAmount = item.Progress;
+                        slotProgressBars[i].gameObject.SetActive(false);
+                        if (slotProgressBars[i].transform.parent != null && slotProgressBars[i].transform.parent.name == "ProgBg")
+                        {
+                            slotProgressBars[i].transform.parent.gameObject.SetActive(false);
+                        }
                     }
                 }
                 else

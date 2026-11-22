@@ -220,6 +220,95 @@ namespace Emberfront.Gameplay
             return ejected;
         }
 
+        public Unit UngarrisonSingleUnit(Unit targetUnit = null, string unitDefId = null, bool backToWork = false)
+        {
+            if (_garrisoned.Count == 0) return null;
+
+            int targetIndex = -1;
+            if (targetUnit != null)
+            {
+                targetIndex = _garrisoned.FindIndex(r => r != null && r.Unit == targetUnit);
+            }
+            else if (!string.IsNullOrEmpty(unitDefId))
+            {
+                targetIndex = _garrisoned.FindLastIndex(r => r != null && r.Unit != null && string.Equals(r.Unit.UnitId, unitDefId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (targetIndex < 0)
+            {
+                targetIndex = _garrisoned.Count - 1;
+            }
+
+            var rec = _garrisoned[targetIndex];
+            _garrisoned.RemoveAt(targetIndex);
+
+            if (rec != null && rec.Unit != null)
+            {
+                var unit = rec.Unit;
+                Vector3 exitBase = GetExitPosition();
+                var rally = GetComponent<RallyPoint>();
+
+                if (NavMesh.SamplePosition(exitBase, out var hit, 4.0f, NavMesh.AllAreas))
+                {
+                    exitBase = hit.position;
+                }
+
+                unit.SetGarrisoned(false);
+                if (unit.TryGetComponent<UnitMovement>(out var mov) && mov.Agent != null)
+                {
+                    mov.Agent.Warp(exitBase);
+                }
+                else
+                {
+                    unit.transform.position = exitBase;
+                }
+
+                if (backToWork && unit.Role == UnitRole.Worker)
+                {
+                    bool resumed = false;
+                    if (rec.PreviousGatherNode != null && !rec.PreviousGatherNode.IsDepleted)
+                    {
+                        unit.GetComponent<Gatherer>()?.CommandGather(rec.PreviousGatherNode);
+                        resumed = true;
+                    }
+                    else if (rec.PreviousBuildSite != null && !rec.PreviousBuildSite.IsComplete)
+                    {
+                        unit.GetComponent<WorkerBuilder>()?.CommandBuild(rec.PreviousBuildSite);
+                        resumed = true;
+                    }
+                    else if (rec.PreviousRepairBuilding != null && !rec.PreviousRepairBuilding.IsDead && rec.PreviousRepairBuilding.CurrentHp < rec.PreviousRepairBuilding.MaxHp)
+                    {
+                        unit.GetComponent<WorkerBuilder>()?.CommandRepair(rec.PreviousRepairBuilding);
+                        resumed = true;
+                    }
+
+                    if (!resumed && rally != null && rally.HasCustomRally)
+                    {
+                        if (rally.TargetResourceNode != null)
+                            unit.GetComponent<Gatherer>()?.CommandGather(rally.TargetResourceNode);
+                        else
+                            unit.GetComponent<UnitMovement>()?.MoveTo(rally.Position);
+                    }
+                }
+                else
+                {
+                    if (rally != null && rally.HasCustomRally)
+                    {
+                        if (rally.TargetResourceNode != null && unit.Role == UnitRole.Worker)
+                            unit.GetComponent<Gatherer>()?.CommandGather(rally.TargetResourceNode);
+                        else
+                            unit.GetComponent<UnitMovement>()?.MoveTo(rally.Position);
+                    }
+                }
+
+                OnAnyGarrisonChanged?.Invoke(this);
+                return unit;
+            }
+
+            OnAnyGarrisonChanged?.Invoke(this);
+            return null;
+        }
+
         private Vector3 GetExitPosition()
         {
             var rally = GetComponent<RallyPoint>();

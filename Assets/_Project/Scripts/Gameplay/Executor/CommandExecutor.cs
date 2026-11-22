@@ -453,7 +453,15 @@ namespace Emberfront.Gameplay
             var garrison = building.GetComponent<BuildingGarrison>();
             if (garrison == null || garrison.Count == 0) return CommandResult.Fail(ErrorCodes.InvalidTarget, "garrison empty");
 
-            garrison.Ungarrison(c.BackToWork);
+            if (c.Unit.Value != 0)
+            {
+                var targetUnit = EntityRegistry.Resolve<Unit>(c.Unit);
+                garrison.UngarrisonSingleUnit(targetUnit, backToWork: c.BackToWork);
+            }
+            else
+            {
+                garrison.Ungarrison(c.BackToWork);
+            }
             return CommandResult.Success();
         }
 

@@ -520,12 +520,14 @@ namespace Emberfront.Core
 
         public EntityId Building;
         public bool BackToWork;
+        public EntityId Unit;
 
         public override void Write(BinaryWriter writer)
         {
             base.Write(writer);
             writer.Write(Building.Value);
             writer.Write(BackToWork);
+            writer.Write(Unit.Value);
         }
 
         public override void Read(BinaryReader reader)
@@ -533,6 +535,7 @@ namespace Emberfront.Core
             base.Read(reader);
             Building = new EntityId(reader.ReadInt32());
             BackToWork = reader.ReadBoolean();
+            Unit = new EntityId(reader.ReadInt32());
         }
     }
 }

@@ -102,7 +102,8 @@ namespace Emberfront.UI.TacticalHUD
         class Slot
         {
             public GameObject Root;
-            public Image Bg, Pie;
+            public Image Bg, Icon, Pie;
+            public GameObject CountBadge;
             public TextMeshProUGUI Label, CountText;
             public SlotClick Click;
         }
@@ -159,13 +160,30 @@ namespace Emberfront.UI.TacticalHUD
                 if (!on) continue;
                 var e = _entries[i];
                 ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), -20f);
-                s.Label.text = e.Label;
+
+                var sp = e.IsTech ? UiIconCatalog.GetTech(e.Id) : UiIconCatalog.GetUnit(e.Id);
+                if (s.Icon != null)
+                {
+                    s.Icon.sprite = sp;
+                    s.Icon.enabled = sp != null;
+                }
+                if (sp != null)
+                {
+                    s.Label.text = string.Empty;
+                }
+                else
+                {
+                    s.Label.text = e.Label;
+                }
+
+                if (s.CountBadge != null) s.CountBadge.SetActive(e.Count > 1);
                 s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
                 s.Pie.fillAmount = e.Progress;
                 s.Pie.gameObject.SetActive(e.Active);
-                s.Bg.color = e.IsTech ? new Color(0.35f, 0.25f, 0.5f, 0.95f) : (e.Active ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : new Color(0.15f, 0.15f, 0.15f, 0.9f));
+                s.Bg.color = e.IsTech ? new Color(0.28f, 0.20f, 0.42f, 0.95f) : (e.Active ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : new Color(0.12f, 0.12f, 0.14f, 0.92f));
+
                 var captured = e;
-                s.Click.OnLeft = () => Jump(captured);
+                s.Click.OnLeft = () => Cancel(captured);
                 s.Click.OnRight = () => Cancel(captured);
             }
         }
@@ -208,7 +226,7 @@ namespace Emberfront.UI.TacticalHUD
             _panel.anchoredPosition = new Vector2(0f, -54f); // below the 48px top bar, clear of banners (left) and AI panel (right)
             var bg = go.GetComponent<Image>();
             bg.sprite = _white;
-            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.75f);
+            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.85f);
             bg.raycastTarget = true; // block world clicks behind the strip (EventSystem IsPointerOverGameObject)
 
             _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
@@ -235,6 +253,17 @@ namespace Emberfront.UI.TacticalHUD
             s.Bg.sprite = _white;
             s.Click = go.GetComponent<SlotClick>();
 
+            // Icon in the center of the slot
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(go.transform, false);
+            var irt = (RectTransform)iconGo.transform;
+            irt.anchorMin = Vector2.zero; irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(4f, 4f); irt.offsetMax = new Vector2(-4f, -4f);
+            s.Icon = iconGo.GetComponent<Image>();
+            s.Icon.preserveAspect = true;
+            s.Icon.raycastTarget = false;
+
+            // Radial Pie progress fill directly over the icon
             var pieGo = new GameObject("Pie", typeof(RectTransform), typeof(Image));
             pieGo.transform.SetParent(go.transform, false);
             var prt = (RectTransform)pieGo.transform;
@@ -245,19 +274,32 @@ namespace Emberfront.UI.TacticalHUD
             s.Pie.fillMethod = Image.FillMethod.Radial360;
             s.Pie.fillOrigin = (int)Image.Origin360.Top;
             s.Pie.fillClockwise = true;
-            s.Pie.color = new Color(1f, 0.85f, 0.3f, 0.45f);
+            s.Pie.color = new Color(1f, 0.85f, 0.28f, 0.45f);
             s.Pie.raycastTarget = false;
 
+            // Fallback Label if no sprite available
             s.Label = MakeText(go.transform, "Label", 9, FontStyles.Bold, Color.white);
             var lrt = s.Label.rectTransform;
             lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.offsetMin = new Vector2(1f, 1f); lrt.offsetMax = new Vector2(-1f, -1f);
             s.Label.overflowMode = TextOverflowModes.Truncate;
 
-            s.CountText = MakeText(go.transform, "Count", 10, FontStyles.Bold, new Color(1f, 0.9f, 0.4f));
+            // Count badge with dark pill background for max readability
+            var badgeGo = new GameObject("CountBadge", typeof(RectTransform), typeof(Image));
+            badgeGo.transform.SetParent(go.transform, false);
+            var brt = (RectTransform)badgeGo.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(1f, 0f);
+            brt.anchoredPosition = new Vector2(-2f, 2f);
+            brt.sizeDelta = new Vector2(22f, 15f);
+            var bImg = badgeGo.GetComponent<Image>();
+            bImg.sprite = _white;
+            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.88f);
+            bImg.raycastTarget = false;
+            s.CountBadge = badgeGo;
+
+            s.CountText = MakeText(badgeGo.transform, "Count", 11, FontStyles.Bold, new Color(1f, 0.92f, 0.45f));
             var crt = s.CountText.rectTransform;
-            crt.anchorMin = new Vector2(1f, 0f); crt.anchorMax = new Vector2(1f, 0f); crt.pivot = new Vector2(1f, 0f);
-            crt.anchoredPosition = new Vector2(-2f, 1f); crt.sizeDelta = new Vector2(30f, 14f);
-            s.CountText.alignment = TextAlignmentOptions.BottomRight;
+            crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = crt.offsetMax = Vector2.zero;
+            s.CountText.alignment = TextAlignmentOptions.Center;
 
             go.SetActive(false);
             return s;
