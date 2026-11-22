@@ -102,5 +102,30 @@ namespace Emberfront.Tests.EditMode
         {
             foreach (var id in AllIds) Assert.Greater(SfxCooldown.Interval(id), 0f, id.ToString());
         }
+
+        [Test]
+        public void Synth_SilentWhereArdaSamplesPlay_KeptElsewhere()
+        {
+            foreach (var id in new[] { SfxId.Select, SfxId.MoveAck, SfxId.AttackAck, SfxId.Hit, SfxId.Death })
+                Assert.IsFalse(SfxService.IsSynthEnabled(id), id.ToString());
+            foreach (var id in new[] { SfxId.BuildPlaced, SfxId.BuildComplete, SfxId.UnitTrained, SfxId.NotEnoughResources, SfxId.AgeUp })
+                Assert.IsTrue(SfxService.IsSynthEnabled(id), id.ToString());
+        }
+
+        [Test]
+        public void Synth_BuildingHit_OnlyOnClients()
+        {
+            Assert.IsTrue(SfxService.NeedsBuildingHitSynth(false));
+            Assert.IsFalse(SfxService.NeedsBuildingHitSynth(true));
+        }
+
+        [Test]
+        public void Synth_Death_OnlyForUnitsNoServiceCovers()
+        {
+            Assert.IsTrue(SfxService.NeedsDeathSynth(false, false)); // hunt animal
+            Assert.IsFalse(SfxService.NeedsDeathSynth(true, false)); // human
+            Assert.IsFalse(SfxService.NeedsDeathSynth(true, true));  // cavalry (humanoid rider)
+            Assert.IsFalse(SfxService.NeedsDeathSynth(false, true));
+        }
     }
 }
