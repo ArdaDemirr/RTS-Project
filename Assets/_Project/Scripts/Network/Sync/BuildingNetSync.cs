@@ -36,10 +36,18 @@ namespace Emberfront.Network.Sync
         [Networked] public int ShotCount { get; set; }
         [Networked] public Vector3 ShotTarget { get; set; }
 
+        // gate door (WallGate, TASKS 5.3): the host decides open/closed (friendly units only); clients animate it
+        [Networked] public NetworkBool GateOpen { get; set; }
+
+        // owner slot of the latest attacker (PlayerSlot byte, None = demolish / not attacked): clients raise the
+        // under-attack event for a killing blow too, and SFX knows the local player hit an enemy building
+        [Networked] public byte LastHitBy { get; set; }
+
         Building _building;
         ProductionQueue _queue;
         RallyPoint _rally;
         BuildingDefense _defense;
+        WallGate _gate;
         bool _siteBuilt;
         bool _hpSynced;
         bool _gateChecked;
@@ -107,6 +115,9 @@ namespace Emberfront.Network.Sync
 
             if (_defense == null) _defense = GetComponent<BuildingDefense>();
             if (_defense != null) { ShotCount = _defense.ShotCount; ShotTarget = _defense.LastShotTarget; }
+            if (_gate == null) _gate = GetComponent<WallGate>();
+            GateOpen = _gate != null && _gate.IsOpen;
+            LastHitBy = (byte)_building.LastAttackerSlot;
             Ready = true;
         }
 
@@ -131,11 +142,12 @@ namespace Emberfront.Network.Sync
 
             var site = _building.Site;
             if (site != null && !site.IsComplete) site.ApplyNetworkProgress(Progress);
-            // after progress: construction rescales HP too. Damage raises the under-attack event, demolish does not.
+            // after progress: construction rescales HP too. Damage (incl. a killing blow, LastHitBy != None) raises the
+            // under-attack event, demolish does not.
             // HP reaching 0 runs Building.Die here, so BuildingDamageFX plays the collapse (ruins, fire, smoke, shards)
             // on this client too; the host only despawns the object once its own collapse finished.
             if (_fx == null) _fx = GetComponent<BuildingDamageFX>();
-            _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced);
+            _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced, attackerSlot: (PlayerSlot)LastHitBy);
             _hpSynced = true;
 
             // gate door visual (the host adds WallGate when placing the site; the pathing part only runs on the host)
@@ -144,6 +156,8 @@ namespace Emberfront.Network.Sync
                 _gateChecked = true;
                 if (WallGate.IsGateId(DefId.ToString()) && GetComponent<WallGate>() == null) gameObject.AddComponent<WallGate>();
             }
+            if (_gate == null) _gate = GetComponent<WallGate>();
+            if (_gate != null) _gate.ApplyNetworkOpen(GateOpen);
 
             if (_queue == null) _queue = GetComponent<ProductionQueue>();   // Initialize may add it later
             if (_queue != null)

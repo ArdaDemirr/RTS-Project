@@ -38,3 +38,12 @@ def test_hybrid_not_worse_than_bm25(monkeypatch):
     assert res["hit3"]["all"] >= base["hit3"]["all"]
     assert res["hit3"]["keyword"] >= base["hit3"]["keyword"]
     assert res["hit3"]["paraphrase"] > base["hit3"]["paraphrase"]  # measured 13/24 vs 11/24
+
+
+def test_turkish_expansion(monkeypatch):
+    from rag import turkish
+    assert "archer" in turkish.expand("okçu üret") and "barracks" in turkish.expand("Kışla nerede")
+    assert "stone" in turkish.expand("taşları topla") and "carry" in turkish.expand("taşıma kapasitesi")
+    assert turkish.expand("how do I train archers") == ""
+    monkeypatch.setenv("RAG_MODE", "bm25")
+    assert E.evaluate(ROWS)["hit3"]["tr"] >= 9  # measured 10/10 (1/10 without the map)

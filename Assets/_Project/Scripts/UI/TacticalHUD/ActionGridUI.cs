@@ -193,7 +193,7 @@ namespace Emberfront.UI.TacticalHUD
                     trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1f);
                     trt.pivot = new Vector2(0.5f, 1f);
                     trt.anchoredPosition = new Vector2(0f, -16f);
-                    trt.sizeDelta = new Vector2(416f, 26f);
+                    trt.sizeDelta = new Vector2(416f, 30f);
                 }
             }
 
@@ -476,21 +476,28 @@ namespace Emberfront.UI.TacticalHUD
             var ecoTxt = economyTabButton != null ? economyTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
             var milTxt = militaryTabButton != null ? militaryTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
 
-            if (ecoTxt != null)
-            {
-                bool active = _activeWorkerTab == 0;
-                string labelColor = active ? "#FFF040" : "#DCD4C4";
-                ecoTxt.text = $"<color={labelColor}>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>";
-                ecoTxt.fontSize = 12.5f;
-            }
+            StyleTab(economyTabButton, ecoTxt, "Ekonomi", _activeWorkerTab == 0);
+            StyleTab(militaryTabButton, milTxt, "Askeri", _activeWorkerTab == 1);
+        }
 
-            if (milTxt != null)
+        // TASKS 1.9: bigger label, active tab = bright frame + gold text, inactive = dimmed frame + light text.
+        private static void StyleTab(Button btn, TextMeshProUGUI txt, string label, bool active)
+        {
+            if (btn != null)
             {
-                bool active = _activeWorkerTab == 1;
-                string labelColor = active ? "#FFF040" : "#DCD4C4";
-                milTxt.text = $"<color={labelColor}>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>";
-                milTxt.fontSize = 12.5f;
+                var rt = btn.transform as RectTransform;
+                if (rt != null) rt.sizeDelta = new Vector2(128f, 28f);
+                if (btn.targetGraphic is Image img)
+                    img.color = active ? Color.white : new Color(0.50f, 0.46f, 0.46f, 0.92f);
             }
+            if (txt == null) return;
+            string labelColor = active ? "#FFF040" : "#F2EBDD";
+            txt.text = $"<color={labelColor}>{label}</color> <color=#3DEBFF><b>[Tab]</b></color>";
+            txt.fontSize = 15f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.enableAutoSizing = false;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            if (txt.transform is RectTransform trt) trt.sizeDelta = new Vector2(124f, 24f);
         }
 
         public void Refresh()
@@ -740,48 +747,6 @@ namespace Emberfront.UI.TacticalHUD
             int slotIdx = 0;
             var player = PlayerState.Local;
 
-            // TASKS 5.2: Wall selected -> Upgrade to Gate (Kapıya Çevir)
-            if (building.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(building.BuildingId) && !WallGate.IsGateId(building.BuildingId))
-            {
-                if (GameDatabase.TryGetBuilding("wall_door", out var gateDef))
-                {
-                    string gateTitle = "Kapıya Çevir";
-                    string costStr = FormatCostClean(gateDef.CostBag);
-                    bool canAfford = player != null && player.CanAfford(gateDef.CostBag);
-                    bool prereqMissing = BuildingPlacementManager.PrereqMissing("wall_door", out string missingPrereq);
-                    bool canUpgrade = canAfford && !prereqMissing;
-                    string reqLine = prereqMissing ? $"• Gereksinim: {BuildingPlacementManager.PrereqReasonText(missingPrereq, "wall_door")}" : "• Sur parçasını kapıya dönüştürür";
-
-                    _slotData[0] = new ActionSlotData
-                    {
-                        PreCheckBlocked = !canUpgrade,
-                        Title = gateTitle,
-                        Subtitle = costStr,
-                        HotkeyText = GridKeyLabels[0],
-                        Hotkey = GridKeys[0],
-                        IsEnabled = canUpgrade,
-                        IsActive = false,
-                        CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
-                        Icon = UiIconCatalog.GetBuilding("wall_door"),
-                        CostBag = gateDef.CostBag,
-                        RequirementLine = reqLine,
-                        RequirementUnmet = !canUpgrade,
-                        TooltipDescription = "Bu sur parçasını dost birimlerin geçişine izin veren bir kapıya dönüştürür.",
-                        OnClick = () =>
-                        {
-                            if (!PassesLocalPreCheck("wall_door", gateTitle, gateDef.CostBag, !prereqMissing, reqLine, true))
-                            {
-                                Refresh();
-                                return;
-                            }
-                            UpgradeWallToGate(building);
-                            Refresh();
-                        }
-                    };
-                    slotIdx = 1;
-                }
-            }
-
             if (queue != null)
             {
                 // Trainable Units
@@ -901,6 +866,49 @@ namespace Emberfront.UI.TacticalHUD
                 }
             }
 
+            // TASKS 5.2: an own finished wall segment can be turned into a gate in place (AoE "convert to gate")
+            if (building.Owner == GameAuthority.LocalSlot && !building.IsDead && WallLineLayout.IsWallId(building.BuildingId))
+            {
+                const string gateId = "wall_door";
+                var gateCost = BuildingCostLookup.Resolve(gateId, ResourceBag.Zero);
+                string gateName = UiNames.BuildingName(gateId);
+                bool finished = building.IsConstructed;
+                bool gatePrereq = !BuildingPlacementManager.GatePrereqMissingOnWall(player, gateId, out string gateMissing, out _);
+                bool gateAffordable = player == null || player.CanAfford(gateCost);
+                _slotData[0] = new ActionSlotData
+                {
+                    PreCheckBlocked = finished && (!gatePrereq || !gateAffordable),
+                    Title = UiNames.ConvertToGateTitle,
+                    Subtitle = FormatCostClean(gateCost),
+                    HotkeyText = GridKeyLabels[0],
+                    Hotkey = GridKeys[0],
+                    IsEnabled = finished && gatePrereq && gateAffordable,
+                    IsActive = false,
+                    CostColor = finished && gatePrereq && gateAffordable ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
+                    Icon = UiIconCatalog.GetBuilding(gateId),
+                    CostBag = gateCost,
+                    RequirementLine = !finished ? UiNames.ConvertToGateUnfinished
+                        : !gatePrereq ? "• " + BuildingPlacementManager.PrereqReasonText(gateMissing, gateId)
+                        : "• " + gateName,
+                    RequirementUnmet = !finished || !gatePrereq,
+                    TooltipDescription = UiNames.ConvertToGateDescription,
+                    OnClick = () =>
+                    {
+                        if (building == null || building.IsDead || !building.IsConstructed) { Refresh(); return; }
+                        bool prereqNow = !BuildingPlacementManager.GatePrereqMissingOnWall(PlayerState.Local, gateId, out string missNow, out _);
+                        string missingText = prereqNow ? null : BuildingPlacementManager.PrereqReasonText(missNow, gateId);
+                        if (!PassesLocalPreCheck(gateId, gateName, gateCost, prereqNow, missingText, true))
+                        {
+                            Refresh();
+                            return;
+                        }
+                        // host-authoritative: the host re-checks owner, prereq/age and price, then swaps the wall for a gate site
+                        CommandBus.Submit(new ConvertToGateCommand { Wall = EntityRegistry.IdOf(building) });
+                        SelectionManager.Instance?.DeselectAll();
+                    }
+                };
+            }
+
             // Demolish Button at last slot (Slot 11 / V)
             _slotData[11] = new ActionSlotData
             {
@@ -919,40 +927,6 @@ namespace Emberfront.UI.TacticalHUD
                     SelectionManager.Instance?.DeselectAll();
                 }
             };
-        }
-
-        public static void UpgradeWallToGate(Building wall)
-        {
-            if (wall == null) return;
-            if (!GameDatabase.TryGetBuilding("wall_door", out var gateDef)) return;
-
-            if (GameServices.Commands != null)
-            {
-                CommandBus.Submit(new BuildCommand
-                {
-                    BuildingDefId = "wall_door",
-                    Position = wall.transform.position,
-                    Yaw = wall.transform.eulerAngles.y,
-                    Queue = false
-                });
-            }
-            else
-            {
-                var bpm = BuildingPlacementManager.Instance;
-                if (bpm != null)
-                {
-                    var entry = bpm.FindEntry("wall_door");
-                    if (entry != null)
-                    {
-                        var player = PlayerState.Local;
-                        if (bpm.DeductsResources && player != null && !player.TrySpendResources(gateDef.CostBag)) return;
-                        Vector3 pos = wall.transform.position;
-                        Quaternion rot = wall.transform.rotation;
-                        wall.RemoveForUpgrade();
-                        bpm.SpawnSite(entry, pos, rot, GameAuthority.LocalSlot, null, false);
-                    }
-                }
-            }
         }
 
         private void PopulateMilitarySlots()
@@ -1065,8 +1039,8 @@ namespace Emberfront.UI.TacticalHUD
         private static void StyleCostText(TextMeshProUGUI cost)
         {
             cost.enableAutoSizing = true;
-            cost.fontSizeMin = 6f;
-            cost.fontSizeMax = 9.5f;
+            cost.fontSizeMin = 7f;
+            cost.fontSizeMax = 10.5f;
             cost.textWrappingMode = TextWrappingModes.NoWrap;
             cost.overflowMode = TextOverflowModes.Truncate;
             var rt = cost.rectTransform;

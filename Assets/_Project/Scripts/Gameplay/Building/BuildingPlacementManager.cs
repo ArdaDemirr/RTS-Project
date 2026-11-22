@@ -120,10 +120,13 @@ namespace Emberfront.Gameplay
         private bool _isCurrentPositionValid;
         /// <summary>Read-only: is the ghost currently on a placeable spot (CursorService reads this).</summary>
         public bool IsCurrentPositionValid => _isCurrentPositionValid;
-        public LayerMask ObstacleLayerMask => obstacleLayerMask;
         private Vector3 _currentPlacementPosition;
         private bool _isSpotFree;      // footprint free (affordability aside): a click here is a real placement attempt
         private bool _shiftChain;      // TASKS 3.2: a Shift placement happened; releasing Shift ends placement mode
+        private Building _gateSnapWall;  // TASKS 5.2: gate ghost snapped onto this own wall segment (placing converts it)
+
+        /// <summary>TASKS 5.2: the own wall segment the gate ghost is snapped onto, or null.</summary>
+        public Building GateSnapWall => _gateSnapWall;
 
         // TASKS 5.1 wall drag
         private bool _wallDragging;
@@ -198,6 +201,19 @@ namespace Emberfront.Gameplay
             if (!GameDatabase.TryGetBuilding(buildingId, out var def) || def == null) return false;
             errorCode = GameRules.BuildPrereqProblem(player, def, out missingId);
             return errorCode != null;
+        }
+
+        /// <summary>
+        /// TASKS 5.2: prerequisite check for a gate that goes into a wall (dragged line with walls, gate snapped onto a
+        /// wall, wall converted to a gate). The gate's own "requires: wall" is met by that wall (so the very first wall
+        /// line can get a gate); age and any other missing building still refuse. Same outputs as PrereqMissing.
+        /// </summary>
+        public static bool GatePrereqMissingOnWall(IPlayerStateView player, string gateId, out string missingId, out string errorCode)
+        {
+            if (!PrereqMissing(player, gateId, out missingId, out errorCode)) return false;
+            if (!WallLineLayout.GateAllowedOnWall(errorCode, missingId)) return true;
+            missingId = null; errorCode = null;
+            return false;
         }
 
         /// <summary>Turkish HUD text for a missing prerequisite id from <see cref="PrereqMissing(string, out string)"/>.</summary>
@@ -529,6 +545,7 @@ namespace Emberfront.Gameplay
             _isSpotFree = false;
             _extraRotationAngle = 0f;
             _shiftChain = false;
+            _gateSnapWall = null;
             _wallSwallowRelease = false;
             EndWallDrag();
 
@@ -641,73 +658,31 @@ namespace Emberfront.Gameplay
             if (hitGround)
             {
                 _currentPlacementPosition = worldTarget;
-                Quaternion targetRot = PlacementRotation;
-                HashSet<Building> wallsToIgnore = null;
-
-                // TASKS 5.2: Gate hovering over or near existing friendly wall snaps and replaces it
-                if (_activeEntry != null && WallGate.IsGateId(_activeEntry.buildingId))
-                {
-                    Building snapWall = null;
-                    if (Physics.Raycast(ray, out RaycastHit wallHit, 500f, obstacleLayerMask))
-                    {
-                        var b = wallHit.collider.GetComponentInParent<Building>();
-                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
-                        {
-                            snapWall = b;
-                        }
-                    }
-                    if (snapWall == null)
-                    {
-                        var nearby = Physics.OverlapSphere(worldTarget, 2.5f, obstacleLayerMask);
-                        float bestDist = float.MaxValue;
-                        foreach (var c in nearby)
-                        {
-                            var b = c.GetComponentInParent<Building>();
-                            if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
-                            {
-                                float d = Vector3.Distance(worldTarget, b.transform.position);
-                                if (d < bestDist)
-                                {
-                                    bestDist = d;
-                                    snapWall = b;
-                                }
-                            }
-                        }
-                    }
-
-                    if (snapWall != null)
-                    {
-                        _currentPlacementPosition = snapWall.transform.position;
-                        targetRot = snapWall.transform.rotation;
-                    }
-
-                    // Collect all friendly walls within gate extents to ignore them for spot validity
-                    var box = _activeEntry.prefab != null ? _activeEntry.prefab.GetComponent<BoxCollider>() : null;
-                    Vector3 halfExtents = box != null ? Vector3.Scale(box.size, _activeEntry.prefab.transform.lossyScale) * 0.45f : new Vector3(_activeEntry.size.x * 0.42f, 1.5f, _activeEntry.size.y * 0.42f);
-                    Vector3 boxCenter = _currentPlacementPosition + Vector3.up * 1.5f;
-                    var hits = Physics.OverlapBox(boxCenter, halfExtents, targetRot, obstacleLayerMask, QueryTriggerInteraction.Ignore);
-                    foreach (var h in hits)
-                    {
-                        var b = h != null ? h.GetComponentInParent<Building>() : null;
-                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
-                        {
-                            if (wallsToIgnore == null) wallsToIgnore = new HashSet<Building>();
-                            wallsToIgnore.Add(b);
-                        }
-                    }
-                }
-                else if (snapToGrid)
+                if (snapToGrid)
                 {
                     _currentPlacementPosition.x = Mathf.Round(_currentPlacementPosition.x / gridSize) * gridSize;
                     _currentPlacementPosition.z = Mathf.Round(_currentPlacementPosition.z / gridSize) * gridSize;
                 }
 
+                // TASKS 5.2: a gate over an own wall line snaps onto that segment and replaces it (no overlap error)
+                _gateSnapWall = WallGate.IsGateId(_activeEntry.buildingId) ? FindWallToSnap(worldTarget, GameAuthority.LocalSlot) : null;
+                if (_gateSnapWall != null)
+                {
+                    _currentPlacementPosition = _gateSnapWall.transform.position;
+                    _ghostInstance.transform.SetPositionAndRotation(_currentPlacementPosition, WallYawRotation(_gateSnapWall));
+                    _ghostInstance.SetActive(true);
+                    _isSpotFree = true;   // the wall itself is the spot; the host re-checks owner, prereq and price
+                    _isCurrentPositionValid = CanAffordLocal(_activeEntry.CostBag);
+                    SetGhostColor(_isCurrentPositionValid ? validColor : invalidColor);
+                    return;
+                }
+
                 _ghostInstance.transform.position = _currentPlacementPosition;
-                _ghostInstance.transform.rotation = targetRot;
+                _ghostInstance.transform.rotation = PlacementRotation;
                 _ghostInstance.SetActive(true);
 
                 _isSpotFree = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, _currentPlacementPosition)
-                              && IsSpotFree(_currentPlacementPosition, _activeEntry.size, targetRot, wallsToIgnore);
+                              && IsSpotFree(_currentPlacementPosition, _activeEntry.size, PlacementRotation);
                 _isCurrentPositionValid = _isSpotFree && CanAffordLocal(_activeEntry.CostBag);
                 SetGhostColor(_isCurrentPositionValid ? validColor : invalidColor);
             }
@@ -716,7 +691,37 @@ namespace Emberfront.Gameplay
                 _ghostInstance.SetActive(false);
                 _isCurrentPositionValid = false;
                 _isSpotFree = false;
+                _gateSnapWall = null;
             }
+        }
+
+        static readonly List<Building> _snapWalls = new List<Building>();
+        static readonly List<Vector3> _snapCenters = new List<Vector3>();
+        static readonly List<float> _snapYaws = new List<float>();
+
+        /// <summary>TASKS 5.2: true for a standing wall segment of owner (finished or under construction).</summary>
+        public static bool IsConvertibleWall(Building b, PlayerSlot owner)
+            => b != null && !b.IsDead && b.Owner == owner && WallLineLayout.IsWallId(b.BuildingId);
+
+        static Quaternion WallYawRotation(Building wall) => Quaternion.Euler(0f, wall.transform.eulerAngles.y, 0f);
+
+        /// <summary>TASKS 5.2: the own wall segment under point (see WallLineLayout.SnapToWall), or null.</summary>
+        public Building FindWallToSnap(Vector3 point, PlayerSlot owner)
+        {
+            _snapWalls.Clear(); _snapCenters.Clear(); _snapYaws.Clear();
+            var all = Building.Active;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (!IsConvertibleWall(b, owner)) continue;
+                _snapWalls.Add(b);
+                _snapCenters.Add(b.transform.position);
+                _snapYaws.Add(b.transform.eulerAngles.y);
+            }
+            if (_snapWalls.Count == 0) return null;
+            float len = FootprintLength(FindEntry("wall"));
+            int idx = WallLineLayout.SnapToWall(point, _snapCenters, _snapYaws, len, WallLineLayout.GateSnapTolerance);
+            return idx >= 0 ? _snapWalls[idx] : null;
         }
 
         private bool CanAffordLocal(ResourceBag cost)
@@ -876,10 +881,20 @@ namespace Emberfront.Gameplay
             if (!affordable) RefuseNoResources(entry.buildingId, entry.CostBag);
 
             var selectedWorkers = SelectedLocalWorkers();
-            float placementYaw = _ghostInstance != null ? _ghostInstance.transform.eulerAngles.y : CurrentYAngle;
-            Quaternion placementRot = _ghostInstance != null ? _ghostInstance.transform.rotation : PlacementRotation;
-
-            if (GameServices.Commands != null)
+            if (_gateSnapWall != null && WallGate.IsGateId(entry.buildingId))
+            {
+                // TASKS 5.2: the gate replaces the wall segment it is snapped onto (host: ConvertToGateCommand)
+                var wall = _gateSnapWall;
+                if (GameServices.Commands != null)
+                    CommandBus.Submit(new ConvertToGateCommand { Wall = EntityRegistry.IdOf(wall), Workers = EntityRegistry.IdsOf(selectedWorkers), Queue = shiftHeld });
+                else if (affordable)
+                {
+                    if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(entry.CostBag);
+                    ReplaceWallWithGate(wall, entry, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
+                }
+                _gateSnapWall = null;
+            }
+            else if (GameServices.Commands != null)
             {
                 // single command path (plan 6.6): the host validates, spends and places
                 CommandBus.Submit(new BuildCommand
@@ -887,31 +902,15 @@ namespace Emberfront.Gameplay
                     Workers = EntityRegistry.IdsOf(selectedWorkers),
                     BuildingDefId = entry.buildingId,
                     Position = _currentPlacementPosition,
-                    Yaw = placementYaw,
+                    Yaw = CurrentYAngle,
                     Queue = shiftHeld
                 });
             }
             else if (affordable)
             {
-                // TASKS 5.2: Gate replacing friendly wall segments locally in offline/tests
-                if (WallGate.IsGateId(entry.buildingId))
-                {
-                    var box = entry.prefab != null ? entry.prefab.GetComponent<BoxCollider>() : null;
-                    Vector3 halfExtents = box != null ? Vector3.Scale(box.size, entry.prefab.transform.lossyScale) * 0.45f : new Vector3(entry.size.x * 0.42f, 1.5f, entry.size.y * 0.42f);
-                    Vector3 boxCenter = _currentPlacementPosition + Vector3.up * 1.5f;
-                    var hits = Physics.OverlapBox(boxCenter, halfExtents, placementRot, obstacleLayerMask, QueryTriggerInteraction.Ignore);
-                    foreach (var hit in hits)
-                    {
-                        var b = hit != null ? hit.GetComponentInParent<Building>() : null;
-                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
-                        {
-                            b.RemoveForUpgrade();
-                        }
-                    }
-                }
                 // no command transport (isolated tests): place directly
                 if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(entry.CostBag);
-                SpawnSite(entry, _currentPlacementPosition, placementRot, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
+                SpawnSite(entry, _currentPlacementPosition, PlacementRotation, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
             }
 
             if (KeepPlacingAfterConfirm(shiftHeld, affordable)) _shiftChain = true;
@@ -953,7 +952,8 @@ namespace Emberfront.Gameplay
             _wallDragging = true;
             _wallStart = start;
             var gate = FindEntry("wall_door");
-            _wallGateEntry = gate != null && !PrereqMissing(gate.buildingId, out _) ? gate : null;
+            // the line's own walls meet the gate's "requires: wall" (TASKS 5.2: the first wall line gets a gate too)
+            _wallGateEntry = gate != null && !GatePrereqMissingOnWall(PlayerState.Local, gate.buildingId, out _, out _) ? gate : null;
             UpdateWallDrag(start);
         }
 
@@ -1114,6 +1114,20 @@ namespace Emberfront.Gameplay
             EndWallDrag();
             if (KeepPlacingAfterConfirm(shiftHeld, placedAny)) _shiftChain = true;
             else CancelPlacement();
+        }
+
+        /// <summary>
+        /// TASKS 5.2 (authority side; the caller checked and charged): removes the wall segment quietly (no collapse, no
+        /// destroyed alert; online the despawn replicates) and starts a gate site at its position and yaw. The gate is
+        /// longer and thicker than a wall, so the neighbouring segments' ends disappear inside it (no gap).
+        /// </summary>
+        public Building ReplaceWallWithGate(Building wall, BuildingPlacementEntry gateEntry, PlayerSlot owner, IReadOnlyList<Unit> workers, bool queue)
+        {
+            if (wall == null || gateEntry == null) return null;
+            var pos = wall.transform.position;
+            var rot = WallYawRotation(wall);
+            wall.RemoveForUpgrade();   // quiet removal: no collapse, no destroyed alert; online the despawn replicates
+            return SpawnSite(gateEntry, pos, rot, owner, workers, queue);
         }
 
         /// <summary>

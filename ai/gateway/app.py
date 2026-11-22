@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from agent.config import SNAPSHOT_SCHEMA_PATH, env, load_env, resolve_ai_path, runtime_dir
 from agent.llm import LLMUnavailable, warm_up
 import agent.loop
+from agent.llm import openai_compat
 from agent.loop import EMPTY_PLAN, AgentResult
 from agent.router import BLOCKED, BLOCKED_WARNING, route_question
 from agent.service import AgentService
@@ -129,6 +130,9 @@ def write_log(entry: dict[str, Any]) -> None:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError as e:  # logging must never break a request
         log.warning("gateway log write failed: %s", e)
+
+
+openai_compat.event_sink = lambda e: write_log({"event": "llm_rate_limit", **e})  # Groq/Ollama 429 -> event log
 
 
 def safe_match_id(match_id: str) -> str:

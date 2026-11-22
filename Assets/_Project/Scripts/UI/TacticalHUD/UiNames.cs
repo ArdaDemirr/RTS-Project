@@ -121,6 +121,11 @@ namespace Emberfront.UI.TacticalHUD
             return tr ?? Lookup(Units, raw, raw);
         }
 
+        /// <summary>TASKS 5.2: wall action panel button that turns the selected wall segment into a gate.</summary>
+        public const string ConvertToGateTitle = "Kapıya Çevir";
+        public const string ConvertToGateDescription = "Seçili sur parçasını yerinde bir sur kapısına dönüştürür. Dost birimler geçer; düşman kapıyı yıkmadan geçemez.";
+        public const string ConvertToGateUnfinished = "• Sur parçası önce tamamlanmalı";
+
         public static string BuildingTitle(Building b)
         {
             string id = Building.NormalizeBuildingId(!string.IsNullOrEmpty(b.BuildingId) ? b.BuildingId : b.BuildingName);

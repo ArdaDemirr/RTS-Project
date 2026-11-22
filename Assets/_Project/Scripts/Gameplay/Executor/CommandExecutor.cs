@@ -40,6 +40,7 @@ namespace Emberfront.Gameplay
                 case RepairCommand c: return Repair(c);
                 case BuildCommand c: return Build(c);
                 case BuildLineCommand c: return BuildLine(c);
+                case ConvertToGateCommand c: return ConvertToGate(c);
                 case TrainCommand c: return Train(c);
                 case ResearchCommand c: return Research(c);
                 case CancelQueueCommand c: return CancelQueue(c);
@@ -220,6 +221,13 @@ namespace Emberfront.Gameplay
 
         static CommandResult Build(BuildCommand c)
         {
+            // TASKS 5.2: a gate dropped onto an own wall segment (e.g. by the AI) converts that segment, like the ghost snap
+            if (WallGate.IsGateId(c.BuildingDefId) && BuildingPlacementManager.Instance != null)
+            {
+                var wall = BuildingPlacementManager.Instance.FindWallToSnap(c.Position, c.Issuer);
+                if (wall != null) return ConvertWall(c.Issuer, wall, c.Workers, c.Queue);
+            }
+
             // prerequisite verdict first, even when the worker list is bad too (PlaceOne checks it again, cheaply)
             if (BuildingPlacementManager.PrereqMissing(PlayerState.Get(c.Issuer), c.BuildingDefId, out string missing, out string prereqCode))
                 return CommandResult.Fail(prereqCode, $"{c.BuildingDefId} requires {missing}");
@@ -237,13 +245,17 @@ namespace Emberfront.Gameplay
         /// queue appends the site to the workers' build queue instead of replacing their current site.
         /// </summary>
         static CommandResult PlaceOne(PlayerSlot issuer, string defId, Vector3 position, float yaw, List<Unit> workers, bool queue,
-            ICollection<Building> ignoreOverlap, out Building placed)
+            ICollection<Building> ignoreOverlap, out Building placed, bool gateOnWall = false)
         {
             placed = null;
             // Authoritative prerequisite check (buildings.json requires + age; only completed own buildings count).
             // Runs before the catalog lookup so it holds even where no placement manager exists.
-            if (BuildingPlacementManager.PrereqMissing(PlayerState.Get(issuer), defId, out string missing, out string prereqCode))
-                return CommandResult.Fail(prereqCode, $"{defId} requires {missing}");
+            // gateOnWall (TASKS 5.2): a gate inside a wall line has its "requires: wall" met by that line.
+            string missing, prereqCode;
+            bool prereqMissing = gateOnWall
+                ? BuildingPlacementManager.GatePrereqMissingOnWall(PlayerState.Get(issuer), defId, out missing, out prereqCode)
+                : BuildingPlacementManager.PrereqMissing(PlayerState.Get(issuer), defId, out missing, out prereqCode);
+            if (prereqMissing) return CommandResult.Fail(prereqCode, $"{defId} requires {missing}");
 
             var placement = BuildingPlacementManager.Instance;
             if (placement == null) return CommandResult.Fail(ErrorCodes.InternalError, "no building catalog in this scene");
@@ -253,43 +265,11 @@ namespace Emberfront.Gameplay
             if (!GroundExploredBy(issuer, position)) return CommandResult.Fail(ErrorCodes.TargetNotVisible, "unexplored ground");
             var rotation = Quaternion.Euler(0f, yaw, 0f);
 
-            // TASKS 5.2: Gate replacing friendly wall segments
-            List<Building> replacedWalls = null;
-            if (WallGate.IsGateId(defId))
-            {
-                var box = entry.prefab != null ? entry.prefab.GetComponent<BoxCollider>() : null;
-                Vector3 halfExtents = box != null ? Vector3.Scale(box.size, entry.prefab.transform.lossyScale) * 0.45f : new Vector3(entry.size.x * 0.42f, 1.5f, entry.size.y * 0.42f);
-                Vector3 boxCenter = position + Vector3.up * 1.5f;
-                var hits = Physics.OverlapBox(boxCenter, halfExtents, rotation, placement.ObstacleLayerMask, QueryTriggerInteraction.Ignore);
-                foreach (var hit in hits)
-                {
-                    var b = hit != null ? hit.GetComponentInParent<Building>() : null;
-                    if (b != null && b.Owner == issuer && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
-                    {
-                        if (replacedWalls == null) replacedWalls = new List<Building>();
-                        if (!replacedWalls.Contains(b)) replacedWalls.Add(b);
-                    }
-                }
-                if (replacedWalls != null && replacedWalls.Count > 0)
-                {
-                    if (ignoreOverlap == null) ignoreOverlap = new HashSet<Building>(replacedWalls);
-                    else foreach (var rw in replacedWalls) ignoreOverlap.Add(rw);
-                }
-            }
-
             if (!placement.IsSpotFree(position, entry.size, rotation, ignoreOverlap)) return CommandResult.Fail(ErrorCodes.InvalidPosition);
 
             var player = PlayerState.Get(issuer);
             if (placement.DeductsResources && (player == null || !player.TrySpendResources(entry.CostBag)))
                 return CommandResult.Fail(ErrorCodes.InsufficientResources);
-
-            if (replacedWalls != null)
-            {
-                for (int i = 0; i < replacedWalls.Count; i++)
-                {
-                    replacedWalls[i].RemoveForUpgrade();
-                }
-            }
 
             placed = placement.SpawnSite(entry, position, rotation, issuer, workers, queue);
             return CommandResult.Success();
@@ -324,19 +304,64 @@ namespace Emberfront.Gameplay
             var workers = new List<Unit>();
             if (c.Workers != null && c.Workers.Length > 0 && !OwnedUnits(c.Workers, c.Issuer, out workers, out var fail)) return fail;
 
+            // TASKS 5.2: the line's own walls meet the gate's "requires: wall" (the first wall line may get a gate);
+            // age and any other prerequisite are still checked per piece
+            bool lineHasWall = false;
+            for (int i = 0; i < n; i++) if (WallLineLayout.IsWallId(c.DefIds[i])) { lineHasWall = true; break; }
+
             int placed = 0;
             CommandResult firstFail = default;
             bool failed = false;
             var lineSoFar = new List<Building>();   // neighbours of this line touch by design: not an obstacle
             for (int i = 0; i < n; i++)
             {
-                var r = PlaceOne(c.Issuer, c.DefIds[i], c.Positions[i], c.Yaw, workers, c.Queue || placed > 0, lineSoFar, out var b);
+                bool gateOnWall = lineHasWall && WallGate.IsGateId(c.DefIds[i]);
+                var r = PlaceOne(c.Issuer, c.DefIds[i], c.Positions[i], c.Yaw, workers, c.Queue || placed > 0, lineSoFar, out var b, gateOnWall);
                 if (r.Ok) { placed++; if (b != null) lineSoFar.Add(b); }
                 else if (!failed) { firstFail = r; failed = true; }
             }
             var result = LineResult(placed, n, firstFail);
             if (result.Ok && result.Code == PartialCode) GameLog.Warn("CMD", $"{c.Issuer} BuildLine partial: {result.Message}");
             return result;
+        }
+
+        /// <summary>
+        /// TASKS 5.2: one own wall segment (finished or under construction) becomes a gate site in place. Checks owner,
+        /// wall id, gate age/prerequisites (the wall itself meets "requires: wall") and the gate price; the wall is
+        /// removed quietly and the gate site starts at its position and yaw (no spot check: neighbouring segments of the
+        /// same line touch the gate by design).
+        /// </summary>
+        static CommandResult ConvertToGate(ConvertToGateCommand c)
+        {
+            var wall = EntityRegistry.Resolve<Building>(c.Wall);
+            if (wall == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, "wall");
+            return ConvertWall(c.Issuer, wall, c.Workers, c.Queue);
+        }
+
+        static CommandResult ConvertWall(PlayerSlot issuer, Building wall, EntityId[] workerIds, bool queue)
+        {
+            if (wall.IsDead) return CommandResult.Fail(ErrorCodes.EntityDead, "wall");
+            if (wall.Owner != issuer) return CommandResult.Fail(ErrorCodes.NotOwner, "wall");
+            if (!WallLineLayout.IsWallId(wall.BuildingId)) return CommandResult.Fail(ErrorCodes.InvalidTarget, $"not a wall: {wall.BuildingId}");
+
+            const string gateId = "wall_door";
+            if (BuildingPlacementManager.GatePrereqMissingOnWall(PlayerState.Get(issuer), gateId, out string missing, out string prereqCode))
+                return CommandResult.Fail(prereqCode, $"{gateId} requires {missing}");
+
+            var workers = new List<Unit>();   // empty is allowed: the owner's nearest free worker is sent
+            if (workerIds != null && workerIds.Length > 0 && !OwnedUnits(workerIds, issuer, out workers, out var fail)) return fail;
+
+            var placement = BuildingPlacementManager.Instance;
+            if (placement == null) return CommandResult.Fail(ErrorCodes.InternalError, "no building catalog in this scene");
+            var entry = placement.FindEntry(gateId);
+            if (entry == null) return CommandResult.Fail(ErrorCodes.UnknownDefId, gateId);
+
+            var player = PlayerState.Get(issuer);
+            if (placement.DeductsResources && (player == null || !player.TrySpendResources(entry.CostBag)))
+                return CommandResult.Fail(ErrorCodes.InsufficientResources);
+
+            placement.ReplaceWallWithGate(wall, entry, issuer, workers, queue);
+            return CommandResult.Success();
         }
 
         static CommandResult Train(TrainCommand c)

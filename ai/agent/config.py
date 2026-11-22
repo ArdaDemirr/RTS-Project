@@ -88,14 +88,16 @@ def load_tech_ids() -> set[str]:
 def load_building_ids() -> tuple[set[str], set[str]]:
     """(all building ids, ids an AI BUILD action may use), read from buildings.json like rag/build_kb.py does, so
     the list follows the game data. AI-buildable = not a starter building (the Town Center is given, not built),
-    not a wall/gate, and payable with food/wood/gold/stone (every current building is).
+    not a wall/gate, payable with food/wood/gold/stone (every current building is), and not marked
+    "placeable": false. That optional field (default true) is set by hand on a building that has no entry in
+    Unity's BuildingPlacementManager catalog, which Unity rejects as NO_PLACEMENT.
     """
     path = gamedata_dir() / "buildings.json"
     rows = _read_gamedata_rows("buildings.json", "buildings")
     try:
         allb = {b["id"] for b in rows}
         ok = {b["id"] for b in rows if not b.get("starter") and b["id"] not in _NOT_AI_BUILT
-              and set(b.get("cost") or {}) <= _PAYABLE}
+              and b.get("placeable", True) is not False and set(b.get("cost") or {}) <= _PAYABLE}
         return allb, ok
     except Exception as e:
         raise RuntimeError(f"GameData file unreadable at {path}: {e}") from e

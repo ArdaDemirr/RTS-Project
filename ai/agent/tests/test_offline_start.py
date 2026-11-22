@@ -83,3 +83,13 @@ def test_describe_429_masks_secrets_and_names_the_limit():
     assert "retry-after" in text and "Limit 8000" in text
     assert "org_01abc123" not in text and "gsk_SECRET99" not in text and "authorization" not in text
     assert "type=?" in describe_429(httpx.Response(429, text="slow down"))
+
+
+def test_rate_limit_info_is_structured_and_masked():
+    from agent.llm.openai_compat import rate_limit_info
+    r = httpx.Response(429, json={"error": {"message": "limit on tokens per minute (TPM) key gsk_SECRET99",
+                                            "type": "tokens", "code": "rate_limit_exceeded"}},
+                       headers={"retry-after": "4", "authorization": "Bearer gsk_SECRET99"})
+    i = rate_limit_info(r)
+    assert i["status"] == 429 and i["retry_after"] == "4" and i["limit"].startswith("TPM")
+    assert "gsk_SECRET99" not in str(i) and "authorization" not in i["headers"]

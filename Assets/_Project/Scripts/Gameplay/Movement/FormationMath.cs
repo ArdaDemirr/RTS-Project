@@ -112,7 +112,16 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < slots.Count; i++)
                 if (NavMesh.SamplePosition(slots[i], out NavMeshHit hit, 4.0f, NavMesh.AllAreas)) slots[i] = hit.position;
 
-            int[] slotOf = AssignNearest(positions, slots);
+            // 7.10: a mixed group takes role-ordered slots (cavalry front, infantry middle, ranged back)
+            var ranks = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                var u = movers[i] != null ? movers[i].GetComponent<Unit>() : null;
+                ranks[i] = u != null ? RoleRank(u.Role) : 1;
+            }
+            bool mixed = IsMixed(ranks);
+            int[] slotOf = mixed ? AssignByRole(positions, ranks, slots, fwd) : AssignNearest(positions, slots);
+            var marchers = new List<UnitMovement>(count);
             for (int i = 0; i < count; i++)
             {
                 if (movers[i] == null || slotOf[i] < 0) continue;
@@ -121,10 +130,80 @@ namespace Emberfront.Gameplay
                 if (move != null)
                 {
                     if (queue) move.QueueMoveTo(slot); else move.MoveTo(slot);
+                    marchers.Add(move);
                 }
                 var combat = movers[i].GetComponent<UnitCombat>();
                 if (combat != null) combat.SetGuardOrigin(slot);
             }
+            // common speed for the whole march; released by attack orders, combat, arrival, a new order or death
+            if (mixed) MarchGroup.Form(marchers);
+        }
+
+        // ---- 7.10: mixed-army march (role ordering + common speed) ----
+
+        /// <summary>Formation depth class: 0 = cavalry (front), 1 = infantry/others (middle), 2 = ranged/mage (back).</summary>
+        public static int RoleRank(UnitRole role)
+        {
+            switch (role)
+            {
+                case UnitRole.Cavalry: return 0;
+                case UnitRole.Ranged:
+                case UnitRole.Mage: return 2;
+                default: return 1;
+            }
+        }
+
+        /// <summary>True when the ranks are not all the same (a pure group keeps the plain nearest assignment).</summary>
+        public static bool IsMixed(IReadOnlyList<int> ranks)
+        {
+            for (int i = 1; i < ranks.Count; i++) if (ranks[i] != ranks[0]) return true;
+            return false;
+        }
+
+        /// <summary>The march speed of a group: its slowest member.</summary>
+        public static float CommonSpeed(IReadOnlyList<float> speeds)
+        {
+            float min = float.MaxValue;
+            for (int i = 0; i < speeds.Count; i++) if (speeds[i] > 0f && speeds[i] < min) min = speeds[i];
+            return min == float.MaxValue ? 0f : min;
+        }
+
+        /// <summary>
+        /// Like <see cref="AssignNearest"/> but the front-most slots (largest distance along forward) go to rank 0, the next
+        /// to rank 1, the rest to rank 2; inside a rank the nearest pairing is used. result[unitIndex] = slot index.
+        /// </summary>
+        public static int[] AssignByRole(IReadOnlyList<Vector3> unitPositions, IReadOnlyList<int> ranks, IReadOnlyList<Vector3> slots, Vector3 forward)
+        {
+            int n = unitPositions.Count;
+            var result = new int[n];
+            for (int i = 0; i < n; i++) result[i] = -1;
+
+            var order = new List<int>(slots.Count);
+            for (int s = 0; s < slots.Count; s++) order.Add(s);
+            order.Sort((a, b) =>
+            {
+                int da = Mathf.RoundToInt(Vector3.Dot(slots[a], forward) * 100f);
+                int db = Mathf.RoundToInt(Vector3.Dot(slots[b], forward) * 100f);
+                return da != db ? db.CompareTo(da) : a.CompareTo(b);   // front first, stable
+            });
+
+            int next = 0;
+            for (int rank = 0; rank <= 2; rank++)
+            {
+                var us = new List<int>();
+                for (int i = 0; i < n; i++) if (ranks[i] == rank) us.Add(i);
+                int take = Mathf.Min(us.Count, order.Count - next);
+                if (take <= 0) continue;
+                var subSlots = new List<Vector3>(take);
+                var subPos = new List<Vector3>(us.Count);
+                for (int k = 0; k < take; k++) subSlots.Add(slots[order[next + k]]);
+                for (int k = 0; k < us.Count; k++) subPos.Add(unitPositions[us[k]]);
+                int[] sub = AssignNearest(subPos, subSlots);
+                for (int k = 0; k < us.Count; k++)
+                    if (sub[k] >= 0) result[us[k]] = order[next + sub[k]];
+                next += take;
+            }
+            return result;
         }
 
         /// <summary>
@@ -141,7 +220,9 @@ namespace Emberfront.Gameplay
             Vector3 fwd = Facing(center, target, fallbackForward);
 
             var slots = Slots(n, target, fwd, spacing, formation);
-            int[] slotOf = AssignNearest(positions, slots);
+            var ranks = new int[n];
+            for (int i = 0; i < n; i++) ranks[i] = units[i] != null ? RoleRank(units[i].Role) : 1;
+            int[] slotOf = IsMixed(ranks) ? AssignByRole(positions, ranks, slots, fwd) : AssignNearest(positions, slots);
             var ordered = new EntityId[n];
             var filled = new bool[n];
             int extra = 0;
@@ -270,6 +351,51 @@ namespace Emberfront.Gameplay
                 default:
                     return center;
             }
+        }
+    }
+
+    /// <summary>
+    /// 7.10: units of one mixed move order walking at the slowest member's speed. Members apply <see cref="Speed"/> in
+    /// UnitMovement.Update and restore their own speed when they leave (arrival, stop, new order, death) or the group is
+    /// released (attack order / combat). Host/offline only; never replicated.
+    /// </summary>
+    public sealed class MarchGroup
+    {
+        private readonly List<UnitMovement> _members = new List<UnitMovement>();
+        public float Speed { get; private set; }
+        public int Count => _members.Count;
+
+        /// <summary>Forms a group of 2+ movers (each leaves its previous group first); a single mover needs no sync.</summary>
+        public static MarchGroup Form(IReadOnlyList<UnitMovement> movers)
+        {
+            if (movers.Count < 2) return null;
+            var g = new MarchGroup();
+            for (int i = 0; i < movers.Count; i++)
+                if (movers[i] != null) { movers[i].JoinMarch(g); g._members.Add(movers[i]); }
+            g.Recompute();
+            return g;
+        }
+
+        internal void Remove(UnitMovement m)
+        {
+            _members.Remove(m);
+            Recompute();
+        }
+
+        private void Recompute()
+        {
+            if (_members.Count < 2) { ReleaseAll(); return; }
+            var speeds = new List<float>(_members.Count);
+            for (int i = 0; i < _members.Count; i++) speeds.Add(_members[i].OwnSpeed);
+            Speed = FormationMath.CommonSpeed(speeds);
+        }
+
+        /// <summary>Everyone back to their own speed (attack order / combat started).</summary>
+        public void ReleaseAll()
+        {
+            var copy = _members.ToArray();
+            _members.Clear();
+            for (int i = 0; i < copy.Length; i++) if (copy[i] != null) copy[i].DropMarch(this);
         }
     }
 }

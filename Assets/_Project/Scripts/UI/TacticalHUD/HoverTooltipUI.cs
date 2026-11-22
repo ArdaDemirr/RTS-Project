@@ -18,7 +18,7 @@ namespace Emberfront.UI.TacticalHUD
     {
         public const float CardWidth = 440f;
         public const float MinCardHeight = 195f;
-        public const float ResourceIconSize = 28f;
+        public const float ResourceIconSize = 24f;
 
         private static HoverTooltipUI _instance;
         public static HoverTooltipUI Instance => _instance;
@@ -157,7 +157,7 @@ namespace Emberfront.UI.TacticalHUD
             _costRowGo = new GameObject("CostRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             _costRowGo.transform.SetParent(innerGo.transform, false);
             var hlg = _costRowGo.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 8f;
+            hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -168,7 +168,7 @@ namespace Emberfront.UI.TacticalHUD
             prefixGo.transform.SetParent(_costRowGo.transform, false);
             _costPrefixText = prefixGo.AddComponent<TextMeshProUGUI>();
             if (font != null) _costPrefixText.font = font;
-            _costPrefixText.fontSize = 17.5f;
+            _costPrefixText.fontSize = 15f;
             _costPrefixText.fontStyle = FontStyles.Bold;
             _costPrefixText.color = new Color(0.95f, 0.92f, 0.84f, 1f);
             _costPrefixText.text = "• Maliyet: ";
@@ -181,7 +181,7 @@ namespace Emberfront.UI.TacticalHUD
                 var chipGo = new GameObject("Chip_" + resOrder[i], typeof(RectTransform), typeof(HorizontalLayoutGroup));
                 chipGo.transform.SetParent(_costRowGo.transform, false);
                 var chlg = chipGo.GetComponent<HorizontalLayoutGroup>();
-                chlg.spacing = 5f;
+                chlg.spacing = 3f;
                 chlg.childAlignment = TextAnchor.MiddleLeft;
                 chlg.childControlWidth = true;
                 chlg.childControlHeight = true;
@@ -192,7 +192,7 @@ namespace Emberfront.UI.TacticalHUD
                 amtGo.transform.SetParent(chipGo.transform, false);
                 var amtTxt = amtGo.AddComponent<TextMeshProUGUI>();
                 if (font != null) amtTxt.font = font;
-                amtTxt.fontSize = 18.5f;
+                amtTxt.fontSize = 16.5f;
                 amtTxt.fontStyle = FontStyles.Bold;
                 amtTxt.raycastTarget = false;
                 amtTxt.textWrappingMode = TextWrappingModes.NoWrap;
@@ -307,6 +307,8 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             string desc = !string.IsNullOrEmpty(data.TooltipDescription) ? data.TooltipDescription : data.Subtitle;
+            // The Subtitle of build/train/research slots is the cost text, which the icon cost row already shows: do not repeat it.
+            if (hasAnyCost && string.IsNullOrEmpty(data.TooltipDescription) && desc == data.Subtitle) desc = "";
             if (!string.IsNullOrEmpty(desc))
             {
                 _descText.gameObject.SetActive(true);

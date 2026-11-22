@@ -11,14 +11,18 @@
 ## ⏳ Sırada Bekleyen Özellikler (Active Backlog)
 
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
-- [ ] **1.6. UI Okunabilirlik İyileştirmesi:**
+- [x] **1.6. UI Okunabilirlik İyileştirmesi:** (Can)
   - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
-- [ ] **1.8. İnfo Paneli Detay Butonunun (`[+]`) Kaldırılması:**
+  - Yapıldı: kuyruk, sayaç, sekme ve ipucu yazıları büyütüldü, stil korundu.
+- [x] **1.8. İnfo Paneli Detay Butonunun (`[+]`) Kaldırılması:** (Can)
   - Birim/Bina bilgi kartının (`UnitInfoUI`) sağ üst köşesinde yer alan `[+]` detay açma/kapama butonunun tamamen kaldırılması; panelin diğer tüm özelliklerine ve düzenine dokunulmaması.
-- [ ] **1.9. Aksiyon Paneli Kategori Butonlarının Okunabilirliği (`Ekonomi [Tab]` / `Askeri [Tab]`):**
+  - Yapıldı: bilgi kartındaki iki [+] butonu kaldırıldı.
+- [x] **1.9. Aksiyon Paneli Kategori Butonlarının Okunabilirliği (`Ekonomi [Tab]` / `Askeri [Tab]`):** (Can)
   - Aksiyon paneli üstündeki kategori geçiş butonlarının ("Ekonomi [Tab]" ve "Askeri [Tab]") yazı fontu, kontrastı ve arka plan vurgusunun daha belirgin ve okunabilir hale getirilmesi.
-- [ ] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:**
+  - Yapıldı: Ekonomi/Askeri sekmeleri 15pt, aktif sekme altın yazı + parlak çerçeve.
+- [x] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:** (Can)
   - Seçili birim kartındaki "İşçi" (sınıf) ve "Oyuncu 1" metinlerinin yazı boyutunun büyütülmesi, kontrastının artırılması ve sol alt / sağ alt kısımlara dengeli biçimde yerleştirilerek okunabilirliğinin maksimize edilmesi.
+  - Yapıldı: sınıf (sol alt) ve oyuncu (sağ alt) yazıları 18pt kalın.
 
 ---
 
@@ -33,8 +37,9 @@
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
   - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
   - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
-- [ ] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):**
+- [x] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):** (Can)
   - Çatışma sırasında bazı askerlerin hedefe saldıramayıp kilitlenmesi / bug'a girmesi sorununun giderilmesi (hedef takip algoritması, menzil kontrolleri, duruş ve animasyon kilitlerinin çözülmesi).
+  - Yapıldı: menzil her yerde hedef kenarına göre ölçülüyor; yakın dövüşçüler hedef etrafına yayılıyor, tıkanınca yandan dolanıyor, ~3 sn takılırsa otomatik hedefi bırakıyor; ölü birimler engel olmuyor.
 
 ---
 
@@ -94,14 +99,17 @@
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
   - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
-- [ ] **7.9. Birim ve Hayvan Ölüm Sonrası Kayma/Takip Düzeltmesi & Yerde Kalma Süresi:**
+- [x] **7.9. Birim ve Hayvan Ölüm Sonrası Kayma/Takip Düzeltmesi & Yerde Kalma Süresi:** (Can)
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
-- [ ] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı):**
+  - Yapıldı: ölümde hareket ve dönüş anında duruyor (client dahil), ceset 7 sn yerde kalıyor.
+- [x] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı):** (Can)
   - Atlı, yaya ve okçu birimler birlikte seçilip yürüme (move) emri verildiğinde atlıların tek başına önden kopup gitmesi yerine, grubun ortak hızda ve taktik formasyonda (atlılar önde, yayalar ortada, okçular arkada) toplu halde yürümesi.
   - Yalnızca saldırı (attack) emri verildiğinde veya çatışmaya girildiğinde hız senkronizasyonunun çözülmesi: atlıların kendi hızıyla önden hücum etmesi, yayaların onları takip etmesi ve okçuların kendi atış menziline kadar ilerleyip oradan ateş açması.
-- [ ] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:**
+  - Yapıldı: karışık grup en yavaş birimin hızında, atlılar önde/okçular arkada yürüyor; saldırı emrinde senkron çözülüyor.
+- [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
+  - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
 - [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
   - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
 
@@ -112,10 +120,12 @@
 - [x] **Suru Kapıya Dönüştürme & Sur Üzerine Kapı İnşası (5.2) (Arda):**
   - Seçili sur parçasına tıklandığında sol alt aksiyon panelinde `[Q]` kısayoluyla "Kapıya Çevir (30 Taş)" seçeneği (`ActionGridUI`).
   - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilince konuma ve açıya otomatik kilitlenme (snapping), dost surları çakışma saymayıp yeşil onay verme ve inşa emriyle sur parçalarını kapıya dönüştürme.
+  - Birleştirme (Can+Arda): kapıya çevirme ve sura oturtma host komutu ConvertToGateCommand (client'ta da çalışır, sadece tek sur parçası değişir); Arda'nın çift kanat animasyonu, kapı sesi ve bariyeri korundu; kapı durumu client'a GateOpen ile senkron.
 - [x] **Akıllı Kapı Geçişi, Çift Kanatlı Animasyon & Düşman Geçiş Engeli (5.3) (Arda):**
   - Kemer kapı için procedurally oluşturulan çift kanatlı ahşap menteşe kapılar (`WallGate` - `LeftHinge`, `RightHinge`).
   - Dost birimler yaklaşınca içeri doğru yumuşakça (-95° / +95°) açılma, uzaklaşınca kapanma; açılma/kapanma ses efektleri (`GetRandomGateOpen`, `GetRandomGateClose`).
   - Düşmanlar için kapının asla açılmaması; kapı dost için açıkken bile düşmanların kapı açıklığından sızmasını engelleyen `_barrierCollider` ve host-authoritative geri itme barikatı (Breach-Proof).
+  - Birleştirme (Can+Arda): kapı açılma/kapanma durumu client'a GateOpen ile senkron; Arda'nın çift kanat animasyonu, kapı sesi ve bariyeri korundu.
 - [x] **Sur İnşaat Aşamaları Görsel Revizyonu (5.4) (Arda):**
   - Sur ve kapıların yapımında çıkan devasa ev iskele ve ahşap iskelet modelleri (`building_stage_1..4`) surlar için devre dışı bırakıldı.
   - Surlar hendekten yükselme mekanizmasıyla entegre edildi: İnşaat başladığında görsel %85 zemine gömülü başlar, işçiler ördükçe yüzeye yükselir; %25, %50, %75 eşiklerinde toz efektleri kalkar. World-Space inşaat barı yüksekliği surlara uygun olarak 1.8m seviyesine çekildi.
