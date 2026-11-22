@@ -552,7 +552,8 @@ namespace Emberfront.Tests.EditMode
             try
             {
                 var bld = bGo.AddComponent<Building>();
-                bld.Initialize("town_center", 2400, PlayerSlot.P1, new Vector2Int(4, 4));
+                bld.Initialize("town_center", "Town Center", 2400, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
                 var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
                 garrison.SetCapacity(15);
 
@@ -595,12 +596,13 @@ namespace Emberfront.Tests.EditMode
             try
             {
                 var bld = bGo.AddComponent<Building>();
-                bld.Initialize("town_center", 2400, PlayerSlot.P1, new Vector2Int(4, 4));
+                bld.Initialize("town_center", "Town Center", 2400, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
                 var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
                 garrison.SetCapacity(15);
 
                 var node = nGo.AddComponent<ResourceNode>();
-                node.Initialize(ResourceType.Wood, 100);
+                node.Initialize("tree", ResourceType.Wood, 100, 1.0f);
 
                 var unit = uGo.AddComponent<Unit>();
                 unit.Initialize("worker", "Worker", UnitRole.Worker, 40, 3, 4.0f, PlayerSlot.P1);
@@ -637,7 +639,8 @@ namespace Emberfront.Tests.EditMode
             {
                 bGo.AddComponent<BoxCollider>();
                 var bld = bGo.AddComponent<Building>();
-                bld.Initialize("watch_tower", 1020, PlayerSlot.P1, new Vector2Int(4, 4));
+                bld.Initialize("watch_tower", "Watch Tower", 1020, new Vector2Int(4, 4));
+                bld.SetOwner(PlayerSlot.P1);
                 var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
                 garrison.SetCapacity(5);
 
