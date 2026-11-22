@@ -120,6 +120,7 @@ namespace Emberfront.Gameplay
         private bool _isCurrentPositionValid;
         /// <summary>Read-only: is the ghost currently on a placeable spot (CursorService reads this).</summary>
         public bool IsCurrentPositionValid => _isCurrentPositionValid;
+        public LayerMask ObstacleLayerMask => obstacleLayerMask;
         private Vector3 _currentPlacementPosition;
         private bool _isSpotFree;      // footprint free (affordability aside): a click here is a real placement attempt
         private bool _shiftChain;      // TASKS 3.2: a Shift placement happened; releasing Shift ends placement mode
@@ -640,19 +641,73 @@ namespace Emberfront.Gameplay
             if (hitGround)
             {
                 _currentPlacementPosition = worldTarget;
+                Quaternion targetRot = PlacementRotation;
+                HashSet<Building> wallsToIgnore = null;
 
-                if (snapToGrid)
+                // TASKS 5.2: Gate hovering over or near existing friendly wall snaps and replaces it
+                if (_activeEntry != null && WallGate.IsGateId(_activeEntry.buildingId))
+                {
+                    Building snapWall = null;
+                    if (Physics.Raycast(ray, out RaycastHit wallHit, 500f, obstacleLayerMask))
+                    {
+                        var b = wallHit.collider.GetComponentInParent<Building>();
+                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
+                        {
+                            snapWall = b;
+                        }
+                    }
+                    if (snapWall == null)
+                    {
+                        var nearby = Physics.OverlapSphere(worldTarget, 2.5f, obstacleLayerMask);
+                        float bestDist = float.MaxValue;
+                        foreach (var c in nearby)
+                        {
+                            var b = c.GetComponentInParent<Building>();
+                            if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
+                            {
+                                float d = Vector3.Distance(worldTarget, b.transform.position);
+                                if (d < bestDist)
+                                {
+                                    bestDist = d;
+                                    snapWall = b;
+                                }
+                            }
+                        }
+                    }
+
+                    if (snapWall != null)
+                    {
+                        _currentPlacementPosition = snapWall.transform.position;
+                        targetRot = snapWall.transform.rotation;
+                    }
+
+                    // Collect all friendly walls within gate extents to ignore them for spot validity
+                    var box = _activeEntry.prefab != null ? _activeEntry.prefab.GetComponent<BoxCollider>() : null;
+                    Vector3 halfExtents = box != null ? Vector3.Scale(box.size, _activeEntry.prefab.transform.lossyScale) * 0.45f : new Vector3(_activeEntry.size.x * 0.42f, 1.5f, _activeEntry.size.y * 0.42f);
+                    Vector3 boxCenter = _currentPlacementPosition + Vector3.up * 1.5f;
+                    var hits = Physics.OverlapBox(boxCenter, halfExtents, targetRot, obstacleLayerMask, QueryTriggerInteraction.Ignore);
+                    foreach (var h in hits)
+                    {
+                        var b = h != null ? h.GetComponentInParent<Building>() : null;
+                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
+                        {
+                            if (wallsToIgnore == null) wallsToIgnore = new HashSet<Building>();
+                            wallsToIgnore.Add(b);
+                        }
+                    }
+                }
+                else if (snapToGrid)
                 {
                     _currentPlacementPosition.x = Mathf.Round(_currentPlacementPosition.x / gridSize) * gridSize;
                     _currentPlacementPosition.z = Mathf.Round(_currentPlacementPosition.z / gridSize) * gridSize;
                 }
 
                 _ghostInstance.transform.position = _currentPlacementPosition;
-                _ghostInstance.transform.rotation = PlacementRotation;
+                _ghostInstance.transform.rotation = targetRot;
                 _ghostInstance.SetActive(true);
 
                 _isSpotFree = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, _currentPlacementPosition)
-                              && IsSpotFree(_currentPlacementPosition, _activeEntry.size, PlacementRotation);
+                              && IsSpotFree(_currentPlacementPosition, _activeEntry.size, targetRot, wallsToIgnore);
                 _isCurrentPositionValid = _isSpotFree && CanAffordLocal(_activeEntry.CostBag);
                 SetGhostColor(_isCurrentPositionValid ? validColor : invalidColor);
             }
@@ -821,6 +876,9 @@ namespace Emberfront.Gameplay
             if (!affordable) RefuseNoResources(entry.buildingId, entry.CostBag);
 
             var selectedWorkers = SelectedLocalWorkers();
+            float placementYaw = _ghostInstance != null ? _ghostInstance.transform.eulerAngles.y : CurrentYAngle;
+            Quaternion placementRot = _ghostInstance != null ? _ghostInstance.transform.rotation : PlacementRotation;
+
             if (GameServices.Commands != null)
             {
                 // single command path (plan 6.6): the host validates, spends and places
@@ -829,15 +887,31 @@ namespace Emberfront.Gameplay
                     Workers = EntityRegistry.IdsOf(selectedWorkers),
                     BuildingDefId = entry.buildingId,
                     Position = _currentPlacementPosition,
-                    Yaw = CurrentYAngle,
+                    Yaw = placementYaw,
                     Queue = shiftHeld
                 });
             }
             else if (affordable)
             {
+                // TASKS 5.2: Gate replacing friendly wall segments locally in offline/tests
+                if (WallGate.IsGateId(entry.buildingId))
+                {
+                    var box = entry.prefab != null ? entry.prefab.GetComponent<BoxCollider>() : null;
+                    Vector3 halfExtents = box != null ? Vector3.Scale(box.size, entry.prefab.transform.lossyScale) * 0.45f : new Vector3(entry.size.x * 0.42f, 1.5f, entry.size.y * 0.42f);
+                    Vector3 boxCenter = _currentPlacementPosition + Vector3.up * 1.5f;
+                    var hits = Physics.OverlapBox(boxCenter, halfExtents, placementRot, obstacleLayerMask, QueryTriggerInteraction.Ignore);
+                    foreach (var hit in hits)
+                    {
+                        var b = hit != null ? hit.GetComponentInParent<Building>() : null;
+                        if (b != null && b.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
+                        {
+                            b.RemoveForUpgrade();
+                        }
+                    }
+                }
                 // no command transport (isolated tests): place directly
                 if (deductResourcesOnPlace && PlayerState.Local != null) PlayerState.Local.TrySpendResources(entry.CostBag);
-                SpawnSite(entry, _currentPlacementPosition, PlacementRotation, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
+                SpawnSite(entry, _currentPlacementPosition, placementRot, GameAuthority.LocalSlot, selectedWorkers, shiftHeld);
             }
 
             if (KeepPlacingAfterConfirm(shiftHeld, affordable)) _shiftChain = true;

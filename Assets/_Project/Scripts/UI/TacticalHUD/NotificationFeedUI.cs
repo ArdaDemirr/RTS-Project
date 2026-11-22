@@ -331,8 +331,8 @@ namespace Emberfront.UI.TacticalHUD
         {
             string name = NameOf(buildingId, fallbackName);
             string text = name + " inşası tamamlandı.";
+            // Completion notifications appear cleanly in the bottom notification banner (with x2/x4 count merging); chat output cancelled to prevent clutter
             Model.Post("bld:" + buildingId, text, Green, Now);
-            ToChat(text);
         }
 
         public void OnUnitTrained(string unitId, string fallbackName)

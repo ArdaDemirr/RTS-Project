@@ -43,13 +43,19 @@ namespace Emberfront.Gameplay
         Vector3 _linkPos;
         Quaternion _linkRot;
 
-        Transform _door;
-        Renderer _doorRenderer, _visualRef;
+        Transform _doorRoot;
+        Transform _leftHinge, _rightHinge;
+        Renderer _leftRenderer, _rightRenderer, _visualRef;
+        BoxCollider _barrierCollider;
         float _doorHeight, _door01;
+        bool _wasOpen;
 
         public bool IsOpen { get; private set; }
         public int LinkCount => _links.Count;
         public static IReadOnlyList<WallGate> Active => _gates;
+        public BoxCollider BarrierCollider => _barrierCollider;
+        public Transform LeftHinge => _leftHinge;
+        public Transform RightHinge => _rightHinge;
 
         public static bool IsGateId(string buildingId) => BuildingDef.NormalizeId(buildingId) == "wall_door";
 
@@ -125,9 +131,81 @@ namespace Emberfront.Gameplay
             {
                 _timer = CheckInterval;
                 if (GameAuthority.IsAuthority) UpdateLinks(passable);
-                IsOpen = ShouldOpen(passable, OwnUnitNear());
+                bool nextOpen = ShouldOpen(passable, OwnUnitNear());
+                if (nextOpen != IsOpen)
+                {
+                    IsOpen = nextOpen;
+                    OnOpenStateChanged(IsOpen);
+                }
+            }
+
+            if (passable)
+            {
+                EnforceEnemyBreachBarrier();
             }
             AnimateDoor(passable);
+        }
+
+        void OnOpenStateChanged(bool open)
+        {
+            var catalog = SoundEffectCatalog.Instance;
+            if (catalog != null)
+            {
+                var clip = open ? catalog.GetRandomGateOpen() : catalog.GetRandomGateClose();
+                if (clip != null)
+                {
+                    SoundEffectCatalog.PlayAtPosition(clip, transform.position, 0.85f);
+                }
+            }
+        }
+
+        void EnforceEnemyBreachBarrier()
+        {
+            var box = GetComponent<BoxCollider>();
+            float halfDepth = box != null ? box.size.z * Mathf.Abs(transform.lossyScale.z) * 0.5f : 0.8f;
+            float halfWidth = DoorWidth * 0.5f + 0.35f;
+            float depthLimit = halfDepth + 0.9f;
+
+            var units = Unit.Active;
+            if (units == null) return;
+
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u.IsDead) continue;
+
+                // Friendly units: ignore collision with barrier collider when open
+                if (u.Owner == _building.Owner)
+                {
+                    if (_barrierCollider != null && u.Collider != null)
+                    {
+                        Physics.IgnoreCollision(u.Collider, _barrierCollider, IsOpen);
+                    }
+                    continue;
+                }
+
+                // Enemy units: ALWAYS block collision with barrier collider
+                if (_barrierCollider != null && u.Collider != null)
+                {
+                    Physics.IgnoreCollision(u.Collider, _barrierCollider, false);
+                }
+
+                // If authority/host, prevent enemy agent from penetrating the doorway threshold
+                if (GameAuthority.IsAuthority && u.Agent != null && u.Agent.isActiveAndEnabled)
+                {
+                    Vector3 localPos = transform.InverseTransformPoint(u.transform.position);
+                    // Check if within doorway box: X within door width, Y near ground, Z within gate thickness
+                    if (Mathf.Abs(localPos.x) <= halfWidth && Mathf.Abs(localPos.z) <= depthLimit && localPos.y >= -1f && localPos.y <= 4f)
+                    {
+                        // Repel outwards along local Z
+                        float sign = localPos.z >= 0f ? 1f : -1f;
+                        localPos.z = sign * (depthLimit + 0.25f);
+                        Vector3 repelledPos = transform.TransformPoint(localPos);
+                        u.Agent.Warp(repelledPos);
+                        u.Agent.ResetPath();
+                    }
+                }
+            }
         }
 
         // ── Pathing (host) ──────────────────────────────────────────────
@@ -247,15 +325,18 @@ namespace Emberfront.Gameplay
 
         void AnimateDoor(bool passable)
         {
-            if (_door == null && !BuildDoor()) return;
+            if (_doorRoot == null && !BuildDoor()) return;
             float target = IsOpen ? 1f : 0f;
             _door01 = Mathf.MoveTowards(_door01, target, DoorSpeed * Time.deltaTime);
-            float y = _doorHeight * 0.5f - _doorHeight * 0.97f * Mathf.SmoothStep(0f, 1f, _door01);
-            _door.localPosition = new Vector3(_door.localPosition.x, y, _door.localPosition.z);
+            float angle = Mathf.SmoothStep(0f, 95f, _door01);
+            if (_leftHinge != null) _leftHinge.localRotation = Quaternion.Euler(0f, -angle, 0f);
+            if (_rightHinge != null) _rightHinge.localRotation = Quaternion.Euler(0f, angle, 0f);
 
             // follows the gate's own model: hidden in fog, during construction and once the gate is destroyed
             bool visible = passable && _visualRef != null && _visualRef.gameObject.activeInHierarchy && !_visualRef.forceRenderingOff;
-            _doorRenderer.forceRenderingOff = !visible;
+            if (_leftRenderer != null) _leftRenderer.forceRenderingOff = !visible;
+            if (_rightRenderer != null) _rightRenderer.forceRenderingOff = !visible;
+            if (_barrierCollider != null) _barrierCollider.enabled = passable;
         }
 
         bool BuildDoor()
@@ -269,23 +350,61 @@ namespace Emberfront.Gameplay
             float depth = box != null ? box.size.z : 1.5f;
             _doorHeight = wallHeight * 0.62f;
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "GateDoor";
-            var col = go.GetComponent<Collider>();
-            if (col != null) { if (Application.isPlaying) Destroy(col); else DestroyImmediate(col); }
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(box != null ? box.center.x : 0f, _doorHeight * 0.5f, box != null ? box.center.z : 0f);
-            go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = new Vector3(DoorWidth * 0.95f, _doorHeight, Mathf.Clamp(depth * 0.25f, 0.2f, 0.4f));
+            var rootGo = new GameObject("GateDoorRoot");
+            rootGo.transform.SetParent(transform, false);
+            rootGo.transform.localPosition = new Vector3(box != null ? box.center.x : 0f, 0f, box != null ? box.center.z : 0f);
+            rootGo.transform.localRotation = Quaternion.identity;
+            _doorRoot = rootGo.transform;
 
-            _doorRenderer = go.GetComponent<Renderer>();
+            _barrierCollider = rootGo.AddComponent<BoxCollider>();
+            _barrierCollider.size = new Vector3(DoorWidth, wallHeight, Mathf.Clamp(depth * 0.5f, 0.4f, 0.8f));
+            _barrierCollider.center = new Vector3(0f, wallHeight * 0.5f, 0f);
+            _barrierCollider.isTrigger = false;
+
             var mat = new Material(RuntimeShaders.Lit) { name = "M_GateDoor" };
             var wood = new Color(0.47f, 0.31f, 0.17f);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", wood);
             mat.color = wood;
-            _doorRenderer.sharedMaterial = mat;
-            _doorRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _door = go.transform;
+
+            float halfWidth = DoorWidth * 0.5f;
+            float wingThickness = Mathf.Clamp(depth * 0.22f, 0.15f, 0.3f);
+
+            // Left wing & hinge
+            var leftHingeGo = new GameObject("LeftHinge");
+            leftHingeGo.transform.SetParent(_doorRoot, false);
+            leftHingeGo.transform.localPosition = new Vector3(-halfWidth, 0f, 0f);
+            _leftHinge = leftHingeGo.transform;
+
+            var leftWing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            leftWing.name = "LeftWing";
+            var colL = leftWing.GetComponent<Collider>();
+            if (colL != null) { if (Application.isPlaying) Destroy(colL); else DestroyImmediate(colL); }
+            leftWing.transform.SetParent(_leftHinge, false);
+            leftWing.transform.localPosition = new Vector3(halfWidth * 0.5f, _doorHeight * 0.5f, 0f);
+            leftWing.transform.localRotation = Quaternion.identity;
+            leftWing.transform.localScale = new Vector3(halfWidth * 0.98f, _doorHeight, wingThickness);
+            _leftRenderer = leftWing.GetComponent<Renderer>();
+            _leftRenderer.sharedMaterial = mat;
+            _leftRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Right wing & hinge
+            var rightHingeGo = new GameObject("RightHinge");
+            rightHingeGo.transform.SetParent(_doorRoot, false);
+            rightHingeGo.transform.localPosition = new Vector3(halfWidth, 0f, 0f);
+            _rightHinge = rightHingeGo.transform;
+
+            var rightWing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            rightWing.name = "RightWing";
+            var colR = rightWing.GetComponent<Collider>();
+            if (colR != null) { if (Application.isPlaying) Destroy(colR); else DestroyImmediate(colR); }
+            rightWing.transform.SetParent(_rightHinge, false);
+            rightWing.transform.localPosition = new Vector3(-halfWidth * 0.5f, _doorHeight * 0.5f, 0f);
+            rightWing.transform.localRotation = Quaternion.identity;
+            rightWing.transform.localScale = new Vector3(halfWidth * 0.98f, _doorHeight, wingThickness);
+            _rightRenderer = rightWing.GetComponent<Renderer>();
+            _rightRenderer.sharedMaterial = mat;
+            _rightRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
             return true;
         }
     }

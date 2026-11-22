@@ -740,6 +740,48 @@ namespace Emberfront.UI.TacticalHUD
             int slotIdx = 0;
             var player = PlayerState.Local;
 
+            // TASKS 5.2: Wall selected -> Upgrade to Gate (Kapıya Çevir)
+            if (building.Owner == GameAuthority.LocalSlot && WallLineLayout.IsWallId(building.BuildingId) && !WallGate.IsGateId(building.BuildingId))
+            {
+                if (GameDatabase.TryGetBuilding("wall_door", out var gateDef))
+                {
+                    string gateTitle = "Kapıya Çevir";
+                    string costStr = FormatCostClean(gateDef.CostBag);
+                    bool canAfford = player != null && player.CanAfford(gateDef.CostBag);
+                    bool prereqMissing = BuildingPlacementManager.PrereqMissing("wall_door", out string missingPrereq);
+                    bool canUpgrade = canAfford && !prereqMissing;
+                    string reqLine = prereqMissing ? $"• Gereksinim: {BuildingPlacementManager.PrereqReasonText(missingPrereq, "wall_door")}" : "• Sur parçasını kapıya dönüştürür";
+
+                    _slotData[0] = new ActionSlotData
+                    {
+                        PreCheckBlocked = !canUpgrade,
+                        Title = gateTitle,
+                        Subtitle = costStr,
+                        HotkeyText = GridKeyLabels[0],
+                        Hotkey = GridKeys[0],
+                        IsEnabled = canUpgrade,
+                        IsActive = false,
+                        CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
+                        Icon = UiIconCatalog.GetBuilding("wall_door"),
+                        CostBag = gateDef.CostBag,
+                        RequirementLine = reqLine,
+                        RequirementUnmet = !canUpgrade,
+                        TooltipDescription = "Bu sur parçasını dost birimlerin geçişine izin veren bir kapıya dönüştürür.",
+                        OnClick = () =>
+                        {
+                            if (!PassesLocalPreCheck("wall_door", gateTitle, gateDef.CostBag, !prereqMissing, reqLine, true))
+                            {
+                                Refresh();
+                                return;
+                            }
+                            UpgradeWallToGate(building);
+                            Refresh();
+                        }
+                    };
+                    slotIdx = 1;
+                }
+            }
+
             if (queue != null)
             {
                 // Trainable Units
@@ -877,6 +919,40 @@ namespace Emberfront.UI.TacticalHUD
                     SelectionManager.Instance?.DeselectAll();
                 }
             };
+        }
+
+        public static void UpgradeWallToGate(Building wall)
+        {
+            if (wall == null) return;
+            if (!GameDatabase.TryGetBuilding("wall_door", out var gateDef)) return;
+
+            if (GameServices.Commands != null)
+            {
+                CommandBus.Submit(new BuildCommand
+                {
+                    BuildingDefId = "wall_door",
+                    Position = wall.transform.position,
+                    Yaw = wall.transform.eulerAngles.y,
+                    Queue = false
+                });
+            }
+            else
+            {
+                var bpm = BuildingPlacementManager.Instance;
+                if (bpm != null)
+                {
+                    var entry = bpm.FindEntry("wall_door");
+                    if (entry != null)
+                    {
+                        var player = PlayerState.Local;
+                        if (bpm.DeductsResources && player != null && !player.TrySpendResources(gateDef.CostBag)) return;
+                        Vector3 pos = wall.transform.position;
+                        Quaternion rot = wall.transform.rotation;
+                        wall.RemoveForUpgrade();
+                        bpm.SpawnSite(entry, pos, rot, GameAuthority.LocalSlot, null, false);
+                    }
+                }
+            }
         }
 
         private void PopulateMilitarySlots()

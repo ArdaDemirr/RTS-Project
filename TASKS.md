@@ -19,6 +19,12 @@
   - Aksiyon paneli üstündeki kategori geçiş butonlarının ("Ekonomi [Tab]" ve "Askeri [Tab]") yazı fontu, kontrastı ve arka plan vurgusunun daha belirgin ve okunabilir hale getirilmesi.
 - [ ] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:**
   - Seçili birim kartındaki "İşçi" (sınıf) ve "Oyuncu 1" metinlerinin yazı boyutunun büyütülmesi, kontrastının artırılması ve sol alt / sağ alt kısımlara dengeli biçimde yerleştirilerek okunabilirliğinin maksimize edilmesi.
+- [x] **1.11. Bina İnşaat Bildirimlerinin Sohbetten (Chat) Kaldırılması:**
+  - Binalar ve surlar tamamlandığında çıkan bildirimlerin hem alt bildirim beslemesinde (`NotificationFeedUI`) hem de sol sohbet günlüğünde (`ChatUI`) mükerrer çıkması engellendi.
+  - İnşaat tamamlanma bildirimleri yalnızca alt bildirim şeridinde sayaçla (`x4` vb.) gösterilecek şekilde ayarlandı; sohbet penceresinden tamamen iptal edildi.
+- [x] **1.12. Bina İnşaat İlerleme Paneli (`ConstructionUI`) Okunabilirlik Revizyonu:**
+  - Binalar inşa edilirken üstlerinde çıkan World-Space inşaat durum panelinin yazı boyutu, ölçeği (`canvasScale = 0.024f`), altın/bronz çerçevesi (`Panel_Border`) ve koyu yüksek kontrastlı arka planı oluşturuldu.
+  - Panel metinlerinin Türkçe yerelleştirmesi yapıldı ("İşçi bekleniyor...", "🔨 X İşçi | Can") ve çim/parlak zeminlerde dahi keskin okunabilmesi için Text Outline gölgeleri eklendi.
 
 ---
 
@@ -43,16 +49,21 @@
 ---
 
 ### 🧱 5. Duvar & Kapı Sistemi (Wall & Gate)
-- [ ] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
+- [x] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
   - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" (Upgrade to Gate) seçeneğinin belirmesi ve tıklanarak o yapının doğrudan kapıya dönüştürülebilmesi (Age of Empires tarzı).
   - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilip çakışma (kırmızı) hatası vermeden doğrudan surun üzerine inşa edilebilmesi (mevcut sur parçasının yerini otomatik olarak kapının alması).
-- [ ] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
-  - Kapıya açılma ve kapanma animasyonunun eklenmesi.
+- [x] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
+  - Kapıya açılma ve kapanma animasyonunun eklenmesi (çift kanatlı ahşap menteşe animasyonu, -95° / +95° açılma).
   - Dost birimler yaklaştığında kapının otomatik olarak açılması ve dostların geçişine izin vermesi; dost birim uzaklaşınca kapanması.
   - Düşman birimler için kapının ASLA açılmaması.
-  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
-- [ ] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu:**
-  - Surların yapım aşamasında çıkan mevcut şantiye/iskele modellerinin sur yapısına uymaması nedeniyle surlara özel yeni inşaat aşaması görselinin/modelinin belirlenip entegre edilmesi.
+  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli ve anlık geri itme); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
+  - Kapı açılma ve kapanma ses efektlerinin entegrasyonu (`GetRandomGateOpen`, `GetRandomGateClose`).
+- [x] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu & Bildirim Filtresi:**
+  - Sur ve kapıların inşa aşamasında çıkan devasa ev iskeleleri ve kaba ev ahşap iskelet modelleri (`building_stage_1..4`) surlar için devre dışı bırakıldı.
+  - Surlar ve kapılar hendekten/topraktan yükselme mekanizmasıyla entegre edildi: İnşaat başladığında görsel %85 oranında zemine gömülür ve işçiler inşa ettikçe pürüzsüzce yer yüzeyine doğru yükselir (Age of Empires tarzı).
+  - İnşaat ilerleme eşiklerinde (%25, %50, %75) hafif inşaat toz kalkma efektleri eklendi.
+  - Surlar için World-Space inşaat barı yüksekliği sur profiline uygun olarak 1.8m seviyesine indirildi (gökyüzünde asılı kalma sorunu giderildi).
+  - Çoklu sur inşasında sohbet penceresini dolduran bildirim spam'i (`Sistem: Sur inşası tamamlandı.`) filtrelendi; sur hattı için tekil debounced bildirim sağlandı.
 
 ---
 
@@ -197,3 +208,6 @@
 - [x] **Genişletilmiş SFX Paketi & Çatışma/İşçi Sesleri (6.2 ek):**
   - `Free Fantasy SFX Pack` entegre edildi: mekana/zemine göre ayak sesleri, madencilik/inşaat çekiç sesleri, kılıç savurma/çarpışma ve ok atış/saplanma sesleri zenginleştirildi.
   - Sağ tık hareket onay sesi (kullanıcı tarafından seslendirme yapılacağı için) kaldırıldı.
+- [x] **Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (5.2):**
+  - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" [Q] seçeneği belirir; tıklandığında veya Q'ya basıldığında sur temizce kapı inşasına dönüştürülür.
+  - İnşa menüsünden "Kapı" seçildiğinde mevcut dost sur hattının üzerine getirilince otomatik olarak sura ve rotasyonuna kenetlenir (snap), çakışma hatası kalkar (yeşil onay) ve inşa edildiğinde altındaki sur parçalarını otomatik olarak kapı ile değiştirir.

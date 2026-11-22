@@ -51,6 +51,9 @@ namespace Emberfront.Gameplay
 
         private GameObject _currentStageInstance;
         private int _currentStageIndex = -1;
+        private int _lastDustStage = -1;
+
+        public bool IsWallOrGate => _building != null && (WallLineLayout.IsWallId(_building.BuildingId) || WallGate.IsGateId(_building.BuildingId));
 
         public Building Building => _building;
         public float BuildTime => buildTime;
@@ -203,13 +206,18 @@ namespace Emberfront.Gameplay
             int initialHp = Mathf.Max(1, Mathf.RoundToInt(_building.MaxHp * 0.1f));
             _building.SetCurrentHp(initialHp);
 
-            // Hide the fully constructed building visual while building is under construction
+            // Hide the fully constructed building visual while building is under construction, UNLESS it's a wall or gate
             if (_visualRoot != null)
             {
-                _visualRoot.gameObject.SetActive(false);
+                _visualRoot.gameObject.SetActive(IsWallOrGate);
+                if (IsWallOrGate)
+                {
+                    _visualRoot.localScale = _originalVisualScale;
+                    _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y - _totalBuildingHeight * 0.85f, _originalVisualPos.z);
+                }
             }
 
-            // Apply starting foundation visual (Stage 1)
+            // Apply starting foundation visual (Stage 1 or ground trench for walls)
             ApplyVisualProgress(0.0f);
 
             // Spawn or attach World-Space Construction UI
@@ -224,6 +232,7 @@ namespace Emberfront.Gameplay
             uiGo.transform.SetParent(transform, false);
 
             float buildingHeight = _boxCollider != null ? _boxCollider.size.y : 3.0f;
+            if (IsWallOrGate) buildingHeight = Mathf.Min(buildingHeight, 1.8f);
             _ui = uiGo.AddComponent<ConstructionUI>();
             _ui.Initialize(_building.BuildingName, buildingHeight);
             _ui.UpdateProgress(0f, 0, _building.CurrentHp, _building.MaxHp);
@@ -231,7 +240,7 @@ namespace Emberfront.Gameplay
 
         private void SetupScaffolding()
         {
-            if (_scaffoldInstance != null || !Application.isPlaying) return;
+            if (IsWallOrGate || _scaffoldInstance != null || !Application.isPlaying) return;
 
             // Build-safe: Resources/RuntimeAssetCatalog references building_scaffolding.fbx (AssetDatabase is editor only).
             var scaffoldAsset = RuntimeAssetCatalog.Instance != null ? RuntimeAssetCatalog.Instance.scaffoldPrefab : null;
@@ -319,6 +328,24 @@ namespace Emberfront.Gameplay
         private void ApplyVisualProgress(float progress)
         {
             if (isComplete) return;
+
+            if (IsWallOrGate)
+            {
+                if (_visualRoot != null)
+                {
+                    if (!_visualRoot.gameObject.activeSelf) _visualRoot.gameObject.SetActive(true);
+                    float yOffset = -_totalBuildingHeight * 0.85f * (1f - progress);
+                    _visualRoot.localPosition = new Vector3(_originalVisualPos.x, _originalVisualPos.y + yOffset, _originalVisualPos.z);
+                }
+
+                int milestone = Mathf.FloorToInt(progress * 4f);
+                if (milestone > _lastDustStage && milestone > 0 && milestone < 4)
+                {
+                    _lastDustStage = milestone;
+                    RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.2f, new Color(0.75f, 0.7f, 0.6f, 0.7f), 1.2f);
+                }
+                return;
+            }
 
             // Progressive construction stages: 0 (0-25%), 1 (25-50%), 2 (50-75%), 3 (75-100%)
             int stage = Mathf.Clamp(Mathf.FloorToInt(progress * 4f), 0, 3);
