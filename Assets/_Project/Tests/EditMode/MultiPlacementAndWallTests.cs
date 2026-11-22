@@ -467,5 +467,32 @@ namespace Emberfront.Tests.EditMode
             Assert.IsTrue(WallLineLayout.IsWallId("wall"));
             Assert.IsFalse(WallLineLayout.IsWallId("walldoor"));
         }
+
+        [Test]
+        public void Wall_ConstructionSite_RisesFromGroundTrenchWithoutHouseScaffolding()
+        {
+            var wallGo = new GameObject("TestWallSite");
+            _spawned.Add(wallGo);
+            var col = wallGo.AddComponent<BoxCollider>();
+            col.size = new Vector3(1f, 3f, 1f);
+
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(wallGo.transform);
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.transform.SetParent(visual.transform);
+
+            var b = wallGo.AddComponent<Building>();
+            b.Initialize("wall", "Wall", 500, new Vector2Int(1, 1));
+
+            var site = wallGo.AddComponent<ConstructionSite>();
+            site.Initialize(b, 20f);
+
+            Assert.IsTrue(site.IsWallOrGate, "Wall must be identified as wall or gate");
+            Assert.IsTrue(visual.activeSelf, "Wall visual should stay active during trench rise");
+            Assert.Less(visual.transform.localPosition.y, 0f, "Wall visual starts submerged in the trench");
+
+            site.Complete();
+            Assert.AreEqual(0f, visual.transform.localPosition.y, 0.01f, "Completed wall returns to level position");
+        }
     }
 }

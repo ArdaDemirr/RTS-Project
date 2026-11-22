@@ -52,8 +52,12 @@
   - Düşman birimler için kapının ASLA açılmaması.
   - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli ve anlık geri itme); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
   - Kapı açılma ve kapanma ses efektlerinin entegrasyonu (`GetRandomGateOpen`, `GetRandomGateClose`).
-- [ ] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu:**
-  - Surların yapım aşamasında çıkan mevcut şantiye/iskele modellerinin sur yapısına uymaması nedeniyle surlara özel yeni inşaat aşaması görselinin/modelinin belirlenip entegre edilmesi.
+- [x] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu & Bildirim Filtresi:**
+  - Sur ve kapıların inşa aşamasında çıkan devasa ev iskeleleri ve kaba ev ahşap iskelet modelleri (`building_stage_1..4`) surlar için devre dışı bırakıldı.
+  - Surlar ve kapılar hendekten/topraktan yükselme mekanizmasıyla entegre edildi: İnşaat başladığında görsel %85 oranında zemine gömülür ve işçiler inşa ettikçe pürüzsüzce yer yüzeyine doğru yükselir (Age of Empires tarzı).
+  - İnşaat ilerleme eşiklerinde (%25, %50, %75) hafif inşaat toz kalkma efektleri eklendi.
+  - Surlar için World-Space inşaat barı yüksekliği sur profiline uygun olarak 1.8m seviyesine indirildi (gökyüzünde asılı kalma sorunu giderildi).
+  - Çoklu sur inşasında sohbet penceresini dolduran bildirim spam'i (`Sistem: Sur inşası tamamlandı.`) filtrelendi; sur hattı için tekil debounced bildirim sağlandı.
 
 ---
 
