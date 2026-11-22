@@ -13,6 +13,12 @@
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
 - [ ] **1.6. UI Okunabilirlik İyileştirmesi:**
   - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
+- [ ] **1.8. İnfo Paneli Detay Butonunun (`[+]`) Kaldırılması:**
+  - Birim/Bina bilgi kartının (`UnitInfoUI`) sağ üst köşesinde yer alan `[+]` detay açma/kapama butonunun tamamen kaldırılması; panelin diğer tüm özelliklerine ve düzenine dokunulmaması.
+- [ ] **1.9. Aksiyon Paneli Kategori Butonlarının Okunabilirliği (`Ekonomi [Tab]` / `Askeri [Tab]`):**
+  - Aksiyon paneli üstündeki kategori geçiş butonlarının ("Ekonomi [Tab]" ve "Askeri [Tab]") yazı fontu, kontrastı ve arka plan vurgusunun daha belirgin ve okunabilir hale getirilmesi.
+- [ ] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:**
+  - Seçili birim kartındaki "İşçi" (sınıf) ve "Oyuncu 1" metinlerinin yazı boyutunun büyütülmesi, kontrastının artırılması ve sol alt / sağ alt kısımlara dengeli biçimde yerleştirilerek okunabilirliğinin maksimize edilmesi.
 
 ---
 
@@ -27,6 +33,8 @@
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
   - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
   - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
+- [ ] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):**
+  - Çatışma sırasında bazı askerlerin hedefe saldıramayıp kilitlenmesi / bug'a girmesi sorununun giderilmesi (hedef takip algoritması, menzil kontrolleri, duruş ve animasyon kilitlerinin çözülmesi).
 
 ---
 
@@ -35,12 +43,25 @@
 ---
 
 ### 🧱 5. Duvar & Kapı Sistemi (Wall & Gate)
+- [ ] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
+  - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" (Upgrade to Gate) seçeneğinin belirmesi ve tıklanarak o yapının doğrudan kapıya dönüştürülebilmesi (Age of Empires tarzı).
+  - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilip çakışma (kırmızı) hatası vermeden doğrudan surun üzerine inşa edilebilmesi (mevcut sur parçasının yerini otomatik olarak kapının alması).
+- [ ] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
+  - Kapıya açılma ve kapanma animasyonunun eklenmesi.
+  - Dost birimler yaklaştığında kapının otomatik olarak açılması ve dostların geçişine izin vermesi; dost birim uzaklaşınca kapanması.
+  - Düşman birimler için kapının ASLA açılmaması.
+  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
+- [ ] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu:**
+  - Surların yapım aşamasında çıkan mevcut şantiye/iskele modellerinin sur yapısına uymaması nedeniyle surlara özel yeni inşaat aşaması görselinin/modelinin belirlenip entegre edilmesi.
 
 ---
 
 ### 🔊 6. Ses, Müzik & Seslendirme
 - [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
+- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri:**
+  - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
+  - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
     - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).
@@ -169,3 +190,10 @@
   - Ses dosyası yok: `SfxSynth` sesleri kodla üretir (yumuşak, plastik/oyuncak tınılı kısa sesler, önbellekli `AudioClip`), `SfxService` çalışma anında kurulur (12 AudioSource havuzu, ses seviyesi, ses başına bekleme süresi). Seçim tıkı, hareket/saldırı onayı (`CommandBus.OnResult`), bina yerleştirme, bina tamamlanma, birim eğitimi, vuruş/ölüm tıkırtısı, yetersiz kaynak/nüfus vızıltısı ve çağ atlama fanfarı; yalnızca yerel oyuncuyu ilgilendiren olaylar çalınır.
 - [x] **Oyun Ekonomisi ve Kaynak Dengelemesi (7.3) (Can):**
   - `tools/balance/analyze.py` ile gelir/maliyet/birim verimi/yapı sırası simülasyonu/harita kaynak analizi; Dragoon'dan zayıf Horse Archer ucuzlatıldı, ev maliyeti 60 odun, altın 0.8 / taş 0.75 hız ve taş 500 miktar. Ayrıntı: `tools/balance/REPORT.md`.
+- [x] **3D Ses Yarıçapı & Zemin Odaklı Dinleyici (Spatial Proximity Culling) (6.3 ek):**
+  - Kamera haritanın diğer ucundayken işçi çalışma ve savaş seslerinin duyulması engellendi (`RTSAudioUtility`). Zemin odaklı dinleyici (`GroundFocalPoint`) ve ekran/görüş alanı mesafesi hesaplanarak tüm SFX'ler kameranın baktığı alana göre 3D uzamda dinamik olarak kısıldı/susturuldu.
+- [x] **Ambiyanstan Çekirge Seslerinin Kaldırılması (6.3.1 revizyon):**
+  - Kullanıcı geri bildirimi doğrultusunda çayır ambiyansındaki çekirge sesleri tamamen temizlendi; derin orman, rüzgar ve gece ambiyansı korundu.
+- [x] **Genişletilmiş SFX Paketi & Çatışma/İşçi Sesleri (6.2 ek):**
+  - `Free Fantasy SFX Pack` entegre edildi: mekana/zemine göre ayak sesleri, madencilik/inşaat çekiç sesleri, kılıç savurma/çarpışma ve ok atış/saplanma sesleri zenginleştirildi.
+  - Sağ tık hareket onay sesi (kullanıcı tarafından seslendirme yapılacağı için) kaldırıldı.
