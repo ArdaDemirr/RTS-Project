@@ -136,13 +136,13 @@ namespace Emberfront.UI.TacticalHUD
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + RefreshInterval;
 
-            if (_panel == null && !BuildPanel()) return;
+            if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
             Refresh();
         }
 
         public void Refresh()
         {
-            if (_panel == null) return;
+            if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
 
             // Global queue panel is ALWAYS visible per user request
             if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
@@ -222,6 +222,14 @@ namespace Emberfront.UI.TacticalHUD
             if (hud == null) return false;
             var canvas = hud.GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.rootCanvas.transform : hud.transform;
+
+            if (_panel != null)
+            {
+                DestroyImmediate(_panel.gameObject);
+                _panel = null;
+            }
+            var old = parent.Find("GlobalQueuePanel");
+            if (old != null) DestroyImmediate(old.gameObject);
 
             var tmp = hud.GetComponentInChildren<TextMeshProUGUI>(true);
             if (tmp != null) _font = tmp.font;

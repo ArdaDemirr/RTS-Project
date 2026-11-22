@@ -70,6 +70,8 @@ namespace Emberfront.UI.TacticalHUD
             if (queueTitleText != null) queueTitleText.gameObject.SetActive(false);
             var qt = transform.Find("QueueTitle");
             if (qt != null) qt.gameObject.SetActive(false);
+            var mb = transform.Find("MidBackground");
+            if (mb != null) mb.gameObject.SetActive(false);
 
             // Also search all child text elements for legacy "Üretim Sırası" text and deactivate
             var allTexts = GetComponentsInChildren<TextMeshProUGUI>(true);
@@ -81,14 +83,35 @@ namespace Emberfront.UI.TacticalHUD
                     txt.gameObject.SetActive(false);
                 }
             }
+            var allLegacyTexts = GetComponentsInChildren<UnityEngine.UI.Text>(true);
+            for (int t = 0; t < allLegacyTexts.Length; t++)
+            {
+                var txt = allLegacyTexts[t];
+                if (txt != null && (txt.name == "QueueTitle" || (txt.text != null && txt.text.Contains("Üretim"))))
+                {
+                    txt.gameObject.SetActive(false);
+                }
+            }
         }
+
+        private int _lastQueueCount = -1;
+        private string _lastFirstItemId = null;
 
         private void Update()
         {
             if (_boundQueue == null || !_boundQueue.IsTraining)
             {
                 if (gameObject.activeSelf) gameObject.SetActive(false);
+                _lastQueueCount = -1;
+                _lastFirstItemId = null;
                 return;
+            }
+
+            int count = _boundQueue.Queue.Count;
+            string firstId = count > 0 ? _boundQueue.Queue[0].Id : null;
+            if (count != _lastQueueCount || firstId != _lastFirstItemId)
+            {
+                Refresh();
             }
 
             // Real-time radial pie progress update on active slot 0
@@ -283,13 +306,22 @@ namespace Emberfront.UI.TacticalHUD
                         slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : string.Empty;
                     }
 
-                    // Hide legacy linear progress bar
+                    // Hide legacy linear progress bar and background
+                    var progBg = container.transform.Find("ProgBg");
+                    if (progBg != null) progBg.gameObject.SetActive(false);
+
                     if (slotProgressBars[i] != null)
                     {
                         slotProgressBars[i].gameObject.SetActive(false);
-                        if (slotProgressBars[i].transform.parent != null && slotProgressBars[i].transform.parent.name == "ProgBg")
+                    }
+
+                    // Hide any rogue text that is not inside CountBadge
+                    var allSlotTmps = container.GetComponentsInChildren<TextMeshProUGUI>(true);
+                    for (int t = 0; t < allSlotTmps.Length; t++)
+                    {
+                        if (badgeTr == null || allSlotTmps[t].transform.parent != badgeTr)
                         {
-                            slotProgressBars[i].transform.parent.gameObject.SetActive(false);
+                            allSlotTmps[t].gameObject.SetActive(false);
                         }
                     }
                 }
@@ -307,13 +339,26 @@ namespace Emberfront.UI.TacticalHUD
                     var badgeTr = container.transform.Find("CountBadge");
                     if (badgeTr != null) badgeTr.gameObject.SetActive(false);
 
+                    if (slotCountTexts[i] != null)
+                    {
+                        slotCountTexts[i].text = string.Empty;
+                    }
+
+                    var progBg = container.transform.Find("ProgBg");
+                    if (progBg != null) progBg.gameObject.SetActive(false);
+
+                    var directCount = container.transform.Find("Count");
+                    if (directCount != null) directCount.gameObject.SetActive(false);
+
+                    var allSlotTmps = container.GetComponentsInChildren<TextMeshProUGUI>(true);
+                    for (int t = 0; t < allSlotTmps.Length; t++)
+                    {
+                        allSlotTmps[t].gameObject.SetActive(false);
+                    }
+
                     if (slotProgressBars[i] != null)
                     {
                         slotProgressBars[i].gameObject.SetActive(false);
-                        if (slotProgressBars[i].transform.parent != null && slotProgressBars[i].transform.parent.name == "ProgBg")
-                        {
-                            slotProgressBars[i].transform.parent.gameObject.SetActive(false);
-                        }
                     }
                 }
             }

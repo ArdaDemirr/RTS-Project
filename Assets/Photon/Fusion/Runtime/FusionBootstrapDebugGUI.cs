@@ -96,49 +96,51 @@ namespace Fusion {
       }
 
       if (EnableHotkeys) {
-        if (Input.GetKeyDown(KeyCode.I)) {
-          _networkDebugStart.StartSinglePlayer();
-        }
-
-        if (Input.GetKeyDown(KeyCode.H)) {
-          if (IsMultiplePeerMode) {
-            StartHostWithClients(_networkDebugStart);
-          } else {
-            _networkDebugStart.StartHost();
+        try {
+          if (Input.GetKeyDown(KeyCode.I)) {
+            _networkDebugStart.StartSinglePlayer();
           }
-        }
 
-        if (Input.GetKeyDown(KeyCode.S)) {
-          if (IsMultiplePeerMode) {
-            StartServerWithClients(_networkDebugStart);
-          } else {
-            _networkDebugStart.StartServer();
+          if (Input.GetKeyDown(KeyCode.H)) {
+            if (IsMultiplePeerMode) {
+              StartHostWithClients(_networkDebugStart);
+            } else {
+              _networkDebugStart.StartHost();
+            }
           }
-        }
 
-        if (Input.GetKeyDown(KeyCode.C)) {
-          if (IsMultiplePeerMode) {
-            StartMultipleClients(nds);
-          } else {
-            nds.StartClient();
+          if (Input.GetKeyDown(KeyCode.S)) {
+            if (IsMultiplePeerMode) {
+              StartServerWithClients(_networkDebugStart);
+            } else {
+              _networkDebugStart.StartServer();
+            }
           }
-        }
 
-        if (Input.GetKeyDown(KeyCode.A)) {
-          if (IsMultiplePeerMode) {
-            StartMultipleAutoClients(nds);
-          } else {
-            nds.StartAutoClient();
+          if (Input.GetKeyDown(KeyCode.C)) {
+            if (IsMultiplePeerMode) {
+              StartMultipleClients(nds);
+            } else {
+              nds.StartClient();
+            }
           }
-        }
 
-        if (Input.GetKeyDown(KeyCode.P)) {
-          if (IsMultiplePeerMode) {
-            StartMultipleSharedClients(nds);
-          } else {
-            nds.StartSharedClient();
+          if (Input.GetKeyDown(KeyCode.A)) {
+            if (IsMultiplePeerMode) {
+              StartMultipleAutoClients(nds);
+            } else {
+              nds.StartAutoClient();
+            }
           }
-        }
+
+          if (Input.GetKeyDown(KeyCode.P)) {
+            if (IsMultiplePeerMode) {
+              StartMultipleSharedClients(nds);
+            } else {
+              nds.StartSharedClient();
+            }
+          }
+        } catch (System.InvalidOperationException) {}
       }
     }
 

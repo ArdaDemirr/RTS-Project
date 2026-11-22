@@ -89,7 +89,7 @@ namespace Emberfront.UI.TacticalHUD
             if (Time.unscaledTime < _nextRefresh) return;
             _nextRefresh = Time.unscaledTime + RefreshInterval;
 
-            if (_panel == null && !BuildPanel()) return;
+            if ((_panel == null || _uiSlots.Count < MaxSlots) && !BuildPanel()) return;
 
             FindSelectedGarrison();
             Refresh();
@@ -105,7 +105,7 @@ namespace Emberfront.UI.TacticalHUD
 
         public void Refresh()
         {
-            if (_panel == null) return;
+            if ((_panel == null || _uiSlots.Count < MaxSlots) && !BuildPanel()) return;
 
             if (_currentBuilding == null || _currentBuilding.IsDead || _currentGarrison == null || _currentGarrison.Count == 0)
             {
@@ -114,6 +114,9 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
+
+            _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+            _panel.anchoredPosition = new Vector2(512f, 335f);
 
             // Group garrisoned units: up to 5 per slot
             GroupGarrisonUnits(_currentGarrison.GarrisonedUnits, _groupedSlots);
@@ -218,6 +221,14 @@ namespace Emberfront.UI.TacticalHUD
             var canvas = hud.GetComponentInParent<Canvas>();
             var parent = canvas != null ? canvas.rootCanvas.transform : hud.transform;
 
+            if (_panel != null)
+            {
+                DestroyImmediate(_panel.gameObject);
+                _panel = null;
+            }
+            var old = parent.Find("GarrisonQueuePanel");
+            if (old != null) DestroyImmediate(old.gameObject);
+
             var tmp = hud.GetComponentInChildren<TextMeshProUGUI>(true);
             if (tmp != null) _font = tmp.font;
 
@@ -229,7 +240,7 @@ namespace Emberfront.UI.TacticalHUD
             _panel.anchorMin = Vector2.zero;
             _panel.anchorMax = Vector2.zero;
             _panel.pivot = Vector2.zero;
-            _panel.anchoredPosition = new Vector2(512f, 320f);
+            _panel.anchoredPosition = new Vector2(512f, 335f);
             _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
 
             var bg = go.GetComponent<Image>();

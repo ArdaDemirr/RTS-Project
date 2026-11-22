@@ -1,4 +1,4 @@
-﻿#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+﻿#if ENABLE_INPUT_SYSTEM
 #define NEW_INPUT
 using UnityEngine.InputSystem;
 #endif
@@ -27,31 +27,57 @@ public static class InputHelper
 	public static bool GetKey(KeyCode key)
     {
 		#if NEW_INPUT
-		return IsKeySupported(key)
-		&& Keyboard.current[key.ToKey()].isPressed;
-
+		try
+		{
+			return IsKeySupported(key)
+			&& Keyboard.current != null
+			&& Keyboard.current[key.ToKey()].isPressed;
+		}
+		catch { return false; }
 		#else
-        return Input.GetKey(key);
+		try
+		{
+			return Input.GetKey(key);
+		}
+		catch { return false; }
 		#endif
     }
 
     public static bool GetKeyDown(KeyCode key)
     {
 		#if NEW_INPUT
-        return IsKeySupported(key)
-                && Keyboard.current[key.ToKey()].wasPressedThisFrame;
+		try
+		{
+			return IsKeySupported(key)
+			&& Keyboard.current != null
+			&& Keyboard.current[key.ToKey()].wasPressedThisFrame;
+		}
+		catch { return false; }
 		#else
-        return Input.GetKeyDown(key);
+		try
+		{
+			return Input.GetKeyDown(key);
+		}
+		catch { return false; }
 		#endif
     }
 
     public static bool GetKeyUp(KeyCode key)
     {
 		#if NEW_INPUT
-        return IsKeySupported(key)
-            && Keyboard.current[key.ToKey()].wasReleasedThisFrame;
+		try
+		{
+			return IsKeySupported(key)
+			&& Keyboard.current != null
+			&& Keyboard.current[key.ToKey()].wasReleasedThisFrame;
+		}
+		catch { return false; }
 		#else
-        return Input.GetKeyDown(key);
+		try
+		{
+			return Input.GetKeyUp(key);
+		}
+		catch { return false; }
 		#endif
     }
 
