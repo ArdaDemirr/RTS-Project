@@ -220,6 +220,13 @@ namespace Emberfront.Gameplay
 
         static bool IsLocal(PlayerSlot slot) => slot == GameAuthority.LocalSlot;
 
+        /// <summary>
+        /// Pure "involves the local player" rule for a hit: the victim is ours or the attacker's owner is us. The attacker
+        /// slot comes from the attacker Unit on the host, or from the replicated LastHitBy on clients; None never matches.
+        /// </summary>
+        public static bool InvolvesLocal(PlayerSlot victimOwner, PlayerSlot attackerSlot, PlayerSlot localSlot) =>
+            localSlot != PlayerSlot.None && (victimOwner == localSlot || attackerSlot == localSlot);
+
         void HandleCommandResult(GameCommand cmd, CommandResult result)
         {
             if (cmd == null || !IsLocal(cmd.Issuer)) return;
@@ -241,8 +248,7 @@ namespace Emberfront.Gameplay
         void HandleUnitDamaged(Unit victim, int damage, Unit attacker)
         {
             if (victim == null) return;
-            bool involvesLocal = IsLocal(victim.Owner) || (attacker != null && IsLocal(attacker.Owner));
-            if (!involvesLocal) return;
+            if (!InvolvesLocal(victim.Owner, Unit.AttackerSlotOf(victim, attacker), GameAuthority.LocalSlot)) return;
 
             // Only play if within earshot of the camera (combat sounds follow proximity)
             if (!SoundEffectCatalog.IsWithinEarshot(victim.transform.position)) return;
@@ -254,7 +260,7 @@ namespace Emberfront.Gameplay
 
         void HandleBuildingDamaged(Building building, int damage)
         {
-            if (building == null || !IsLocal(building.Owner)) return;
+            if (building == null || !InvolvesLocal(building.Owner, building.LastAttackerSlot, GameAuthority.LocalSlot)) return;
             if (!SoundEffectCatalog.IsWithinEarshot(building.transform.position)) return;
 
             if (NeedsBuildingHitSynth(GameAuthority.IsAuthority)) PlayInternal(SfxId.Hit, 0.8f, 0.8f);

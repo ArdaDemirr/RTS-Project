@@ -15,6 +15,7 @@ namespace Emberfront.Network.Commands
     public class FusionCommandTransport : ICommandTransport
     {
         public static readonly ReliableKey CommandKey = ReliableKey.FromInts(0x454D4252, 1, 0, 0);   // "EMBR", channel 1
+        public static readonly ReliableKey ResultKey = ReliableKey.FromInts(0x454D4252, 4, 0, 0);    // host -> issuing client: rejection verdict
         const int MaxPayloadBytes = 1024;   // a 32-unit move is ~150 bytes; anything far larger is garbage or abuse
 
         readonly NetworkRunner _runner;
@@ -30,10 +31,20 @@ namespace Emberfront.Network.Commands
             _runner.SendReliableDataToServer(CommandKey, CommandCodec.Encode(cmd));
         }
 
-        /// <summary>Host side: called from the runner callback. Returns false when the data was not a command for us.</summary>
+        /// <summary>
+        /// Called from the runner callback. Host: a client's command (execute, send a rejection back to that client).
+        /// Client: the host's rejection of one of our commands. Returns false when the data was not for us.
+        /// </summary>
         public static bool HandleReceived(NetworkRunner runner, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> data,
                                           Func<PlayerRef, PlayerSlot> slotOf)
         {
+            if (key == ResultKey)
+            {
+                if (runner.IsServer) return true;   // verdicts only ever flow to clients
+                if (CommandResultCodec.TryDecode(data.ToArray(), out uint seq, out var verdict)) CommandBus.ReportRemoteResult(seq, verdict);
+                else GameLog.Warn("CMD", "undecodable command result dropped");
+                return true;
+            }
             if (key != CommandKey) return false;
             if (!runner.IsServer) return true;   // commands only ever flow to the host
 
@@ -46,7 +57,12 @@ namespace Emberfront.Network.Commands
             catch (Exception e) { GameLog.Warn("CMD", $"{slot}: undecodable command dropped ({e.GetType().Name})"); return true; }
 
             cmd.Issuer = slot;   // never trust the issuer the client wrote (plan §6.6)
-            CommandBus.ReportResult(cmd, CommandExecutor.Execute(cmd));
+            var result = CommandExecutor.Execute(cmd);
+            CommandBus.ReportResult(cmd, result);
+            // only rejections go back (accepted orders show up in the replicated state); the client's pre-checks cannot
+            // see races (resources spent meanwhile, spot taken, fog, full queue), so without this it would fail silently
+            if (!result.Ok && sender != runner.LocalPlayer)
+                runner.SendReliableDataToPlayer(sender, ResultKey, CommandResultCodec.Encode(cmd.ClientSeq, result));
             return true;
         }
     }

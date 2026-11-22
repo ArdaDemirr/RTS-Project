@@ -334,10 +334,30 @@ namespace Emberfront.Gameplay
             if (!_active.Contains(this)) _active.Add(this);
         }
 
+        /// <summary>
+        /// Owner slot of whoever dealt the latest damage (None = demolish / no attack). Set before OnAnyBuildingDamaged
+        /// fires and replicated by BuildingNetSync, so clients can tell a killing blow from a demolish and SFX can tell
+        /// "my unit hit an enemy building".
+        /// </summary>
+        public PlayerSlot LastAttackerSlot { get; private set; } = PlayerSlot.None;
+
+        /// <summary>
+        /// Attacker of a building hit when the caller does not say: buildings are only attacked by enemy players' units
+        /// (1v1, animals never attack buildings), so it is the owner's opponent. A neutral building has no known attacker.
+        /// </summary>
+        public static PlayerSlot InferAttackerSlot(PlayerSlot owner) =>
+            owner == PlayerSlot.P1 ? PlayerSlot.P2 : owner == PlayerSlot.P2 ? PlayerSlot.P1 : PlayerSlot.None;
+
         public void TakeDamage(int damage)
+        {
+            TakeDamage(damage, InferAttackerSlot(owner));
+        }
+
+        public void TakeDamage(int damage, PlayerSlot attackerSlot)
         {
             if (currentHp <= 0) return;
 
+            LastAttackerSlot = attackerSlot;
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
             OnAnyBuildingDamaged?.Invoke(this, damage);
@@ -362,6 +382,7 @@ namespace Emberfront.Gameplay
         public void Demolish()
         {
             if (currentHp <= 0) return;
+            LastAttackerSlot = PlayerSlot.None;   // not an attack: clients collapse it without an under-attack alert
             currentHp = 0;
             OnHpChanged?.Invoke(0, maxHp);
             Die();
@@ -378,7 +399,8 @@ namespace Emberfront.Gameplay
                 SelectionManager.Instance.DeselectUnit(selectable);
             }
             if (obstacle != null) obstacle.enabled = false;
-            if (boxCollider != null) boxCollider.enabled = false;
+            // the destroy lands at the end of the frame: take every collider out of picking and placement now
+            foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
             if (VisibilityService.Instance != null) VisibilityService.Instance.Refresh();
             if (Application.isPlaying) EntitySpawner.Destroy(gameObject);
             else DestroyImmediate(gameObject);
@@ -388,19 +410,25 @@ namespace Emberfront.Gameplay
 
         /// <summary>
         /// Client side: apply the HP the host replicated. A drop that leaves the building standing is attack damage
-        /// (raises OnAnyBuildingDamaged for under-attack alerts, like the host's TakeDamage). A drop to 0 may be the
-        /// owner's demolish, which the host applies without the event, so it is set silently (the building collapses
-        /// either way). Increases (construction, repair) and the first sync never count as damage.
+        /// (raises OnAnyBuildingDamaged for under-attack alerts, like the host's TakeDamage). A drop to 0 is a killing
+        /// blow when the host reports an attacker (<paramref name="attackerSlot"/> != None), else the owner's demolish,
+        /// which the host applies without the event, so it is set silently (the building collapses either way).
+        /// Increases (construction, repair) and the first sync never count as damage.
         /// </summary>
-        public void ApplyReplicatedHp(int hp, bool firstSync)
+        public void ApplyReplicatedHp(int hp, bool firstSync, PlayerSlot attackerSlot = PlayerSlot.None)
         {
             if (hp == currentHp) return;
-            if (!firstSync && hp > 0 && hp < currentHp) TakeDamage(currentHp - hp);
+            if (IsReplicatedHit(currentHp, hp, firstSync, attackerSlot)) TakeDamage(currentHp - hp, attackerSlot);
             else SetCurrentHp(hp);
         }
 
+        /// <summary>Pure rule of <see cref="ApplyReplicatedHp"/>: does this replicated HP change count as an attack hit?</summary>
+        public static bool IsReplicatedHit(int currentHp, int newHp, bool firstSync, PlayerSlot attackerSlot) =>
+            !firstSync && newHp < currentHp && (newHp > 0 || attackerSlot != PlayerSlot.None);
+
         public void SetCurrentHp(int hp)
         {
+            if (hp <= 0) LastAttackerSlot = PlayerSlot.None;   // a non-attack drop to 0 (demolish, cancel): not a killing blow
             currentHp = Mathf.Clamp(hp, 0, maxHp);
             OnHpChanged?.Invoke(currentHp, maxHp);
 

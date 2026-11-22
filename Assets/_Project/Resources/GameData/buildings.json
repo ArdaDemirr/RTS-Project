@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "buildings": [
-    { "id": "town_center", "name": "Town Center", "cost": {}, "hp": 2400, "build_time": 0, "size": [4, 4],
+    { "id": "town_center", "name": "Town Center", "cost": { "wood": 350 }, "hp": 2400, "build_time": 0, "size": [4, 4],
       "pop_bonus": 10, "requires": [], "age": 1, "trains": ["worker"], "researches": ["age_2", "wheelbarrow"],
       "dropoff": ["wood", "food", "gold", "stone"], "vision": 40, "starter": true,
       "attack": { "damage": 6, "range": 10, "interval": 2.0, "vs_building": false },

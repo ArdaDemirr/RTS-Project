@@ -191,7 +191,9 @@ namespace Emberfront.UI.TacticalHUD
         {
             UpdateHiddenWhenMatchOver();
             // LocalSlot can change after the portrait spawned (online client becomes P2): respawn with the right team material
-            if (_unitPrefab != null && _unitInstance != null && Emberfront.Core.GameAuthority.LocalSlot != _spawnedSlot)
+            // After a disconnect GameAuthority resets to P1/offline: keep the online team colour instead of flipping to blue.
+            if (_unitPrefab != null && _unitInstance != null && Emberfront.Core.GameAuthority.LocalSlot != _spawnedSlot
+                && (Emberfront.Core.GameAuthority.IsOnline || !_spawnedOnline))
                 SpawnUnitVisual(_unitPrefab);
             UpdateSlideDrawer();
             UpdateTalkState();
@@ -649,11 +651,13 @@ namespace Emberfront.UI.TacticalHUD
 
         private GameObject _unitPrefab;
         private Emberfront.Core.PlayerSlot _spawnedSlot;
+        private bool _spawnedOnline;
 
         private void SpawnUnitVisual(GameObject unitPrefab)
         {
             _unitPrefab = unitPrefab;
             _spawnedSlot = Emberfront.Core.GameAuthority.LocalSlot;
+            _spawnedOnline = Emberfront.Core.GameAuthority.IsOnline;
             if (_unitInstance != null)
             {
                 Destroy(_unitInstance);

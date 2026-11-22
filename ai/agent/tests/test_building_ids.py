@@ -106,3 +106,19 @@ def test_invalid_schema_file_raises_clear_error(monkeypatch, tmp_path):
             fn()
         assert str(bad_file) in str(exc_info.value)
         bad_file.unlink()
+
+
+def test_placeable_false_building_is_not_ai_buildable(monkeypatch, tmp_path):
+    rows = _building_rows()
+    for b in rows:
+        if b["id"] == "market":
+            b["placeable"] = False
+    (tmp_path / "buildings.json").write_text(json.dumps({"buildings": rows}), encoding="utf-8")
+    monkeypatch.setenv("RTS_GAMEDATA_DIR", str(tmp_path))
+    allb, ok = load_building_ids()
+    assert "market" in allb and "market" not in ok and "house" in ok
+
+
+def test_town_center_cost_matches_unity_fallback():
+    tc = next(b for b in _building_rows() if b["id"] == "town_center")
+    assert tc["cost"] == {"wood": 350}  # BuildingPlacementManager catalog fallback (350 wood)

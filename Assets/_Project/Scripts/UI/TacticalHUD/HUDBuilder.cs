@@ -121,12 +121,12 @@ namespace Emberfront.UI.TacticalHUD
             var actionGridUI = actionGridGo.AddComponent<ActionGridUI>();
 
             // Worker Tab Row (Top of Action Grid)
-            var tabRowGo = CreatePanel(actionGridGo.transform, "TabHeaderRow", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -18), new Vector2(440, 26));
-            var ecoBtn = CreateButton(tabRowGo.transform, "EcoTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(120, 24));
-            CreateText(ecoBtn.transform, "Txt", "<color=#FFF040>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), Color.white, FontStyles.Bold);
+            var tabRowGo = CreatePanel(actionGridGo.transform, "TabHeaderRow", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(440, 30));
+            var ecoBtn = CreateButton(tabRowGo.transform, "EcoTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(128, 28));
+            CreateText(ecoBtn.transform, "Txt", "<color=#FFF040>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>", 15, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(124, 24), Color.white, FontStyles.Bold);
 
-            var milBtn = CreateButton(tabRowGo.transform, "MilTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(126, 0), new Vector2(120, 24));
-            CreateText(milBtn.transform, "Txt", "<color=#DCD4C4>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>", 12, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(116, 20), Color.white, FontStyles.Bold);
+            var milBtn = CreateButton(tabRowGo.transform, "MilTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(134, 0), new Vector2(128, 28));
+            CreateText(milBtn.transform, "Txt", "<color=#F2EBDD>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>", 15, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(124, 24), Color.white, FontStyles.Bold);
 
             var tabTitleTxt = CreateText(tabRowGo.transform, "TabTitle", "EKONOMİ & SİVİL", 13, font, TextAlignmentOptions.MidlineRight, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4, 0), new Vector2(180, 22), new Color(0.95f, 0.95f, 0.95f), FontStyles.Bold);
 
@@ -244,8 +244,8 @@ namespace Emberfront.UI.TacticalHUD
             var titleTxt = CreateText(bannerGo.transform, "UnitTitle", "Şövalye", 18, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(320, 34), new Color(1f, 0.92f, 0.45f), FontStyles.Bold);
 
             // Subtitle (Left) & Owner (Right)
-            var subTitleTxt = CreateText(unitInfoGo.transform, "Subtitle", "Sınıf: Süvari", 14, font, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28, -62), new Vector2(240, 22), new Color(0.7f, 0.88f, 1f));
-            var ownerTxt = CreateText(unitInfoGo.transform, "Owner", "Oyuncu 1", 14, font, TextAlignmentOptions.TopRight, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28, -62), new Vector2(180, 22), new Color(0.4f, 1f, 0.4f), FontStyles.Bold);
+            var subTitleTxt = CreateText(unitInfoGo.transform, "Subtitle", "Sınıf: Süvari", 18, font, TextAlignmentOptions.BottomLeft, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28, 16), new Vector2(240, 26), new Color(0.86f, 0.95f, 1f), FontStyles.Bold);
+            var ownerTxt = CreateText(unitInfoGo.transform, "Owner", "Oyuncu 1", 18, font, TextAlignmentOptions.BottomRight, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28, 16), new Vector2(200, 26), new Color(0.49f, 1f, 0.49f), FontStyles.Bold);
 
             // Health Bar Group (Hp_frame outer frame with Hp_line fill: 440x22)
             var hpGroup = CreatePanel(unitInfoGo.transform, "HealthBarGroup", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -90), new Vector2(440, 22));

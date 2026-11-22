@@ -20,6 +20,9 @@ namespace Emberfront.Gameplay
         [Tooltip("Binalar icin zemin dikdortgen secim cercevesi (AoE stili)")]
         [SerializeField] private Transform boxOutlineTransform;
 
+        [Tooltip("TASKS 7.11: sari isik sutunu (varsayilan kapali, sade zemin halkasi kullanilir)")]
+        [SerializeField] private bool showBeam = false;
+
         [Header("Ground Ring Rotation")]
         [SerializeField] private float ringRotationSpeed = 30.0f; // degrees / second
 
@@ -134,7 +137,8 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            if (rebuildBeam)
+            // TASKS 7.11: the yellow sun-pillar is off by default; selection shows the ground ring / box only.
+            if (rebuildBeam && showBeam)
             {
                 BuildBeamHierarchy(isBuilding);
             }

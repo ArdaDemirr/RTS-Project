@@ -80,6 +80,9 @@ namespace Emberfront.Core
             if (lower.Contains("farm")) return "farm";
             if (lower.Contains("lumber")) return "lumber_camp";
             if (lower.Contains("mining") || lower.Contains("mine")) return "mining_camp";
+            // wall pieces before the tower rule: "WallTowers_Door_FirstAge" is the gate, "WallTowers_FirstAge" a wall piece
+            if (lower.Contains("wall") && (lower.Contains("door") || lower.Contains("gate"))) return "wall_door";
+            if (lower.Contains("walltower") || lower.Contains("wall_tower")) return "wall";
             if (lower.Contains("watch_tower") || lower.Contains("watchtower") || lower.Contains("tower")) return "watch_tower";
             if (lower.Contains("market")) return "market";
             if (lower.Contains("blacksmith")) return "blacksmith";

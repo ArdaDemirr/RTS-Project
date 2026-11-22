@@ -150,3 +150,13 @@ def test_decision(client):
     r = client.post("/v1/decision", json={"match_id": "RoomA-P1", "plan_id": "p", "approved": True}, headers=AUTH)
     assert r.status_code == 200 and r.json() == {"ok": True}
     assert client.post("/v1/decision", json={"match_id": "m"}, headers=AUTH).status_code == 422
+
+
+def test_llm_429_is_written_to_the_event_log(client):
+    import httpx
+    from agent.llm import openai_compat
+    openai_compat._emit_rate_limit("groq:test", httpx.Response(429, json={"error": {"type": "tokens", "message": "TPM"}},
+                                                               headers={"retry-after": "7"}))
+    line = json.loads((client.tmp / "gateway.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert line["event"] == "llm_rate_limit" and line["status"] == 429 and line["retry_after"] == "7"
+    assert line["provider"] == "groq:test" and TOKEN not in json.dumps(line)

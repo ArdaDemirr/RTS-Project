@@ -22,6 +22,7 @@ namespace Emberfront.Network.Sync
         [Networked] public byte Job { get; set; }            // NetWorkerJob: the worker's order (gather type / build / repair)
         [Networked] public byte Shot { get; set; }           // ShotCodec: shot counter + projectile type; clients replay new shots
         [Networked] public Vector3 ShotTarget { get; set; }  // aim point of the last shot (changes only when a ranged unit fires)
+        [Networked] public byte LastHitBy { get; set; }      // PlayerSlot of the latest attacker (None = unknown): client SFX "involves local" filter
         [Networked] public NetworkBool Ready { get; set; }   // false until the host wrote the first state
 
         Unit _unit;
@@ -57,6 +58,7 @@ namespace Emberfront.Network.Sync
         {
             Owner = _unit.Owner;
             Hp = _unit.CurrentHp;
+            LastHitBy = (byte)_unit.LastAttackerSlot;
             var agent = _unit.Agent;
             // measured ground travel, not agent.velocity (crowd avoidance reports velocity for units that never move)
             Speed = _unit.Animator != null ? _unit.Animator.LocomotionSpeed
@@ -81,7 +83,7 @@ namespace Emberfront.Network.Sync
             if (HasStateAuthority || !Ready) return;
             if (_unit.Owner != Owner) _unit.SetOwner(Owner);
             // go through the normal damage/heal path so hit/death animations and health bars react
-            if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp);
+            if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp, (PlayerSlot)LastHitBy);
             else if (Hp > _unit.CurrentHp) _unit.Heal(Hp - _unit.CurrentHp);
             if (_combat != null)
             {

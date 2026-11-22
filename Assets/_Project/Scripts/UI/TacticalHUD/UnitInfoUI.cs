@@ -87,15 +87,12 @@ namespace Emberfront.UI.TacticalHUD
         private TextMeshProUGUI _visValTxt;
         private StatHoverTrigger _visHoverTrigger;
 
-        private Button _detailToggleBtn;
-        private TextMeshProUGUI _detailToggleTxt;
-        private bool _showExtendedDetails = true;
+        private const bool _showExtendedDetails = true;
 
         public int WindowStartIndex => _windowStartIndex;
         public int VisibleTabCount => _tabInstances.Count;
         public GameObject SubGroupBar => subGroupBar;
         public Image PortraitIconImage => _portraitIconImg;
-        public Button DetailToggleButton => _detailToggleBtn;
         public StatHoverTrigger AttackHoverTrigger => _atkHoverTrigger;
         public StatHoverTrigger RangeHoverTrigger => _rngHoverTrigger;
         public StatHoverTrigger IntervalHoverTrigger => _rofHoverTrigger;
@@ -336,35 +333,9 @@ namespace Emberfront.UI.TacticalHUD
                 defRowGo.transform, "Chip_Vision", "VisIcon", UiIconCatalog.GetFeature("stat_vision"), "VisVal", font, "16m", new Color(0.90f, 0.95f, 0.80f, 1f),
                 "Görüş Mesafesi", "Savaş sisini açma ve düşmanları görebilme menzili (metre).");
 
-            // 5. Top-Right [+] Expand/Compact Detail Button
+            // Legacy [+] detail toggle removed (TASKS 1.8): destroy any stale instance.
             var existingPlus = transform.Find("AoE3DetailToggleBtn");
             if (existingPlus != null) SafeDestroy(existingPlus.gameObject);
-
-            var plusGo = new GameObject("AoE3DetailToggleBtn", typeof(RectTransform), typeof(Image), typeof(Button));
-            plusGo.transform.SetParent(transform, false);
-            var plusRt = (RectTransform)plusGo.transform;
-            plusRt.anchorMin = plusRt.anchorMax = plusRt.pivot = new Vector2(1f, 1f);
-            plusRt.anchoredPosition = new Vector2(-16f, -18f);
-            plusRt.sizeDelta = new Vector2(26f, 24f);
-            var plusImg = plusGo.GetComponent<Image>();
-            plusImg.color = new Color(0.38f, 0.30f, 0.18f, 0.95f);
-            _detailToggleBtn = plusGo.GetComponent<Button>();
-            _detailToggleBtn.targetGraphic = plusImg;
-            _detailToggleBtn.onClick.AddListener(ToggleExtendedDetails);
-
-            var pTxtGo = new GameObject("Txt", typeof(RectTransform));
-            pTxtGo.transform.SetParent(plusGo.transform, false);
-            var pTxtRt = (RectTransform)pTxtGo.transform;
-            pTxtRt.anchorMin = Vector2.zero; pTxtRt.anchorMax = Vector2.one;
-            pTxtRt.offsetMin = pTxtRt.offsetMax = Vector2.zero;
-            _detailToggleTxt = pTxtGo.AddComponent<TextMeshProUGUI>();
-            if (font != null) _detailToggleTxt.font = font;
-            _detailToggleTxt.fontSize = 15f;
-            _detailToggleTxt.fontStyle = FontStyles.Bold;
-            _detailToggleTxt.alignment = TextAlignmentOptions.Center;
-            _detailToggleTxt.color = new Color(0.96f, 0.88f, 0.55f, 1f);
-            _detailToggleTxt.text = "+";
-            _detailToggleTxt.raycastTarget = false;
         }
 
         private static void ConfigureStatRowLayout(HorizontalLayoutGroup hlg)
@@ -460,15 +431,6 @@ namespace Emberfront.UI.TacticalHUD
             txt.raycastTarget = false;
             txt.textWrappingMode = TextWrappingModes.NoWrap;
             return txt;
-        }
-
-        private void ToggleExtendedDetails()
-        {
-            _showExtendedDetails = !_showExtendedDetails;
-            MiniTooltipUI.Hide();
-            if (_detailToggleTxt != null) _detailToggleTxt.text = _showExtendedDetails ? "+" : ">";
-            if (_attackStatRowRt != null) _attackStatRowRt.gameObject.SetActive(_showExtendedDetails);
-            if (_defenceStatRowRt != null) _defenceStatRowRt.gameObject.SetActive(_showExtendedDetails);
         }
 
         private void EnsureSubGroupBar()
@@ -754,12 +716,12 @@ namespace Emberfront.UI.TacticalHUD
 
                 var txt = txtGo.AddComponent<TextMeshProUGUI>();
                 if (font != null) txt.font = font;
-                txt.fontSize = 11.5f;
+                txt.fontSize = 12.5f;
                 txt.fontStyle = FontStyles.Bold;
                 txt.alignment = TextAlignmentOptions.Center;
                 txt.enableAutoSizing = true;
                 txt.fontSizeMin = 9f;
-                txt.fontSizeMax = 12f;
+                txt.fontSizeMax = 13f;
                 txt.text = $"{group.DisplayName} ({group.Count})";
                 txt.color = isActive ? new Color(0.12f, 0.1f, 0.05f) : new Color(0.9f, 0.9f, 0.9f);
                 txt.raycastTarget = false;
@@ -778,8 +740,26 @@ namespace Emberfront.UI.TacticalHUD
             float shiftY = isMulti ? -26f : 0f;
 
             if (bannerTransform != null) bannerTransform.anchoredPosition = new Vector2(-18f, -14f + shiftY);
-            if (subTitleText != null) subTitleText.rectTransform.anchoredPosition = new Vector2(22f, -56f + shiftY);
-            if (ownerText != null) ownerText.rectTransform.anchoredPosition = new Vector2(-50f, -56f + shiftY);
+            // TASKS 1.10: class text bottom-left, player text bottom-right (bigger, brighter).
+            if (subTitleText != null)
+            {
+                var srt = subTitleText.rectTransform;
+                srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(0f, 0f);
+                srt.anchoredPosition = new Vector2(28f, 16f);
+                srt.sizeDelta = new Vector2(240f, 26f);
+                subTitleText.fontSize = 18f; subTitleText.fontStyle = FontStyles.Bold;
+                subTitleText.alignment = TextAlignmentOptions.BottomLeft;
+                subTitleText.color = new Color(0.86f, 0.95f, 1f, 1f);
+            }
+            if (ownerText != null)
+            {
+                var ort = ownerText.rectTransform;
+                ort.anchorMin = ort.anchorMax = ort.pivot = new Vector2(1f, 0f);
+                ort.anchoredPosition = new Vector2(-28f, 16f);
+                ort.sizeDelta = new Vector2(200f, 26f);
+                ownerText.fontSize = 18f; ownerText.fontStyle = FontStyles.Bold;
+                ownerText.alignment = TextAlignmentOptions.BottomRight;
+            }
 
             // Top Health Bar across the top (no Heart icon)
             if (healthBarGroup != null)
@@ -1105,7 +1085,7 @@ namespace Emberfront.UI.TacticalHUD
 
             if (titleText != null) titleText.text = resName;
             if (subTitleText != null) subTitleText.text = "Doğal Kaynak";
-            if (ownerText != null) ownerText.text = "<color=#aaaaaa>Tarafsız Bölge</color>";
+            if (ownerText != null) ownerText.text = "<color=#d0d0d0>Tarafsız Bölge</color>";
 
             UpdatePortrait(UiIconCatalog.GetResource(node.ResourceType));
             if (_attackStatRowRt != null) _attackStatRowRt.gameObject.SetActive(false);
@@ -1270,10 +1250,10 @@ namespace Emberfront.UI.TacticalHUD
 
         private static string OwnerLabel(PlayerSlot owner)
         {
-            if (owner == PlayerSlot.None) return "<color=#aaaaaa>Doğal</color>";
+            if (owner == PlayerSlot.None) return "<color=#d0d0d0>Doğal</color>";
             if (owner == GameAuthority.LocalSlot)
-                return owner == PlayerSlot.P2 ? "<color=#55ff55>Oyuncu 2</color>" : "<color=#55ff55>Oyuncu 1</color>";
-            return "<color=#ff5555>Düşman</color>";
+                return owner == PlayerSlot.P2 ? "<color=#7dff7d>Oyuncu 2</color>" : "<color=#7dff7d>Oyuncu 1</color>";
+            return "<color=#ff7a7a>Düşman</color>";
         }
     }
 }

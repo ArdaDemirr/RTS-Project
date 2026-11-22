@@ -189,7 +189,7 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNull(panelGo.transform.Find("AoE3FlagRow"), "Flag row should be removed");
             Assert.IsNotNull(panelGo.transform.Find("AoE3AttackStatRow"), "Attack icon stat row should exist");
             Assert.IsNotNull(panelGo.transform.Find("AoE3DefenceStatRow"), "Defence icon stat row should exist");
-            Assert.IsNotNull(info.DetailToggleButton, "Info panel should have [+] detail toggle button");
+            Assert.IsNull(panelGo.transform.Find("AoE3DetailToggleBtn"), "[+] detail toggle button should be removed");
 
             // Verify mini hover triggers are wired up with Turkish descriptions
             Assert.IsNotNull(info.AttackHoverTrigger, "Attack chip should have StatHoverTrigger");
