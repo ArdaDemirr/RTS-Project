@@ -134,7 +134,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void Wall_RemoveForUpgrade_DisablesObstacleAndCollider()
+        public void Wall_RemoveForUpgrade_DestroysObjectCleanly()
         {
             var go = new GameObject("Wall_Test");
             try
@@ -146,8 +146,7 @@ namespace Emberfront.Tests.EditMode
                 obs.enabled = true;
 
                 b.RemoveForUpgrade();
-                Assert.IsFalse(col.enabled);
-                Assert.IsFalse(obs.enabled);
+                Assert.IsTrue(b == null);
             }
             finally
             {
@@ -172,6 +171,53 @@ namespace Emberfront.Tests.EditMode
             {
                 if (wallGo != null) Object.DestroyImmediate(wallGo);
             }
+        }
+
+        [Test]
+        public void Gate_DoubleHingeAndBarrier_InitializesCorrectly()
+        {
+            var gateGo = new GameObject("Gate_Test");
+            try
+            {
+                var b = gateGo.AddComponent<Building>();
+                b.Initialize("wall_door", "Gate", 600, new Vector2Int(3, 1));
+                var box = gateGo.AddComponent<BoxCollider>();
+                box.size = new Vector3(3f, 3.4f, 1.5f);
+
+                var visual = new GameObject("Visual");
+                visual.transform.SetParent(gateGo.transform);
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cube.transform.SetParent(visual.transform);
+
+                var gate = gateGo.AddComponent<WallGate>();
+                var method = typeof(WallGate).GetMethod("BuildDoor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                bool built = (bool)method.Invoke(gate, null);
+
+                Assert.IsTrue(built);
+                Assert.IsNotNull(gate.BarrierCollider);
+                Assert.IsFalse(gate.BarrierCollider.isTrigger, "Barrier collider must be a solid physical block");
+                Assert.IsNotNull(gate.LeftHinge);
+                Assert.IsNotNull(gate.RightHinge);
+                Assert.AreEqual(-WallGate.DoorWidth * 0.5f, gate.LeftHinge.localPosition.x, 0.01f);
+                Assert.AreEqual(WallGate.DoorWidth * 0.5f, gate.RightHinge.localPosition.x, 0.01f);
+            }
+            finally
+            {
+                if (gateGo != null) Object.DestroyImmediate(gateGo);
+            }
+        }
+
+        [Test]
+        public void Gate_ShouldOpenAndMayCross_EnforcesTeamRules()
+        {
+            Assert.IsTrue(WallGate.ShouldOpen(constructed: true, ownUnitNear: true));
+            Assert.IsFalse(WallGate.ShouldOpen(constructed: true, ownUnitNear: false));
+            Assert.IsFalse(WallGate.ShouldOpen(constructed: false, ownUnitNear: true));
+
+            Assert.IsTrue(WallGate.MayCross(PlayerSlot.P1, PlayerSlot.P1));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.P1, PlayerSlot.P2));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.P1, PlayerSlot.None));
+            Assert.IsFalse(WallGate.MayCross(PlayerSlot.None, PlayerSlot.P1));
         }
     }
 }

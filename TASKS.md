@@ -46,11 +46,12 @@
 - [x] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
   - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" (Upgrade to Gate) seçeneğinin belirmesi ve tıklanarak o yapının doğrudan kapıya dönüştürülebilmesi (Age of Empires tarzı).
   - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilip çakışma (kırmızı) hatası vermeden doğrudan surun üzerine inşa edilebilmesi (mevcut sur parçasının yerini otomatik olarak kapının alması).
-- [ ] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
-  - Kapıya açılma ve kapanma animasyonunun eklenmesi.
+- [x] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
+  - Kapıya açılma ve kapanma animasyonunun eklenmesi (çift kanatlı ahşap menteşe animasyonu, -95° / +95° açılma).
   - Dost birimler yaklaştığında kapının otomatik olarak açılması ve dostların geçişine izin vermesi; dost birim uzaklaşınca kapanması.
   - Düşman birimler için kapının ASLA açılmaması.
-  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
+  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli ve anlık geri itme); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
+  - Kapı açılma ve kapanma ses efektlerinin entegrasyonu (`GetRandomGateOpen`, `GetRandomGateClose`).
 - [ ] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu:**
   - Surların yapım aşamasında çıkan mevcut şantiye/iskele modellerinin sur yapısına uymaması nedeniyle surlara özel yeni inşaat aşaması görselinin/modelinin belirlenip entegre edilmesi.
 
