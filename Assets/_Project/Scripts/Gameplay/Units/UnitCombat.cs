@@ -74,6 +74,7 @@ namespace Emberfront.Gameplay
 
         public float GetEffectiveAttackRange()
         {
+            EnsureReferences();
             float baseAttackRange = _unit != null ? _unit.AttackRange : 1.6f;
             float techRangeBonus = 0f;
             if (_unit != null && TechManager.Instance != null)
@@ -82,9 +83,21 @@ namespace Emberfront.Gameplay
                 techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
             }
             float attackRange = baseAttackRange + techRangeBonus;
-            return (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
-                ? attackRange
-                : Mathf.Min(attackRange, 1.4f) + 0.15f;
+            if (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
+            {
+                return attackRange;
+            }
+
+            // Melee units: add body clearance buffer (attacker's own collider radius + safety margin).
+            // This ensures second-line units, spearmen (1.6m), and cavalry (1.8m) with reach can attack cleanly
+            // without getting blocked by friendly colliders or building NavMesh obstacle carves.
+            float bodyBuffer = 0.55f;
+            Collider col = _unit != null && _unit.Collider != null ? _unit.Collider : GetComponent<Collider>();
+            if (col is CapsuleCollider cap)
+            {
+                bodyBuffer = Mathf.Max(0.5f, cap.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z));
+            }
+            return Mathf.Max(attackRange, 1.6f) + bodyBuffer;
         }
 
         public void SetStance(UnitStance newStance)
@@ -388,6 +401,11 @@ namespace Emberfront.Gameplay
             }
 
             float effectiveRange = GetEffectiveAttackRange();
+            if (targetBuilding != null)
+            {
+                // Buildings have NavMeshObstacle carving extending past their collider; add building clearance margin
+                effectiveRange += 0.5f;
+            }
 
             // Tactical Stance constraints during combat
             bool isHuntingAnimal = targetUnit != null && (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null);
@@ -423,8 +441,8 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            // Hysteresis buffer (0.35m) prevents jitter on the boundary between attack and chase
-            float chaseThreshold = effectiveRange + 0.35f;
+            // Hysteresis buffer (0.65m) prevents jitter on the boundary between attack and chase
+            float chaseThreshold = effectiveRange + 0.65f;
 
             if (dist <= effectiveRange || (dist <= chaseThreshold && _attackCooldownTimer > 0f))
             {
@@ -455,19 +473,64 @@ namespace Emberfront.Gameplay
                 }
 
                 _repathTimer += Time.deltaTime;
-                if (_repathTimer >= 0.25f || (_movement != null && !_movement.IsMoving))
+                // Periodic repathing without thrashing NavMesh queue every frame
+                if (_repathTimer >= 0.3f || (_repathTimer >= 0.12f && _movement != null && !_movement.IsMoving))
                 {
                     _repathTimer = 0f;
                     if (_movement != null)
                     {
-                        Vector3 dest = targetUnit != null
-                            ? (targetUnit.Collider != null ? targetUnit.Collider.ClosestPoint(transform.position) : targetUnit.transform.position)
-                            : (targetBuilding.GetComponent<Collider>() != null ? targetBuilding.GetComponent<Collider>().ClosestPoint(transform.position) : targetBuilding.transform.position);
+                        Collider col = targetUnit != null
+                            ? (targetUnit.Collider != null ? targetUnit.Collider : targetUnit.GetComponent<Collider>())
+                            : targetBuilding.GetComponent<Collider>();
 
+                        Vector3 dest = CalculateCombatDestination(targetCenter, col, effectiveRange, targetBuilding != null);
                         _movement.MoveTo(dest);
                     }
                 }
             }
+        }
+
+        private Vector3 CalculateCombatDestination(Vector3 targetCenter, Collider targetCol, float effectiveRange, bool isBuilding)
+        {
+            Vector3 myPos = transform.position;
+            if (isBuilding && targetCol != null)
+            {
+                Vector3 closest = targetCol.ClosestPoint(myPos);
+                Vector3 outDir = myPos - closest;
+                outDir.y = 0f;
+                if (outDir.sqrMagnitude < 0.01f) outDir = myPos - targetCenter;
+                outDir.y = 0f;
+                if (outDir.sqrMagnitude < 0.01f) outDir = transform.forward;
+                else outDir.Normalize();
+
+                // Stand 0.85m outside building collider on walkable NavMesh
+                Vector3 candidate = closest + outDir * Mathf.Min(effectiveRange * 0.6f, 1.1f);
+                if (UnityEngine.AI.NavMesh.SamplePosition(candidate, out UnityEngine.AI.NavMeshHit hitBld, 3.0f, UnityEngine.AI.NavMesh.AllAreas))
+                {
+                    return hitBld.position;
+                }
+                return candidate;
+            }
+
+            // For units: approach towards stand ring around target to encircle cleanly
+            Vector3 dir = myPos - targetCenter;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+            else dir.Normalize();
+
+            float standDist = Mathf.Max(0.75f, effectiveRange * 0.7f);
+            Vector3 targetStandPos = targetCenter + dir * standDist;
+
+            if (UnityEngine.AI.NavMesh.SamplePosition(targetStandPos, out UnityEngine.AI.NavMeshHit hitUnit, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
+            {
+                return hitUnit.position;
+            }
+
+            if (targetCol != null)
+            {
+                return targetCol.ClosestPoint(myPos);
+            }
+            return targetCenter;
         }
 
         public void CommandAttack(Unit target, bool isPlayerCommand = true)
@@ -503,7 +566,8 @@ namespace Emberfront.Gameplay
             if (_movement != null && stance != UnitStance.StandGround)
             {
                 var col = target.Collider != null ? target.Collider : target.GetComponent<Collider>();
-                Vector3 dest = col != null ? col.ClosestPoint(transform.position) : target.transform.position;
+                Vector3 center = col != null ? col.bounds.center : target.transform.position;
+                Vector3 dest = CalculateCombatDestination(center, col, GetEffectiveAttackRange(), false);
                 _movement.MoveTo(dest);
             }
         }
@@ -538,7 +602,8 @@ namespace Emberfront.Gameplay
             if (_movement != null && stance != UnitStance.StandGround)
             {
                 var col = target.GetComponent<Collider>();
-                Vector3 dest = col != null ? col.ClosestPoint(transform.position) : target.transform.position;
+                Vector3 center = col != null ? col.bounds.center : target.transform.position;
+                Vector3 dest = CalculateCombatDestination(center, col, GetEffectiveAttackRange() + 0.5f, true);
                 _movement.MoveTo(dest);
             }
         }

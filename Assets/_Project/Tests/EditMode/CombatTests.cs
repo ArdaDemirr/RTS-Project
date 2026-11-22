@@ -477,5 +477,29 @@ namespace Emberfront.Tests.EditMode
                 Object.DestroyImmediate(attackerGo);
             }
         }
+
+        [Test]
+        public void UnitCombat_MeleeEffectiveRange_IncludesBodyClearance_AndAllowsSecondRankAttack()
+        {
+            var go = new GameObject("KnightTest");
+            try
+            {
+                var col = go.AddComponent<CapsuleCollider>();
+                col.radius = 0.5f;
+
+                var u = go.AddComponent<Unit>();
+                u.Initialize("knight", "Knight", UnitRole.Melee, 120, 15, 3.5f, PlayerSlot.P1, range: 1.8f);
+
+                var combat = go.GetComponent<UnitCombat>() ?? go.AddComponent<UnitCombat>();
+                float effRange = combat.GetEffectiveAttackRange();
+
+                // Base range (1.8) + body clearance (0.5) must give at least 2.2m reach so second-rank units and cavalry don't jam
+                Assert.GreaterOrEqual(effRange, 2.2f, "Effective range should include body buffer to prevent multi-unit blocking");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }
