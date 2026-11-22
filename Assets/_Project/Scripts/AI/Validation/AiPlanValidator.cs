@@ -164,7 +164,21 @@ namespace Emberfront.AI.Validation
             if (BuildingPlacementManager.Instance != null && AiWorldQuery.FindPlacementEntry(def.id) == null)
                 { Fail(c, ErrorCodes.NoPlacement, $"{def.id} has no placeable prefab in this scene"); return; }
             if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}"); return; }
-            if (AiWorldQuery.Workers(slot).Count == 0) Fail(c, ErrorCodes.NoWorker, "no living worker to build it");
+            if (AiWorldQuery.Workers(slot).Count == 0) { Fail(c, ErrorCodes.NoWorker, "no living worker to build it"); return; }
+
+            // same search as the executor: needs a free spot on ground the player has explored
+            var placement = BuildingPlacementManager.Instance;
+            var entry = AiWorldQuery.FindPlacementEntry(def.id);
+            if (placement == null || entry == null) return;
+            if (!AiPlacementSearch.TryGetAnchor(slot, a.target_zone, out var anchor))
+                { Fail(c, ErrorCodes.NoPlacement, "no town center to build near"); return; }
+            bool hasZone = !AiPlacementSearch.IsBaseZone(a.target_zone);
+            var padded = new UnityEngine.Vector2Int(entry.size.x + AiPlacementSearch.FootprintPadding, entry.size.y + AiPlacementSearch.FootprintPadding);
+            var rot = UnityEngine.Quaternion.Euler(0f, placement.FixedPlacementYAngle, 0f);
+            float spacing = System.Math.Max(entry.size.x, entry.size.y) + AiPlacementSearch.FootprintPadding;
+            if (!AiPlacementSearch.TryFindSpot(placement, slot, anchor, padded, new UnityEngine.Vector2(entry.size.x, entry.size.y), rot,
+                                               hasZone ? a.target_zone : null, null, spacing, out _))
+                Fail(c, ErrorCodes.NoPlacement, $"no free explored spot for {def.id} near {(hasZone ? a.target_zone : "the town center")}");
         }
 
         static void CheckMove(ActionCheck c, PlayerSlot slot)

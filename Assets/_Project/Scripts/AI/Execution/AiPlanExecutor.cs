@@ -46,11 +46,8 @@ namespace Emberfront.AI.Execution
     /// </summary>
     public static class AiPlanExecutor
     {
-        const float BuildSearchMinRadius = 9f;
-        const float BuildSearchMaxRadius = 45f;
-        const float BuildSearchStep = 3f;
         const int MaxGarrisonUnitsPerCommand = 32;   // GarrisonCommand.Write sends at most 32 unit ids
-        const int BuildFootprintPadding = 2;   // keep a lane free around AI-placed buildings
+        const int BuildFootprintPadding = AiPlacementSearch.FootprintPadding;
 
         public static PlanExecutionReport Execute(ActionPlan plan, PlayerSlot slot)
         {
@@ -250,24 +247,21 @@ namespace Emberfront.AI.Execution
             var workers = AiWorldQuery.Workers(slot);
             if (workers.Count == 0) { code = ErrorCodes.NoWorker; msg = "no worker"; return null; }
 
-            var tc = AiWorldQuery.TownCenter(slot);
-            Vector3 anchor;
-            bool hasZone = !string.IsNullOrEmpty(a.target_zone);
-            if (tc != null && (!hasZone || ZoneMap.ZoneOf(tc.transform.position) == a.target_zone)) anchor = tc.transform.position;
-            else if (hasZone && ZoneMap.TryGetCenter(a.target_zone, out var zc)) anchor = zc;
-            else if (tc != null) anchor = tc.transform.position;
-            else { code = ErrorCodes.NoPlacement; msg = "no town center to build near"; return null; }
+            // "center" = around the own town center (the base), never an unexplored map-center zone
+            bool hasZone = !AiPlacementSearch.IsBaseZone(a.target_zone);
+            if (!AiPlacementSearch.TryGetAnchor(slot, a.target_zone, out var anchor)) { code = ErrorCodes.NoPlacement; msg = "no town center to build near"; return null; }
 
             float yaw = placement.FixedPlacementYAngle;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             var padded = new Vector2Int(entry.size.x + BuildFootprintPadding, entry.size.y + BuildFootprintPadding);
+            var realSize = new Vector2(entry.size.x, entry.size.y);
             float spacing = Mathf.Max(entry.size.x, entry.size.y) + BuildFootprintPadding;
 
             var commands = new List<GameCommand>();
             var busy = new HashSet<Unit>();
             for (int n = 0; n < a.CountOrOne; n++)
             {
-                if (!TryFindSpot(placement, anchor, padded, rotation, hasZone ? a.target_zone : null, usedSpots, spacing, out var spot)) break;
+                if (!AiPlacementSearch.TryFindSpot(placement, slot, anchor, padded, realSize, rotation, hasZone ? a.target_zone : null, usedSpots, spacing, out var spot)) break;
                 var worker = PickWorker(workers, busy, spot);
                 if (worker != null) busy.Add(worker);
                 usedSpots.Add(spot);
@@ -281,42 +275,6 @@ namespace Emberfront.AI.Execution
             }
             if (commands.Count == 0) { code = ErrorCodes.NoPlacement; msg = $"no free spot for {a.building_type} near {(hasZone ? a.target_zone : "the town center")}"; }
             return commands;
-        }
-
-        static bool TryFindSpot(BuildingPlacementManager placement, Vector3 anchor, Vector2Int size, Quaternion rotation,
-                                string zone, List<Vector3> usedSpots, float spacing, out Vector3 spot)
-        {
-            for (float r = BuildSearchMinRadius; r <= BuildSearchMaxRadius; r += BuildSearchStep)
-            {
-                int steps = Mathf.Max(8, Mathf.RoundToInt(2f * Mathf.PI * r / BuildSearchStep));
-                for (int i = 0; i < steps; i++)
-                {
-                    float ang = (i * 360f / steps) * Mathf.Deg2Rad;
-                    var p = anchor + new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
-                    p.x = Mathf.Round(p.x);   // same 1 m grid snap as manual placement
-                    p.z = Mathf.Round(p.z);
-                    var terrain = Terrain.activeTerrain;
-                    p.y = terrain != null ? terrain.SampleHeight(p) + terrain.transform.position.y : anchor.y;
-
-                    if (zone != null && ZoneMap.ZoneOf(p) != zone) continue;
-                    if (TooClose(p, usedSpots, spacing)) continue;
-                    if (!placement.IsSpotFree(p, size, rotation)) continue;
-                    spot = p;
-                    return true;
-                }
-            }
-            spot = default;
-            return false;
-        }
-
-        static bool TooClose(Vector3 p, List<Vector3> used, float spacing)
-        {
-            foreach (var u in used)
-            {
-                var d = u - p; d.y = 0f;
-                if (d.sqrMagnitude < spacing * spacing) return true;
-            }
-            return false;
         }
 
         /// <summary>Idle workers first (not gathering or building), then the nearest one to the spot.</summary>

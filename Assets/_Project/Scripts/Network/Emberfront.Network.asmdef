@@ -5,7 +5,8 @@
         "Emberfront.Core",
         "Emberfront.Data",
         "Emberfront.Gameplay",
-        "Fusion.Unity"
+        "Fusion.Unity",
+        "Photon.Realtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

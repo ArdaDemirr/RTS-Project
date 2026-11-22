@@ -513,11 +513,10 @@ namespace Emberfront.UI.TacticalHUD
         private static Sprite LoadSprite(string fileName)
         {
 #if UNITY_EDITOR
-            string path = $"{GuiPartsPath}/{fileName}";
-            return UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
-#else
-            return null;
+            var editorSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>($"{GuiPartsPath}/{fileName}");
+            if (editorSprite != null) return editorSprite;
 #endif
+            return UiSpriteCatalog.Get($"Gui_parts/{fileName}");
         }
 
         private static void SetPrivateField(object target, string fieldName, object value)

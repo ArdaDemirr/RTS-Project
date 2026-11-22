@@ -93,7 +93,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void VisibilityService_FowSnapshot_AnimalRevealedAndRemainsShownInExploredFog()
+        public void VisibilityService_Animal_RevealedInVision_HiddenAgainInExploredFog()
         {
             var go = new GameObject("TestVisibilityService_Snapshot");
             var service = go.AddComponent<VisibilityService>();
@@ -120,8 +120,8 @@ namespace Emberfront.Tests.EditMode
             // 3. Scout leaves: area becomes Explored
             scoutGo.transform.position = new Vector3(200f, 0f, 200f);
             service.Refresh();
-            // FOW Snapshot requirement: discovered animal must REMAIN SHOWN under explored fog!
-            Assert.IsFalse(VisibilityService.IsHiddenFromLocal(unit), "Explored animal must remain shown as a FOW Snapshot");
+            // Wildlife rule: a moving animal is drawn only inside current vision, never under explored fog
+            Assert.IsTrue(VisibilityService.IsHiddenFromLocal(unit), "Animal under explored fog must be hidden");
 
             Object.DestroyImmediate(scoutGo);
             Object.DestroyImmediate(animalGo);
