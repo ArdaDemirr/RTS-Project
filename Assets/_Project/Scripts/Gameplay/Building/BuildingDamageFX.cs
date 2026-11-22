@@ -126,17 +126,14 @@ namespace Emberfront.Gameplay
             if (BaseFireActive) RTSVfxUtility.SetFireSmokeIntensity(_baseFire, severity);
 
             // 4. Positional 3D Fire Audio
-            if (ratio <= 0.35f && ratio > 0f)
+            float fireVol = FireFxStyle.DamageFireVolume(ratio);
+            if (fireVol <= 0f)
             {
-                EnsureFireAudio(AmbienceService.FireBigClip, 0.95f);
-            }
-            else if (ratio <= 0.75f && ratio > 0f)
-            {
-                EnsureFireAudio(AmbienceService.FireMediumClip, 0.75f);
+                _fireTargetVolume = 0f; // fade out, Update stops the source
             }
             else
             {
-                StopFireAudio();
+                EnsureFireAudio(ratio <= FireFxStyle.BigFireRatio ? AmbienceService.FireBigClip : AmbienceService.FireMediumClip, fireVol);
             }
         }
 
@@ -164,6 +161,7 @@ namespace Emberfront.Gameplay
             if (fireGo == null)
             {
                 fireGo = RTSVfxUtility.CreateFireSmokeEffect(transform, localPos, scale);
+                FireFxStyle.Apply(fireGo);
             }
             else if (!fireGo.activeSelf)
             {
@@ -188,11 +186,8 @@ namespace Emberfront.Gameplay
                 _fireAudioSource = gameObject.AddComponent<AudioSource>();
                 _fireAudioSource.playOnAwake = false;
                 _fireAudioSource.loop = true;
-                _fireAudioSource.spatialBlend = 1.0f; // 3D positional sound
-                _fireAudioSource.rolloffMode = AudioRolloffMode.Linear;
-                _fireAudioSource.minDistance = 6.0f;
-                _fireAudioSource.maxDistance = 42.0f;
-                _fireAudioSource.dopplerLevel = 0f;
+                FireFxStyle.ConfigureFireSource(_fireAudioSource);
+                _fireAudioSource.volume = 0f;
             }
 
             if (_fireAudioSource.clip != clip)
@@ -205,11 +200,22 @@ namespace Emberfront.Gameplay
                 _fireAudioSource.Play();
             }
 
-            _fireAudioSource.volume = targetVolume;
+            _fireTargetVolume = targetVolume;
+        }
+
+        private float _fireTargetVolume;
+
+        private void Update()
+        {
+            // smooth fade: the loop swells in as the fire grows and dies away when it goes out
+            if (_fireAudioSource == null || !_fireAudioSource.isPlaying) return;
+            _fireAudioSource.volume = FireFxStyle.StepVolume(_fireAudioSource.volume, _fireTargetVolume, Time.deltaTime);
+            if (_fireTargetVolume <= 0f && _fireAudioSource.volume <= 0.001f) _fireAudioSource.Stop();
         }
 
         private void StopFireAudio()
         {
+            _fireTargetVolume = 0f;
             if (_fireAudioSource != null && _fireAudioSource.isPlaying)
             {
                 _fireAudioSource.Stop();
@@ -218,9 +224,16 @@ namespace Emberfront.Gameplay
 
         private const string DestroyedPrefabPath = "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_destroyed.prefab";
 
-        /// <summary>Seconds the ruins burn before sinking, and how long they sink.</summary>
+        /// <summary>Seconds until the (invisible) destroyed building object is removed (frees the spot).</summary>
         public const float RuinsHoldSeconds = 4.0f;
         public const float RuinsSinkSeconds = 1.5f;
+
+        /// <summary>Debris (enkaz) model stays this long, then sinks over RuinsDebrisSinkSeconds.</summary>
+        public const float RuinsDebrisSeconds = 26.0f;
+        public const float RuinsDebrisSinkSeconds = 3.0f;
+        /// <summary>Ruin fire burns at full for FullBurnSeconds, then dies down to nothing at FireSeconds (sound fades with it).</summary>
+        public const float RuinsFullBurnSeconds = 4.0f;
+        public const float RuinsFireSeconds = 16.0f;
 
         private bool _destructionPlayed;
 
@@ -278,10 +291,10 @@ namespace Emberfront.Gameplay
             // toy look: the building bursts into plastic chips and a puff of cotton smoke
             RTSVfxUtility.SpawnPlasticShards(position + Vector3.up * 1.2f, RTSVfxUtility.TeamShardColor(owner),
                 Mathf.Clamp(Mathf.RoundToInt(14 * sc), 10, 30), 1.6f * sc);
-            RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * 0.8f, 1.2f * sc, Mathf.Clamp(Mathf.RoundToInt(12 * sc), 8, 24));
+            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * 0.8f, 1.2f * sc, Mathf.Clamp(Mathf.RoundToInt(12 * sc), 8, 24)));
 
-            // Spawn ground burning ruin effect on the terrain where the building stood
-            RTSVfxUtility.SpawnBurningRuin(position, sizeInTiles, RuinsHoldSeconds + 1.5f);
+            // Burning ruin: ground fires + crackle that die down together (own fader, independent of the debris model)
+            SpawnRuinFire(position, sizeInTiles, sc);
 
             GameObject destroyedPrefab = null;
             // Build-safe: Resources/RuntimeAssetCatalog references building_destroyed.prefab (AssetDatabase is editor only).
@@ -306,28 +319,41 @@ namespace Emberfront.Gameplay
             foreach (var o in ruinsInstance.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(o);
             foreach (var c in ruinsInstance.GetComponentsInChildren<Collider>()) SafeDestroy(c);
 
-            // Attach additional fire & smoke effect on top of the rubble
-            RTSVfxUtility.CreateFireSmokeEffect(ruinsInstance.transform, new Vector3(0f, 0.5f, 0f), 1.4f * sc);
+            if (Application.isPlaying) ruinsInstance.AddComponent<RuinsLifetime>().Begin(sc);
+            return ruinsInstance;
+        }
 
-            // 3D Positional burning ruins fire crackle audio
-            AudioSource ruinsAudio = null;
-            var bigFireClip = AmbienceService.FireBigClip;
-            if (bigFireClip != null)
+        private static void SpawnRuinFire(Vector3 position, Vector2Int sizeInTiles, float sc)
+        {
+            var root = new GameObject("BurningRuin_VFX");
+            root.transform.position = position;
+
+            float avg = Mathf.Max(2.0f, (sizeInTiles.x + sizeInTiles.y) * 0.5f);
+            int points = Mathf.Clamp(Mathf.RoundToInt(avg * 0.6f), 2, 5);
+            for (int i = 0; i < points; i++)
             {
-                ruinsAudio = ruinsInstance.AddComponent<AudioSource>();
-                ruinsAudio.playOnAwake = false;
-                ruinsAudio.loop = true;
-                ruinsAudio.spatialBlend = 1.0f;
-                ruinsAudio.rolloffMode = AudioRolloffMode.Linear;
-                ruinsAudio.minDistance = 6.0f;
-                ruinsAudio.maxDistance = 42.0f;
-                ruinsAudio.volume = Mathf.Clamp(0.85f * sc, 0.65f, 1.0f);
-                ruinsAudio.clip = bigFireClip;
-                if (Application.isPlaying) ruinsAudio.Play();
+                float ang = i * (360f / points) * Mathf.Deg2Rad;
+                float rad = Random.Range(0.4f, avg * 0.3f);
+                var fx = RTSVfxUtility.CreateFireSmokeEffect(root.transform,
+                    new Vector3(Mathf.Cos(ang) * rad, 0.1f, Mathf.Sin(ang) * rad), Random.Range(0.8f, 1.2f) * Mathf.Min(sc, 1.5f));
+                FireFxStyle.Apply(fx);
             }
 
-            if (Application.isPlaying) ruinsInstance.AddComponent<RuinsLifetime>().Begin(sc, ruinsAudio);
-            return ruinsInstance;
+            AudioSource src = null;
+            var clip = AmbienceService.FireBigClip;
+            if (clip != null)
+            {
+                src = root.AddComponent<AudioSource>();
+                FireFxStyle.ConfigureFireSource(src);
+                src.clip = clip;
+                src.volume = FireFxStyle.RuinFireVolume(sc, 1f);
+            }
+            if (Application.isPlaying)
+            {
+                if (src != null) src.Play();
+                root.AddComponent<RuinFireFader>().Begin(src, sc);
+            }
+            else DestroyImmediate(root);
         }
 
         // the building itself (host: despawn on every peer; offline: destroy) once the ruins have sunk
@@ -337,28 +363,69 @@ namespace Emberfront.Gameplay
             EntitySpawner.Destroy(gameObject);
         }
 
-        /// <summary>Keeps the ruins burning, then sinks and dissolves them into the ground and removes them.</summary>
+        /// <summary>Debris lingers, then sinks and dissolves into the ground and is removed.</summary>
         private class RuinsLifetime : MonoBehaviour
         {
-            public void Begin(float scale, AudioSource audio) => StartCoroutine(Run(scale, audio));
+            public void Begin(float scale) => StartCoroutine(Run(scale));
 
-            private IEnumerator Run(float sc, AudioSource ruinsAudio)
+            private IEnumerator Run(float sc)
             {
-                yield return new WaitForSeconds(RuinsHoldSeconds);
+                yield return new WaitForSeconds(RuinsDebrisSeconds);
 
                 float elapsed = 0f;
                 Vector3 startPos = transform.position;
-                float initialVolume = ruinsAudio != null ? ruinsAudio.volume : 0f;
-                while (elapsed < RuinsSinkSeconds)
+                while (elapsed < RuinsDebrisSinkSeconds)
                 {
                     elapsed += Time.deltaTime;
-                    float t = Mathf.Clamp01(elapsed / RuinsSinkSeconds);
+                    float t = Mathf.Clamp01(elapsed / RuinsDebrisSinkSeconds);
                     transform.position = startPos - new Vector3(0f, t * 1.8f, 0f);
                     transform.localScale = Vector3.one * (sc * Mathf.Lerp(1f, 0.1f, t));
-                    if (ruinsAudio != null) ruinsAudio.volume = Mathf.Lerp(initialVolume, 0f, t);
                     yield return null;
                 }
                 Destroy(gameObject);
+            }
+        }
+
+        /// <summary>Fades ruin flames, smoke and crackle together according to FireFxStyle.RuinFireFactor.</summary>
+        private class RuinFireFader : MonoBehaviour
+        {
+            private ParticleSystem[] _systems;
+            private float[] _baseRate;
+            private bool[] _isSmoke;
+            private AudioSource _audio;
+            private float _scale, _age;
+
+            public void Begin(AudioSource audio, float scale)
+            {
+                _audio = audio; _scale = scale;
+                _systems = GetComponentsInChildren<ParticleSystem>(true);
+                _baseRate = new float[_systems.Length];
+                _isSmoke = new bool[_systems.Length];
+                for (int i = 0; i < _systems.Length; i++)
+                {
+                    _baseRate[i] = _systems[i].emission.rateOverTime.constant;
+                    _isSmoke[i] = _systems[i].gameObject.name == FireFxStyle.SmokeChildName;
+                }
+            }
+
+            private void Update()
+            {
+                if (_systems == null) return;
+                _age += Time.deltaTime;
+                float f = FireFxStyle.RuinFireFactor(_age);
+                for (int i = 0; i < _systems.Length; i++)
+                {
+                    if (_systems[i] == null) continue;
+                    var em = _systems[i].emission;
+                    // smoke outlasts the flames a little
+                    em.rateOverTime = _baseRate[i] * (_isSmoke[i] ? Mathf.Sqrt(f) : f);
+                }
+                if (_audio != null)
+                {
+                    _audio.volume = FireFxStyle.RuinFireVolume(_scale, f);
+                    if (f <= 0f && _audio.isPlaying) _audio.Stop();
+                }
+                if (_age >= RuinsFireSeconds + RTSVfxUtility.SmokeLifetime + 0.5f) Destroy(gameObject);
             }
         }
 
@@ -367,6 +434,89 @@ namespace Emberfront.Gameplay
             if (obj == null) return;
             if (Application.isPlaying) Destroy(obj);
             else DestroyImmediate(obj);
+        }
+    }
+
+    /// <summary>Fire/smoke look and fire-audio levels (code-only; pure helpers are EditMode-tested).</summary>
+    public static class FireFxStyle
+    {
+        public const string SmokeChildName = "Smoke_Child";
+        /// <summary>HP ratio at or below which the big fire loop plays; medium loop up to MediumFireRatio.</summary>
+        public const float BigFireRatio = 0.35f, MediumFireRatio = 0.75f;
+        public const float MediumFireVolume = 0.9f, BigFireVolume = 1.0f;
+        public const float FadeVolumePerSecond = 1.2f;
+        // RTS camera sits high: wide full-volume radius so the crackle is not lost to distance
+        public const float FireMinDistance = 20f, FireMaxDistance = 80f, FireSpatialBlend = 0.8f;
+        public const float RuinBaseVolume = 1.0f;
+
+        // warm, slightly desaturated toy flames
+        public static readonly Color FlameStartA = new Color(1.00f, 0.76f, 0.30f, 0.85f);
+        public static readonly Color FlameStartB = new Color(0.95f, 0.48f, 0.15f, 0.80f);
+        public static readonly Color FlameMid = new Color(0.90f, 0.42f, 0.14f);
+        public static readonly Color FlameEnd = new Color(0.25f, 0.17f, 0.12f);
+        // smoke starts dark brown-grey and fades lighter (colour-over-life multiplies the near-white start colour)
+        public static readonly Color SmokeStartA = new Color(1.00f, 0.96f, 0.92f, 0.90f);
+        public static readonly Color SmokeStartB = new Color(0.90f, 0.88f, 0.85f, 0.85f);
+        public static readonly Color SmokeDark = new Color(0.27f, 0.24f, 0.22f);
+        public static readonly Color SmokeLightEnd = new Color(0.70f, 0.68f, 0.66f);
+
+        public static float DamageFireVolume(float hpRatio)
+        {
+            if (hpRatio <= 0f || hpRatio > MediumFireRatio) return 0f;
+            return hpRatio <= BigFireRatio ? BigFireVolume : MediumFireVolume;
+        }
+
+        public static float StepVolume(float current, float target, float dt)
+            => Mathf.MoveTowards(current, target, FadeVolumePerSecond * dt);
+
+        /// <summary>1 while fully burning, smoothly down to 0 at RuinsFireSeconds.</summary>
+        public static float RuinFireFactor(float age)
+        {
+            float t = Mathf.InverseLerp(BuildingDamageFX.RuinsFullBurnSeconds, BuildingDamageFX.RuinsFireSeconds, age);
+            return 1f - Mathf.SmoothStep(0f, 1f, t);
+        }
+
+        public static float RuinFireVolume(float scale, float factor)
+            => Mathf.Clamp01(RuinBaseVolume * Mathf.Clamp(0.8f + 0.2f * scale, 0.8f, 1f) * Mathf.Clamp01(factor));
+
+        public static void ConfigureFireSource(AudioSource src)
+        {
+            src.playOnAwake = false;
+            src.loop = true;
+            src.spatialBlend = FireSpatialBlend;
+            src.rolloffMode = AudioRolloffMode.Linear;
+            src.minDistance = FireMinDistance;
+            src.maxDistance = FireMaxDistance;
+            src.dopplerLevel = 0f;
+        }
+
+        /// <summary>Recolours every particle system of a fire/smoke effect (flames warm orange, smoke dark grey-brown fading lighter).</summary>
+        public static void Apply(GameObject fx)
+        {
+            if (fx == null) return;
+            foreach (var ps in fx.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                bool smoke = ps.gameObject.name == SmokeChildName || ps.gameObject.name == "SmokeBurst_VFX";
+                var main = ps.main;
+                var col = ps.colorOverLifetime;
+                col.enabled = true;
+                var g = new Gradient();
+                if (smoke)
+                {
+                    main.startColor = new ParticleSystem.MinMaxGradient(SmokeStartA, SmokeStartB);
+                    g.SetKeys(
+                        new[] { new GradientColorKey(SmokeDark, 0f), new GradientColorKey(SmokeLightEnd, 1f) },
+                        new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 0.12f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0f, 1f) });
+                }
+                else
+                {
+                    main.startColor = new ParticleSystem.MinMaxGradient(FlameStartA, FlameStartB);
+                    g.SetKeys(
+                        new[] { new GradientColorKey(new Color(1f, 0.82f, 0.4f), 0f), new GradientColorKey(FlameMid, 0.55f), new GradientColorKey(FlameEnd, 1f) },
+                        new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.6f, 0.5f), new GradientAlphaKey(0f, 1f) });
+                }
+                col.color = g;
+            }
         }
     }
 }

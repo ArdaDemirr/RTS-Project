@@ -51,6 +51,45 @@ namespace Emberfront.AI.Validation
             return list;
         }
 
+        /// <summary>Own constructed buildings of buildingType that accept a garrison (Town Center, Watch Tower, Castle).</summary>
+        public static List<Building> GarrisonBuildings(PlayerSlot slot, string buildingType)
+        {
+            var list = new List<Building>();
+            string id = Building.NormalizeBuildingId(buildingType);
+            if (BuildingGarrison.GetCapacityFor(id) <= 0) return list;
+            foreach (var b in OwnBuildings(slot))
+                if (b.CanonicalBuildingId == id) list.Add(b);
+            return list;
+        }
+
+        public static int GarrisonCount(Building b)
+        {
+            var g = b != null ? b.GetComponent<BuildingGarrison>() : null;
+            return g != null ? g.Count : 0;
+        }
+
+        /// <summary>Free garrison slots of a building (works before Unity has added the BuildingGarrison component).</summary>
+        public static int GarrisonFreeSlots(Building b)
+        {
+            if (b == null) return 0;
+            var g = b.GetComponent<BuildingGarrison>();
+            int cap = g != null && g.Capacity > 0 ? g.Capacity : BuildingGarrison.GetCapacityFor(b.CanonicalBuildingId);
+            return Math.Max(0, cap - (g != null ? g.Count : 0));
+        }
+
+        /// <summary>Own units for GARRISON: of unitType if given, else workers; never wildlife or units already inside.</summary>
+        public static List<Unit> UnitsForGarrison(PlayerSlot slot, string unitType)
+        {
+            var list = new List<Unit>();
+            foreach (var u in OwnUnits(slot))
+            {
+                if (u.IsGarrisoned || u.Role == UnitRole.Beast) continue;
+                if (string.IsNullOrEmpty(unitType) ? IsWorker(u) : string.Equals(u.UnitId, unitType, StringComparison.OrdinalIgnoreCase))
+                    list.Add(u);
+            }
+            return list;
+        }
+
         public static List<Unit> Workers(PlayerSlot slot)
         {
             var list = new List<Unit>();

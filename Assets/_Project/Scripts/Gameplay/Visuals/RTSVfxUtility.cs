@@ -67,10 +67,7 @@ namespace Emberfront.Gameplay
             main.startLifetime = 0.7f;
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f * scale, 2.0f * scale);
             main.startSize = new ParticleSystem.MinMaxCurve(0.4f * scale, 0.8f * scale);
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(1f, 0.85f, 0.2f, 0.9f), // Bright yellow-orange
-                new Color(1f, 0.35f, 0.05f, 0.85f)  // Intense red-orange
-            );
+            main.startColor = new ParticleSystem.MinMaxGradient(FireFxStyle.FlameStartA, FireFxStyle.FlameStartB); // warm, not oversaturated
             main.gravityModifier = -0.15f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
@@ -86,7 +83,7 @@ namespace Emberfront.Gameplay
             colOverLifetime.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
-                new GradientColorKey[] { new GradientColorKey(new Color(1f, 0.8f, 0.1f), 0f), new GradientColorKey(new Color(0.9f, 0.2f, 0.05f), 0.6f), new GradientColorKey(new Color(0.2f, 0.2f, 0.2f), 1f) },
+                new GradientColorKey[] { new GradientColorKey(new Color(1f, 0.82f, 0.4f), 0f), new GradientColorKey(FireFxStyle.FlameMid, 0.55f), new GradientColorKey(FireFxStyle.FlameEnd, 1f) },
                 new GradientAlphaKey[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) }
             );
             colOverLifetime.color = grad;
@@ -113,8 +110,8 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>Light-grey smoke start colours (toy-like puffs; alpha fades over life).</summary>
-        public static readonly Color SmokeLight = new Color(0.86f, 0.86f, 0.88f, 0.85f);
-        public static readonly Color SmokeShade = new Color(0.68f, 0.68f, 0.72f, 0.8f);
+        public static readonly Color SmokeLight = FireFxStyle.SmokeStartA;
+        public static readonly Color SmokeShade = FireFxStyle.SmokeStartB;
         public const float SmokeLifetime = 3.2f;
 
         /// <summary>
@@ -164,7 +161,7 @@ namespace Emberfront.Gameplay
             smCol.enabled = true;
             var smGrad = new Gradient();
             smGrad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.9f, 0.9f, 0.92f), 1f) },
+                new[] { new GradientColorKey(FireFxStyle.SmokeDark, 0f), new GradientColorKey(FireFxStyle.SmokeLightEnd, 1f) },
                 new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.12f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0f, 1f) }
             );
             smCol.color = smGrad;

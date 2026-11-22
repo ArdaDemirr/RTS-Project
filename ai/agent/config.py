@@ -106,6 +106,8 @@ def load_building_ids() -> tuple[set[str], set[str]]:
 UNIT_IDS = load_unit_ids()
 ALL_BUILDING_IDS, BUILDING_IDS = load_building_ids()
 TECH_IDS = load_tech_ids()
+# Buildings that can shelter units (BuildingGarrison.GetCapacityFor in Unity): GARRISON / UNGARRISON building_type.
+GARRISON_BUILDING_IDS = frozenset({"town_center", "watch_tower", "castle"}) & ALL_BUILDING_IDS
 ZONES = {"south_west", "south", "south_east", "west", "center", "east", "north_west", "north",
          "north_east"}
 

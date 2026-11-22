@@ -479,7 +479,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void UnitCombat_MeleeEffectiveRange_IncludesBodyClearance_AndAllowsSecondRankAttack()
+        public void UnitCombat_MeleeEffectiveRange_GivesShortVisibleGap_LongerForSpearAndCavalry()
         {
             var go = new GameObject("KnightTest");
             try
@@ -493,8 +493,18 @@ namespace Emberfront.Tests.EditMode
                 var combat = go.GetComponent<UnitCombat>() ?? go.AddComponent<UnitCombat>();
                 float effRange = combat.GetEffectiveAttackRange();
 
-                // Base range (1.8) + body clearance (0.5) must give at least 2.2m reach so second-rank units and cavalry don't jam
-                Assert.GreaterOrEqual(effRange, 2.2f, "Effective range should include body buffer to prevent multi-unit blocking");
+                // reach = body radius (0.5) + gap; cavalry-length weapon (1.8) gap stays under 0.8 m
+                float gap = effRange - 0.5f;
+                Assert.GreaterOrEqual(gap, 0.5f, "still a real gap so crowded units can reach");
+                Assert.LessOrEqual(gap, 0.8f, "no hitting from across the field");
+
+                float sword = UnitCombat.MeleeReach(1.2f, 0.4f) - 0.4f;
+                float spear = UnitCombat.MeleeReach(1.6f, 0.4f) - 0.4f;
+                Assert.That(sword, Is.InRange(0.3f, 0.8f));
+                Assert.That(spear, Is.InRange(0.3f, 0.8f));
+                Assert.Greater(spear, sword, "spear reaches slightly further");
+                Assert.LessOrEqual(spear + UnitCombat.BuildingReachMargin, 1.0f, "vs buildings the gap stays about 1 m or less");
+                Assert.GreaterOrEqual(UnitCombat.BuildingReachMargin, 0.2f, "keeps a carve-aware margin so buildings stay attackable");
             }
             finally
             {

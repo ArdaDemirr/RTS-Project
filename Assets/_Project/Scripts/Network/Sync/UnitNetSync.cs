@@ -81,6 +81,8 @@ namespace Emberfront.Network.Sync
         public override void Render()
         {
             if (HasStateAuthority || !Ready) return;
+            // sheltered inside a building (BuildingNetSync drives this): hidden and untouchable, nothing to show
+            if (_unit.IsGarrisoned) return;
             if (_unit.Owner != Owner) _unit.SetOwner(Owner);
             // go through the normal damage/heal path so hit/death animations and health bars react
             if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp, (PlayerSlot)LastHitBy);

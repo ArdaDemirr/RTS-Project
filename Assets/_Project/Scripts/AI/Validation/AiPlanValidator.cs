@@ -100,6 +100,8 @@ namespace Emberfront.AI.Validation
                     case AiActionTypes.Build: CheckBuild(check, slot, player); break;
                     case AiActionTypes.MoveGroup: CheckMove(check, slot); break;
                     case AiActionTypes.Research: CheckResearch(check, slot, player, techsInPlan); break;
+                    case AiActionTypes.Garrison: CheckGarrison(check, slot); break;
+                    case AiActionTypes.Ungarrison: CheckUngarrison(check, slot); break;
                     default: Fail(check, ErrorCodes.UnknownAction, action.action_type); break;
                 }
 
@@ -193,6 +195,42 @@ namespace Emberfront.AI.Validation
                     if (!string.IsNullOrEmpty(req) && !AiWorldQuery.HasTech(slot, player, req) && !player.HasRequiredBuilding(req))
                         { Fail(c, ErrorCodes.MissingPrerequisite, $"{def.id} requires {req}"); return; }
             if (!GameRules.CanAfford(player, c.Cost)) Fail(c, ErrorCodes.InsufficientResources, $"{def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}");
+        }
+
+        /// <summary>Codes: UNKNOWN_DEF_ID (bad id), INVALID_TARGET (building cannot garrison), MISSING_BUILDING (none built), QUEUE_FULL (garrison full), NO_UNITS.</summary>
+        static void CheckGarrison(ActionCheck c, PlayerSlot slot)
+        {
+            var a = c.Action;
+            if (!CheckGarrisonBuildingType(c, slot, out var buildings)) return;
+            if (!string.IsNullOrEmpty(a.unit_type) && !GameDatabase.TryGetUnit(a.unit_type, out _))
+                { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+
+            bool anyRoom = false;
+            foreach (var b in buildings) if (AiWorldQuery.GarrisonFreeSlots(b) > 0) { anyRoom = true; break; }
+            if (!anyRoom) { Fail(c, ErrorCodes.QueueFull, $"every {a.building_type} is full"); return; }
+
+            if (AiWorldQuery.UnitsForGarrison(slot, a.unit_type).Count == 0)
+                Fail(c, ErrorCodes.NoUnits, string.IsNullOrEmpty(a.unit_type) ? "no free workers to garrison" : $"no own {a.unit_type} units outside a garrison");
+        }
+
+        static void CheckUngarrison(ActionCheck c, PlayerSlot slot)
+        {
+            if (!CheckGarrisonBuildingType(c, slot, out var buildings)) return;
+            foreach (var b in buildings) if (AiWorldQuery.GarrisonCount(b) > 0) return;
+            Fail(c, ErrorCodes.InvalidTarget, $"no units are garrisoned in your {c.Action.building_type}");
+        }
+
+        static bool CheckGarrisonBuildingType(ActionCheck c, PlayerSlot slot, out List<Building> buildings)
+        {
+            var a = c.Action;
+            buildings = null;
+            if (string.IsNullOrEmpty(a.building_type)) { Fail(c, ErrorCodes.UnknownDefId, $"building_type is required for {a.action_type}"); return false; }
+            if (!GameDatabase.TryGetBuilding(a.building_type, out _)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown building '{a.building_type}'"); return false; }
+            if (BuildingGarrison.GetCapacityFor(Building.NormalizeBuildingId(a.building_type)) <= 0)
+                { Fail(c, ErrorCodes.InvalidTarget, $"{a.building_type} cannot garrison units (only town_center, watch_tower, castle)"); return false; }
+            buildings = AiWorldQuery.GarrisonBuildings(slot, a.building_type);
+            if (buildings.Count == 0) { Fail(c, ErrorCodes.MissingBuilding, $"no finished {a.building_type}"); return false; }
+            return true;
         }
 
         // ── helpers ────────────────────────────────────────────────────────

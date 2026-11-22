@@ -100,13 +100,26 @@ namespace Emberfront.Gameplay
         public bool IsDead => currentHp <= 0;
         public bool IsGarrisoned { get; private set; }
 
-        public void SetGarrisoned(bool garrisoned)
+        /// <summary>Authority path (host / offline): hides the unit inside a building and parks its NavMeshAgent.</summary>
+        public void SetGarrisoned(bool garrisoned) => ApplyGarrisonState(garrisoned, touchAgent: true);
+
+        /// <summary>
+        /// Client replication path (BuildingNetSync): same hide/show as SetGarrisoned but the NavMeshAgent stays off,
+        /// because on a client the host moves the unit and the NetworkTransform places it. No-op when unchanged.
+        /// </summary>
+        public void ApplyNetworkGarrisoned(bool garrisoned)
+        {
+            if (IsGarrisoned == garrisoned) return;
+            ApplyGarrisonState(garrisoned, touchAgent: false);
+        }
+
+        private void ApplyGarrisonState(bool garrisoned, bool touchAgent)
         {
             IsGarrisoned = garrisoned;
             if (unitCollider != null) unitCollider.enabled = !garrisoned;
             else if (TryGetComponent<Collider>(out var col)) col.enabled = !garrisoned;
 
-            if (agent != null)
+            if (touchAgent && agent != null)
             {
                 if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = garrisoned;
                 agent.enabled = !garrisoned;

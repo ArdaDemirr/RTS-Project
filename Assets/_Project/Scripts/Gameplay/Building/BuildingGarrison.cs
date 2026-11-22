@@ -98,25 +98,19 @@ namespace Emberfront.Gameplay
             return true;
         }
 
-        public bool GarrisonUnit(Unit unit)
+        /// <summary>
+        /// Snapshot of the unit's current job (gather node / build site / repair target), WITHOUT cancelling it.
+        /// Call before cancelling the job, then pass the result to GarrisonUnit.
+        /// </summary>
+        public static GarrisonRecord CaptureJob(Unit unit)
         {
-            if (!CanGarrison(unit)) return false;
-
-            var record = new GarrisonRecord
+            var record = new GarrisonRecord { Unit = unit };
+            if (unit == null) return record;
+            if (unit.TryGetComponent<Gatherer>(out var gatherer)
+                && gatherer.TargetNode != null && !gatherer.TargetNode.IsDepleted)
             {
-                Unit = unit
-            };
-
-            // Save worker task if gathering or building/repairing
-            if (unit.TryGetComponent<Gatherer>(out var gatherer))
-            {
-                if (gatherer.TargetNode != null && !gatherer.TargetNode.IsDepleted)
-                {
-                    record.PreviousGatherNode = gatherer.TargetNode;
-                }
-                gatherer.CancelGathering();
+                record.PreviousGatherNode = gatherer.TargetNode;
             }
-
             if (unit.TryGetComponent<WorkerBuilder>(out var builder))
             {
                 if (builder.TargetSite != null && !builder.TargetSite.IsComplete)
@@ -127,8 +121,31 @@ namespace Emberfront.Gameplay
                 {
                     record.PreviousRepairBuilding = builder.TargetBuilding;
                 }
-                builder.CancelTask();
             }
+            return record;
+        }
+
+        /// <param name="capturedJob">Job captured by CaptureJob before the unit's tasks were cancelled (e.g. while walking to the building); null = capture now.</param>
+        public bool GarrisonUnit(Unit unit, GarrisonRecord capturedJob = null)
+        {
+            // host-authoritative: clients only mirror the host's list (ApplyNetworkGarrison)
+            if (!GameAuthority.IsAuthority) return false;
+            if (!CanGarrison(unit)) return false;
+
+            // Save worker task if gathering or building/repairing (before cancelling it)
+            var record = CaptureJob(unit);
+            if (capturedJob != null)
+            {
+                if (record.PreviousGatherNode == null && record.PreviousBuildSite == null && record.PreviousRepairBuilding == null)
+                {
+                    record.PreviousGatherNode = capturedJob.PreviousGatherNode;
+                    record.PreviousBuildSite = capturedJob.PreviousBuildSite;
+                    record.PreviousRepairBuilding = capturedJob.PreviousRepairBuilding;
+                }
+            }
+
+            if (unit.TryGetComponent<Gatherer>(out var gatherer)) gatherer.CancelGathering();
+            if (unit.TryGetComponent<WorkerBuilder>(out var builder)) builder.CancelTask();
 
             if (unit.TryGetComponent<UnitCombat>(out var combat))
             {
@@ -146,6 +163,8 @@ namespace Emberfront.Gameplay
         {
             var ejected = new List<Unit>(_garrisoned.Count);
             if (_garrisoned.Count == 0) return ejected;
+            // client (e.g. its own Building.Die): only show the mirrored units again; the host moves and orders them
+            if (!GameAuthority.IsAuthority) { ReleaseNetworkGarrison(); return ejected; }
 
             Vector3 exitBase = GetExitPosition();
             var rally = GetComponent<RallyPoint>();
@@ -227,6 +246,7 @@ namespace Emberfront.Gameplay
         public Unit UngarrisonSingleUnit(Unit targetUnit = null, string unitDefId = null, bool backToWork = false)
         {
             if (_garrisoned.Count == 0) return null;
+            if (!GameAuthority.IsAuthority) return null;   // clients send UngarrisonCommand; the host ejects
 
             int targetIndex = -1;
             if (targetUnit != null)
@@ -311,6 +331,64 @@ namespace Emberfront.Gameplay
 
             OnAnyGarrisonChanged?.Invoke(this);
             return null;
+        }
+
+        /// <summary>
+        /// Client replication path (BuildingNetSync): makes the local list equal to the host's units, in order.
+        /// Units that left are shown again, new ones hidden (agent untouched). Worker job memory stays host-side.
+        /// Returns true when the list changed (OnAnyGarrisonChanged fired).
+        /// </summary>
+        public bool ApplyNetworkGarrison(IReadOnlyList<Unit> units)
+        {
+            int n = units != null ? units.Count : 0;
+            bool purged = _garrisoned.RemoveAll(r => r == null || r.Unit == null) > 0;   // despawned units
+            if (SameUnits(_garrisoned, units))
+            {
+                if (purged) OnAnyGarrisonChanged?.Invoke(this);
+                return purged;
+            }
+
+            // show units that are no longer inside
+            for (int i = 0; i < _garrisoned.Count; i++)
+            {
+                var u = _garrisoned[i]?.Unit;
+                if (u != null && !Contains(units, u)) u.ApplyNetworkGarrisoned(false);
+            }
+            _garrisoned.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                var u = units[i];
+                if (u == null) continue;
+                _garrisoned.Add(new GarrisonRecord { Unit = u });
+                u.ApplyNetworkGarrisoned(true);
+            }
+            OnAnyGarrisonChanged?.Invoke(this);
+            return true;
+        }
+
+        /// <summary>Client: empties the mirrored list and shows its units again (building gone / destroyed).</summary>
+        public void ReleaseNetworkGarrison() => ApplyNetworkGarrison(null);
+
+        /// <summary>Pure compare: same non-null units in the same order.</summary>
+        public static bool SameUnits(IReadOnlyList<GarrisonRecord> records, IReadOnlyList<Unit> units)
+        {
+            int ri = 0, ui = 0;
+            int rn = records != null ? records.Count : 0, un = units != null ? units.Count : 0;
+            while (true)
+            {
+                while (ri < rn && (records[ri] == null || records[ri].Unit == null)) ri++;
+                while (ui < un && units[ui] == null) ui++;
+                if (ri >= rn || ui >= un) return ri >= rn && ui >= un;
+                if (!ReferenceEquals(records[ri].Unit, units[ui])) return false;
+                ri++; ui++;
+            }
+        }
+
+        static bool Contains(IReadOnlyList<Unit> units, Unit u)
+        {
+            if (units == null) return false;
+            for (int i = 0; i < units.Count; i++) if (ReferenceEquals(units[i], u)) return true;
+            return false;
         }
 
         private Vector3 GetExitPosition()
