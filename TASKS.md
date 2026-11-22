@@ -19,6 +19,12 @@
   - Aksiyon paneli üstündeki kategori geçiş butonlarının ("Ekonomi [Tab]" ve "Askeri [Tab]") yazı fontu, kontrastı ve arka plan vurgusunun daha belirgin ve okunabilir hale getirilmesi.
 - [ ] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:**
   - Seçili birim kartındaki "İşçi" (sınıf) ve "Oyuncu 1" metinlerinin yazı boyutunun büyütülmesi, kontrastının artırılması ve sol alt / sağ alt kısımlara dengeli biçimde yerleştirilerek okunabilirliğinin maksimize edilmesi.
+- [x] **1.11. Bina İnşaat Bildirimlerinin Sohbetten (Chat) Kaldırılması:**
+  - Binalar ve surlar tamamlandığında çıkan bildirimlerin hem alt bildirim beslemesinde (`NotificationFeedUI`) hem de sol sohbet günlüğünde (`ChatUI`) mükerrer çıkması engellendi.
+  - İnşaat tamamlanma bildirimleri yalnızca alt bildirim şeridinde sayaçla (`x4` vb.) gösterilecek şekilde ayarlandı; sohbet penceresinden tamamen iptal edildi.
+- [x] **1.12. Bina İnşaat İlerleme Paneli (`ConstructionUI`) Okunabilirlik Revizyonu:**
+  - Binalar inşa edilirken üstlerinde çıkan World-Space inşaat durum panelinin yazı boyutu, ölçeği (`canvasScale = 0.024f`), altın/bronz çerçevesi (`Panel_Border`) ve koyu yüksek kontrastlı arka planı oluşturuldu.
+  - Panel metinlerinin Türkçe yerelleştirmesi yapıldı ("İşçi bekleniyor...", "🔨 X İşçi | Can") ve çim/parlak zeminlerde dahi keskin okunabilmesi için Text Outline gölgeleri eklendi.
 
 ---
 

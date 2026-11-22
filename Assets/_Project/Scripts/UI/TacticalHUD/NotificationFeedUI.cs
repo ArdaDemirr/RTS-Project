@@ -327,27 +327,12 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        float _lastWallChatTime = -999f;
-
         public void OnBuildingCompleted(string buildingId, string fallbackName)
         {
             string name = NameOf(buildingId, fallbackName);
             string text = name + " inşası tamamlandı.";
+            // Completion notifications appear cleanly in the bottom notification banner (with x2/x4 count merging); chat output cancelled to prevent clutter
             Model.Post("bld:" + buildingId, text, Green, Now);
-
-            bool isWall = WallLineLayout.IsWallId(buildingId);
-            if (isWall)
-            {
-                if (Now - _lastWallChatTime >= 15f)
-                {
-                    _lastWallChatTime = Now;
-                    ToChat(text);
-                }
-            }
-            else
-            {
-                ToChat(text);
-            }
         }
 
         public void OnUnitTrained(string unitId, string fallbackName)
