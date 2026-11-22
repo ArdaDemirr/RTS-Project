@@ -19,12 +19,6 @@
   - Aksiyon paneli üstündeki kategori geçiş butonlarının ("Ekonomi [Tab]" ve "Askeri [Tab]") yazı fontu, kontrastı ve arka plan vurgusunun daha belirgin ve okunabilir hale getirilmesi.
 - [ ] **1.10. İnfo Paneli Sınıf ve Oyuncu Metinlerinin Okunabilirliği:**
   - Seçili birim kartındaki "İşçi" (sınıf) ve "Oyuncu 1" metinlerinin yazı boyutunun büyütülmesi, kontrastının artırılması ve sol alt / sağ alt kısımlara dengeli biçimde yerleştirilerek okunabilirliğinin maksimize edilmesi.
-- [x] **1.11. Bina İnşaat Bildirimlerinin Sohbetten (Chat) Kaldırılması:**
-  - Binalar ve surlar tamamlandığında çıkan bildirimlerin hem alt bildirim beslemesinde (`NotificationFeedUI`) hem de sol sohbet günlüğünde (`ChatUI`) mükerrer çıkması engellendi.
-  - İnşaat tamamlanma bildirimleri yalnızca alt bildirim şeridinde sayaçla (`x4` vb.) gösterilecek şekilde ayarlandı; sohbet penceresinden tamamen iptal edildi.
-- [x] **1.12. Bina İnşaat İlerleme Paneli (`ConstructionUI`) Okunabilirlik Revizyonu:**
-  - Binalar inşa edilirken üstlerinde çıkan World-Space inşaat durum panelinin yazı boyutu, ölçeği (`canvasScale = 0.024f`), altın/bronz çerçevesi (`Panel_Border`) ve koyu yüksek kontrastlı arka planı oluşturuldu.
-  - Panel metinlerinin Türkçe yerelleştirmesi yapıldı ("İşçi bekleniyor...", "🔨 X İşçi | Can") ve çim/parlak zeminlerde dahi keskin okunabilmesi için Text Outline gölgeleri eklendi.
 
 ---
 
@@ -49,21 +43,7 @@
 ---
 
 ### 🧱 5. Duvar & Kapı Sistemi (Wall & Gate)
-- [x] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
-  - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" (Upgrade to Gate) seçeneğinin belirmesi ve tıklanarak o yapının doğrudan kapıya dönüştürülebilmesi (Age of Empires tarzı).
-  - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilip çakışma (kırmızı) hatası vermeden doğrudan surun üzerine inşa edilebilmesi (mevcut sur parçasının yerini otomatik olarak kapının alması).
-- [x] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
-  - Kapıya açılma ve kapanma animasyonunun eklenmesi (çift kanatlı ahşap menteşe animasyonu, -95° / +95° açılma).
-  - Dost birimler yaklaştığında kapının otomatik olarak açılması ve dostların geçişine izin vermesi; dost birim uzaklaşınca kapanması.
-  - Düşman birimler için kapının ASLA açılmaması.
-  - Kapı dost bir birim için açıkken dahi düşmanların kapı açıklığından sızamaması (düşmana özel dinamik fizik/NavMesh collision engeli ve anlık geri itme); düşmanların sur arkasına geçebilmek için kapıyı MUTLAKA yıkmak zorunda olması.
-  - Kapı açılma ve kapanma ses efektlerinin entegrasyonu (`GetRandomGateOpen`, `GetRandomGateClose`).
-- [x] **5.4. Sur İnşaat Aşamaları (Construction Stages) Görsel Revizyonu & Bildirim Filtresi:**
-  - Sur ve kapıların inşa aşamasında çıkan devasa ev iskeleleri ve kaba ev ahşap iskelet modelleri (`building_stage_1..4`) surlar için devre dışı bırakıldı.
-  - Surlar ve kapılar hendekten/topraktan yükselme mekanizmasıyla entegre edildi: İnşaat başladığında görsel %85 oranında zemine gömülür ve işçiler inşa ettikçe pürüzsüzce yer yüzeyine doğru yükselir (Age of Empires tarzı).
-  - İnşaat ilerleme eşiklerinde (%25, %50, %75) hafif inşaat toz kalkma efektleri eklendi.
-  - Surlar için World-Space inşaat barı yüksekliği sur profiline uygun olarak 1.8m seviyesine indirildi (gökyüzünde asılı kalma sorunu giderildi).
-  - Çoklu sur inşasında sohbet penceresini dolduran bildirim spam'i (`Sistem: Sur inşası tamamlandı.`) filtrelendi; sur hattı için tekil debounced bildirim sağlandı.
+*(Bölüm 5 tamamlandı - bkz. Tamamlananlar: 5.1, 5.2, 5.3, 5.4)*
 
 ---
 
@@ -128,6 +108,22 @@
 ---
 
 ## ✅ Tamamlanan Özellikler (Completed)
+
+- [x] **Suru Kapıya Dönüştürme & Sur Üzerine Kapı İnşası (5.2) (Arda):**
+  - Seçili sur parçasına tıklandığında sol alt aksiyon panelinde `[Q]` kısayoluyla "Kapıya Çevir (30 Taş)" seçeneği (`ActionGridUI`).
+  - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilince konuma ve açıya otomatik kilitlenme (snapping), dost surları çakışma saymayıp yeşil onay verme ve inşa emriyle sur parçalarını kapıya dönüştürme.
+- [x] **Akıllı Kapı Geçişi, Çift Kanatlı Animasyon & Düşman Geçiş Engeli (5.3) (Arda):**
+  - Kemer kapı için procedurally oluşturulan çift kanatlı ahşap menteşe kapılar (`WallGate` - `LeftHinge`, `RightHinge`).
+  - Dost birimler yaklaşınca içeri doğru yumuşakça (-95° / +95°) açılma, uzaklaşınca kapanma; açılma/kapanma ses efektleri (`GetRandomGateOpen`, `GetRandomGateClose`).
+  - Düşmanlar için kapının asla açılmaması; kapı dost için açıkken bile düşmanların kapı açıklığından sızmasını engelleyen `_barrierCollider` ve host-authoritative geri itme barikatı (Breach-Proof).
+- [x] **Sur İnşaat Aşamaları Görsel Revizyonu (5.4) (Arda):**
+  - Sur ve kapıların yapımında çıkan devasa ev iskele ve ahşap iskelet modelleri (`building_stage_1..4`) surlar için devre dışı bırakıldı.
+  - Surlar hendekten yükselme mekanizmasıyla entegre edildi: İnşaat başladığında görsel %85 zemine gömülü başlar, işçiler ördükçe yüzeye yükselir; %25, %50, %75 eşiklerinde toz efektleri kalkar. World-Space inşaat barı yüksekliği surlara uygun olarak 1.8m seviyesine çekildi.
+- [x] **İnşaat Bildirimlerinin Sohbetten (Chat) Kaldırılması (1.11) (Arda):**
+  - Binalar ve surlar tamamlandığında çıkan bildirimlerin hem alt bildirim beslemesinde (`NotificationFeedUI`) hem de sol sohbet günlüğünde (`ChatUI`) mükerrer çıkması engellendi. Tamamlanma bildirimleri yalnızca alt bildirim şeridinde sayaçla (`x4` vb.) gösterilecek şekilde ayarlandı.
+- [x] **Bina İnşaat İlerleme Paneli (`ConstructionUI`) Okunabilirlik Revizyonu (1.12) (Arda):**
+  - Binalar inşa edilirken üstlerinde çıkan World-Space inşaat durum panelinin yazı boyutu, ölçeği (`canvasScale = 0.024f`), altın/bronz çift katmanlı çerçevesi (`Panel_Border`) ve koyu yüksek kontrastlı arka planı oluşturuldu.
+  - Panel metinleri Türkçe yapıldı ("İşçi bekleniyor...", "🔨 X İşçi | Can") ve açık zeminlerde net okunabilmesi için Text Outline eklendi.
 
 - [x] **Zengin Hover Tooltip (Bilgi Kartı Pop-up) Sistemi (1.3):**
   - `HoverTooltipUI` ve `ActionSlotHoverRelay`: İnşa, asker eğitimi, teknoloji, formasyon ve duruş butonlarının üzerine gelindiğinde açılan altın çerçeveli koyu bilgi kartı.
