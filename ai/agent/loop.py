@@ -11,7 +11,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from .config import ACTION_PLAN_SCHEMA_PATH, BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
+from .config import ACTION_PLAN_SCHEMA_PATH, BUILDING_IDS, GARRISON_BUILDING_IDS, TECH_IDS, UNIT_IDS, ZONES
 from .intents import SEARCH_TOOL, plan_tools
 from .llm.base import LLMReply, ToolCall
 from .mcp_client import ToolExecutor, ToolResult
@@ -45,7 +45,9 @@ Rules:
 When you are done, reply with ONLY this JSON (no other text):
 {{"summary": "...", "confidence": 0.7, "actions": [{{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2, "reason": "..."}}], "explanation": "..."}}
 confidence = how sure you are, from 0 to 1. Keep it short: summary one sentence, at most {MAX_PLAN_ACTIONS} actions (may be empty), each reason under 15 words, explanation at most 2 sentences.
-action_type is TRAIN_UNIT (unit_type, count), BUILD (building_type, target_zone), MOVE_GROUP (target_zone, optional unit_type) or RESEARCH (tech_id).
+action_type is TRAIN_UNIT (unit_type, count), BUILD (building_type, target_zone), MOVE_GROUP (target_zone, optional unit_type), RESEARCH (tech_id),
+GARRISON (building_type: {", ".join(sorted(GARRISON_BUILDING_IDS))}; optional unit_type, default workers; optional count) puts own units inside a building for shelter,
+or UNGARRISON (building_type; optional back_to_work true = workers return to their jobs) ejects them.
 Units: {", ".join(sorted(UNIT_IDS))}. Buildings: {", ".join(sorted(BUILDING_IDS))}. Techs: {", ".join(sorted(TECH_IDS))}.
 Zones: {", ".join(sorted(ZONES))}."""
 
@@ -149,6 +151,8 @@ def normalize_plan(obj: dict[str, Any]) -> dict[str, Any]:
             b = {k: v for k, v in a.items() if k in _ACTION_KEYS and v not in (None, "")}
             if isinstance(b.get("action_type"), str):
                 b["action_type"] = b["action_type"].strip().upper()
+            if isinstance(b.get("back_to_work"), str):
+                b["back_to_work"] = b["back_to_work"].strip().lower() in ("true", "yes", "1", "evet")
             for k in ("unit_type", "building_type", "tech_id", "target_zone"):
                 if isinstance(b.get(k), str):
                     b[k] = b[k].strip().lower().replace(" ", "_")
@@ -187,6 +191,10 @@ def semantic_filter(plan: dict[str, Any]) -> list[str]:
             bad = f"unknown building '{a.get('building_type')}'"
         elif t == "RESEARCH" and a.get("tech_id") not in TECH_IDS:
             bad = f"unknown tech '{a.get('tech_id')}'"
+        elif t in ("GARRISON", "UNGARRISON") and a.get("building_type") not in GARRISON_BUILDING_IDS:
+            bad = f"'{a.get('building_type')}' cannot garrison units (use {', '.join(sorted(GARRISON_BUILDING_IDS))})"
+        elif t in ("GARRISON", "UNGARRISON") and "unit_type" in a and a["unit_type"] not in UNIT_IDS:
+            bad = f"unknown unit '{a['unit_type']}'"
         elif t == "MOVE_GROUP" and a.get("target_zone") not in ZONES:
             bad = f"unknown zone '{a.get('target_zone')}'"
         elif "target_zone" in a and a["target_zone"] not in ZONES:

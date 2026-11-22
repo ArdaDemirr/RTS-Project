@@ -45,12 +45,16 @@ STEMS: dict[str, str] = {
     "savunma": "defence tower", "dusman": "enemy", "rakip": "enemy", "karsi": "counter", "durdur": "counter stop",
     "guclu": "strong", "hizli": "fast speed", "hiz": "speed", "pahali": "expensive",
     "ucuz": "cheap cost", "takip": "chase stance", "mevzi": "stance", "durus": "stance", "tutum": "stance", "kendiligin": "stance aggressive attack",
+    "garnizon": "garrison shelter building", "sigin": "garrison shelter inside building", "sigina": "garrison shelter",
+    "tahliye": "ungarrison eject evacuate garrison", "iceri": "garrison inside building", "icine": "garrison inside building",
+    "sok": "garrison put inside building", "gir": "garrison enter building", "girsin": "garrison enter building",
+    "don": "back to work return ungarrison", "cikar": "ungarrison eject",
     "otomatik": "stance automatic", "pasif": "passive stance", "agresif": "aggressive stance",
 }
 # A short stem would swallow unrelated words by prefix ("at" -> "atla"); those only match the whole word or
 # the word plus a plural/case suffix ("taslar", "taslari", "evde").
 _SUFFIX = {"lar", "ler", "i", "si", "lari", "leri", "in", "un", "da", "de", "dan", "den", "a", "e", "ni", "ini", "u"}
-_EXACT_ONLY = {"ev", "el", "ok", "av", "tas", "sur", "ana", "kur", "yap", "yen", "geli", "alan", "uret"}
+_EXACT_ONLY = {"ev", "el", "ok", "av", "tas", "sur", "ana", "kur", "yap", "yen", "geli", "alan", "uret", "sok", "gir", "don"}
 _BY_LEN = sorted(STEMS, key=len, reverse=True)
 
 

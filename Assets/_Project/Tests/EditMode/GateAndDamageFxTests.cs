@@ -72,7 +72,7 @@ namespace Emberfront.Tests.EditMode
         // ── Damage smoke / fire ─────────────────────────────────────────
 
         [Test]
-        public void DamageSmoke_IsLightGreyBigAndLongLived()
+        public void DamageSmoke_StartColorIsLightGrey_WithBigLongLivedCappedPuffs()
         {
             var parent = new GameObject("FxParent");
             try

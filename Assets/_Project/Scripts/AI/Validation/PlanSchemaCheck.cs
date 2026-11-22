@@ -50,7 +50,7 @@ namespace Emberfront.AI.Validation
     {
         static readonly HashSet<string> PlanKeys = new HashSet<string> { "summary", "confidence", "actions" };
         static readonly HashSet<string> ActionKeys = new HashSet<string>
-            { "action_type", "unit_type", "building_type", "tech_id", "count", "target_zone", "reason" };
+            { "action_type", "unit_type", "building_type", "tech_id", "count", "target_zone", "back_to_work", "reason" };
         static readonly string[] OptionalStringKeys = { "unit_type", "building_type", "tech_id", "target_zone" };
 
         /// <summary>Checks raw JSON (also catches unknown fields and wrong JSON types), then the typed rules.</summary>
@@ -96,6 +96,8 @@ namespace Emberfront.AI.Validation
                         foreach (var key in OptionalStringKeys)
                             if (a.TryGetValue(key, out var s) && s.Type != JTokenType.String)
                                 result.Add(i, ErrorCodes.SchemaInvalid, $"{key} must be a string");
+                        if (a.TryGetValue("back_to_work", out var btw) && btw.Type != JTokenType.Boolean)
+                            result.Add(i, ErrorCodes.SchemaInvalid, "back_to_work must be a boolean");
                         if (a.TryGetValue("count", out var c) && !IsInteger(c))
                             result.Add(i, ErrorCodes.InvalidCount, "count must be an integer");
                     }
@@ -194,6 +196,7 @@ namespace Emberfront.AI.Validation
                         tech_id = StringOrNull(a["tech_id"]),
                         count = IntOrNull(a["count"]),
                         target_zone = StringOrNull(a["target_zone"]),
+                        back_to_work = a["back_to_work"] != null && a["back_to_work"].Type == JTokenType.Boolean ? a["back_to_work"].Value<bool>() : (bool?)null,
                         reason = StringOrNull(a["reason"])
                     });
                 }

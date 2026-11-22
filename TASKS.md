@@ -37,9 +37,11 @@
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
   - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
   - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
+  - Ek (Can): garnizon client'a senkron (BuildingNetSync), "İşe Geri Dön" eski işi kaybetme hatası düzeltildi, AI komutanına GARRISON/UNGARRISON eklendi.
 - [x] **3.7. Çatışma & Saldırı Mekaniği İnce Ayarı (Combat Bugfix / Saldıramama Sorunu):**
   - Çatışma sırasında bazı askerlerin hedefe saldıramayıp kilitlenmesi / bug'a girmesi sorununun giderilmesi (hedef takip algoritması, menzil kontrolleri, duruş ve animasyon kilitlerinin çözülmesi).
   - Yapıldı: menzil her yerde hedef kenarına göre ölçülüyor; yakın dövüşçüler hedef etrafına yayılıyor, tıkanınca yandan dolanıyor, ~3 sn takılırsa otomatik hedefi bırakıyor; ölü birimler engel olmuyor.
+  - Ek (Can, batch E): yakın dövüş boşluğu ~0.7 m (binaya ~0.95 m); her saldıran hedef etrafında boş halka slotu alıyor, ulaşamazsa boş slotu olan başka düşmana geçiyor (8v4 herkes ≤3.3 sn vuruyor).
 
 ---
 
@@ -112,12 +114,14 @@
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
 - [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
   - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
-- [ ] **7.13. Ses & Müzik Seviyesi Dengelemesi (Audio Balance):**
+- [x] **7.13. Ses & Müzik Seviyesi Dengelemesi (Audio Balance):** (Can)
   - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
   - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
-- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):**
+  - Yapıldı: müzik parçaları ses yüksekliğine göre eşitleniyor, barış/savaş farkı daraltıldı; bina ateş sesi yükseltildi ve uzaktan duyuluyor.
+- [x] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):** (Can)
   - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
   - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
+  - Yapıldı: duman koyu gri-kahverengi, alev sıcak turuncu; yıkıntı ateşi ~16 sn'de sönüyor (ses de azalıyor), enkaz ~26 sn kalıp gömülüyor.
 - [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
   - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
 - [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**

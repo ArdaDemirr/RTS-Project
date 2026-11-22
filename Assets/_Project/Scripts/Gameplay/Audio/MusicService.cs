@@ -38,18 +38,6 @@ namespace Emberfront.Gameplay
         [SerializeField] private bool debugInBreathingPause = false;
         [SerializeField] private bool debugIsForced = false;
 
-        [Header("Mood Volume Levels (AoE Style Dynamic Range)")]
-        [Range(0f, 1f)]
-        [SerializeField] private float peaceVolume = 0.18f;
-        [Range(0f, 1f)]
-        [SerializeField] private float tensionVolume = 0.25f;
-        [Range(0f, 1f)]
-        [SerializeField] private float combatVolume = 0.36f;
-        [Range(0f, 1f)]
-        [SerializeField] private float crisisVolume = 0.40f;
-        [Range(0f, 1f)]
-        [SerializeField] private float victoryVolume = 0.42f;
-
         [Header("Timing & Blending Tuning")]
         [Tooltip("Crossfade duration when transitioning between gameplay moods (e.g. Peace to Combat)")]
         [SerializeField] private float moodCrossfadeDuration = 3.2f;
@@ -238,7 +226,7 @@ namespace Emberfront.Gameplay
             else
             {
                 // Maintain active track volume scaled to current mood
-                float targetVol = GetTargetVolumeForMood(_currentMood) * masterVolume;
+                float targetVol = GetTargetVolume(_activeSource != null ? _activeSource.clip : null);
                 if (_activeSource != null && _activeSource.isPlaying)
                 {
                     _activeSource.volume = Mathf.MoveTowards(_activeSource.volume, targetVol, Time.deltaTime * 0.5f);
@@ -559,7 +547,7 @@ namespace Emberfront.Gameplay
                 _activeSource.clip = nextClip;
                 _activeSource.loop = IsSeamlessLoopTrack(nextClip);
                 _activeSource.time = 0f;
-                _activeSource.volume = GetTargetVolumeForMood(_currentMood) * masterVolume;
+                _activeSource.volume = GetTargetVolume(nextClip);
                 _activeSource.Play();
                 return;
             }
@@ -588,7 +576,7 @@ namespace Emberfront.Gameplay
             _crossfadeTimer += Time.deltaTime;
             float t = Mathf.Clamp01(_crossfadeTimer / Mathf.Max(0.1f, _activeCrossfadeDuration));
 
-            float targetVol = GetTargetVolumeForMood(_currentMood) * masterVolume;
+            float targetVol = GetTargetVolume(_activeSource != null ? _activeSource.clip : null);
 
             CalculateSmoothCrossfadeVolumes(
                 t: t,
@@ -714,17 +702,36 @@ namespace Emberfront.Gameplay
             return name.Contains("Loop") || name.Contains("loop");
         }
 
-        public float GetTargetVolumeForMood(MusicMood mood)
+        /// <summary>Per-mood music level from code (MusicLevels), so scene-serialized values can never skew the balance.</summary>
+        public float GetTargetVolumeForMood(MusicMood mood) => MusicLevels.MoodLevel(mood);
+
+        private readonly Dictionary<AudioClip, float> _trackGain = new Dictionary<AudioClip, float>();
+
+        /// <summary>Final source volume: mood level x user master x per-track loudness normalisation.</summary>
+        private float GetTargetVolume(AudioClip clip)
         {
-            switch (mood)
+            return MusicLevels.FinalVolume(_currentMood, masterVolume, GetTrackGain(clip));
+        }
+
+        private float GetTrackGain(AudioClip clip)
+        {
+            if (clip == null) return 1f;
+            if (_trackGain.TryGetValue(clip, out float g)) return g;
+            g = 1f;
+            try
             {
-                case MusicMood.Peace: return peaceVolume;
-                case MusicMood.Tension: return tensionVolume;
-                case MusicMood.Combat: return combatVolume;
-                case MusicMood.Crisis: return crisisVolume;
-                case MusicMood.Victory: return victoryVolume;
-                default: return peaceVolume;
+                if (clip.loadState == AudioDataLoadState.Loaded && clip.samples > 0)
+                {
+                    int ch = Mathf.Max(1, clip.channels);
+                    int window = Mathf.Min(clip.samples, clip.frequency * MusicLevels.AnalysisSeconds);
+                    int start = Mathf.Clamp(clip.samples / 4, 0, clip.samples - window);
+                    var data = new float[window * ch];
+                    if (clip.GetData(data, start)) g = MusicLevels.TrackGainFromSamples(data);
+                }
             }
+            catch (Exception) { g = 1f; }
+            _trackGain[clip] = g;
+            return g;
         }
 
         // --- Debug & Testing Controls ---
@@ -770,5 +777,46 @@ namespace Emberfront.Gameplay
 
         [ContextMenu("Debug: Resume Auto Director (F11)")]
         private void CtxResumeAuto() => ClearForcedMood();
+    }
+
+    /// <summary>Pure music loudness maths (EditMode-testable): narrow mood range plus per-track RMS normalisation.</summary>
+    public static class MusicLevels
+    {
+        // moods sit within ~3 dB of each other so music never swings from inaudible to louder than the SFX
+        public const float Peace = 0.30f, Tension = 0.32f, Combat = 0.36f, Crisis = 0.38f, Victory = 0.40f;
+        /// <summary>RMS every track is steered toward (about -19 dBFS).</summary>
+        public const float TargetRms = 0.11f;
+        public const float MinTrackGain = 0.55f, MaxTrackGain = 1.6f;
+        public const int AnalysisSeconds = 10;
+        public const float MaxVolume = 0.5f;
+
+        public static float MoodLevel(MusicMood mood)
+        {
+            switch (mood)
+            {
+                case MusicMood.Tension: return Tension;
+                case MusicMood.Combat: return Combat;
+                case MusicMood.Crisis: return Crisis;
+                case MusicMood.Victory: return Victory;
+                default: return Peace;
+            }
+        }
+
+        public static float GainForRms(float rms)
+        {
+            if (!(rms > 1e-4f)) return 1f; // silent or invalid window: leave untouched
+            return Mathf.Clamp(TargetRms / rms, MinTrackGain, MaxTrackGain);
+        }
+
+        public static float TrackGainFromSamples(float[] samples)
+        {
+            if (samples == null || samples.Length == 0) return 1f;
+            double sum = 0;
+            for (int i = 0; i < samples.Length; i++) sum += samples[i] * samples[i];
+            return GainForRms((float)System.Math.Sqrt(sum / samples.Length));
+        }
+
+        public static float FinalVolume(MusicMood mood, float master, float trackGain)
+            => Mathf.Clamp(MoodLevel(mood) * Mathf.Clamp01(master) * trackGain, 0f, MaxVolume);
     }
 }

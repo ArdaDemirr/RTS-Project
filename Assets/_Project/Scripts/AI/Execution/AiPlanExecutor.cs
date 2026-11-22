@@ -49,6 +49,7 @@ namespace Emberfront.AI.Execution
         const float BuildSearchMinRadius = 9f;
         const float BuildSearchMaxRadius = 45f;
         const float BuildSearchStep = 3f;
+        const int MaxGarrisonUnitsPerCommand = 32;   // GarrisonCommand.Write sends at most 32 unit ids
         const int BuildFootprintPadding = 2;   // keep a lane free around AI-placed buildings
 
         public static PlanExecutionReport Execute(ActionPlan plan, PlayerSlot slot)
@@ -89,6 +90,8 @@ namespace Emberfront.AI.Execution
                     case AiActionTypes.TrainUnit: commands = BuildTrain(check.Action, slot, out failCode, out failMessage); break;
                     case AiActionTypes.Research: commands = BuildResearch(check.Action, slot, out failCode, out failMessage); break;
                     case AiActionTypes.MoveGroup: commands = BuildMove(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.Garrison: commands = BuildGarrison(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.Ungarrison: commands = BuildUngarrison(check.Action, slot, out failCode, out failMessage); break;
                     case AiActionTypes.Build: commands = BuildBuild(check.Action, slot, usedSpots, out failCode, out failMessage); break;
                     default: commands = null; failCode = ErrorCodes.UnknownAction; failMessage = check.Action.action_type; break;
                 }
@@ -184,6 +187,52 @@ namespace Emberfront.AI.Execution
                 units.RemoveRange(a.count.Value, units.Count - a.count.Value);   // the closest ones go
             }
             return new List<GameCommand> { new MoveCommand { Units = EntityRegistry.IdsOf(units), Target = center, Queue = false } };
+        }
+
+        /// <summary>
+        /// GARRISON: the building of that type with free room nearest to the eligible units; the units closest to it go in,
+        /// at most its free slots (and 32, the command's wire limit). The host re-checks ownership and capacity.
+        /// </summary>
+        static List<GameCommand> BuildGarrison(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            code = msg = null;
+            var units = AiWorldQuery.UnitsForGarrison(slot, a.unit_type);
+            if (units.Count == 0) { code = ErrorCodes.NoUnits; msg = "no units to garrison"; return null; }
+
+            var center = Vector3.zero;
+            foreach (var u in units) center += u.transform.position;
+            center /= units.Count;
+
+            Building target = null;
+            float bestDist = float.MaxValue;
+            foreach (var b in AiWorldQuery.GarrisonBuildings(slot, a.building_type))
+            {
+                if (AiWorldQuery.GarrisonFreeSlots(b) <= 0) continue;
+                float d = (b.transform.position - center).sqrMagnitude;
+                if (d < bestDist) { bestDist = d; target = b; }
+            }
+            if (target == null) { code = ErrorCodes.QueueFull; msg = $"every {a.building_type} is full"; return null; }
+
+            var pos = target.transform.position;
+            units.Sort((u1, u2) => (u1.transform.position - pos).sqrMagnitude.CompareTo((u2.transform.position - pos).sqrMagnitude));
+            int take = Mathf.Min(units.Count, AiWorldQuery.GarrisonFreeSlots(target), MaxGarrisonUnitsPerCommand);
+            if (a.count.HasValue) take = Mathf.Min(take, a.count.Value);
+            units.RemoveRange(take, units.Count - take);
+            return new List<GameCommand> { new GarrisonCommand { Units = EntityRegistry.IdsOf(units), Building = EntityRegistry.IdOf(target) } };
+        }
+
+        /// <summary>UNGARRISON: one command per own building of that type that has units inside (Unit left empty = eject everyone).</summary>
+        static List<GameCommand> BuildUngarrison(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            code = msg = null;
+            var commands = new List<GameCommand>();
+            foreach (var b in AiWorldQuery.GarrisonBuildings(slot, a.building_type))
+            {
+                if (AiWorldQuery.GarrisonCount(b) <= 0) continue;
+                commands.Add(new UngarrisonCommand { Building = EntityRegistry.IdOf(b), BackToWork = a.back_to_work == true });
+            }
+            if (commands.Count == 0) { code = ErrorCodes.InvalidTarget; msg = $"no units are garrisoned in your {a.building_type}"; }
+            return commands;
         }
 
         /// <summary>

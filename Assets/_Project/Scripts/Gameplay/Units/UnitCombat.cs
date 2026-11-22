@@ -80,6 +80,59 @@ namespace Emberfront.Gameplay
         }
     }
 
+    /// <summary>
+    /// Melee attack slots (AoE-style): every melee attacker claims a spot on a ring just outside its target's body, sized
+    /// by both radii, so a crowd spreads around the target instead of piling onto one side. Pure math, used by
+    /// <see cref="UnitCombat"/>.
+    /// </summary>
+    public static class MeleeSlots
+    {
+        public const float SlotGap = 0.4f;              // body gap at the slot (inside the 0.55 m melee reach gap)
+        public const float SlotSpacing = 0.1f;          // extra spacing between neighbouring attackers on the ring
+        public const float BlockedSeconds = 1.0f;       // near the target but out of reach this long = slot is blocked
+        public const float BlockedAngleSeconds = 3f;    // a blocked slot is not retried for this long
+        public const int FailsBeforeSwitch = 2;         // auto target: blocked slots before switching to a freer enemy
+        public const float NearSlack = 2.2f;            // "near" = centre within ring + this
+        public const float AlternativeTargetRange = 12f;
+        public const float DetourAngle = 50f;           // degrees: a slot farther round than this is reached by circling
+        public const float DetourSeconds = 3.5f;
+        public const float SwitchCooldown = 1.5f;       // seconds between two slot-driven target switches        // circling this long without arriving = slot unreachable
+
+        public static float RingRadius(float targetRadius, float selfRadius)
+            => Mathf.Max(0f, targetRadius) + Mathf.Max(0f, selfRadius) + SlotGap;
+
+        /// <summary>Circling lane just outside the attackers standing on the slot ring.</summary>
+        public static float OuterRadius(float ring, float selfRadius) => ring + 2f * Mathf.Max(0f, selfRadius) + 0.25f;
+
+        /// <summary>How many attackers of radius <paramref name="selfRadius"/> fit around the ring (3..16).</summary>
+        public static int SlotCount(float ring, float selfRadius)
+        {
+            float width = 2f * Mathf.Max(0.05f, selfRadius) + SlotSpacing;
+            return Mathf.Clamp(Mathf.FloorToInt(2f * Mathf.PI * ring / width), 3, 16);
+        }
+
+        /// <summary>Candidate slot angle (radians) number <paramref name="i"/>: base, +1 step, -1 step, +2, -2 ...</summary>
+        public static float CandidateAngle(float baseAngle, int i, int count)
+        {
+            float step = 2f * Mathf.PI / Mathf.Max(1, count);
+            int k = (i + 1) / 2;
+            float sign = i % 2 == 1 ? 1f : -1f;
+            return baseAngle + (i == 0 ? 0f : sign * k * step);
+        }
+
+        public static float AngleOf(Vector3 center, Vector3 point) => Mathf.Atan2(point.z - center.z, point.x - center.x);
+
+        public static Vector3 Point(Vector3 center, float angle, float ring)
+            => new Vector3(center.x + Mathf.Cos(angle) * ring, center.y, center.z + Mathf.Sin(angle) * ring);
+
+        /// <summary>True when two bodies of these radii centred on a and b would overlap (horizontal, with spacing).</summary>
+        public static bool Overlaps(Vector3 a, Vector3 b, float ra, float rb, float spacing = 0.02f)
+            => CombatReach.HorizontalDistance(a, b) < ra + rb + spacing;
+
+        /// <summary>Smallest absolute difference between two angles (radians).</summary>
+        public static float AngleDelta(float a, float b) => Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, b * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
+    }
+
     /// <summary>Detects a chasing unit that neither gets closer nor walks anywhere (blocked by friends / unreachable).</summary>
     public struct ChaseProgress
     {
@@ -161,6 +214,27 @@ namespace Emberfront.Gameplay
         private bool _buildingReach;   // attacking a building from the edge of the carved NavMesh (stall slack)
         private const float RepathInterval = 0.25f;
 
+        // Melee slots (crowd engage): claimed spot on the ring around targetUnit, see MeleeSlots
+        private static readonly System.Collections.Generic.List<UnitCombat> s_all = new System.Collections.Generic.List<UnitCombat>();
+        private bool _hasSlot;
+        private Unit _slotTarget;
+        private float _slotAngle;
+        private float _claimTime;
+        private bool _inReach;
+        private float _nearTimer;
+        private float _detourTimer;
+        private int _detourSign;
+        private float _nextSwitchTime;
+        private int _slotFails;
+        private readonly float[] _blockedAngles = new float[4];
+        private readonly float[] _blockedUntil = new float[4];
+        private int _blockedNext;
+        private static int s_nextSerial;
+        private readonly int _serial = ++s_nextSerial;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSlotRegistry() => s_all.Clear();
+
         public Unit TargetUnit => targetUnit;
         public Building TargetBuilding => targetBuilding;
         public bool IsAttacking => isAttacking;
@@ -184,16 +258,26 @@ namespace Emberfront.Gameplay
                 return attackRange;
             }
 
-            // Melee units: add body clearance buffer (attacker's own collider radius + safety margin).
-            // This ensures second-line units, spearmen (1.6m), and cavalry (1.8m) with reach can attack cleanly
-            // without getting blocked by friendly colliders or building NavMesh obstacle carves.
-            float bodyBuffer = 0.55f;
+            // Melee: reach is measured from our centre to the target's surface, so it is our own body radius
+            // plus a visible gap (see MeleeReach). Crowding is handled by spread/flank logic, not by range.
+            float bodyRadius = 0.5f;
             Collider col = _unit != null && _unit.Collider != null ? _unit.Collider : GetComponent<Collider>();
             if (col is CapsuleCollider cap)
             {
-                bodyBuffer = Mathf.Max(0.5f, cap.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z));
+                bodyRadius = cap.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z);
             }
-            return Mathf.Max(attackRange, 1.6f) + bodyBuffer;
+            return MeleeReach(attackRange, bodyRadius);
+        }
+
+        public const float MeleeBaseGap = 0.55f;        // visible body gap for a short-reach melee unit
+        public const float MeleeMaxExtraGap = 0.35f;    // extra gap for long weapons (spear 1.6 / cavalry 1.8)
+        public const float BuildingReachMargin = 0.25f; // carved-NavMesh slack when hitting buildings
+
+        /// <summary>Melee centre-to-target-surface reach: own body radius + gap (0.55 m, up to 0.9 m for long reach).</summary>
+        public static float MeleeReach(float attackRange, float bodyRadius)
+        {
+            float extra = MeleeMaxExtraGap * Mathf.Clamp01(attackRange - 1.2f);
+            return Mathf.Max(0.3f, bodyRadius) + MeleeBaseGap + extra;
         }
 
         // ---- reach geometry (TASKS 3.7): every range check uses the target's edge, never centre-to-centre ----
@@ -385,10 +469,13 @@ namespace Emberfront.Gameplay
         private void OnEnable()
         {
             EnsureReferences();
+            if (!s_all.Contains(this)) s_all.Add(this);
         }
 
         private void OnDisable()
         {
+            s_all.Remove(this);
+            _hasSlot = false;
             if (_unit != null)
             {
                 _unit.OnDamaged -= HandleDamaged;
@@ -550,7 +637,8 @@ namespace Emberfront.Gameplay
             if (targetBuilding != null)
             {
                 // Buildings have NavMeshObstacle carving extending past their collider; add building clearance margin
-                effectiveRange += 0.5f;
+                bool rangedRole = _unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage);
+                effectiveRange += rangedRole ? 0.5f : BuildingReachMargin;   // ranged keeps its old margin
             }
 
             // Tactical Stance constraints during combat
@@ -603,6 +691,7 @@ namespace Emberfront.Gameplay
                 _buildingReach = buildingSlack;   // keep hitting the wall from here, no 1 s stall wait per swing
                 _chase.Reset();
                 _flankAttempt = 0;
+                if (UsesSlots) ClaimCurrentSpot();
                 if (_movement != null && (_movement.IsMoving || _movement.HasActiveLeg))
                 {
                     _movement.Stop();
@@ -629,6 +718,13 @@ namespace Emberfront.Gameplay
                     return;
                 }
 
+                if (UsesSlots)
+                {
+                    _inReach = false;
+                    UpdateSlotChase(stalled);
+                    return;
+                }
+
                 if (stalled && HandleChaseStall()) return;
 
                 _repathTimer += Time.deltaTime;
@@ -650,11 +746,326 @@ namespace Emberfront.Gameplay
         private Vector3 ChaseDestination(Vector3 targetCenter, Vector3 targetSurface)
         {
             if (targetUnit == null) return targetSurface;
+            if (UsesSlots && EnsureSlot()) return SlotWorldPoint();
             Vector3 targetPos = targetUnit.transform.position;
             float ring = BodyRadius(targetUnit) + BodyRadius(_unit) + 0.1f;
             Vector3 baseDir = _flankAttempt > 0 ? _flankBaseDir : transform.position - targetPos;
             return CombatReach.ApproachPoint(targetPos, baseDir, ring, _flankAttempt, targetPos.y);
         }
+
+        // ---------------- melee slots (crowd engage) ----------------
+
+        /// <summary>Melee units chasing a unit use ring slots; ranged/mage and building targets keep the plain chase.</summary>
+        private bool UsesSlots => targetUnit != null && _unit != null
+                                  && _unit.Role != UnitRole.Ranged && _unit.Role != UnitRole.Mage;
+
+        private float SelfRadius => BodyRadius(_unit);
+
+        private Vector3 SlotWorldPoint()
+            => MeleeSlots.Point(_slotTarget.transform.position, _slotAngle, MeleeSlots.RingRadius(BodyRadius(_slotTarget), SelfRadius));
+
+        /// <summary>True while c holds a live claim on target t.</summary>
+        private static bool HoldsClaim(UnitCombat c, Unit t)
+            => c != null && c._hasSlot && c._slotTarget == t && c.isAttacking && c.targetUnit == t
+               && c._unit != null && !c._unit.IsDead;
+
+        /// <summary>c's claim beats ours: a unit already striking wins, otherwise the older claim wins.</summary>
+        private bool Outranks(UnitCombat c)
+        {
+            if (c._inReach != _inReach) return c._inReach;
+            return c._claimTime < _claimTime || (Mathf.Approximately(c._claimTime, _claimTime) && c._serial < _serial);
+        }
+
+        /// <summary>
+        /// Is the ring spot at <paramref name="angle"/> around t free for us? Other attackers' claims always count;
+        /// standing bodies (the target's friends, other fights) count when <paramref name="checkBodies"/> is set.
+        /// </summary>
+        private bool SpotFree(Unit t, float angle, bool checkBodies, bool respectRank)
+        {
+            float myR = SelfRadius;
+            Vector3 tPos = t.transform.position;
+            Vector3 p = MeleeSlots.Point(tPos, angle, MeleeSlots.RingRadius(BodyRadius(t), myR));
+
+            for (int i = 0; i < s_all.Count; i++)
+            {
+                var c = s_all[i];
+                if (c == this || !HoldsClaim(c, t)) continue;
+                if (respectRank && !Outranks(c)) continue;
+                if (MeleeSlots.Overlaps(p, c.SlotWorldPoint(), myR, BodyRadius(c._unit))) return false;
+            }
+
+            if (!checkBodies) return true;
+
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u == _unit || u == t || u.IsDead || u.IsGarrisoned) continue;
+                Vector3 d = u.transform.position - p; d.y = 0f;
+                if (d.sqrMagnitude > 4f) continue;
+                var uc = u.GetComponent<UnitCombat>();
+                if (uc != null && HoldsClaim(uc, t)) continue;   // judged by its claim above, it may still be walking in
+                if (MeleeSlots.Overlaps(p, u.transform.position, myR, BodyRadius(u), -0.1f)) return false;
+            }
+
+            if (!UnityEngine.AI.NavMesh.SamplePosition(p, out var hit, 0.5f, UnityEngine.AI.NavMesh.AllAreas)) return false;
+            return CombatReach.HorizontalDistance(hit.position, p) < 0.35f;
+        }
+
+        private bool IsAngleBlocked(float angle, float tolerance)
+        {
+            for (int i = 0; i < _blockedAngles.Length; i++)
+            {
+                if (Time.time < _blockedUntil[i] && MeleeSlots.AngleDelta(angle, _blockedAngles[i]) < tolerance) return true;
+            }
+            return false;
+        }
+
+        private void BlockAngle(float angle)
+        {
+            _blockedAngles[_blockedNext] = angle;
+            _blockedUntil[_blockedNext] = Time.time + MeleeSlots.BlockedAngleSeconds;
+            _blockedNext = (_blockedNext + 1) % _blockedAngles.Length;
+        }
+
+        private void ClearBlockedAngles()
+        {
+            for (int i = 0; i < _blockedUntil.Length; i++) _blockedUntil[i] = 0f;
+        }
+
+        /// <summary>Free spot around t nearest to our side (ignores our own blocked spots when <paramref name="self"/>).</summary>
+        private bool FindFreeAngle(Unit t, bool self, out float angle) => FindFreeAngle(t, self, out angle, out _, false);
+
+        /// <summary>
+        /// Free spot around t nearest to our side. When we already stand next to t, a spot farther round than
+        /// <see cref="MeleeSlots.DetourAngle"/> only counts if the circling lane toward it is clear
+        /// (<paramref name="detourSign"/> = direction, 0 = walk straight).
+        /// </summary>
+        private bool FindFreeAngle(Unit t, bool self, out float angle, out int detourSign, bool straightOnly)
+        {
+            float myR = SelfRadius;
+            Vector3 tPos = t.transform.position;
+            float ring = MeleeSlots.RingRadius(BodyRadius(t), myR);
+            float outer = MeleeSlots.OuterRadius(ring, myR);
+            bool near = CombatReach.HorizontalDistance(transform.position, tPos) < outer + 0.75f;
+            int n = MeleeSlots.SlotCount(ring, myR);
+            float baseAngle = MeleeSlots.AngleOf(tPos, transform.position);
+            float tol = Mathf.PI / n;
+            for (int i = 0; i < n; i++)
+            {
+                float a = MeleeSlots.CandidateAngle(baseAngle, i, n);
+                if (self && IsAngleBlocked(a, tol)) continue;
+                if (!SpotFree(t, a, true, false)) continue;
+                int sign = 0;
+                if (near && MeleeSlots.AngleDelta(baseAngle, a) * Mathf.Rad2Deg > MeleeSlots.DetourAngle)
+                {
+                    if (straightOnly) continue;
+                    sign = ArcDirection(tPos, baseAngle, a, outer, myR);
+                    if (sign == 0) continue;   // free but walled off by other bodies
+                }
+                else if (near && !PathClear(transform.position, MeleeSlots.Point(tPos, a, ring), myR * 0.6f, t))
+                {
+                    continue;                  // a friend already stands between us and that spot
+                }
+                angle = a;
+                detourSign = sign;
+                return true;
+            }
+            angle = 0f;
+            detourSign = 0;
+            return false;
+        }
+
+        /// <summary>Which way round (+1 ccw / -1 cw) the circling lane from <paramref name="from"/> to
+        /// <paramref name="to"/> is clear of bodies; 0 when neither (or the way is over 270 degrees).</summary>
+        private int ArcDirection(Vector3 tPos, float from, float to, float outer, float myR)
+        {
+            float delta = Mathf.DeltaAngle(from * Mathf.Rad2Deg, to * Mathf.Rad2Deg);
+            int shortSign = delta >= 0f ? 1 : -1;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int sign = pass == 0 ? shortSign : -shortSign;
+                float total = pass == 0 ? Mathf.Abs(delta) : 360f - Mathf.Abs(delta);
+                if (total > 300f) continue;
+                for (int lane = 0; lane <= 2; lane++)
+                {
+                    // the detour waypoints swing out by the same lanes when a point is taken (see UpdateSlotChase)
+                    float r = outer + lane * (2f * myR + 0.2f);
+                    float stepDeg = Mathf.Clamp(Mathf.Rad2Deg * (myR / r), 8f, 20f);
+                    bool clear = true;
+                    for (float d = stepDeg; d < total - MeleeSlots.DetourAngle * 0.5f && clear; d += stepDeg)
+                    {
+                        clear = BodiesClear(MeleeSlots.Point(tPos, from + sign * d * Mathf.Deg2Rad, r), myR);
+                    }
+                    if (clear) return sign;
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>Keeps our claim if nobody with priority took it, otherwise claims the nearest free spot.</summary>
+        private bool EnsureSlot()
+        {
+            if (targetUnit == null) return false;
+            if (_hasSlot && _slotTarget == targetUnit && SpotFree(targetUnit, _slotAngle, false, true)) return true;
+            _hasSlot = false;
+            if (!FindFreeAngle(targetUnit, true, out float a, out _detourSign, false)) return false;
+            _hasSlot = true;
+            _slotTarget = targetUnit;
+            _slotAngle = a;
+            _claimTime = Time.time;
+            return true;
+        }
+
+        /// <summary>Striking from here: our claim is where we actually stand.</summary>
+        private void ClaimCurrentSpot()
+        {
+            if (!_hasSlot || _slotTarget != targetUnit) _claimTime = Time.time;
+            _hasSlot = true;
+            _slotTarget = targetUnit;
+            _slotAngle = MeleeSlots.AngleOf(targetUnit.transform.position, transform.position);
+            _inReach = true;
+            _nearTimer = 0f;
+            _slotFails = 0;
+        }
+
+        /// <summary>
+        /// Melee chase toward a claimed slot. A slot we stand near without reaching for a second is blocked: try another
+        /// one; an auto target with no reachable slot is swapped for the nearest enemy that has one. With none free we
+        /// wait just outside the ring and step in when a slot frees. Player-ordered targets are never swapped.
+        /// </summary>
+        private void UpdateSlotChase(bool stalled)
+        {
+            float dt = Time.deltaTime;
+            float myR = SelfRadius;
+            float ring = MeleeSlots.RingRadius(BodyRadius(targetUnit), myR);
+            float centreDist = CombatReach.HorizontalDistance(transform.position, targetUnit.transform.position);
+
+            // a slot on the far side is reached by circling outside the attackers' ring, not by pushing through them
+            float outer = MeleeSlots.OuterRadius(ring, myR);
+            float myAngle = MeleeSlots.AngleOf(targetUnit.transform.position, transform.position);
+            float delta = _hasSlot ? Mathf.DeltaAngle(myAngle * Mathf.Rad2Deg, _slotAngle * Mathf.Rad2Deg) : 0f;
+            bool detour = _hasSlot && Mathf.Abs(delta) > MeleeSlots.DetourAngle && centreDist < outer + 0.75f;
+
+            _nearTimer = _hasSlot && !detour && centreDist < ring + MeleeSlots.NearSlack ? _nearTimer + dt : 0f;
+            _detourTimer = detour ? _detourTimer + dt : 0f;
+            if (stalled || _nearTimer >= MeleeSlots.BlockedSeconds || _detourTimer >= MeleeSlots.DetourSeconds)
+            {
+                _chase.Reset();
+                _nearTimer = 0f;
+                _detourTimer = 0f;
+                if (_hasSlot) BlockAngle(_slotAngle);
+                _hasSlot = false;
+                _slotFails++;
+                _repathTimer = RepathInterval;
+                if (!_isPlayerCommanded && _slotFails >= MeleeSlots.FailsBeforeSwitch && TrySwitchTarget()) return;
+            }
+
+            _repathTimer += dt;
+            bool moving = _movement != null && _movement.IsMoving;
+            if (_repathTimer < RepathInterval) return;   // slot searches are not free: at most 4 per second
+            _repathTimer = 0f;
+            if (_movement == null) return;
+
+            bool hadSlot = _hasSlot;
+            float oldA = _slotAngle;
+            if (EnsureSlot())
+            {
+                // auto target: a long way round this one vs. an enemy next to us with a spot right in front -> take that
+                if ((!hadSlot || oldA != _slotAngle) && _detourSign != 0 && !_isPlayerCommanded && TrySwitchTarget(true)) return;
+                delta = Mathf.DeltaAngle(myAngle * Mathf.Rad2Deg, _slotAngle * Mathf.Rad2Deg);
+                if (Mathf.Abs(delta) > MeleeSlots.DetourAngle && centreDist < outer + 0.75f)
+                {
+                    if (_detourSign == 0) _detourSign = ArcDirection(targetUnit.transform.position, myAngle, _slotAngle, outer, myR);
+                    if (_detourSign == 0)
+                    {
+                        // walled off: drop this spot, the next repath picks another one (or switches / waits)
+                        BlockAngle(_slotAngle);
+                        _hasSlot = false;
+                        _slotFails++;
+                        return;
+                    }
+                    float remaining = Mathf.Sign(delta) == _detourSign ? Mathf.Abs(delta) : 360f - Mathf.Abs(delta);
+                    float stepDeg = _detourSign * Mathf.Min(remaining, 60f);
+                    float a = myAngle + stepDeg * Mathf.Deg2Rad;
+                    Vector3 tPos = targetUnit.transform.position;
+                    Vector3 wp = MeleeSlots.Point(tPos, a, outer);
+                    // the next point round may sit inside another fight: swing wider until it is clear
+                    for (int k = 1; k <= 3 && !BodiesClear(wp, myR); k++) wp = MeleeSlots.Point(tPos, a, outer + k * (2f * myR + 0.2f));
+                    _movement.MoveTo(wp);
+                }
+                else
+                {
+                    _movement.MoveTo(SlotWorldPoint());
+                }
+                return;
+            }
+
+            if (!_isPlayerCommanded && TrySwitchTarget()) return;
+
+            // every spot is taken: wait just outside the ring on our side
+            _nearTimer = 0f;
+            float waitRadius = ring + 2f * myR + 0.3f;
+            if (centreDist > waitRadius + 0.6f)
+            {
+                Vector3 dir = transform.position - targetUnit.transform.position; dir.y = 0f;
+                if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+                Vector3 p = targetUnit.transform.position + dir.normalized * waitRadius;
+                _movement.MoveTo(p);
+            }
+            else if (moving || _movement.HasActiveLeg)
+            {
+                _movement.Stop();
+            }
+        }
+
+        /// <summary>No unit body (other than ours and <paramref name="ignore"/>) lies across the straight walk a -> b.</summary>
+        private bool PathClear(Vector3 a, Vector3 b, float r, Unit ignore)
+        {
+            a.y = 0f; b.y = 0f;
+            Vector3 ab = b - a;
+            float len2 = Mathf.Max(1e-4f, ab.sqrMagnitude);
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u == _unit || u == ignore || u.IsDead || u.IsGarrisoned) continue;
+                Vector3 p = u.transform.position; p.y = 0f;
+                float tt = Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2);
+                if (tt <= 0f) continue;   // a body we are already touching from behind does not block the way forward
+                float rr = r + BodyRadius(u) - 0.1f;
+                if ((a + ab * tt - p).sqrMagnitude < rr * rr) return false;
+            }
+            return true;
+        }
+
+        /// <summary>No living, ungarrisoned unit body (other than ours) overlaps a body of radius r at p.</summary>
+        private bool BodiesClear(Vector3 p, float r)
+        {
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || u == _unit || u.IsDead || u.IsGarrisoned) continue;
+                if (MeleeSlots.Overlaps(p, u.transform.position, r, BodyRadius(u), -0.05f)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Auto target only: switch to the nearest other enemy that still has a free slot (not more often
+        /// than every <see cref="MeleeSlots.SwitchCooldown"/> s, so a unit never ping-pongs between two full targets).</summary>
+        private bool TrySwitchTarget(bool straightOnly = false)
+        {
+            if (Time.time < _nextSwitchTime) return false;
+            var alt = FindEnemyUnit(true, targetUnit, MeleeSlots.AlternativeTargetRange, out _, straightOnly);
+            if (alt == null) return false;
+            _nextSwitchTime = Time.time + MeleeSlots.SwitchCooldown;
+            CommandAttack(alt, false);
+            return true;
+        }
+
+        /// <summary>Does t have a free melee spot for us right now?</summary>
+        private bool HasFreeSlotFor(Unit t, bool straightOnly) => FindFreeAngle(t, false, out _, out _, straightOnly);
 
         /// <summary>
         /// 3.7 root fix: a chase that has not got closer nor moved for a second is blocked (friends around the target,
@@ -757,6 +1168,13 @@ namespace Emberfront.Gameplay
             _chase.Reset();
             _flankAttempt = 0;
             _buildingReach = false;
+            _hasSlot = false;
+            _slotTarget = null;
+            _inReach = false;
+            _nearTimer = 0f;
+            _detourTimer = 0f;
+            _slotFails = 0;
+            ClearBlockedAngles();
         }
 
         public void CancelAttack()
@@ -951,64 +1369,84 @@ namespace Emberfront.Gameplay
             ScanAndEngageNextEnemy();
         }
 
+        /// <summary>Scan window for auto targets: origin and radius by stance (same rules as the aggro scan).</summary>
+        private void ScanWindow(out Vector3 origin, out float range)
+        {
+            range = aggroRange;
+            origin = transform.position;
+            if (stance == UnitStance.Aggressive) range = Mathf.Max(aggroRange, VisibilityService.VisionOf(_unit));
+            else if (stance == UnitStance.StandGround) range = GetEffectiveAttackRange();
+            else if (stance == UnitStance.Defensive) { range = guardRadius; origin = _guardOriginPos; }
+        }
+
+        /// <summary>
+        /// Closest hostile unit in the scan window (<paramref name="nearestAny"/>) and, for a melee unit when
+        /// <paramref name="preferFree"/>, the closest one with a free slot (returned; null when none or not melee).
+        /// <paramref name="maxRange"/> caps the distance from this unit for the free pick.
+        /// </summary>
+        private Unit FindEnemyUnit(bool preferFree, Unit exclude, float maxRange, out Unit nearestAny, bool straightOnly = false)
+        {
+            nearestAny = null;
+            if (_unit == null) return null;
+            ScanWindow(out Vector3 scanOrigin, out float scanRange);
+            bool melee = _unit.Role != UnitRole.Ranged && _unit.Role != UnitRole.Mage;
+            bool wantFree = preferFree && melee;
+
+            // StandGround filters by edge distance below; widen the centre pre-filter so big bodies are not cut off first
+            float preFilter = stance == UnitStance.StandGround ? scanRange + 2.5f : scanRange;
+            float closestDistSqr = preFilter * preFilter;
+            float freeDistSqr = closestDistSqr;
+            float maxSqr = maxRange >= float.MaxValue ? float.MaxValue : maxRange * maxRange;
+            Unit free = null;
+
+            var units = Unit.Active;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var candidate = units[i];
+                if (candidate == null || candidate == _unit || candidate == exclude || candidate.IsDead || candidate.IsGarrisoned) continue;
+
+                // Hostility condition: belongs to enemy slot, or is hostile animal
+                bool isHostile = (candidate.Owner != _unit.Owner && candidate.Owner != PlayerSlot.None)
+                              || (candidate.Role == UnitRole.Beast);
+                if (!isHostile || IsIgnored(candidate)) continue;
+
+                float distSqr = (candidate.transform.position - scanOrigin).sqrMagnitude;
+                if (distSqr > closestDistSqr && (!wantFree || distSqr > freeDistSqr)) continue;
+
+                // StandGround: only what it can hit from where it stands (edge distance, same rule as CommandAttack)
+                if (stance == UnitStance.StandGround && EdgeDistanceTo(candidate) > scanRange) continue;
+
+                if (distSqr <= closestDistSqr)
+                {
+                    closestDistSqr = distSqr;
+                    nearestAny = candidate;
+                }
+                if (wantFree && distSqr <= freeDistSqr
+                    && (candidate.transform.position - transform.position).sqrMagnitude <= maxSqr
+                    && HasFreeSlotFor(candidate, straightOnly))
+                {
+                    freeDistSqr = distSqr;
+                    free = candidate;
+                }
+            }
+            return free;
+        }
+
         private void ScanAndEngageNextEnemy()
         {
             EnsureReferences();
             if (_unit == null || _unit.IsDead) return;
             if (stance == UnitStance.Passive || _unit.Role == UnitRole.Animal) return;
 
-            float scanRange = aggroRange;
-            Vector3 scanOrigin = transform.position;
+            ScanWindow(out Vector3 scanOrigin, out float scanRange);
 
-            if (stance == UnitStance.Aggressive)
+            // 1. Closest hostile unit; a melee unit prefers the closest one that still has a free slot (crowd spread)
+            Unit freeEnemy = FindEnemyUnit(true, null, MeleeSlots.AlternativeTargetRange, out Unit closestEnemy, true);
+            if (freeEnemy == null) freeEnemy = FindEnemyUnit(true, null, MeleeSlots.AlternativeTargetRange, out closestEnemy);
+            Unit pick = freeEnemy != null ? freeEnemy : closestEnemy;
+            if (pick != null)
             {
-                float vision = VisibilityService.VisionOf(_unit);
-                scanRange = Mathf.Max(aggroRange, vision);
-            }
-            else if (stance == UnitStance.StandGround)
-            {
-                scanRange = GetEffectiveAttackRange();
-                scanOrigin = transform.position;
-            }
-            else if (stance == UnitStance.Defensive)
-            {
-                scanRange = guardRadius;
-                scanOrigin = _guardOriginPos;
-            }
-
-            Unit closestEnemy = null;
-            // StandGround filters by edge distance below; widen the centre pre-filter so big bodies are not cut off first
-            float preFilter = stance == UnitStance.StandGround ? scanRange + 2.5f : scanRange;
-            float closestDistSqr = preFilter * preFilter;
-
-            // 1. Find closest hostile unit in scene
-            var units = Unit.Active;
-            for (int i = 0; i < units.Count; i++)
-            {
-                var candidate = units[i];
-                if (candidate == null || candidate == _unit || candidate.IsDead || candidate.IsGarrisoned) continue;
-
-                // Hostility condition: belongs to enemy slot, or is hostile animal
-                bool isHostile = (candidate.Owner != _unit.Owner && candidate.Owner != PlayerSlot.None)
-                              || (candidate.Role == UnitRole.Beast);
-
-                if (!isHostile || IsIgnored(candidate)) continue;
-
-                float distSqr = (candidate.transform.position - scanOrigin).sqrMagnitude;
-                if (distSqr <= closestDistSqr)
-                {
-                    // StandGround: only what it can hit from where it stands (edge distance, same rule as CommandAttack)
-                    if (stance == UnitStance.StandGround && EdgeDistanceTo(candidate) > scanRange)
-                        continue;
-
-                    closestDistSqr = distSqr;
-                    closestEnemy = candidate;
-                }
-            }
-
-            if (closestEnemy != null)
-            {
-                CommandAttack(closestEnemy, false);
+                CommandAttack(pick, false);
                 return;
             }
 

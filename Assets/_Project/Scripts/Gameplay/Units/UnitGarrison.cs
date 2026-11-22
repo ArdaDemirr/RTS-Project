@@ -13,6 +13,7 @@ namespace Emberfront.Gameplay
         private UnitMovement _movement;
         private Building _targetBuilding;
         private BuildingGarrison _targetGarrison;
+        private GarrisonRecord _capturedJob;
 
         public bool IsApproachingGarrison => _targetBuilding != null;
         public Building TargetBuilding => _targetBuilding;
@@ -28,6 +29,9 @@ namespace Emberfront.Gameplay
             if (building == null || garrison == null || garrison.IsFull) return;
             _targetBuilding = building;
             _targetGarrison = garrison;
+
+            // Remember the current job first: Back to Work resumes it after the cancels below
+            _capturedJob = BuildingGarrison.CaptureJob(_unit);
 
             // Clear current actions
             GetComponent<WorkerBuilder>()?.CancelTask();
@@ -62,6 +66,7 @@ namespace Emberfront.Gameplay
         {
             _targetBuilding = null;
             _targetGarrison = null;
+            _capturedJob = null;
         }
 
         private void Update()
@@ -86,7 +91,7 @@ namespace Emberfront.Gameplay
         {
             if (_targetGarrison != null && !_targetGarrison.IsFull)
             {
-                _targetGarrison.GarrisonUnit(_unit);
+                _targetGarrison.GarrisonUnit(_unit, _capturedJob);
             }
             CancelGarrison();
         }

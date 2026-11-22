@@ -43,6 +43,13 @@ namespace Emberfront.Network.Sync
         // under-attack event for a killing blow too, and SFX knows the local player hit an enemy building
         [Networked] public byte LastHitBy { get; set; }
 
+        // garrison (BuildingGarrison, TASKS 3.6/7.17): EntityId values of the sheltered units, in host order (castle max 20).
+        // Clients mirror the list (UI, eject buttons) and hide those units; arrow bonus and worker job memory stay on the host.
+        public const int MaxGarrisonSync = 20;
+        [Networked, Capacity(MaxGarrisonSync)] public NetworkArray<int> GarrisonIds => default;
+        [Networked] public byte GarrisonCount { get; set; }
+        [Networked] public byte GarrisonCap { get; set; }
+
         Building _building;
         ProductionQueue _queue;
         RallyPoint _rally;
@@ -51,6 +58,8 @@ namespace Emberfront.Network.Sync
         bool _siteBuilt;
         bool _hpSynced;
         bool _gateChecked;
+        BuildingGarrison _garrison;
+        readonly List<Unit> _garrisonUnits = new List<Unit>(MaxGarrisonSync);
         BuildingDamageFX _fx;
         readonly List<string> _ids = new List<string>(5);
         readonly List<int> _counts = new List<int>(5);
@@ -73,7 +82,11 @@ namespace Emberfront.Network.Sync
         /// </summary>
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            if (HasStateAuthority || !hasState || _building == null) return;
+            if (HasStateAuthority || _building == null) return;
+            // client: units still listed inside a vanished building must not stay hidden
+            if (_garrison == null) _garrison = GetComponent<BuildingGarrison>();
+            if (_garrison != null) _garrison.ReleaseNetworkGarrison();
+            if (!hasState) return;
             if (!ShouldPlayDestructionOnDespawn(Ready, Hp, _fx != null && _fx.DestructionPlayed)) return;
             BuildingDamageFX.PlayDestructionVisuals(transform.position, transform.rotation, _building.SizeInTiles, Owner);
             if (_fx != null) _fx.MarkDestructionPlayed();
@@ -118,6 +131,21 @@ namespace Emberfront.Network.Sync
             if (_gate == null) _gate = GetComponent<WallGate>();
             GateOpen = _gate != null && _gate.IsOpen;
             LastHitBy = (byte)_building.LastAttackerSlot;
+
+            if (_garrison == null) _garrison = GetComponent<BuildingGarrison>();
+            int g = 0;
+            if (_garrison != null)
+            {
+                var recs = _garrison.GarrisonedUnits;
+                for (int i = 0; i < recs.Count && g < MaxGarrisonSync; i++)
+                {
+                    var u = recs[i]?.Unit;
+                    if (u == null) continue;
+                    GarrisonIds.Set(g++, EntityRegistry.IdOf(u).Value);
+                }
+            }
+            GarrisonCount = (byte)g;
+            GarrisonCap = (byte)(_garrison != null ? Mathf.Clamp(_garrison.Capacity, 0, 255) : 0);
             Ready = true;
         }
 
@@ -173,6 +201,33 @@ namespace Emberfront.Network.Sync
 
             if (_defense == null) _defense = GetComponent<BuildingDefense>();   // Awake/Initialize add it from the def
             if (_defense != null) _defense.ApplyRemoteShots(ShotCount, ShotTarget);
+
+            ApplyGarrison();
+        }
+
+        // client: mirror the host's garrison list; units that spawn later (late join) resolve on a later frame
+        void ApplyGarrison()
+        {
+            if (_garrison == null)
+            {
+                if (GarrisonCount == 0 && GarrisonCap == 0) return;
+                _building.EnsureGarrison();
+                _garrison = GetComponent<BuildingGarrison>();
+                if (_garrison == null) return;
+            }
+            if (GarrisonCap > 0 && _garrison.Capacity != GarrisonCap) _garrison.SetCapacity(GarrisonCap);
+
+            _garrisonUnits.Clear();
+            if (!_building.IsDead)
+            {
+                int n = Mathf.Min(GarrisonCount, MaxGarrisonSync);
+                for (int i = 0; i < n; i++)
+                {
+                    var u = EntityRegistry.Resolve<Unit>(new Emberfront.Core.EntityId(GarrisonIds[i]));
+                    if (u != null) _garrisonUnits.Add(u);
+                }
+            }
+            _garrison.ApplyNetworkGarrison(_garrisonUnits);
         }
     }
 }
