@@ -161,7 +161,37 @@ namespace Emberfront.Gameplay
             _instance.Play(SfxId.NotEnoughResources);
         }
 
+        /// <summary>
+        /// False for events where Arda's sample audio already plays (or he deliberately silenced it), so the synth must not layer on top.
+        /// </summary>
+        public static bool IsSynthEnabled(SfxId id)
+        {
+            switch (id)
+            {
+                case SfxId.Select:    // UnitVoiceService/CavalryAudioService: selection voice silenced on purpose (horse neigh only)
+                case SfxId.MoveAck:   // UnitVoiceService: move voice silenced on purpose
+                case SfxId.AttackAck: // UnitVoiceService: Voice_Male_Attack war cries
+                case SfxId.Hit:       // UnitVoiceService hit grunts + UnitCombat/Projectile hit samples + CavalryAudioService neigh (building hit on clients re-enabled in HandleBuildingDamaged)
+                case SfxId.Death:     // UnitVoiceService: Voice_Male_Pain death cries (non-human/non-cavalry deaths re-enabled in HandleUnitDamaged)
+                    return false;
+                default:              // BuildPlaced, BuildComplete, UnitTrained, NotEnoughResources, AgeUp: no Arda sample
+                    return true;
+            }
+        }
+
+        // Exceptions to the Hit/Death gate (Arda has no sample there):
+        // building hits on non-authority clients (UnitCombat/Projectile hit samples only run on the host);
+        // deaths of units neither UnitVoiceService (humans) nor CavalryAudioService covers (hunt animals, beasts).
+        public static bool NeedsBuildingHitSynth(bool isAuthority) => !isAuthority;
+        public static bool NeedsDeathSynth(bool isHumanUnit, bool isCavalry) => !isHumanUnit && !isCavalry;
+
         public void Play(SfxId id, float volume = 1f, float pitch = 1f)
+        {
+            if (!IsSynthEnabled(id)) return;
+            PlayInternal(id, volume, pitch);
+        }
+
+        void PlayInternal(SfxId id, float volume, float pitch)
         {
             if (!sfxEnabled || masterVolume <= 0f || _pool == null) return;
             if (!_cooldown.TryPass(id, Time.unscaledTime)) return;
@@ -217,7 +247,9 @@ namespace Emberfront.Gameplay
             // Only play if within earshot of the camera (combat sounds follow proximity)
             if (!SoundEffectCatalog.IsWithinEarshot(victim.transform.position)) return;
 
-            Play(victim.IsDead ? SfxId.Death : SfxId.Hit);
+            // Hit stays silent (Arda); Death only for units his services do not cover.
+            if (victim.IsDead && NeedsDeathSynth(UnitVoiceService.IsHumanUnit(victim), CavalryAudioService.IsCavalry(victim)))
+                PlayInternal(SfxId.Death, 1f, 1f);
         }
 
         void HandleBuildingDamaged(Building building, int damage)
@@ -225,7 +257,7 @@ namespace Emberfront.Gameplay
             if (building == null || !IsLocal(building.Owner)) return;
             if (!SoundEffectCatalog.IsWithinEarshot(building.transform.position)) return;
 
-            Play(SfxId.Hit, 0.8f, 0.8f);
+            if (NeedsBuildingHitSynth(GameAuthority.IsAuthority)) PlayInternal(SfxId.Hit, 0.8f, 0.8f);
         }
 
         void HandleAgeAdvanced(PlayerSlot slot, int age)
