@@ -13,9 +13,15 @@ namespace Emberfront.UI.TacticalHUD
     /// Only pops up when the selected building has active productions in queue.
     /// Hides immediately when production is empty or the building is deselected.
     /// Supports clicking slots to cancel/refund from the queue.
+    /// Visual style is 100% identical to GlobalQueueUI and BuildingGarrisonUI.
     /// </summary>
     public class ProductionQueueUI : MonoBehaviour
     {
+        public const int MaxSlots = 5;
+        const float SlotSize = 48f;
+        const float Gap = 8f;
+        const float Pad = 12f;
+
         [Header("Slot References (Max 5 Slots)")]
         [SerializeField] private GameObject[] slotContainers = new GameObject[5];
         [SerializeField] private Button[] slotButtons = new Button[5];
@@ -27,15 +33,52 @@ namespace Emberfront.UI.TacticalHUD
         [SerializeField] private TextMeshProUGUI queueTitleText;
 
         private ProductionQueue _boundQueue;
+        private static Sprite _whiteSprite;
+
+        private static Sprite GetWhiteSprite()
+        {
+            if (_whiteSprite != null) return _whiteSprite;
+            var tex = new Texture2D(4, 4);
+            var px = new Color[16];
+            for (int i = 0; i < 16; i++) px[i] = Color.white;
+            tex.SetPixels(px);
+            tex.Apply();
+            _whiteSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
+            return _whiteSprite;
+        }
 
         private void Awake()
         {
+            HideTitleTexts();
             for (int i = 0; i < 5; i++)
             {
                 int index = i;
                 if (slotButtons[i] != null)
                 {
                     slotButtons[i].onClick.AddListener(() => OnSlotClicked(index));
+                }
+            }
+        }
+
+        private void OnEnable()
+        {
+            HideTitleTexts();
+        }
+
+        private void HideTitleTexts()
+        {
+            if (queueTitleText != null) queueTitleText.gameObject.SetActive(false);
+            var qt = transform.Find("QueueTitle");
+            if (qt != null) qt.gameObject.SetActive(false);
+
+            // Also search all child text elements for legacy "Üretim Sırası" text and deactivate
+            var allTexts = GetComponentsInChildren<TextMeshProUGUI>(true);
+            for (int t = 0; t < allTexts.Length; t++)
+            {
+                var txt = allTexts[t];
+                if (txt != null && (txt.name == "QueueTitle" || (txt.text != null && txt.text.Contains("Üretim"))))
+                {
+                    txt.gameObject.SetActive(false);
                 }
             }
         }
@@ -48,12 +91,13 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            // Update slot 0 radial progress
-            if (slotContainers.Length > 0 && slotContainers[0] != null)
+            // Real-time radial pie progress update on active slot 0
+            if (slotContainers != null && slotContainers.Length > 0 && slotContainers[0] != null)
             {
                 var pieTr = slotContainers[0].transform.Find("RadialPie");
                 if (pieTr != null && pieTr.TryGetComponent<Image>(out var pieImg))
                 {
+                    if (pieImg.sprite == null) pieImg.sprite = GetWhiteSprite();
                     pieImg.fillAmount = _boundQueue.CurrentProgress;
                 }
             }
@@ -89,40 +133,47 @@ namespace Emberfront.UI.TacticalHUD
 
             if (!gameObject.activeSelf) gameObject.SetActive(true);
 
-            // Ensure plain panel background matching GlobalQueueUI
+            HideTitleTexts();
+
+            // Enforce clean plain panel dimensions (296x60) and styling
+            if (TryGetComponent<RectTransform>(out var panelRt))
+            {
+                panelRt.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+            }
             if (TryGetComponent<Image>(out var panelBg))
             {
                 panelBg.sprite = null;
                 panelBg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
             }
 
-            // Hide old "Üretim Sırası (0/5)" header text per user request
-            if (queueTitleText != null)
-            {
-                queueTitleText.gameObject.SetActive(false);
-            }
-
             var items = _boundQueue.Queue;
             int total = items.Count;
 
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < MaxSlots; i++)
             {
                 var container = slotContainers[i];
                 if (container == null) continue;
 
+                container.SetActive(true);
+                var crt = (RectTransform)container.transform;
+                crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0f, 0f);
+                crt.anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
+                crt.sizeDelta = new Vector2(SlotSize, SlotSize);
+
+                // Slot background image
+                Image slotBg = slotIcons[i] != null ? slotIcons[i] : container.GetComponent<Image>();
+                if (slotBg != null)
+                {
+                    slotBg.sprite = null;
+                    slotBg.type = Image.Type.Simple;
+                }
+
                 if (i < total)
                 {
-                    container.SetActive(true);
                     var item = items[i];
+                    if (slotBg != null) slotBg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
 
-                    // Ensure plain dark slot backing (remove any red/colored button skin)
-                    if (slotIcons[i] != null)
-                    {
-                        slotIcons[i].sprite = null;
-                        slotIcons[i].color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
-                    }
-
-                    // 1. Icon setup
+                    // 1. Centered Icon
                     var itemTr = container.transform.Find("ItemIcon");
                     Image itemImg;
                     if (itemTr == null)
@@ -143,6 +194,8 @@ namespace Emberfront.UI.TacticalHUD
                     {
                         itemImg = itemTr.GetComponent<Image>();
                         var rt = (RectTransform)itemTr;
+                        rt.anchorMin = Vector2.zero;
+                        rt.anchorMax = Vector2.one;
                         rt.offsetMin = new Vector2(4f, 4f);
                         rt.offsetMax = new Vector2(-4f, -4f);
                     }
@@ -153,7 +206,7 @@ namespace Emberfront.UI.TacticalHUD
                         itemImg.enabled = sp != null;
                     }
 
-                    // 2. Radial fill pie (dönen tamamlanan kare)
+                    // 2. Radial fill pie with valid sprite for smooth 360 wipe
                     var pieTr = container.transform.Find("RadialPie");
                     Image pieImg;
                     if (pieTr == null)
@@ -165,6 +218,7 @@ namespace Emberfront.UI.TacticalHUD
                         prt.anchorMax = Vector2.one;
                         prt.offsetMin = prt.offsetMax = Vector2.zero;
                         pieImg = pieGo.GetComponent<Image>();
+                        pieImg.sprite = GetWhiteSprite();
                         pieImg.type = Image.Type.Filled;
                         pieImg.fillMethod = Image.FillMethod.Radial360;
                         pieImg.fillOrigin = (int)Image.Origin360.Top;
@@ -175,6 +229,13 @@ namespace Emberfront.UI.TacticalHUD
                     else
                     {
                         pieImg = pieTr.GetComponent<Image>();
+                        if (pieImg.sprite == null) pieImg.sprite = GetWhiteSprite();
+                        pieImg.type = Image.Type.Filled;
+                        pieImg.fillMethod = Image.FillMethod.Radial360;
+                        pieImg.fillOrigin = (int)Image.Origin360.Top;
+                        pieImg.fillClockwise = true;
+                        pieImg.color = new Color(1f, 0.85f, 0.28f, 0.45f);
+                        pieImg.raycastTarget = false;
                     }
 
                     if (pieImg != null)
@@ -194,17 +255,18 @@ namespace Emberfront.UI.TacticalHUD
                         brt.anchoredPosition = new Vector2(-2f, 2f);
                         brt.sizeDelta = new Vector2(22f, 15f);
                         var bImg = bGo.GetComponent<Image>();
-                        bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.88f);
+                        bImg.sprite = null;
+                        bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.92f);
                         bImg.raycastTarget = false;
                         badgeTr = bGo.transform;
 
                         if (slotCountTexts[i] != null)
                         {
                             slotCountTexts[i].transform.SetParent(badgeTr, false);
-                            var crt = slotCountTexts[i].rectTransform;
-                            crt.anchorMin = Vector2.zero;
-                            crt.anchorMax = Vector2.one;
-                            crt.offsetMin = crt.offsetMax = Vector2.zero;
+                            var sctRt = slotCountTexts[i].rectTransform;
+                            sctRt.anchorMin = Vector2.zero;
+                            sctRt.anchorMax = Vector2.one;
+                            sctRt.offsetMin = sctRt.offsetMax = Vector2.zero;
                             slotCountTexts[i].alignment = TextAlignmentOptions.Center;
                             slotCountTexts[i].fontSize = 11;
                             slotCountTexts[i].fontStyle = FontStyles.Bold;
@@ -221,7 +283,7 @@ namespace Emberfront.UI.TacticalHUD
                         slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : string.Empty;
                     }
 
-                    // 4. Hide old linear progress bar
+                    // Hide legacy linear progress bar
                     if (slotProgressBars[i] != null)
                     {
                         slotProgressBars[i].gameObject.SetActive(false);
@@ -233,7 +295,26 @@ namespace Emberfront.UI.TacticalHUD
                 }
                 else
                 {
-                    container.SetActive(false);
+                    // Empty slot frame
+                    if (slotBg != null) slotBg.color = new Color(0.10f, 0.10f, 0.12f, 0.50f);
+
+                    var itemTr = container.transform.Find("ItemIcon");
+                    if (itemTr != null) itemTr.gameObject.SetActive(false);
+
+                    var pieTr = container.transform.Find("RadialPie");
+                    if (pieTr != null) pieTr.gameObject.SetActive(false);
+
+                    var badgeTr = container.transform.Find("CountBadge");
+                    if (badgeTr != null) badgeTr.gameObject.SetActive(false);
+
+                    if (slotProgressBars[i] != null)
+                    {
+                        slotProgressBars[i].gameObject.SetActive(false);
+                        if (slotProgressBars[i].transform.parent != null && slotProgressBars[i].transform.parent.name == "ProgBg")
+                        {
+                            slotProgressBars[i].transform.parent.gameObject.SetActive(false);
+                        }
+                    }
                 }
             }
         }

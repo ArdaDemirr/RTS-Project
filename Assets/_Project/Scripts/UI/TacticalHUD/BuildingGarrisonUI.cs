@@ -11,17 +11,18 @@ namespace Emberfront.UI.TacticalHUD
     /// <summary>
     /// Garrison Queue UI: positioned directly above the Unit Info Panel.
     /// Displays units garrisoned inside the currently selected building in AoE-style slots (up to 5 per slot).
+    /// Always displays 5 slots (empty or filled) matching ProductionQueueUI and GlobalQueueUI visually.
     /// Clicking an individual slot ungarrisons 1 unit of that type immediately.
     /// Automatically hides when the garrison is empty or the building is deselected.
     /// </summary>
     public class BuildingGarrisonUI : MonoBehaviour
     {
-        public const int MaxSlots = 8;
+        public const int MaxSlots = 5;
         public const int MaxStackPerSlot = 5;
         private const float RefreshInterval = 0.15f;
         private const float SlotSize = 48f;
         private const float Gap = 8f;
-        private const float Pad = 16f;
+        private const float Pad = 12f;
 
         public class GarrisonSlotData
         {
@@ -56,7 +57,6 @@ namespace Emberfront.UI.TacticalHUD
         private readonly List<GarrisonSlotData> _groupedSlots = new List<GarrisonSlotData>();
         private readonly List<UiSlot> _uiSlots = new List<UiSlot>();
         private RectTransform _panel;
-        private Sprite _white;
         private TMP_FontAsset _font;
         private float _nextRefresh;
         private Building _currentBuilding;
@@ -122,31 +122,44 @@ namespace Emberfront.UI.TacticalHUD
             for (int i = 0; i < MaxSlots; i++)
             {
                 var ui = _uiSlots[i];
-                bool active = i < slotCount;
-                if (ui.Root.activeSelf != active) ui.Root.SetActive(active);
-                if (!active) continue;
+                ui.Root.SetActive(true);
+                ((RectTransform)ui.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
 
-                var data = _groupedSlots[i];
-                var sp = UiIconCatalog.GetUnit(data.UnitId);
-                if (ui.Icon != null)
+                if (i < slotCount)
                 {
-                    ui.Icon.sprite = sp;
-                    ui.Icon.enabled = sp != null;
-                }
+                    var data = _groupedSlots[i];
+                    ui.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
 
-                if (ui.FallbackLabel != null)
+                    var sp = UiIconCatalog.GetUnit(data.UnitId);
+                    if (ui.Icon != null)
+                    {
+                        ui.Icon.sprite = sp;
+                        ui.Icon.enabled = sp != null;
+                    }
+
+                    if (ui.FallbackLabel != null)
+                    {
+                        ui.FallbackLabel.text = sp == null ? UiNames.UnitName(data.UnitId, data.UnitId) : string.Empty;
+                    }
+
+                    int count = data.Units.Count;
+                    if (ui.CountBadge != null) ui.CountBadge.SetActive(count > 1);
+                    if (ui.CountText != null) ui.CountText.text = count > 1 ? $"x{count}" : string.Empty;
+
+                    ui.Button.onClick.RemoveAllListeners();
+                    var capturedData = data;
+                    var capturedBuilding = _currentBuilding;
+                    ui.Button.onClick.AddListener(() => OnSlotClicked(capturedBuilding, capturedData));
+                }
+                else
                 {
-                    ui.FallbackLabel.text = sp == null ? UiNames.UnitName(data.UnitId, data.UnitId) : string.Empty;
+                    // Empty slot frame matching ProductionQueueUI and GlobalQueueUI
+                    ui.Bg.color = new Color(0.10f, 0.10f, 0.12f, 0.50f);
+                    if (ui.Icon != null) ui.Icon.enabled = false;
+                    if (ui.FallbackLabel != null) ui.FallbackLabel.text = string.Empty;
+                    if (ui.CountBadge != null) ui.CountBadge.SetActive(false);
+                    ui.Button.onClick.RemoveAllListeners();
                 }
-
-                int count = data.Units.Count;
-                if (ui.CountBadge != null) ui.CountBadge.SetActive(count > 1);
-                if (ui.CountText != null) ui.CountText.text = count > 1 ? $"x{count}" : string.Empty;
-
-                ui.Button.onClick.RemoveAllListeners();
-                var capturedData = data;
-                var capturedBuilding = _currentBuilding;
-                ui.Button.onClick.AddListener(() => OnSlotClicked(capturedBuilding, capturedData));
             }
         }
 
@@ -208,23 +221,16 @@ namespace Emberfront.UI.TacticalHUD
             var tmp = hud.GetComponentInChildren<TextMeshProUGUI>(true);
             if (tmp != null) _font = tmp.font;
 
-            var tex = new Texture2D(4, 4);
-            var px = new Color[16];
-            for (int i = 0; i < 16; i++) px[i] = Color.white;
-            tex.SetPixels(px);
-            tex.Apply();
-            _white = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
-
             var go = new GameObject("GarrisonQueuePanel", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             _panel = (RectTransform)go.transform;
 
-            // Anchor directly above Unit Info Panel: shifted up to (512, 320) to clear NameBanner
+            // Anchor directly above Unit Info Panel: (512, 320) with compact 5-slot size (296, 60)
             _panel.anchorMin = Vector2.zero;
             _panel.anchorMax = Vector2.zero;
             _panel.pivot = Vector2.zero;
             _panel.anchoredPosition = new Vector2(512f, 320f);
-            _panel.sizeDelta = new Vector2(500f, 60f);
+            _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
 
             var bg = go.GetComponent<Image>();
             bg.sprite = null;
@@ -257,7 +263,7 @@ namespace Emberfront.UI.TacticalHUD
             rt.sizeDelta = new Vector2(SlotSize, SlotSize);
 
             s.Bg = go.GetComponent<Image>();
-            s.Bg.sprite = _white;
+            s.Bg.sprite = null;
             s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
 
             s.Button = go.GetComponent<Button>();
@@ -296,8 +302,8 @@ namespace Emberfront.UI.TacticalHUD
             brt.anchoredPosition = new Vector2(-2f, 2f);
             brt.sizeDelta = new Vector2(22f, 15f);
             var bImg = badgeGo.GetComponent<Image>();
-            bImg.sprite = _white;
-            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.9f);
+            bImg.sprite = null;
+            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.92f);
             bImg.raycastTarget = false;
             s.CountBadge = badgeGo;
 
@@ -313,9 +319,8 @@ namespace Emberfront.UI.TacticalHUD
             s.CountText.fontStyle = FontStyles.Bold;
             s.CountText.alignment = TextAlignmentOptions.Center;
             s.CountText.color = new Color(1f, 0.92f, 0.45f);
-            s.CountText.raycastTarget = false;
 
-            go.SetActive(false);
+            go.SetActive(true);
             return s;
         }
     }

@@ -12,7 +12,7 @@ namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
     /// Global production queue: anchored bottom-right above the Minimap and MCP panel.
-    /// Shows up to 5 items across all owned buildings. As items complete or get cancelled,
+    /// Always visible with 5 slots (empty or filled). As items complete or get cancelled,
     /// subsequent productions slide into view. Clicking a slot cancels/refunds that production.
     /// Visual style is 100% identical to the building-based ProductionQueueUI.
     /// </summary>
@@ -142,47 +142,63 @@ namespace Emberfront.UI.TacticalHUD
 
         public void Refresh()
         {
-            int total = BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries, MaxSlots);
-            bool any = _entries.Count > 0;
-            if (_panel.gameObject.activeSelf != any) _panel.gameObject.SetActive(any);
-            if (!any) return;
+            if (_panel == null) return;
 
-            float w = Pad * 2f + _entries.Count * SlotSize + Mathf.Max(0, _entries.Count - 1) * Gap;
-            _panel.sizeDelta = new Vector2(Mathf.Max(w, 72f), 60f);
+            // Global queue panel is ALWAYS visible per user request
+            if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
 
+            BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries, MaxSlots);
+
+            _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+
+            // Always show all 5 slots: filled or empty frames
             for (int i = 0; i < MaxSlots; i++)
             {
                 var s = _slots[i];
-                bool on = i < _entries.Count;
-                if (s.Root.activeSelf != on) s.Root.SetActive(on);
-                if (!on) continue;
-                var e = _entries[i];
+                if (!s.Root.activeSelf) s.Root.SetActive(true);
                 ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
 
-                var sp = e.IsTech ? UiIconCatalog.GetTech(e.Id) : UiIconCatalog.GetUnit(e.Id);
-                if (s.Icon != null)
+                if (i < _entries.Count)
                 {
-                    s.Icon.sprite = sp;
-                    s.Icon.enabled = sp != null;
-                }
-                if (sp != null)
-                {
-                    s.Label.text = string.Empty;
+                    var e = _entries[i];
+                    s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+
+                    var sp = e.IsTech ? UiIconCatalog.GetTech(e.Id) : UiIconCatalog.GetUnit(e.Id);
+                    if (s.Icon != null)
+                    {
+                        s.Icon.sprite = sp;
+                        s.Icon.enabled = sp != null;
+                    }
+                    if (sp != null)
+                    {
+                        s.Label.text = string.Empty;
+                    }
+                    else
+                    {
+                        s.Label.text = e.Label;
+                    }
+
+                    if (s.CountBadge != null) s.CountBadge.SetActive(e.Count > 1);
+                    if (s.CountText != null) s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
+
+                    s.Pie.fillAmount = e.Progress;
+                    s.Pie.gameObject.SetActive(e.Active);
+
+                    var captured = e;
+                    s.Click.OnLeft = () => Cancel(captured);
+                    s.Click.OnRight = () => Cancel(captured);
                 }
                 else
                 {
-                    s.Label.text = e.Label;
+                    // Empty slot frame
+                    s.Bg.color = new Color(0.10f, 0.10f, 0.12f, 0.50f);
+                    if (s.Icon != null) s.Icon.enabled = false;
+                    s.Label.text = string.Empty;
+                    if (s.CountBadge != null) s.CountBadge.SetActive(false);
+                    s.Pie.gameObject.SetActive(false);
+                    s.Click.OnLeft = null;
+                    s.Click.OnRight = null;
                 }
-
-                if (s.CountBadge != null) s.CountBadge.SetActive(e.Count > 1);
-                s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
-                s.Pie.fillAmount = e.Progress;
-                s.Pie.gameObject.SetActive(e.Active);
-                s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
-
-                var captured = e;
-                s.Click.OnLeft = () => Cancel(captured);
-                s.Click.OnRight = () => Cancel(captured);
             }
         }
 
@@ -237,7 +253,9 @@ namespace Emberfront.UI.TacticalHUD
 
             _slots.Clear();
             for (int i = 0; i < MaxSlots; i++) _slots.Add(MakeSlot(_panel, i));
-            _panel.gameObject.SetActive(false);
+
+            // Always active
+            _panel.gameObject.SetActive(true);
             return true;
         }
 
@@ -303,7 +321,7 @@ namespace Emberfront.UI.TacticalHUD
             crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = crt.offsetMax = Vector2.zero;
             s.CountText.alignment = TextAlignmentOptions.Center;
 
-            go.SetActive(false);
+            go.SetActive(true);
             return s;
         }
 

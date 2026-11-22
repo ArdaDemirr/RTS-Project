@@ -160,20 +160,18 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             // -------------------------------------------------------------
-            // C. PRODUCTION QUEUE (WIDTH EXACTLY 500, Sits directly above Action Grid: (0, 300))
+            // C. PRODUCTION QUEUE (Sits directly above Action Grid: (0, 300))
             // -------------------------------------------------------------
-            var prodQueueGo = CreatePanel(canvasGo.transform, "ProductionQueuePanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0, 300), new Vector2(500, 60));
+            var prodQueueGo = CreatePanel(canvasGo.transform, "ProductionQueuePanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0, 300), new Vector2(296, 60));
             var pqBg = prodQueueGo.AddComponent<Image>();
             pqBg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
 
             var prodQueueUI = prodQueueGo.AddComponent<ProductionQueueUI>();
-            var qTitleTxt = CreateText(prodQueueGo.transform, "QueueTitle", "", 12, font, TextAlignmentOptions.TopLeft, new Vector2(24, -6), new Vector2(180, 16), new Color(1f, 0.88f, 0.35f), FontStyles.Bold);
-            qTitleTxt.gameObject.SetActive(false);
 
             // 5 Queue Slot Containers (Square 48x48)
             for (int i = 0; i < 5; i++)
             {
-                float posX = 20 + i * (48 + 8);
+                float posX = 12 + i * (48 + 8);
                 var slotGo = CreatePanel(prodQueueGo.transform, $"QSlot_{i}", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(posX, 6), new Vector2(48, 48));
                 var slotBtn = slotGo.AddComponent<Button>();
                 var slotBg = slotGo.AddComponent<Image>();
