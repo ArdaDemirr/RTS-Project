@@ -27,8 +27,8 @@ namespace Emberfront.Tests.EditMode
             var go = new GameObject($"Unit_{unitDefId}");
             _gos.Add(go);
             var u = go.AddComponent<Unit>();
-            u.Initialize(unitDefId, unitDefId, 100, 100, 0, 5f, 10f);
-            u.SetOwner(owner);
+            var role = unitDefId == "archer" ? UnitRole.Ranged : UnitRole.Worker;
+            u.Initialize(unitDefId, unitDefId, role, 100, 10, 5f, owner);
             return u;
         }
 
@@ -96,12 +96,15 @@ namespace Emberfront.Tests.EditMode
             b.Initialize("town_center", "Town Center", 2400, new Vector2Int(4, 4));
             b.SetOwner(PlayerSlot.P1);
 
-            var garrison = bGo.AddComponent<BuildingGarrison>();
+            var garrison = bGo.GetComponent<BuildingGarrison>() ?? bGo.AddComponent<BuildingGarrison>();
+            garrison.SetCapacity(15);
 
             var u1 = CreateUnit("worker");
             var u2 = CreateUnit("worker");
-            garrison.GarrisonUnit(u1);
-            garrison.GarrisonUnit(u2);
+            bool g1 = garrison.GarrisonUnit(u1);
+            bool g2 = garrison.GarrisonUnit(u2);
+            Assert.IsTrue(g1);
+            Assert.IsTrue(g2);
 
             Assert.AreEqual(2, garrison.Count);
 

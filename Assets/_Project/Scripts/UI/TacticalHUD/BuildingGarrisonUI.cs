@@ -65,14 +65,21 @@ namespace Emberfront.UI.TacticalHUD
         private void OnEnable()
         {
             BuildingGarrison.OnAnyGarrisonChanged += HandleGarrisonChanged;
+            SelectionManager.SelectionChanged += HandleSelectionChanged;
         }
 
         private void OnDisable()
         {
             BuildingGarrison.OnAnyGarrisonChanged -= HandleGarrisonChanged;
+            SelectionManager.SelectionChanged -= HandleSelectionChanged;
         }
 
         private void HandleGarrisonChanged(BuildingGarrison garrison)
+        {
+            _nextRefresh = 0f;
+        }
+
+        private void HandleSelectionChanged()
         {
             _nextRefresh = 0f;
         }
@@ -90,8 +97,8 @@ namespace Emberfront.UI.TacticalHUD
 
         private void FindSelectedGarrison()
         {
-            var sm = SelectionManager.Instance;
-            var sel = sm != null ? sm.SelectedUnit : null;
+            var sm = SelectionManager.Instance != null ? SelectionManager.Instance : FindAnyObjectByType<SelectionManager>();
+            var sel = sm != null ? (sm.ActiveSelectedUnit != null ? sm.ActiveSelectedUnit : sm.PrimarySelected) : null;
             _currentBuilding = sel != null ? sel.GetComponent<Building>() : null;
             _currentGarrison = _currentBuilding != null ? _currentBuilding.GetComponent<BuildingGarrison>() : null;
         }

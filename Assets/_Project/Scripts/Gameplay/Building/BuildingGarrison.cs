@@ -90,6 +90,10 @@ namespace Emberfront.Gameplay
             if (b == null || b.IsDead || !b.IsConstructed) return false;
             if (unit.Owner != b.Owner) return false;
             if (unit.Role == UnitRole.Animal || unit.Role == UnitRole.Beast) return false;
+            if (capacity <= 0 && b != null)
+            {
+                capacity = GetCapacityFor(b.CanonicalBuildingId);
+            }
             if (IsFull) return false;
             return true;
         }
