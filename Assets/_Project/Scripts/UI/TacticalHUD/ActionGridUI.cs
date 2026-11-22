@@ -910,6 +910,7 @@ namespace Emberfront.UI.TacticalHUD
                         SelectionManager.Instance?.DeselectAll();
                     }
                 };
+            }
 
             // Garrison actions (Slot 8 / Z and Slot 9 / X)
             if (building.TryGetComponent<BuildingGarrison>(out var garrison) && garrison.Count > 0)

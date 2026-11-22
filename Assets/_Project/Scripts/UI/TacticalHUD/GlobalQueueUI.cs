@@ -11,18 +11,18 @@ using Selectable = Emberfront.Gameplay.Selectable;
 namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
-    /// Global production queue (TASKS 1.2): one horizontal strip at the top centre listing everything the local player's
-    /// buildings are producing / researching. The first item of each building shows a pie-wipe progress.
-    /// Left click: select building + jump camera. Right click: cancel through CommandBus (works on clients; refund by executor).
-    /// Self-bootstrapping: no scene changes needed. Reads ProductionQueue.Queue, which is network-mirrored on clients.
+    /// Global production queue: anchored bottom-right above the Minimap and MCP panel.
+    /// Shows up to 5 items across all owned buildings. As items complete or get cancelled,
+    /// subsequent productions slide into view. Clicking a slot cancels/refunds that production.
+    /// Visual style is 100% identical to the building-based ProductionQueueUI.
     /// </summary>
     public class GlobalQueueUI : MonoBehaviour
     {
-        public const int MaxSlots = 10;
-        const float RefreshInterval = 0.2f;
-        const float SlotSize = 46f;
-        const float Gap = 4f;
-        const float Pad = 8f;
+        public const int MaxSlots = 5;
+        const float RefreshInterval = 0.15f;
+        const float SlotSize = 48f;
+        const float Gap = 8f;
+        const float Pad = 12f;
 
         public class Entry
         {
@@ -128,7 +128,6 @@ namespace Emberfront.UI.TacticalHUD
             ConstructionSite.AnyConstructionCompleted -= HandleSiteDone;
         }
 
-        // refresh on the next frame instead of waiting out the interval (the interval poll still drives the progress pies)
         void HandleProduced(Building producer, Unit unit) => _next = 0f;
         void HandleSiteDone(ConstructionSite site) => _next = 0f;
 
@@ -143,14 +142,13 @@ namespace Emberfront.UI.TacticalHUD
 
         public void Refresh()
         {
-            int total = BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries);
+            int total = BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries, MaxSlots);
             bool any = _entries.Count > 0;
             if (_panel.gameObject.activeSelf != any) _panel.gameObject.SetActive(any);
             if (!any) return;
 
-            float w = Pad * 2f + _entries.Count * SlotSize + (_entries.Count - 1) * Gap;
-            _panel.sizeDelta = new Vector2(Mathf.Max(w, 120f), SlotSize + 26f);
-            _header.text = total > _entries.Count ? $"Üretim ({total}, +{total - _entries.Count})" : $"Üretim ({total})";
+            float w = Pad * 2f + _entries.Count * SlotSize + Mathf.Max(0, _entries.Count - 1) * Gap;
+            _panel.sizeDelta = new Vector2(Mathf.Max(w, 72f), 60f);
 
             for (int i = 0; i < MaxSlots; i++)
             {
@@ -159,7 +157,7 @@ namespace Emberfront.UI.TacticalHUD
                 if (s.Root.activeSelf != on) s.Root.SetActive(on);
                 if (!on) continue;
                 var e = _entries[i];
-                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), -20f);
+                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
 
                 var sp = e.IsTech ? UiIconCatalog.GetTech(e.Id) : UiIconCatalog.GetUnit(e.Id);
                 if (s.Icon != null)
@@ -180,7 +178,7 @@ namespace Emberfront.UI.TacticalHUD
                 s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
                 s.Pie.fillAmount = e.Progress;
                 s.Pie.gameObject.SetActive(e.Active);
-                s.Bg.color = e.IsTech ? new Color(0.28f, 0.20f, 0.42f, 0.95f) : (e.Active ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : new Color(0.12f, 0.12f, 0.14f, 0.92f));
+                s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
 
                 var captured = e;
                 s.Click.OnLeft = () => Cancel(captured);
@@ -222,17 +220,20 @@ namespace Emberfront.UI.TacticalHUD
             var go = new GameObject("GlobalQueuePanel", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             _panel = (RectTransform)go.transform;
-            _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(0.5f, 1f);
-            _panel.anchoredPosition = new Vector2(0f, -54f); // below the 48px top bar, clear of banners (left) and AI panel (right)
+            // Docked above Minimap (350x350) and MCP panel (340x386) at bottom-right
+            _panel.anchorMin = new Vector2(1f, 0f);
+            _panel.anchorMax = new Vector2(1f, 0f);
+            _panel.pivot = new Vector2(1f, 0f);
+            _panel.anchoredPosition = new Vector2(-16f, 396f);
+            _panel.sizeDelta = new Vector2(296f, 60f);
+
             var bg = go.GetComponent<Image>();
-            bg.sprite = _white;
-            bg.color = new Color(0.05f, 0.05f, 0.05f, 0.85f);
-            bg.raycastTarget = true; // block world clicks behind the strip (EventSystem IsPointerOverGameObject)
+            bg.sprite = null;
+            bg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
+            bg.raycastTarget = true;
 
             _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
-            var hrt = _header.rectTransform;
-            hrt.anchorMin = new Vector2(0f, 1f); hrt.anchorMax = new Vector2(1f, 1f); hrt.pivot = new Vector2(0.5f, 1f);
-            hrt.anchoredPosition = new Vector2(0f, -2f); hrt.sizeDelta = new Vector2(0f, 16f);
+            _header.gameObject.SetActive(false); // Clean plain panel without title clutter
 
             _slots.Clear();
             for (int i = 0; i < MaxSlots; i++) _slots.Add(MakeSlot(_panel, i));
@@ -247,10 +248,11 @@ namespace Emberfront.UI.TacticalHUD
             go.transform.SetParent(parent, false);
             s.Root = go;
             var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0f);
             rt.sizeDelta = new Vector2(SlotSize, SlotSize);
             s.Bg = go.GetComponent<Image>();
-            s.Bg.sprite = _white;
+            s.Bg.sprite = null;
+            s.Bg.color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
             s.Click = go.GetComponent<SlotClick>();
 
             // Icon in the center of the slot
@@ -291,8 +293,8 @@ namespace Emberfront.UI.TacticalHUD
             brt.anchoredPosition = new Vector2(-2f, 2f);
             brt.sizeDelta = new Vector2(22f, 15f);
             var bImg = badgeGo.GetComponent<Image>();
-            bImg.sprite = _white;
-            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.88f);
+            bImg.sprite = null;
+            bImg.color = new Color(0.05f, 0.05f, 0.07f, 0.92f);
             bImg.raycastTarget = false;
             s.CountBadge = badgeGo;
 

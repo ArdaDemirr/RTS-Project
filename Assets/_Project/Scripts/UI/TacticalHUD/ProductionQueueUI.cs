@@ -89,6 +89,13 @@ namespace Emberfront.UI.TacticalHUD
 
             if (!gameObject.activeSelf) gameObject.SetActive(true);
 
+            // Ensure plain panel background matching GlobalQueueUI
+            if (TryGetComponent<Image>(out var panelBg))
+            {
+                panelBg.sprite = null;
+                panelBg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
+            }
+
             // Hide old "Üretim Sırası (0/5)" header text per user request
             if (queueTitleText != null)
             {
@@ -107,6 +114,13 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     container.SetActive(true);
                     var item = items[i];
+
+                    // Ensure plain dark slot backing (remove any red/colored button skin)
+                    if (slotIcons[i] != null)
+                    {
+                        slotIcons[i].sprite = null;
+                        slotIcons[i].color = new Color(0.12f, 0.12f, 0.14f, 0.95f);
+                    }
 
                     // 1. Icon setup
                     var itemTr = container.transform.Find("ItemIcon");

@@ -219,16 +219,16 @@ namespace Emberfront.UI.TacticalHUD
             go.transform.SetParent(parent, false);
             _panel = (RectTransform)go.transform;
 
-            // Anchor directly above Unit Info Panel: (512, 300) with size (500, 60)
+            // Anchor directly above Unit Info Panel: shifted up to (512, 320) to clear NameBanner
             _panel.anchorMin = Vector2.zero;
             _panel.anchorMax = Vector2.zero;
             _panel.pivot = Vector2.zero;
-            _panel.anchoredPosition = new Vector2(512f, 300f);
+            _panel.anchoredPosition = new Vector2(512f, 320f);
             _panel.sizeDelta = new Vector2(500f, 60f);
 
             var bg = go.GetComponent<Image>();
-            bg.sprite = _white;
-            bg.color = new Color(0.06f, 0.06f, 0.08f, 0.88f);
+            bg.sprite = null;
+            bg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
             bg.raycastTarget = true;
 
             _uiSlots.Clear();
