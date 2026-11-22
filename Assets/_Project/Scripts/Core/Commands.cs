@@ -21,7 +21,8 @@ namespace Emberfront.Core
         Demolish = 12,
         Deposit = 13,
         SetStance = 14,  // UnitStance as a byte (Core does not know the Gameplay enum)
-        BuildLine = 15   // TASKS 5.1 wall drag: several pieces, each validated and charged on its own by the host
+        BuildLine = 15,  // TASKS 5.1 wall drag: several pieces, each validated and charged on its own by the host
+        ConvertToGate = 16   // TASKS 5.2: replace one own wall segment with a gate site in place
     }
 
     public abstract class GameCommand
@@ -255,6 +256,40 @@ namespace Emberfront.Core
                 Positions[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             }
             Yaw = reader.ReadSingle();
+            Queue = reader.ReadBoolean();
+        }
+    }
+
+    /// <summary>
+    /// TASKS 5.2: turn one own wall segment into a gate (AoE "convert to gate"). The host checks owner, wall id, gate
+    /// prerequisites/age and price, removes the wall and starts a gate construction site at the wall's position and yaw.
+    /// Sent by the wall's action panel button and by gate placement snapped onto a wall line.
+    /// </summary>
+    public class ConvertToGateCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.ConvertToGate;
+
+        public EntityId Wall;
+        public EntityId[] Workers = Array.Empty<EntityId>();   // optional builders; empty = the owner's nearest free worker
+        public bool Queue;   // Shift held: append to the workers' build queue
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Wall.Value);
+            byte count = (byte)Math.Min(Workers?.Length ?? 0, 32);
+            writer.Write(count);
+            for (int i = 0; i < count; i++) writer.Write(Workers[i].Value);
+            writer.Write(Queue);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Wall = new EntityId(reader.ReadInt32());
+            byte count = reader.ReadByte();
+            Workers = new EntityId[count];
+            for (int i = 0; i < count; i++) Workers[i] = new EntityId(reader.ReadInt32());
             Queue = reader.ReadBoolean();
         }
     }

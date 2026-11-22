@@ -249,6 +249,7 @@ namespace Emberfront.Gameplay
             role = unitRole;
             maxHp = hp;
             currentHp = hp;
+            _corpsePinned = false;
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
@@ -288,10 +289,32 @@ namespace Emberfront.Gameplay
             TakeDamage(damage, null);
         }
 
+        /// <summary>
+        /// Owner slot of whoever dealt the latest damage (None = unknown or no player). Set before the damage events fire,
+        /// so listeners can use it when the attacker Unit is not available (clients get it from UnitNetSync).
+        /// </summary>
+        public PlayerSlot LastAttackerSlot { get; private set; } = PlayerSlot.None;
+
+        /// <summary>Attacker slot of a damage event: the attacker's owner when known, else the victim's replicated LastAttackerSlot.</summary>
+        public static PlayerSlot AttackerSlotOf(Unit victim, Unit attacker) =>
+            attacker != null ? attacker.Owner : victim != null ? victim.LastAttackerSlot : PlayerSlot.None;
+
         public void TakeDamage(int damage, Unit attacker)
+        {
+            TakeDamage(damage, attacker, attacker != null ? attacker.Owner : PlayerSlot.None);
+        }
+
+        /// <summary>Client replication path: damage whose attacker is only known by owner slot (UnitNetSync).</summary>
+        public void TakeDamage(int damage, PlayerSlot attackerSlot)
+        {
+            TakeDamage(damage, null, attackerSlot);
+        }
+
+        private void TakeDamage(int damage, Unit attacker, PlayerSlot attackerSlot)
         {
             if (IsDead) return;
 
+            LastAttackerSlot = attackerSlot;
             currentHp = Mathf.Max(0, currentHp - damage);
             OnHpChanged?.Invoke(currentHp, maxHp);
             OnDamaged?.Invoke(damage, attacker);
@@ -338,8 +361,23 @@ namespace Emberfront.Gameplay
                 gatherer.CancelGathering();
             }
 
+            // 7.9: movement and rotation end on the death frame. The agent leaves the crowd (living units no longer
+            // steer around corpses), combat stops facing/chasing, and the root is pinned for the corpse's lifetime
+            // (also on clients, where the NetworkTransform would otherwise keep interpolating toward the host's state).
             if (movement != null) movement.Stop();
-            if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
+            var deadAgent = agent != null ? agent : GetComponent<NavMeshAgent>();
+            if (deadAgent != null && deadAgent.enabled)
+            {
+                if (deadAgent.isActiveAndEnabled && deadAgent.isOnNavMesh)
+                {
+                    deadAgent.isStopped = true;
+                    deadAgent.velocity = Vector3.zero;
+                }
+                deadAgent.enabled = false;
+            }
+            var combat = GetComponent<UnitCombat>();
+            if (combat != null) combat.CancelAttack();
+            PinCorpse();
             if (unitCollider != null) unitCollider.enabled = false;
             if (unitAnimator != null) unitAnimator.PlayDeath();
 
@@ -368,9 +406,43 @@ namespace Emberfront.Gameplay
             {
                 if (Application.isPlaying)
                 {
-                    Invoke(nameof(RemoveBody), 3.5f);
+                    Invoke(nameof(RemoveBody), CorpseLingerSeconds);
                 }
             }
+        }
+
+        /// <summary>How long a fallen unit stays on the ground before it despawns (7.9: was 3.5 s).</summary>
+        public const float CorpseLingerSeconds = 7f;
+
+        private bool _corpsePinned;
+        private Vector3 _corpsePos;
+        private Quaternion _corpseRot;
+
+        /// <summary>True while the corpse pose is held (dead unit).</summary>
+        public bool IsCorpsePinned => _corpsePinned && IsDead;
+
+        private void PinCorpse()
+        {
+            _corpsePinned = true;
+            _corpsePos = transform.position;
+            _corpseRot = transform.rotation;
+        }
+
+        /// <summary>Pinned corpse position: horizontal spot of death, current height (a carcass may still sink).</summary>
+        public static Vector3 PinnedCorpsePosition(Vector3 pinned, Vector3 current)
+            => new Vector3(pinned.x, current.y, pinned.z);
+
+        /// <summary>Holds a dead unit where and how it fell. Runs every LateUpdate; public for tests.</summary>
+        public void HoldCorpsePose()
+        {
+            if (!_corpsePinned) return;
+            if (!IsDead) { _corpsePinned = false; return; }   // revived / reused object
+            transform.SetPositionAndRotation(PinnedCorpsePosition(_corpsePos, transform.position), _corpseRot);
+        }
+
+        private void LateUpdate()
+        {
+            if (_corpsePinned) HoldCorpsePose();
         }
     }
 }

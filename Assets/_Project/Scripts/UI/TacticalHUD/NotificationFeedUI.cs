@@ -85,8 +85,8 @@ namespace Emberfront.UI.TacticalHUD
     /// Left-side system notification feed (TASKS 1.4): building completed, unit trained, population cap reached,
     /// age reached, not enough resources. Self-bootstrapping (no scene edit). Local player only.
     /// Client behaviour: buildings, units, population and age are detected from replicated state (Building.IsConstructed,
-    /// Unit.Active, PlayerState snapshot events), so they work on a client too. The "not enough resources" message depends on
-    /// CommandBus.OnResult, which only fires on the host / offline.
+    /// Unit.Active, PlayerState snapshot events), so they work on a client too. Refusals come from CommandBus.OnResult: on a
+    /// client only the rejections the host sends back (FusionCommandTransport ResultKey).
     /// </summary>
     public class NotificationFeedUI : MonoBehaviour
     {
@@ -311,7 +311,13 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (cmd == null || result.Ok || cmd.Issuer != GameAuthority.LocalSlot) return;
             if (result.Code == ErrorCodes.PopCapExceeded) { PostPopCap(); return; }
-            if (result.Code != ErrorCodes.InsufficientResources) return;
+            if (result.Code != ErrorCodes.InsufficientResources)
+            {
+                // other refusals the local pre-checks cannot foresee (spot taken, fog, full queue, lost prerequisite)
+                string rej = RejectionText(cmd, result.Code);
+                if (rej != null) Model.Post("rej:" + result.Code, rej, Red, Now, 1f);
+                return;
+            }
 
             var ps = PlayerState.Get(GameAuthority.LocalSlot);
             if (ps == null) return;
@@ -379,6 +385,28 @@ namespace Emberfront.UI.TacticalHUD
             sb.Append(building ? " inşa etmek için ek " : tech ? " araştırmak için ek " : " eğitmek için ek ");
             sb.Append(string.Join(", ", parts)).Append(" gerekiyor.");
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Turkish line for a refused build/train/research order, or null when the refusal is not worth a message
+        /// (unit orders on dead/hidden targets happen all the time in fights and stay silent).
+        /// </summary>
+        public static string RejectionText(GameCommand cmd, string code)
+        {
+            bool build = cmd is BuildCommand || cmd is BuildLineCommand || cmd is ConvertToGateCommand;
+            bool queue = cmd is TrainCommand || cmd is ResearchCommand;
+            if (!build && !queue) return null;
+            switch (code)
+            {
+                case ErrorCodes.InvalidPosition: return build ? "Buraya inşa edilemez: alan dolu." : null;
+                case ErrorCodes.TargetNotVisible: return build ? "Keşfedilmemiş alana inşa edilemez." : null;
+                case ErrorCodes.QueueFull: return queue ? "Üretim kuyruğu dolu." : null;
+                case ErrorCodes.MissingBuilding:
+                case ErrorCodes.MissingPrerequisite:
+                case ErrorCodes.AgeTooLow:
+                    return "Gereksinimler karşılanmıyor.";
+                default: return null;
+            }
         }
 
         public static string AgeText(int age) => UiNames.AgeName(age) + " başladı!";

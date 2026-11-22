@@ -7,7 +7,7 @@ from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 
-from rag import dense
+from rag import dense, turkish
 
 KB_DIR = Path(__file__).resolve().parent / "kb"
 MAX_TEXT = 600
@@ -92,7 +92,9 @@ def search(query: str, top_k: int = 3) -> list[dict]:
         top_k = max(1, min(5, int(top_k)))
     except (TypeError, ValueError):
         top_k = 3
-    tokens = tokenize(query[:500])
+    query = query[:500]
+    extra = turkish.expand(query)  # English game terms for Turkish words ("" for an English question)
+    tokens = tokenize(f"{query} {extra}")
     if not tokens:
         return []
     ids, bodies, bm25 = _build()
@@ -100,7 +102,7 @@ def search(query: str, top_k: int = 3) -> list[dict]:
         return []
     scores = bm25.get_scores(tokens)
     order = sorted(range(len(ids)), key=lambda i: (-scores[i], ids[i]))
-    dscores = dense.dense_scores(query[:500], ids, bodies) if dense.mode() != "bm25" else None
+    dscores = dense.dense_scores(f"{query} {extra}".strip(), ids, bodies) if dense.mode() != "bm25" else None
     if dscores is not None:
         return _fused(ids, bodies, scores, order, dscores, top_k)
     best = scores[order[0]]

@@ -63,9 +63,9 @@ _LIMIT_KINDS = {"TPM": "tokens per minute", "TPD": "tokens per day", "RPM": "req
                 "RPD": "requests per day"}
 
 
-def describe_429(r: httpx.Response) -> str:
-    """One log line for an HTTP 429: error type/code, which limit (TPM/TPD/RPM/RPD) with Limit/Used/Requested,
-    Retry-After and the x-ratelimit-* values. Keys and organisation ids are masked; no request data."""
+def rate_limit_info(r: httpx.Response) -> dict[str, Any]:
+    """What an HTTP 429 says: error type/code, which limit (TPM/TPD/RPM/RPD), Retry-After and the x-ratelimit-*
+    values. Keys and organisation ids are masked; no request data, no auth headers."""
     typ = code = msg = ""
     try:
         err = r.json().get("error") or {}
@@ -76,7 +76,27 @@ def describe_429(r: httpx.Response) -> str:
     kind = next((f"{k} ({v})" for k, v in _LIMIT_KINDS.items() if f"({k})" in msg or f" {v}" in msg), "unknown")
     hdr = {h: r.headers[h] for h in ("retry-after", *_RATE_HEADERS, "x-ratelimit-limit-tokens",
                                      "x-ratelimit-limit-requests", "x-ratelimit-reset-requests") if h in r.headers}
-    return f"type={typ or '?'} code={code or '?'} limit={kind} headers={hdr} message={msg!r}"
+    return {"status": r.status_code, "error_type": typ or "?", "error_code": code or "?", "limit": kind,
+            "retry_after": r.headers.get("retry-after"), "headers": hdr, "message": msg}
+
+
+def describe_429(r: httpx.Response) -> str:
+    """One log line for an HTTP 429 (see rate_limit_info)."""
+    i = rate_limit_info(r)
+    return f"type={i['error_type']} code={i['error_code']} limit={i['limit']} headers={i['headers']} message={i['message']!r}"
+
+
+# The gateway sets this to write the 429 details into its JSONL event log (called with a dict, must not raise).
+event_sink = None
+
+
+def _emit_rate_limit(provider: str, r: httpx.Response) -> None:
+    if event_sink is None:
+        return
+    try:
+        event_sink({"provider": provider, **rate_limit_info(r)})
+    except Exception:  # noqa: BLE001  logging must never break a request
+        log.debug("rate-limit event sink failed", exc_info=True)
 
 
 def estimate_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> int:
@@ -203,6 +223,7 @@ class OpenAICompatLLM:
                     self._read_rate_limits(r)
                     if r.status_code == 429:
                         log.warning("%s HTTP 429 %s", self.name, describe_429(r))
+                        _emit_rate_limit(self.name, r)
                         if not self.retry_429:  # a fallback exists: never wait here
                             wait = _retry_wait(r, 0) if r.headers.get("retry-after") else 0.0
                             log.info("%s HTTP 429, no retry (retry-after %.1fs)", self.name, wait)

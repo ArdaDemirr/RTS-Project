@@ -8,6 +8,7 @@ namespace Emberfront.Gameplay
     /// Handles NavMeshAgent-based movement execution for an individual unit.
     /// Commanded centrally by SelectionManager / Command system.
     /// </summary>
+    [DefaultExecutionOrder(-1000)]   // Awake before the NavMeshAgent OnEnable so the gate can hold it back
     [RequireComponent(typeof(NavMeshAgent))]
     public class UnitMovement : MonoBehaviour
     {
@@ -31,6 +32,14 @@ namespace Emberfront.Gameplay
         public bool HasActiveLeg => _legActive;
         public Vector3 CurrentLegTarget => _legTarget;
 
+        // 7.10: mixed-army march at the slowest member's speed (host/offline only)
+        private MarchGroup _march;
+        private Unit _unit;
+        private float _baseSpeed;
+        public bool IsMarching => _march != null;
+        /// <summary>This unit's own walking speed (tech bonuses included), whatever the march currently forces.</summary>
+        public float OwnSpeed => _unit != null ? _unit.CurrentMoveSpeed : (_march != null || _agent == null ? _baseSpeed : _agent.speed);
+
         public NavMeshAgent Agent => _agent;
         // A unit between two queued legs (new path still computing) counts as moving: combat must not auto-engage or
         // walk it back to its guard point in that instant, which would drop the rest of the Shift route.
@@ -40,7 +49,9 @@ namespace Emberfront.Gameplay
 
         private void Awake()
         {
+            NavMeshAgentGate.Attach(gameObject);   // avoids "not close enough to the NavMesh" when the surface registers later
             _agent = GetComponent<NavMeshAgent>();
+            _unit = GetComponent<Unit>();
             if (_agent != null)
             {
                 _agent.stoppingDistance = defaultStoppingDistance;
@@ -76,7 +87,7 @@ namespace Emberfront.Gameplay
 
         private void EnsureOnNavMesh()
         {
-            if (_agent != null && !_agent.isOnNavMesh)
+            if (_agent != null && _agent.enabled && !_agent.isOnNavMesh)
             {
                 if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5.0f, NavMesh.AllAreas))
                 {
@@ -90,6 +101,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void MoveTo(Vector3 destination)
         {
+            LeaveMarch();     // a new order replaces the old group order (FormationMath.Dispatch re-joins after this)
             _waypoints.Clear();   // any direct order replaces a queued route
             BeginLeg(destination);
         }
@@ -123,11 +135,55 @@ namespace Emberfront.Gameplay
             else
             {
                 _legActive = false;
+                LeaveMarch();
             }
+        }
+
+        // ---- 7.10 march ----
+
+        internal void JoinMarch(MarchGroup group)
+        {
+            if (_march == group) return;
+            if (_march == null && _agent != null) _baseSpeed = _agent.speed;
+            LeaveMarch();
+            _march = group;
+        }
+
+        /// <summary>Leaves the group (arrival, stop, new order): back to own speed; the others re-pick the common speed.</summary>
+        public void LeaveMarch()
+        {
+            var g = _march;
+            if (g == null) return;
+            DropMarch(g);
+            g.Remove(this);
+        }
+
+        /// <summary>Attack order / combat: the whole group stops syncing, every member walks at its own speed again.</summary>
+        public void ReleaseMarchGroup()
+        {
+            if (_march != null) _march.ReleaseAll();
+        }
+
+        internal void DropMarch(MarchGroup group)
+        {
+            if (_march != group) return;
+            _march = null;
+            if (_agent != null) _agent.speed = OwnSpeed;
+        }
+
+        private void OnDisable()
+        {
+            LeaveMarch();
         }
 
         private void Update()
         {
+            if (_march != null)
+            {
+                if (_unit != null && _unit.IsDead) LeaveMarch();
+                else if (_agent != null && _march.Speed > 0f) _agent.speed = _march.Speed;
+            }
+
             if (!_legActive || _agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh || _agent.pathPending) return;
             if (_agent.isStopped) { _legActive = false; _waypoints.Clear(); return; }
 
@@ -174,6 +230,7 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void Stop()
         {
+            LeaveMarch();
             _waypoints.Clear();
             _legActive = false;
             if (_agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh) return;

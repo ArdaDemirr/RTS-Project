@@ -21,6 +21,7 @@ namespace Emberfront.Gameplay
     /// Strictly separated from Fusion networking.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-1000)]   // Awake before the NavMeshAgent OnEnable so the gate can hold it back
     [RequireComponent(typeof(Unit))]
     public class AnimalAI : MonoBehaviour
     {
@@ -61,6 +62,7 @@ namespace Emberfront.Gameplay
         private void Awake()
         {
             _instanceIndex = _nextInstanceIndex++;
+            NavMeshAgentGate.Attach(gameObject);   // avoids "not close enough to the NavMesh" when the surface registers later
             _unit = GetComponent<Unit>();
             _agent = GetComponent<NavMeshAgent>();
             _movement = GetComponent<UnitMovement>();

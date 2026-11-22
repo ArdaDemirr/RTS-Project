@@ -267,6 +267,8 @@ namespace Emberfront.Gameplay
             _lastPosition = pos;
             _hasLastPosition = true;
 
+            if (IsToppling) return;   // 7.9: a fallen unit keeps its frozen pose; no locomotion params on disabled animators
+
             EnsureAnimator();
             if (animator == null || animator.runtimeAnimatorController == null) return;
 

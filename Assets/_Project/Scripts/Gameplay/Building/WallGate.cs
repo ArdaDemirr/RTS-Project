@@ -11,7 +11,11 @@ namespace Emberfront.Gameplay
     /// (<see cref="P1GateArea"/> / <see cref="P2GateArea"/>). Every unit's agent area mask contains only its own team's
     /// gate area, so own units plan paths through the gate from any distance while enemies cannot use it at all.
     /// Enemies that somehow end up on one of these links (mask changed after planning) are put back where they came from.
-    /// Visual (every peer): a procedural door leaf sinks into the ground while an own unit is near.
+    /// Visual (TASKS 5.3): a procedural two-wing door swings open on its hinges (with open/close sound) while a FRIENDLY
+    /// unit is near and closes again shortly after the last one left; enemies never open it, and even while it is open
+    /// for a friend the enemy cannot path through (no link in its area, carve stays, a solid barrier collider and a host
+    /// breach check push an enemy that ends up inside the doorway back out). The authority decides open/closed; online
+    /// BuildingNetSync replicates it and clients only animate (<see cref="ApplyNetworkOpen"/>).
     /// Added to gate sites by BuildingPlacementManager.SpawnSite (host) and BuildingNetSync (clients).
     /// </summary>
     [DisallowMultipleComponent]
@@ -32,6 +36,8 @@ namespace Emberfront.Gameplay
         const float LinkClearance = 0.7f;      // past the carve (agent radius) on each side
         const float CheckInterval = 0.25f;
         const float DoorSpeed = 2.5f;          // fraction of full travel per second
+        /// <summary>The door stays open this long after the last friendly unit left the radius (no flicker).</summary>
+        public const float CloseDelay = 1f;
 
         static readonly List<WallGate> _gates = new List<WallGate>();
         static int _enforcedFrame = -1;
@@ -48,9 +54,13 @@ namespace Emberfront.Gameplay
         Renderer _leftRenderer, _rightRenderer, _visualRef;
         BoxCollider _barrierCollider;
         float _doorHeight, _door01;
-        bool _wasOpen;
+        float _lastFriendlyTime = float.NegativeInfinity;
+        bool _hasRemoteOpen;
 
+        /// <summary>Door open (authority decides; on clients the replicated value).</summary>
         public bool IsOpen { get; private set; }
+        /// <summary>Door travel 0 = closed .. 1 = open (animated).</summary>
+        public float Door01 => _door01;
         public int LinkCount => _links.Count;
         public static IReadOnlyList<WallGate> Active => _gates;
         public BoxCollider BarrierCollider => _barrierCollider;
@@ -61,6 +71,35 @@ namespace Emberfront.Gameplay
 
         /// <summary>Pure rule for the door visual: open only when finished and an own unit is near.</summary>
         public static bool ShouldOpen(bool constructed, bool ownUnitNear) => constructed && ownUnitNear;
+
+        /// <summary>
+        /// TASKS 5.3 pure rule: does this unit make the gate open? Only a living FRIENDLY unit (same owner as the gate)
+        /// within radius (flat distance squared); enemies, neutral animals and dead units never open it.
+        /// </summary>
+        public static bool OpensFor(PlayerSlot gateOwner, PlayerSlot unitOwner, bool unitDead, float flatSqrDistance, float radius)
+            => !unitDead && MayCross(gateOwner, unitOwner) && flatSqrDistance <= radius * radius;
+
+        /// <summary>
+        /// TASKS 5.3 pure rule with the close delay: open while finished and a friendly unit was near within the last
+        /// closeDelay seconds (it stays open while friends pass, then closes after they leave).
+        /// </summary>
+        public static bool ShouldOpen(bool constructed, float now, float lastFriendlyNearTime, float closeDelay)
+            => constructed && now - lastFriendlyNearTime <= closeDelay;
+
+        /// <summary>Client side: the open state the authority replicated (BuildingNetSync). From then on this peer only animates.</summary>
+        public void ApplyNetworkOpen(bool open)
+        {
+            _hasRemoteOpen = true;
+            SetOpen(open);
+        }
+
+        /// <summary>Every peer: change the door state; a change plays the open/close sound (host and clients alike).</summary>
+        void SetOpen(bool open)
+        {
+            if (open == IsOpen) return;
+            IsOpen = open;
+            OnOpenStateChanged(open);
+        }
 
         /// <summary>Gate link area of a team, -1 for neutral.</summary>
         public static int GateAreaFor(PlayerSlot owner) =>
@@ -131,18 +170,15 @@ namespace Emberfront.Gameplay
             {
                 _timer = CheckInterval;
                 if (GameAuthority.IsAuthority) UpdateLinks(passable);
-                bool nextOpen = ShouldOpen(passable, OwnUnitNear());
-                if (nextOpen != IsOpen)
+                // the authority decides; a client without a replicated value yet falls back to its own view
+                if (GameAuthority.IsAuthority || !_hasRemoteOpen)
                 {
-                    IsOpen = nextOpen;
-                    OnOpenStateChanged(IsOpen);
+                    if (passable && OwnUnitNear()) _lastFriendlyTime = Time.time;
+                    SetOpen(ShouldOpen(passable, Time.time, _lastFriendlyTime, CloseDelay));
                 }
             }
-
-            if (passable)
-            {
-                EnforceEnemyBreachBarrier();
-            }
+            if (!passable && !GameAuthority.IsAuthority) SetOpen(false);
+            if (passable) EnforceEnemyBreachBarrier();
             AnimateDoor(passable);
         }
 
@@ -164,7 +200,9 @@ namespace Emberfront.Gameplay
             var box = GetComponent<BoxCollider>();
             float halfDepth = box != null ? box.size.z * Mathf.Abs(transform.lossyScale.z) * 0.5f : 0.8f;
             float halfWidth = DoorWidth * 0.5f + 0.35f;
-            float depthLimit = halfDepth + 0.9f;
+            // only a unit actually inside the gate body counts as a breach: attackers standing at the door face are left alone
+            float depthLimit = halfDepth;
+            float repelDepth = halfDepth + 1.15f;   // clear of the carve on the side it came from
 
             var units = Unit.Active;
             if (units == null) return;
@@ -199,7 +237,7 @@ namespace Emberfront.Gameplay
                     {
                         // Repel outwards along local Z
                         float sign = localPos.z >= 0f ? 1f : -1f;
-                        localPos.z = sign * (depthLimit + 0.25f);
+                        localPos.z = sign * repelDepth;
                         Vector3 repelledPos = transform.TransformPoint(localPos);
                         u.Agent.Warp(repelledPos);
                         u.Agent.ResetPath();
@@ -310,13 +348,12 @@ namespace Emberfront.Gameplay
             var units = Unit.Active;
             if (units == null) return false;
             Vector3 c = transform.position;
-            float r2 = OpenRadius * OpenRadius;
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];
-                if (u == null || u.IsDead || u.Owner != _building.Owner) continue;
+                if (u == null) continue;
                 Vector3 d = u.transform.position - c; d.y = 0f;
-                if (d.sqrMagnitude <= r2) return true;
+                if (OpensFor(_building.Owner, u.Owner, u.IsDead, d.sqrMagnitude, OpenRadius)) return true;
             }
             return false;
         }

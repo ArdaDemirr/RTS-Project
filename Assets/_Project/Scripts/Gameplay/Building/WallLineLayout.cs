@@ -97,6 +97,45 @@ namespace Emberfront.Gameplay
             return pieces;
         }
 
+        /// <summary>How far (m) across a wall's long axis the cursor may be and still snap a gate onto it.</summary>
+        public const float GateSnapTolerance = 2f;
+
+        /// <summary>
+        /// TASKS 5.2: gate prerequisite verdict for a gate that sits on a wall (a dragged line with walls, or a gate put on /
+        /// converted from an existing wall). The gate's "requires: wall" is about having walls to put it in, so it is met
+        /// by the wall the gate goes into, finished or not; any other problem (age, another missing building) still holds.
+        /// prereqCode/missingId come from GameRules.BuildPrereqProblem (null code = no problem).
+        /// </summary>
+        public static bool GateAllowedOnWall(string prereqCode, string missingId)
+        {
+            if (prereqCode == null) return true;
+            return prereqCode == ErrorCodes.MissingPrerequisite && IsWallId(missingId);
+        }
+
+        /// <summary>
+        /// TASKS 5.2: index of the wall segment a gate placed at point snaps onto, or -1. A segment (centre, yaw; long
+        /// along local +X, wallLength long) catches the point when it lies within half the length along it and within
+        /// tolerance across it; the segment closest across wins.
+        /// </summary>
+        public static int SnapToWall(Vector3 point, IReadOnlyList<Vector3> wallCenters, IReadOnlyList<float> wallYaws, float wallLength, float tolerance)
+        {
+            if (wallCenters == null || wallYaws == null) return -1;
+            int best = -1;
+            float bestAcross = float.MaxValue;
+            float halfLen = Mathf.Max(0.01f, wallLength) * 0.5f;
+            int n = Mathf.Min(wallCenters.Count, wallYaws.Count);
+            for (int i = 0; i < n; i++)
+            {
+                var rot = Quaternion.Euler(0f, wallYaws[i], 0f);
+                Vector3 d = point - wallCenters[i]; d.y = 0f;
+                float along = Mathf.Abs(Vector3.Dot(d, rot * Vector3.right));
+                float across = Mathf.Abs(Vector3.Dot(d, rot * Vector3.forward));
+                if (along > halfLen || across > tolerance) continue;
+                if (across < bestAcross) { bestAcross = across; best = i; }
+            }
+            return best;
+        }
+
         /// <summary>Total price of the pieces (gate charged as a gate).</summary>
         public static ResourceBag TotalCost(IReadOnlyList<WallPiece> pieces, ResourceBag wallCost, ResourceBag gateCost)
         {

@@ -144,7 +144,7 @@ namespace Emberfront.UI.TacticalHUD
     /// </summary>
     public class TooltipUI : MonoBehaviour
     {
-        const float Width = 320f;
+        const float Width = 360f;
         const float Pad = 8f;
         const float Border = 2f;
 
@@ -201,7 +201,7 @@ namespace Emberfront.UI.TacticalHUD
             tgo.transform.SetParent(panel.transform, false);
             _text = tgo.AddComponent<TextMeshProUGUI>();
             if (font != null) _text.font = font;
-            _text.fontSize = 14;
+            _text.fontSize = 15;
             _text.richText = true;
             _text.raycastTarget = false;
             _text.alignment = TextAlignmentOptions.TopLeft;

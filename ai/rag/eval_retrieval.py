@@ -17,15 +17,15 @@ def load() -> list[dict]:
 
 
 def evaluate(rows=None, top_k: int = 3) -> dict:
-    """hit@1 / hit@3 (all, keyword, paraphrase subsets) with the current settings and RAG_MODE."""
+    """hit@1 / hit@3 (all, keyword, paraphrase, tr, en subsets) with the current settings and RAG_MODE."""
     rows = rows or load()
-    hits = {"all": [0, 0, 0], "keyword": [0, 0, 0], "paraphrase": [0, 0, 0]}
+    hits = {"all": [0, 0, 0], "keyword": [0, 0, 0], "paraphrase": [0, 0, 0], "tr": [0, 0, 0], "en": [0, 0, 0]}
     miss = []
     for r in rows:
         got = [x["source_id"] for x in S.search(r["q"], top_k)]
         h1 = bool(got[:1]) and got[0] in r["expect"]
         h3 = any(g in r["expect"] for g in got[:3])
-        for key in ("all", r["kind"]):
+        for key in ("all", r["kind"], r["lang"]):
             hits[key][0] += 1
             hits[key][1] += h1
             hits[key][2] += h3

@@ -10,7 +10,11 @@ namespace Emberfront.Network.Lobby
         private LobbyController _controller;
         private string _sessionInput = "EmberfrontRoom";
         private string _statusMessage = "Bağlanmaya hazır";
-        private bool _open;   // collapsed to one button so the panel does not cover the game
+        // "Gizle" collapses it to one button so the panel does not cover the game. The default follows the session:
+        // expanded in the lobby (no running/connecting session, also after leaving or play-again), collapsed once a
+        // match runs. The player's own toggle holds until the session state flips again.
+        private bool _open = true;
+        private bool? _lastInSession;
 
         private void Awake()
         {
@@ -67,6 +71,10 @@ namespace Emberfront.Network.Lobby
         private void OnGUI()
         {
             // Simple, immediate-mode lobby UI for testing connection
+            var net = NetworkBootstrap.Instance;
+            bool inSession = net != null && (net.State == NetworkState.Connected || net.State == NetworkState.Connecting);
+            if (_lastInSession != inSession) { _lastInSession = inSession; _open = !inSession; }
+
             if (!_open)
             {
                 if (GUI.Button(new Rect(20, 90, 120, 26), "Çok Oyunculu")) _open = true;   // below the resource bar

@@ -143,7 +143,7 @@ namespace Emberfront.UI.TacticalHUD
             trt.offsetMin = trt.offsetMax = Vector2.zero;
             var txt = tgo.AddComponent<TextMeshProUGUI>();
             if (font != null) txt.font = font;
-            txt.fontSize = 12;
+            txt.fontSize = 13;
             txt.fontStyle = FontStyles.Bold;
             txt.alignment = TextAlignmentOptions.Center;
             txt.color = Color.white;

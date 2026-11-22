@@ -20,9 +20,9 @@ namespace Emberfront.UI.TacticalHUD
         public const float TextInsetX = 112f;      // stat rows start right of the portrait
         public const float TextWidth = 368f;
 
-        private RectTransform _portraitRoot, _flagRoot, _plusRoot, _detailsRoot;
+        private RectTransform _portraitRoot, _flagRoot, _detailsRoot;
         private RawImage _portrait;
-        private TextMeshProUGUI _portraitFallback, _plusText, _detailsText;
+        private TextMeshProUGUI _portraitFallback, _detailsText;
         private Image _flagCloth;
         private TMP_FontAsset _font;
         private Selectable _target;
@@ -64,18 +64,7 @@ namespace Emberfront.UI.TacticalHUD
             _flagCloth = cloth.gameObject.AddComponent<Image>();
             _flagCloth.sprite = HudFrameArt.BannerCloth(); _flagCloth.raycastTarget = false;
 
-            // [+] details toggle (top right)
-            _plusRoot = NewRect("DetailsButton", rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -14f), new Vector2(30f, 30f));
-            _plusRoot.pivot = new Vector2(1f, 1f); _plusRoot.anchoredPosition = new Vector2(-18f, -14f);
-            var plusBg = _plusRoot.gameObject.AddComponent<Image>();
-            plusBg.sprite = HudFrameArt.Plate(); plusBg.type = Image.Type.Sliced;
-            plusBg.color = new Color(0.22f, 0.15f, 0.09f, 1f);
-            var plusBtn = _plusRoot.gameObject.AddComponent<Button>();
-            plusBtn.targetGraphic = plusBg;
-            plusBtn.onClick.AddListener(ToggleDetails);
-            _plusText = NewText("Txt", _plusRoot, 20f, TextAlignmentOptions.Center);
-            _plusText.text = "+"; _plusText.fontStyle = FontStyles.Bold; _plusText.color = new Color(1f, 0.88f, 0.4f);
-            AddFrame(_plusRoot, HudFrameArt.SlotFrame(), 1f);
+            // (TASKS 1.8: the top-right [+] details button was removed; the details box stays API-only.)
 
             // Details box above the card (hidden until [+])
             _detailsRoot = NewRect("DetailsBox", rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 6f), new Vector2(480f, 100f));
@@ -101,14 +90,12 @@ namespace Emberfront.UI.TacticalHUD
             _shiftY = shiftY;
             _portraitRoot.anchoredPosition = new Vector2(22f, -118f + shiftY);
             _flagRoot.anchoredPosition = new Vector2(20f, -10f + shiftY);
-            _plusRoot.anchoredPosition = new Vector2(-18f, -14f + shiftY);
 
             PlayerSlot owner = OwnerOf(target, out bool hasOwner);
             _flagRoot.gameObject.SetActive(hasOwner);
             if (hasOwner) _flagCloth.color = HudFrameArt.TeamColor(owner);
 
             bool hasDetails = DetailLines(target).Count > 0;
-            _plusRoot.gameObject.SetActive(hasDetails);
             if (!hasDetails && _expanded) SetExpanded(false);
             _portraitFallback.text = FallbackGlyph(target);
             RefreshDetails();
@@ -126,7 +113,6 @@ namespace Emberfront.UI.TacticalHUD
         public void SetExpanded(bool on)
         {
             _expanded = on;
-            if (_plusText != null) _plusText.text = on ? "-" : "+";
             RefreshDetails();
         }
 
