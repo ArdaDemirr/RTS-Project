@@ -1,0 +1,4 @@
+{"id":"T03","fixture":"knowledge_only","schema_ok":true,"plan_valid":true,"actions_total":3,"actions_ok":3,"codes":[],"details":["#0 OK BUILD farm in center","#1 OK BUILD lumber_camp in center","#2 OK BUILD farm in center"]}
+{"id":"C01","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C02","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":1,"actions_ok":1,"codes":[],"details":["#0 OK TRAIN_UNIT spearman x5"]}
+{"id":"C04","fixture":"cavalry_north","schema_ok":true,"plan_valid":true,"actions_total":2,"actions_ok":2,"codes":[],"details":["#0 OK MOVE_GROUP archer -> east","#1 OK MOVE_GROUP spearman -> south_east"]}
