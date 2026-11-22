@@ -187,7 +187,7 @@ namespace Emberfront.Gameplay
             float dist = col != null && col.enabled
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Mathf.Max(0f, Vector3.Distance(transform.position, attacker.transform.position) - attacker.FootprintRadius);
-            bool hasLiveTarget = (targetUnit != null && !targetUnit.IsDead) || (targetBuilding != null && !targetBuilding.IsDead);
+            bool hasLiveTarget = (targetUnit != null && !targetUnit.IsDead && !targetUnit.IsGarrisoned) || (targetBuilding != null && !targetBuilding.IsDead);
             bool moving = _movement != null && _movement.IsMoving;
 
             if (!ShouldRetaliateAgainstBuilding(_unit.Role, stance, isAttacking, hasLiveTarget, moving, dist, GetEffectiveAttackRange()))
@@ -343,7 +343,7 @@ namespace Emberfront.Gameplay
             }
 
             // Check if current target is invalid or dead
-            if (targetUnit != null && targetUnit.IsDead)
+            if (targetUnit != null && (targetUnit.IsDead || targetUnit.IsGarrisoned))
             {
                 HandleTargetDefeated();
                 return;
@@ -535,7 +535,7 @@ namespace Emberfront.Gameplay
 
         public void CommandAttack(Unit target, bool isPlayerCommand = true)
         {
-            if (target == null || target.IsDead || target == _unit) return;
+            if (target == null || target.IsDead || target.IsGarrisoned || target == _unit) return;
 
             // Passive units cannot attack unless explicitly player commanded
             if (stance == UnitStance.Passive && !isPlayerCommand) return;
@@ -832,7 +832,7 @@ namespace Emberfront.Gameplay
             for (int i = 0; i < units.Count; i++)
             {
                 var candidate = units[i];
-                if (candidate == null || candidate == _unit || candidate.IsDead) continue;
+                if (candidate == null || candidate == _unit || candidate.IsDead || candidate.IsGarrisoned) continue;
 
                 // Hostility condition: belongs to enemy slot, or is hostile animal
                 bool isHostile = (candidate.Owner != _unit.Owner && candidate.Owner != PlayerSlot.None)

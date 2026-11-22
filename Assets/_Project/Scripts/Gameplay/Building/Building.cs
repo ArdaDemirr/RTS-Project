@@ -209,6 +209,7 @@ namespace Emberfront.Gameplay
             if (Application.isPlaying) ApplyDefinitionStats();
 
             EnsureDefense();
+            EnsureGarrison();
         }
 
         /// <summary>
@@ -238,6 +239,18 @@ namespace Emberfront.Gameplay
             if (GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) && def.HasAttack)
             {
                 gameObject.AddComponent<BuildingDefense>();
+            }
+        }
+
+        /// <summary>Adds BuildingGarrison for Town Center, Watch Tower, Castle.</summary>
+        public void EnsureGarrison()
+        {
+            if (GetComponent<BuildingGarrison>() != null) return;
+            int cap = BuildingGarrison.GetCapacityFor(CanonicalBuildingId);
+            if (cap > 0)
+            {
+                var g = gameObject.AddComponent<BuildingGarrison>();
+                g.SetCapacity(cap);
             }
         }
 
@@ -316,6 +329,7 @@ namespace Emberfront.Gameplay
             }
 
             EnsureDefense();
+            EnsureGarrison();
 
             if (!_active.Contains(this)) _active.Add(this);
         }
@@ -433,6 +447,11 @@ namespace Emberfront.Gameplay
         private void Die()
         {
             OnBuildingDestroyed?.Invoke(this);
+
+            if (TryGetComponent<BuildingGarrison>(out var garrison))
+            {
+                garrison.Ungarrison(false);
+            }
 
             if (obstacle != null)
             {

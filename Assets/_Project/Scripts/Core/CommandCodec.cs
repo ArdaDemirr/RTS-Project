@@ -51,6 +51,8 @@ namespace Emberfront.Core
                 CommandType.Deposit => new DepositCommand(),
                 CommandType.SetStance => new SetStanceCommand(),
                 CommandType.BuildLine => new BuildLineCommand(),
+                CommandType.Garrison => new GarrisonCommand(),
+                CommandType.Ungarrison => new UngarrisonCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

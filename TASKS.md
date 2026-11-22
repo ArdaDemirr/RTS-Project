@@ -29,7 +29,7 @@
 ### ⚔️ 3. Oynanış & RTS Kontrolleri (Gameplay)
 - [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
   - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
-- [ ] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
+- [x] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
   - Sığınan birimlerin saldırılardan korunması ve garnizondaki birim sayısına bağlı olarak binanın ek ok/savunma ateşi açabilmesi.
   - Binadan tahliye etme (Ungarrison) ve işçileri otomatik olarak önceki işlerine döndürme ("İşe Geri Dön / Back to Work") buton ve aksiyonlarının eklenmesi.
@@ -104,6 +104,12 @@
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
 - [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
   - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
+- [ ] **7.13. Ses & Müzik Seviyesi Dengelemesi (Audio Balance):**
+  - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
+  - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
+- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):**
+  - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
+  - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
 
 ---
 

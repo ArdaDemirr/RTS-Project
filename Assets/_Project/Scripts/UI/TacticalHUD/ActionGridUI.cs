@@ -133,6 +133,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnEnable()
         {
             SelectionManager.OnStanceChangedStatic += Refresh;
+            BuildingGarrison.OnAnyGarrisonChanged += OnGarrisonEvt;
             SelectionManager.SelectionChanged += MarkDirty;
             ConstructionSite.AnyConstructionCompleted += OnSiteDone;   // a finished building can unlock prerequisites
             PlayerState.OnResourcesChanged += OnEconomyChanged;
@@ -234,6 +235,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnDisable()
         {
             SelectionManager.OnStanceChangedStatic -= Refresh;
+            BuildingGarrison.OnAnyGarrisonChanged -= OnGarrisonEvt;
             SelectionManager.SelectionChanged -= MarkDirty;
             ConstructionSite.AnyConstructionCompleted -= OnSiteDone;
             PlayerState.OnResourcesChanged -= OnEconomyChanged;
@@ -249,6 +251,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnAgeChangedEvt(PlayerSlot slot, int age) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnGarrisonEvt(BuildingGarrison g) { _dirty = true; }
 
         public static bool ShouldRefresh(bool dirty, float now, float lastRefresh, float interval)
         {
@@ -898,6 +901,49 @@ namespace Emberfront.UI.TacticalHUD
                         };
                         slotIdx++;
                     }
+                }
+            }
+
+            // Garrison actions (Slot 8 / Z and Slot 9 / X)
+            if (building.TryGetComponent<BuildingGarrison>(out var garrison) && garrison.Count > 0)
+            {
+                _slotData[8] = new ActionSlotData
+                {
+                    Title = "Tahliye Et",
+                    Subtitle = $"{garrison.Count} Birim",
+                    HotkeyText = "Z",
+                    Hotkey = Key.Z,
+                    IsEnabled = true,
+                    IsActive = false,
+                    CostColor = new Color(0.6f, 0.9f, 1f),
+                    Icon = UiIconCatalog.GetFeature("stat_garrison"),
+                    TooltipDescription = "Garnizondaki tüm birimleri binadan çıkarır.",
+                    OnClick = () =>
+                    {
+                        CommandBus.Submit(new UngarrisonCommand { Building = EntityRegistry.IdOf(building), BackToWork = false });
+                        Refresh();
+                    }
+                };
+
+                if (garrison.HasWorkers)
+                {
+                    _slotData[9] = new ActionSlotData
+                    {
+                        Title = "İşe Geri Dön",
+                        Subtitle = "İşçileri Yolla",
+                        HotkeyText = "X",
+                        Hotkey = Key.X,
+                        IsEnabled = true,
+                        IsActive = false,
+                        CostColor = new Color(1f, 0.88f, 0.4f),
+                        Icon = UiIconCatalog.GetUnit("worker"),
+                        TooltipDescription = "Garnizondaki işçileri tahliye ederek sığınmadan önceki görevlerine (ağaç, taş, altın veya inşaat) otomatik geri gönderir.",
+                        OnClick = () =>
+                        {
+                            CommandBus.Submit(new UngarrisonCommand { Building = EntityRegistry.IdOf(building), BackToWork = true });
+                            Refresh();
+                        }
+                    };
                 }
             }
 

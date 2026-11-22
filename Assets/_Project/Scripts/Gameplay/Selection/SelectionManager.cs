@@ -1371,7 +1371,8 @@ namespace Emberfront.Gameplay
                                 }
                             }
 
-                            if (dropoff != null && anyWorkerCanDeposit)
+                            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                            if (dropoff != null && anyWorkerCanDeposit && !altHeld)
                             {
                                 CommandBus.Submit(new DepositCommand
                                 {
@@ -1392,6 +1393,25 @@ namespace Emberfront.Gameplay
                                     CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
                                     // Cyan/blue repair order marker
                                     GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f));
+                                    return;
+                                }
+                            }
+
+                            // If friendly building has garrison capacity (Town Center, Watch Tower, Castle), shelter inside
+                            buildingHit.EnsureGarrison();
+                            var garrison = buildingHit.GetComponent<BuildingGarrison>();
+                            if (garrison != null && !garrison.IsFull)
+                            {
+                                var gUnits = UnitIds(controllableUnits, false);
+                                if (gUnits.Length > 0)
+                                {
+                                    CommandBus.Submit(new GarrisonCommand
+                                    {
+                                        Units = gUnits,
+                                        Building = EntityRegistry.IdOf(buildingHit)
+                                    });
+                                    // Cyan-teal shelter order marker
+                                    GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.95f, 0.8f, 0.95f));
                                     return;
                                 }
                             }
