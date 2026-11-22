@@ -1371,7 +1371,8 @@ namespace Emberfront.Gameplay
                                 }
                             }
 
-                            bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                            var kb = Keyboard.current;
+                            bool altHeld = kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed);
                             if (dropoff != null && anyWorkerCanDeposit && !altHeld)
                             {
                                 CommandBus.Submit(new DepositCommand
