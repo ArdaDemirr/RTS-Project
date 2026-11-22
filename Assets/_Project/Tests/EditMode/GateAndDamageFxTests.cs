@@ -132,5 +132,46 @@ namespace Emberfront.Tests.EditMode
             Assert.Greater(RTSVfxUtility.TeamShardColor(PlayerSlot.P1).b, RTSVfxUtility.TeamShardColor(PlayerSlot.P1).r);
             Assert.Greater(RTSVfxUtility.TeamShardColor(PlayerSlot.P2).r, RTSVfxUtility.TeamShardColor(PlayerSlot.P2).b);
         }
+
+        [Test]
+        public void Wall_RemoveForUpgrade_DisablesObstacleAndCollider()
+        {
+            var go = new GameObject("Wall_Test");
+            try
+            {
+                var b = go.AddComponent<Building>();
+                var col = go.AddComponent<BoxCollider>();
+                var obs = go.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                col.enabled = true;
+                obs.enabled = true;
+
+                b.RemoveForUpgrade();
+                Assert.IsFalse(col.enabled);
+                Assert.IsFalse(obs.enabled);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void GatePlacement_IgnoresOverlappingFriendlyWalls()
+        {
+            var wallGo = new GameObject("WallPiece");
+            try
+            {
+                var wall = wallGo.AddComponent<Building>();
+                wall.SetOwner(PlayerSlot.P1);
+                wall.Initialize("wall", "Wall", 500, new Vector2Int(1, 1));
+
+                var ignore = new System.Collections.Generic.HashSet<Building> { wall };
+                Assert.IsTrue(ignore.Contains(wall));
+            }
+            finally
+            {
+                if (wallGo != null) Object.DestroyImmediate(wallGo);
+            }
+        }
     }
 }

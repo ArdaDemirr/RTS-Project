@@ -353,6 +353,23 @@ namespace Emberfront.Gameplay
             Die();
         }
 
+        /// <summary>
+        /// Cleanly removes this wall/building when being upgraded (e.g. wall replaced by gate)
+        /// without triggering destruction rubble, collapse delays or death VFX.
+        /// </summary>
+        public void RemoveForUpgrade()
+        {
+            if (selectable != null && SelectionManager.Instance != null)
+            {
+                SelectionManager.Instance.DeselectUnit(selectable);
+            }
+            if (obstacle != null) obstacle.enabled = false;
+            if (boxCollider != null) boxCollider.enabled = false;
+            if (VisibilityService.Instance != null) VisibilityService.Instance.Refresh();
+            if (Application.isPlaying) EntitySpawner.Destroy(gameObject);
+            else DestroyImmediate(gameObject);
+        }
+
         public ConstructionSite Site => GetComponent<ConstructionSite>();
 
         /// <summary>

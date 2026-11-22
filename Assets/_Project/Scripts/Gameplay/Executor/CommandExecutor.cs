@@ -252,11 +252,44 @@ namespace Emberfront.Gameplay
 
             if (!GroundExploredBy(issuer, position)) return CommandResult.Fail(ErrorCodes.TargetNotVisible, "unexplored ground");
             var rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // TASKS 5.2: Gate replacing friendly wall segments
+            List<Building> replacedWalls = null;
+            if (WallGate.IsGateId(defId))
+            {
+                var box = entry.prefab != null ? entry.prefab.GetComponent<BoxCollider>() : null;
+                Vector3 halfExtents = box != null ? Vector3.Scale(box.size, entry.prefab.transform.lossyScale) * 0.45f : new Vector3(entry.size.x * 0.42f, 1.5f, entry.size.y * 0.42f);
+                Vector3 boxCenter = position + Vector3.up * 1.5f;
+                var hits = Physics.OverlapBox(boxCenter, halfExtents, rotation, placement.ObstacleLayerMask, QueryTriggerInteraction.Ignore);
+                foreach (var hit in hits)
+                {
+                    var b = hit != null ? hit.GetComponentInParent<Building>() : null;
+                    if (b != null && b.Owner == issuer && WallLineLayout.IsWallId(b.BuildingId) && !WallGate.IsGateId(b.BuildingId))
+                    {
+                        if (replacedWalls == null) replacedWalls = new List<Building>();
+                        if (!replacedWalls.Contains(b)) replacedWalls.Add(b);
+                    }
+                }
+                if (replacedWalls != null && replacedWalls.Count > 0)
+                {
+                    if (ignoreOverlap == null) ignoreOverlap = new HashSet<Building>(replacedWalls);
+                    else foreach (var rw in replacedWalls) ignoreOverlap.Add(rw);
+                }
+            }
+
             if (!placement.IsSpotFree(position, entry.size, rotation, ignoreOverlap)) return CommandResult.Fail(ErrorCodes.InvalidPosition);
 
             var player = PlayerState.Get(issuer);
             if (placement.DeductsResources && (player == null || !player.TrySpendResources(entry.CostBag)))
                 return CommandResult.Fail(ErrorCodes.InsufficientResources);
+
+            if (replacedWalls != null)
+            {
+                for (int i = 0; i < replacedWalls.Count; i++)
+                {
+                    replacedWalls[i].RemoveForUpgrade();
+                }
+            }
 
             placed = placement.SpawnSite(entry, position, rotation, issuer, workers, queue);
             return CommandResult.Success();

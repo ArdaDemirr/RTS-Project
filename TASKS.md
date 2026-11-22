@@ -43,7 +43,7 @@
 ---
 
 ### 🧱 5. Duvar & Kapı Sistemi (Wall & Gate)
-- [ ] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
+- [x] **5.2. Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (AoE Tarzı):**
   - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" (Upgrade to Gate) seçeneğinin belirmesi ve tıklanarak o yapının doğrudan kapıya dönüştürülebilmesi (Age of Empires tarzı).
   - İnşa menüsünden "Kapı" seçildiğinde mevcut sur hattının üzerine getirilip çakışma (kırmızı) hatası vermeden doğrudan surun üzerine inşa edilebilmesi (mevcut sur parçasının yerini otomatik olarak kapının alması).
 - [ ] **5.3. Akıllı Kapı Geçişi & Açılma/Kapanma Animasyonu (Friendly Only & Breach-Proof):**
@@ -197,3 +197,6 @@
 - [x] **Genişletilmiş SFX Paketi & Çatışma/İşçi Sesleri (6.2 ek):**
   - `Free Fantasy SFX Pack` entegre edildi: mekana/zemine göre ayak sesleri, madencilik/inşaat çekiç sesleri, kılıç savurma/çarpışma ve ok atış/saplanma sesleri zenginleştirildi.
   - Sağ tık hareket onay sesi (kullanıcı tarafından seslendirme yapılacağı için) kaldırıldı.
+- [x] **Mevcut Suru Kapıya Dönüştürme (Upgrade) & Sur Üzerine Kapı İnşası (5.2):**
+  - Seçili bir sur parçasına tıklandığında alt aksiyon panelinde "Kapıya Çevir" [Q] seçeneği belirir; tıklandığında veya Q'ya basıldığında sur temizce kapı inşasına dönüştürülür.
+  - İnşa menüsünden "Kapı" seçildiğinde mevcut dost sur hattının üzerine getirilince otomatik olarak sura ve rotasyonuna kenetlenir (snap), çakışma hatası kalkar (yeşil onay) ve inşa edildiğinde altındaki sur parçalarını otomatik olarak kapı ile değiştirir.
