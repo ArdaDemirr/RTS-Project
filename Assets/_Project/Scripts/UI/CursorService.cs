@@ -207,11 +207,17 @@ namespace Emberfront.UI
                 return CursorHover.OwnOther;
             }
 
-            var node = hit.collider.GetComponentInParent<ResourceNode>();
+            var node = hit.collider.GetComponentInParent<ResourceNode>() ??
+                       hit.collider.GetComponentInChildren<ResourceNode>();
+            var building = hit.collider.GetComponentInParent<Building>();
+            if (node == null && building != null)
+            {
+                node = building.GetComponentInChildren<ResourceNode>();
+            }
+
             if (node != null)
                 return !node.IsDepleted && node.IsUsableBy(local) ? ResourceHover(node) : CursorHover.OwnOther;
 
-            var building = hit.collider.GetComponentInParent<Building>();
             if (building != null && !building.IsDead)
             {
                 if (building.Owner != local) return CursorHover.Enemy;

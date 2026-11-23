@@ -105,10 +105,9 @@
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
   - Yapıldı: ölümde hareket ve dönüş anında duruyor (client dahil), ceset 7 sn yerde kalıyor.
-- [x] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı):** (Can)
+- [ ] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı) (Arda):**
   - Atlı, yaya ve okçu birimler birlikte seçilip yürüme (move) emri verildiğinde atlıların tek başına önden kopup gitmesi yerine, grubun ortak hızda ve taktik formasyonda (atlılar önde, yayalar ortada, okçular arkada) toplu halde yürümesi.
   - Yalnızca saldırı (attack) emri verildiğinde veya çatışmaya girildiğinde hız senkronizasyonunun çözülmesi: atlıların kendi hızıyla önden hücum etmesi, yayaların onları takip etmesi ve okçuların kendi atış menziline kadar ilerleyip oradan ateş açması.
-  - Yapıldı: karışık grup en yavaş birimin hızında, atlılar önde/okçular arkada yürüyor; saldırı emrinde senkron çözülüyor.
 - [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
@@ -118,10 +117,9 @@
   - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
   - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
   - Yapıldı: müzik parçaları ses yüksekliğine göre eşitleniyor, barış/savaş farkı daraltıldı; bina ateş sesi yükseltildi ve uzaktan duyuluyor.
-- [x] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):** (Can)
+- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
   - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
   - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
-  - Yapıldı: duman koyu gri-kahverengi, alev sıcak turuncu; yıkıntı ateşi ~16 sn'de sönüyor (ses de azalıyor), enkaz ~26 sn kalıp gömülüyor.
 - [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
   - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
 - [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
@@ -130,6 +128,28 @@
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
+- [ ] **7.18. Binaların Feature / Teknoloji ve Yükseltmeleri (Building Features & Research) (Arda):**
+  - Binaların özellik (feature), teknoloji, çağ atlama ve araştırma/geliştirme yükseltmelerinin eklenmesi ve aksiyon panelinde aktif hale getirilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb. araştırmaları).
+
+---
+
+### 🐛 8. Hata Düzeltmeleri & Mekanik İnce Ayarları (Bugfix & Polish)
+- [x] **8.1. Tüfekçi (Rifleman) ve Süvari Prefab Yükleme Hatası (No prefab for unit) (Arda):**
+  - `ProductionQueue.cs` içinde prefab aramasında önce `UnitPrefabCatalog.Find(unitDefId)` sorgulanacak şekilde refactor edildi. `GetUnitPrefabPath` içerisine `rifleman`, `horse_archer`, `horse_rifleman` yolları eklendi; katalog aramasının boş yol sebebiyle bypass edilmesi ve görünmez placeholder oluşma hatası tamamen giderildi.
+- [x] **8.2. Çoklu Nüfus Tüketen Birimler & Tooltip Açıklığı (Nüfus 49/50 Uyarısı) (Arda):**
+  - `HoverTooltipUI` maliyet satırına 5. çip olarak dinamik nüfus maliyeti ikonu (`UiIconCatalog.GetPopulation()`) eklendi.
+  - Şövalye, Süvari vb. birimlerin butonlarında `ActionSlotData.PopCost` tanımlandı; `ActionGridUI` gereksinim satırında `• Nüfus Yetersiz (49/50) — Gereken: 3 Nüfus` ve `• Gereksinim: Çağ X | Gereken Nüfus: Y` şeklinde birimin talep ettiği nüfus maliyeti açıkça belirtildi.
+- [x] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap) (Arda):**
+  - Takım/oyuncu başına maksimum nüfus sınırı `max_population` 50'den 200'e yükseltildi (`config.json`, `DataContracts.cs`, `PlayerState.cs`).
+  - Her evin sağladığı nüfus bonusu (`pop_bonus`) 5'ten 10'a çıkarıldı (`buildings.json`, `PlayerState.cs`); başlangıç nüfus tavanı 10 (Şehir Merkezi) olarak korundu. Her yeni ev nüfus kapasitesini +10 artırır ve 200 tavanına kadar yükselir.
+- [x] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering) (Arda):**
+  - Tarlaya (`farm`) sağ tıklandığında `SelectionManager` içinde dost binanın çocuk nesnesindeki `ResourceNode` (`FarmField`) bileşeni algılanarak işçilere otomatik `GatherCommand` verilmesi sağlandı.
+  - Rally point belirleme ve imleç sistemine (`CursorService`) çocuk düğüm desteği eklendi; tarla üzerine gelindiğinde doğru orak/hasat imleci gösterilir.
+- [x] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası (Arda):**
+  - `UnitMovement.cs` içinde NavMeshAgent doğuş anında kapalıyken (`NavMeshAgentGate`) verilen intikal emirlerinin ilk karede düşmesi önlendi; ajan aktifleşip NavMesh'e oturduğu anda hedef otomatik olarak ajana atanır (`SetDestination`).
+  - `SelectionManager` içinde toplanma noktası belirlerken dost bina kontrolü, zemin katmanı dışındaki tıklamalar için `Physics.Raycast` ve `NavMesh.SamplePosition` yedek hattı ile çift katmanlı hedef güvencesi sağlandı. Binalardan doğan birimler sancağın/hedefin bulunduğu noktaya artık eksiksiz yürür.
+- [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
+  - Farklı hız ve sınıftaki birimler birlikte hareket ederken askerlerin birbirinin içine girmesi, seçim halkalarının üst üste binmesi ve formasyonun dağınık kümelenmesinin giderilerek AoE standartlarında düzenli saf yürüyüşünün sağlanması.
 
 ---
 

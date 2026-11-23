@@ -22,6 +22,7 @@ namespace Emberfront.UI.TacticalHUD
         public Color CostColor = Color.white;
         public Sprite Icon;
         public ResourceBag CostBag;
+        public int PopCost;
         public string RequirementLine;
         public bool RequirementUnmet;
         public string TooltipDescription;
@@ -770,12 +771,12 @@ namespace Emberfront.UI.TacticalHUD
                         bool reqUnmet = false;
                         if (ageLocked)
                         {
-                            reqLine = $"• Gereksinim: Çağ {uDef.age}";
+                            reqLine = $"• Gereksinim: Çağ {uDef.age}  |  Gereken Nüfus: {uDef.pop}";
                             reqUnmet = true;
                         }
                         else if (popLocked)
                         {
-                            reqLine = $"• Nüfus Yetersiz ({player.Population}/{player.PopCap})";
+                            reqLine = $"• Nüfus Yetersiz ({player.Population}/{player.PopCap}) — Gereken: {uDef.pop} Nüfus";
                             reqUnmet = true;
                         }
                         else
@@ -795,6 +796,7 @@ namespace Emberfront.UI.TacticalHUD
                             CostColor = canTrain ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
                             Icon = UiIconCatalog.GetUnit(uDef.id),
                             CostBag = uDef.CostBag,
+                            PopCost = uDef.pop,
                             RequirementLine = reqLine,
                             RequirementUnmet = reqUnmet,
                             TooltipDescription = TurkishUnitDescription(uDef),

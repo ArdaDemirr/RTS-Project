@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "match": {
-    "max_population": 50,
+    "max_population": 200,
     "queue_max_items": 5,
     "start_resources": { "food": 200, "wood": 200, "gold": 100, "stone": 100 },
     "start_units": [ { "def": "worker", "count": 4 } ],

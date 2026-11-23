@@ -1307,11 +1307,17 @@ namespace Emberfront.Gameplay
             {
                 var building = _selectedUnits[0].GetComponent<Building>();
                 var rally = building != null ? building.GetComponent<RallyPoint>() : null;
-                if (rally != null)
+                if (rally != null && building.Owner == GameAuthority.LocalSlot)
                 {
                     if (Physics.Raycast(ray, out RaycastHit rHit, 1000f) && !VisibilityService.IsHiddenFromLocal(rHit.collider))
                     {
-                        var nodeTarget = rHit.collider.GetComponentInParent<ResourceNode>();
+                        var nodeTarget = rHit.collider.GetComponentInParent<ResourceNode>() ??
+                                         rHit.collider.GetComponentInChildren<ResourceNode>();
+                        if (nodeTarget == null)
+                        {
+                            var bHit = rHit.collider.GetComponentInParent<Building>();
+                            if (bHit != null) nodeTarget = bHit.GetComponentInChildren<ResourceNode>();
+                        }
                         if (nodeTarget != null)
                         {
                             CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = nodeTarget.transform.position, Node = EntityRegistry.IdOf(nodeTarget) });
@@ -1324,6 +1330,14 @@ namespace Emberfront.Gameplay
                     {
                         CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = gHit.point });
                         GroundMarker.Spawn(gHit.point, Color.yellow);
+                        return;
+                    }
+                    else if (Physics.Raycast(ray, out RaycastHit anyHit, 1000f))
+                    {
+                        Vector3 pt = anyHit.point;
+                        if (NavMesh.SamplePosition(pt, out NavMeshHit nHit, 10f, NavMesh.AllAreas)) pt = nHit.position;
+                        CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = pt });
+                        GroundMarker.Spawn(pt, Color.yellow);
                         return;
                     }
                 }
@@ -1398,6 +1412,24 @@ namespace Emberfront.Gameplay
                                 }
                             }
 
+                            // If this building is a Farm or has a harvestable ResourceNode, workers gather food from it!
+                            var farmNode = buildingHit.GetComponentInChildren<ResourceNode>();
+                            if (farmNode != null && !farmNode.IsDepleted && farmNode.IsUsableBy(GameAuthority.LocalSlot))
+                            {
+                                bool anyWorker = HasWorker(controllableUnits);
+                                if (anyWorker)
+                                {
+                                    CommandBus.Submit(new GatherCommand
+                                    {
+                                        Workers = UnitIds(controllableUnits, true),
+                                        Node = EntityRegistry.IdOf(farmNode)
+                                    });
+                                    // Golden food harvesting feedback marker
+                                    GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.85f, 0.2f, 0.95f));
+                                    return;
+                                }
+                            }
+
                             // If friendly building has garrison capacity (Town Center, Watch Tower, Castle), shelter inside
                             buildingHit.EnsureGarrison();
                             var garrison = buildingHit.GetComponent<BuildingGarrison>();
@@ -1432,8 +1464,13 @@ namespace Emberfront.Gameplay
                     }
                 }
 
-                // 1c. Check if clicked a resource node (including fallen animal carcasses)
-                var node = objectHit.collider.GetComponentInParent<ResourceNode>();
+                // 1c. Check if clicked a resource node (including fallen animal carcasses or farm buildings)
+                var node = objectHit.collider.GetComponentInParent<ResourceNode>() ??
+                           objectHit.collider.GetComponentInChildren<ResourceNode>();
+                if (node == null && buildingHit != null)
+                {
+                    node = buildingHit.GetComponentInChildren<ResourceNode>();
+                }
                 if (node == null)
                 {
                     var deadUnit = objectHit.collider.GetComponentInParent<Unit>();
@@ -1446,7 +1483,8 @@ namespace Emberfront.Gameplay
                 {
                     if (Physics.SphereCast(ray, 0.75f, out RaycastHit hitNode, 1000f) && !VisibilityService.IsHiddenFromLocal(hitNode.collider))
                     {
-                        node = hitNode.collider.GetComponentInParent<ResourceNode>();
+                        node = hitNode.collider.GetComponentInParent<ResourceNode>() ??
+                               hitNode.collider.GetComponentInChildren<ResourceNode>();
                         if (node == null)
                         {
                             var deadUnit = hitNode.collider.GetComponentInParent<Unit>();
@@ -1523,7 +1561,7 @@ namespace Emberfront.Gameplay
             {
                 var building = _selectedUnits[0].GetComponent<Building>();
                 var rally = building != null ? building.GetComponent<RallyPoint>() : null;
-                if (rally != null)
+                if (rally != null && building.Owner == GameAuthority.LocalSlot)
                 {
                     CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = targetPos });
                     GroundMarker.Spawn(targetPos, Color.yellow);

@@ -184,8 +184,31 @@ namespace Emberfront.Gameplay
                 else if (_agent != null && _march.Speed > 0f) _agent.speed = _march.Speed;
             }
 
-            if (!_legActive || _agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh || _agent.pathPending) return;
+            if (!_legActive || _agent == null || !_agent.isActiveAndEnabled) return;
+
+            if (!_agent.isOnNavMesh)
+            {
+                EnsureOnNavMesh();
+                if (!_agent.isOnNavMesh) return;
+            }
+
             if (_agent.isStopped) { _legActive = false; _waypoints.Clear(); return; }
+
+            // If a leg was queued before the agent was ready/on NavMesh (e.g. rally dispatch on spawn frame),
+            // submit the destination now once the agent is active on the mesh.
+            if (!_agent.hasPath && !_agent.pathPending)
+            {
+                float distToTarget = Vector3.Distance(transform.position, _legTarget);
+                if (distToTarget > _agent.stoppingDistance + ArriveSlack + 0.35f)
+                {
+                    _requestedDestination = _legTarget;
+                    _agent.isStopped = false;
+                    _agent.SetDestination(_legTarget);
+                    return;
+                }
+            }
+
+            if (_agent.pathPending) return;
 
             bool arrived = !_agent.hasPath || _agent.remainingDistance <= _agent.stoppingDistance + ArriveSlack;
             if (!arrived && _waypoints.Count > 0)
