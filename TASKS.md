@@ -105,10 +105,9 @@
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
   - Yapıldı: ölümde hareket ve dönüş anında duruyor (client dahil), ceset 7 sn yerde kalıyor.
-- [x] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı):** (Can)
+- [ ] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı) (Arda):**
   - Atlı, yaya ve okçu birimler birlikte seçilip yürüme (move) emri verildiğinde atlıların tek başına önden kopup gitmesi yerine, grubun ortak hızda ve taktik formasyonda (atlılar önde, yayalar ortada, okçular arkada) toplu halde yürümesi.
   - Yalnızca saldırı (attack) emri verildiğinde veya çatışmaya girildiğinde hız senkronizasyonunun çözülmesi: atlıların kendi hızıyla önden hücum etmesi, yayaların onları takip etmesi ve okçuların kendi atış menziline kadar ilerleyip oradan ateş açması.
-  - Yapıldı: karışık grup en yavaş birimin hızında, atlılar önde/okçular arkada yürüyor; saldırı emrinde senkron çözülüyor.
 - [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
@@ -118,10 +117,9 @@
   - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
   - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
   - Yapıldı: müzik parçaları ses yüksekliğine göre eşitleniyor, barış/savaş farkı daraltıldı; bina ateş sesi yükseltildi ve uzaktan duyuluyor.
-- [x] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish):** (Can)
+- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
   - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
   - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
-  - Yapıldı: duman koyu gri-kahverengi, alev sıcak turuncu; yıkıntı ateşi ~16 sn'de sönüyor (ses de azalıyor), enkaz ~26 sn kalıp gömülüyor.
 - [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
   - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
 - [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
@@ -130,6 +128,8 @@
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
+- [ ] **7.18. Binaların Feature / Teknoloji ve Yükseltmeleri (Building Features & Research) (Arda):**
+  - Binaların özellik (feature), teknoloji, çağ atlama ve araştırma/geliştirme yükseltmelerinin eklenmesi ve aksiyon panelinde aktif hale getirilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb. araştırmaları).
 
 ---
 
