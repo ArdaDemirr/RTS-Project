@@ -1307,7 +1307,7 @@ namespace Emberfront.Gameplay
             {
                 var building = _selectedUnits[0].GetComponent<Building>();
                 var rally = building != null ? building.GetComponent<RallyPoint>() : null;
-                if (rally != null)
+                if (rally != null && building.Owner == GameAuthority.LocalSlot)
                 {
                     if (Physics.Raycast(ray, out RaycastHit rHit, 1000f) && !VisibilityService.IsHiddenFromLocal(rHit.collider))
                     {
@@ -1330,6 +1330,14 @@ namespace Emberfront.Gameplay
                     {
                         CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = gHit.point });
                         GroundMarker.Spawn(gHit.point, Color.yellow);
+                        return;
+                    }
+                    else if (Physics.Raycast(ray, out RaycastHit anyHit, 1000f))
+                    {
+                        Vector3 pt = anyHit.point;
+                        if (NavMesh.SamplePosition(pt, out NavMeshHit nHit, 10f, NavMesh.AllAreas)) pt = nHit.position;
+                        CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = pt });
+                        GroundMarker.Spawn(pt, Color.yellow);
                         return;
                     }
                 }
@@ -1553,7 +1561,7 @@ namespace Emberfront.Gameplay
             {
                 var building = _selectedUnits[0].GetComponent<Building>();
                 var rally = building != null ? building.GetComponent<RallyPoint>() : null;
-                if (rally != null)
+                if (rally != null && building.Owner == GameAuthority.LocalSlot)
                 {
                     CommandBus.Submit(new SetRallyCommand { Building = EntityRegistry.IdOf(building), RallyPoint = targetPos });
                     GroundMarker.Spawn(targetPos, Color.yellow);

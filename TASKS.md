@@ -145,8 +145,9 @@
 - [x] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering) (Arda):**
   - Tarlaya (`farm`) sağ tıklandığında `SelectionManager` içinde dost binanın çocuk nesnesindeki `ResourceNode` (`FarmField`) bileşeni algılanarak işçilere otomatik `GatherCommand` verilmesi sağlandı.
   - Rally point belirleme ve imleç sistemine (`CursorService`) çocuk düğüm desteği eklendi; tarla üzerine gelindiğinde doğru orak/hasat imleci gösterilir.
-- [ ] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası:**
-  - Binalardan yeni üretilen birimlerin belirlenen toplanma noktasına (Rally Point) intikal etmemesi sorunu (`NavMeshAgentGate`'in yeni doğan askerin NavMeshAgent'ını ilk karede pasif tutması sebebiyle `MoveTo` emrinin düşmesi).
+- [x] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası (Arda):**
+  - `UnitMovement.cs` içinde NavMeshAgent doğuş anında kapalıyken (`NavMeshAgentGate`) verilen intikal emirlerinin ilk karede düşmesi önlendi; ajan aktifleşip NavMesh'e oturduğu anda hedef otomatik olarak ajana atanır (`SetDestination`).
+  - `SelectionManager` içinde toplanma noktası belirlerken dost bina kontrolü, zemin katmanı dışındaki tıklamalar için `Physics.Raycast` ve `NavMesh.SamplePosition` yedek hattı ile çift katmanlı hedef güvencesi sağlandı. Binalardan doğan birimler sancağın/hedefin bulunduğu noktaya artık eksiksiz yürür.
 - [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
   - Farklı hız ve sınıftaki birimler birlikte hareket ederken askerlerin birbirinin içine girmesi, seçim halkalarının üst üste binmesi ve formasyonun dağınık kümelenmesinin giderilerek AoE standartlarında düzenli saf yürüyüşünün sağlanması.
 
