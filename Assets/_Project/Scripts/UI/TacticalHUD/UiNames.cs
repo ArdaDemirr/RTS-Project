@@ -28,6 +28,11 @@ namespace Emberfront.UI.TacticalHUD
         {
             { "age_1", "Çağ I" }, { "age_2", "Çağ II" }, { "age_3", "Çağ III" }, { "age_4", "Çağ IV" }, { "iron_weapons", "Demir Silahlar" },
             { "fletching", "Ok Yapımı" }, { "wheelbarrow", "El Arabası" },
+            { "hunting_dogs", "Av Köpekleri" }, { "steel_traps", "Çelik Kapanlar" },
+            { "gang_saw", "Çift Kollu Bıçkı" }, { "log_flume", "Tomruk Kanalı" },
+            { "placer_mines", "Altın Havzası" }, { "amalgamation", "Amalgamasyon" },
+            { "stone_chisels", "Taş Keskisi" }, { "blast_mining", "Kaya Patlatma" },
+            { "great_coat", "Kalın Palto" }, { "blunderbuss", "Harlı Piştov" },
         };
 
         static readonly Dictionary<string, string> Descriptions = new Dictionary<string, string>
@@ -55,7 +60,7 @@ namespace Emberfront.UI.TacticalHUD
             { "blacksmith", "Askerlerin saldırı ve zırh gücünü geliştirir." },
             { "windmill", "Çiftliklerin Gıda üretimini hızlandırır." },
             { "church", "Kutsal yapı; birimlere destek ve iyileştirme sağlar." },
-            { "market", "Kaynak takası yapılan pazar yeri." },
+            { "market", "Kaynak takası ve ekonomik teknolojilerin araştırıldığı pazar yeri." },
             { "castle", "Güçlü savunma yapısı; özel birimler eğitir." },
             { "wonder", "Zafer için dikilen büyük harika; korumayı unutma!" },
             { "wall", "Düşman akınını yavaşlatan sağlam sur." },
@@ -65,6 +70,16 @@ namespace Emberfront.UI.TacticalHUD
             { "iron_weapons", "Piyade ve süvarilerin saldırı gücünü artırır." },
             { "fletching", "Okçuların menzilini ve hasarını artırır." },
             { "wheelbarrow", "İşçilerin taşıma kapasitesini ve hızını artırır." },
+            { "hunting_dogs", "İşçilerin gıda toplama hızını %10 artırır." },
+            { "steel_traps", "İşçilerin gıda toplama hızını ek %20 artırır." },
+            { "gang_saw", "İşçilerin odun kesme hızını %15 artırır." },
+            { "log_flume", "İşçilerin odun toplama hızını ek %15 artırır." },
+            { "placer_mines", "İşçilerin altın madenciliği hızını %15 artırır." },
+            { "amalgamation", "İşçilerin altın madenciliği hızını ek %20 artırır." },
+            { "stone_chisels", "İşçilerin taş madenciliği hızını %15 artırır." },
+            { "blast_mining", "İşçilerin taş madenciliği hızını ek %20 artırır." },
+            { "great_coat", "İşçilerin canını (+20 Can) artırarak baskınlara karşı daha dayanıklı kılar." },
+            { "blunderbuss", "İşçilerin saldırı gücünü (+3 Hasar) artırarak kendilerini savunmalarını sağlar." },
         };
 
         /// <summary>Turkish one-line description for a unit/building/tech id; the JSON text only when the id is unknown.</summary>

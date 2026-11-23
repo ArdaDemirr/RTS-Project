@@ -130,6 +130,18 @@
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
 - [ ] **7.18. Binaların Feature / Teknoloji ve Yükseltmeleri (Building Features & Research) (Arda):**
   - Binaların özellik (feature), teknoloji, çağ atlama ve araştırma/geliştirme yükseltmelerinin eklenmesi ve aksiyon panelinde aktif hale getirilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb. araştırmaları).
+  - [x] **7.18.1. Pazar Binası (Market), AoE3 Dinamik Ticaret Sistemi ve Toplama Teknolojileri (Arda):**
+    - AoE3 standartlarında Pazar binası: 100 Odun, 15sn inşa süresi, 2000 Can, Çağ 1 (Keşif Çağı), oyuncu başına azami 1 adet (`build_limit = 1` ve `BuildingPlacementManager` sınırı).
+    - Dinamik Kaynak Takas Sistemi (`MarketService`): Altın karşılığında 100'lük paketlerle Besin, Odun ve Taş alım-satımı (`MarketTradeCommand`). Her alımda fiyat +5 Altın pahalılaşır, her satımda -5 Altın ucuzlar (AoE3 borsa mekaniği).
+    - Pazar Teknolojileri (10 Adet `techs.json` & `TechEffects.cs`):
+      - Besin: *Av Köpekleri (Hunting Dogs)* (+%10) & *Çelik Kapanlar (Steel Traps)* (+%20)
+      - Odun: *Hızar Makinesi (Gang Saw)* (+%10) & *Kütük Oluğu (Log Flume)* (+%20)
+      - Altın: *Plaser Madenciliği (Placer Mines)* (+%10) & *Malgamalama (Amalgamation)* (+%20)
+      - Taş: *Taş Keskisi (Stone Chisels)* (+%15) & *Dinamitle Patlatma (Blast Mining)* (+%20)
+      - İşçi Savunması: *Kalın Palto (Great Coat)* (+50 İşçi Canı) & *Trombon Tüfeği (Blunderbuss)* (+3 İşçi Saldırısı)
+    - ActionGridUI Entegrasyonu: Pazar seçildiğinde `Teknoloji [Tab]` ve `Ticaret [Tab]` sekmeleri, klavyeden `[Tab]` tuşuyla çift yönlü geçiş, anlık güncellenen alım/satım kurları.
+    - AoE3 Wiki'sinden birebir orijinal teknoloji sembolleri/ikonları (Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Great Coat, Blunderbuss, Stone Chisels, Blast Mining) içe aktarıldı ve Sprite kataloguna entegre edildi.
+    - Kapsamlı EditMode testleri (`MarketAndTradingTests.cs`) ve GameData doğrulaması (`validate_gamedata.py`).
 
 ---
 

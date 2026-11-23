@@ -74,6 +74,7 @@ namespace Emberfront.UI.TacticalHUD
         private readonly Image[] _slotIcons = new Image[12];
         private readonly GameObject[] _hotkeyBadges = new GameObject[12];
         private int _activeWorkerTab = 0; // 0 = Economy, 1 = Military
+        private int _activeMarketTab = 0; // 0 = Technology, 1 = Trade
         private int _hoveredSlotIndex = -1;
         private bool _squareLayoutApplied;
 
@@ -119,11 +120,11 @@ namespace Emberfront.UI.TacticalHUD
 
             if (economyTabButton != null)
             {
-                economyTabButton.onClick.AddListener(() => SetWorkerTab(0));
+                economyTabButton.onClick.AddListener(() => SetTab(0));
             }
             if (militaryTabButton != null)
             {
-                militaryTabButton.onClick.AddListener(() => SetWorkerTab(1));
+                militaryTabButton.onClick.AddListener(() => SetTab(1));
             }
         }
 
@@ -141,6 +142,8 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged += OnAgeChangedEvt;
             PlayerState.OnTechResearched += OnTechEvt;
             PlayerState.OnPopulationChanged += OnPopEvt;
+            MarketService.OnPricesChanged += MarkDirty;
+            MarketService.OnTradeExecuted += OnTradeEvt;
             _lastRefreshTime = Time.unscaledTime;
             EnsureSquareGridLayout();
             EnsurePanelsBlockClicks();
@@ -243,6 +246,8 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged -= OnAgeChangedEvt;
             PlayerState.OnTechResearched -= OnTechEvt;
             PlayerState.OnPopulationChanged -= OnPopEvt;
+            MarketService.OnPricesChanged -= MarkDirty;
+            MarketService.OnTradeExecuted -= OnTradeEvt;
             if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
         }
 
@@ -253,6 +258,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnGarrisonEvt(BuildingGarrison g) { _dirty = true; }
+        private void OnTradeEvt(PlayerSlot slot, ResourceType res, bool isBuy, int amount, int gold) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
 
         public static bool ShouldRefresh(bool dirty, float now, float lastRefresh, float interval)
         {
@@ -270,7 +276,15 @@ namespace Emberfront.UI.TacticalHUD
 
             if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && tabHeaderRow != null && tabHeaderRow.activeSelf)
             {
-                SetWorkerTab(_activeWorkerTab == 0 ? 1 : 0);
+                var activeSelectable = SelectionManager.Instance != null ? SelectionManager.Instance.PrimarySelected : null;
+                if (activeSelectable != null && activeSelectable.TryGetComponent<Building>(out var b) && b.CanonicalBuildingId == "market")
+                {
+                    SetTab(_activeMarketTab == 0 ? 1 : 0);
+                }
+                else
+                {
+                    SetTab(_activeWorkerTab == 0 ? 1 : 0);
+                }
             }
 
             if (Keyboard.current == null) return;
@@ -459,19 +473,29 @@ namespace Emberfront.UI.TacticalHUD
             tabTitleText = title;
 
             eco.onClick.RemoveAllListeners();
-            eco.onClick.AddListener(() => SetWorkerTab(0));
+            eco.onClick.AddListener(() => SetTab(0));
             mil.onClick.RemoveAllListeners();
-            mil.onClick.AddListener(() => SetWorkerTab(1));
+            mil.onClick.AddListener(() => SetTab(1));
 
             UpdateTabHeaders();
         }
 
-        public void SetWorkerTab(int tabIndex)
+        public void SetTab(int tabIndex)
         {
-            _activeWorkerTab = tabIndex;
+            var activeSelectable = SelectionManager.Instance != null ? SelectionManager.Instance.PrimarySelected : null;
+            if (activeSelectable != null && activeSelectable.TryGetComponent<Building>(out var b) && b.CanonicalBuildingId == "market")
+            {
+                _activeMarketTab = tabIndex;
+            }
+            else
+            {
+                _activeWorkerTab = tabIndex;
+            }
             UpdateTabHeaders();
             Refresh();
         }
+
+        public void SetWorkerTab(int tabIndex) => SetTab(tabIndex);
 
         private void UpdateTabHeaders()
         {
@@ -480,8 +504,19 @@ namespace Emberfront.UI.TacticalHUD
             var ecoTxt = economyTabButton != null ? economyTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
             var milTxt = militaryTabButton != null ? militaryTabButton.GetComponentInChildren<TextMeshProUGUI>() : null;
 
-            StyleTab(economyTabButton, ecoTxt, "Ekonomi", _activeWorkerTab == 0);
-            StyleTab(militaryTabButton, milTxt, "Askeri", _activeWorkerTab == 1);
+            var activeSelectable = SelectionManager.Instance != null ? SelectionManager.Instance.PrimarySelected : null;
+            if (activeSelectable != null && activeSelectable.TryGetComponent<Building>(out var b) && b.CanonicalBuildingId == "market")
+            {
+                StyleTab(economyTabButton, ecoTxt, "Teknoloji", _activeMarketTab == 0);
+                StyleTab(militaryTabButton, milTxt, "Ticaret", _activeMarketTab == 1);
+                if (tabTitleText != null) tabTitleText.text = _activeMarketTab == 0 ? "PAZAR ARAŞTIRMALARI" : "KAYNAK TİCARETİ";
+            }
+            else
+            {
+                StyleTab(economyTabButton, ecoTxt, "Ekonomi", _activeWorkerTab == 0);
+                StyleTab(militaryTabButton, milTxt, "Askeri", _activeWorkerTab == 1);
+                if (tabTitleText != null) tabTitleText.text = _activeWorkerTab == 0 ? "EKONOMİ & SİVİL" : "ASKERİ & SAVUNMA";
+            }
         }
 
         // TASKS 1.9: bigger label, active tab = bright frame + gold text, inactive = dimmed frame + light text.
@@ -539,11 +574,20 @@ namespace Emberfront.UI.TacticalHUD
                 return;
             }
 
-            if (tabHeaderRow != null) tabHeaderRow.SetActive(false);
-
             // 2. Production / Tech Building Selected
             if (activeBuilding != null)
             {
+                if (activeBuilding.CanonicalBuildingId == "market" && activeBuilding.Owner == GameAuthority.LocalSlot)
+                {
+                    if (tabHeaderRow != null) tabHeaderRow.SetActive(true);
+                    UpdateTabHeaders();
+                    PopulateMarketSlots(activeBuilding);
+                    ApplySlotDataToUI();
+                    RefreshHoveredTooltip();
+                    return;
+                }
+
+                if (tabHeaderRow != null) tabHeaderRow.SetActive(false);
                 PopulateBuildingSlots(activeBuilding);
                 ApplySlotDataToUI();
                 RefreshHoveredTooltip();
@@ -644,6 +688,16 @@ namespace Emberfront.UI.TacticalHUD
                 "iron_weapons" => "Yakın dövüş birimlerinin (Mızraklı, Kılıçlı, Süvari, Şövalye) saldırı hasarını +2 artırır.",
                 "fletching" => "Okçuların saldırı hasarını +2 ve atış menzilini +1m artırır.",
                 "wheelbarrow" => "İşçilerin kaynak taşıma kapasitesini +5 ve yürüme hızını %10 artırır.",
+                "hunting_dogs" => "İşçilerin gıda toplama hızını %10 artırır.",
+                "steel_traps" => "İşçilerin gıda toplama hızını ek %20 artırır (Av Köpekleri gerektirir).",
+                "gang_saw" => "İşçilerin odun kesme hızını %15 artırır.",
+                "log_flume" => "İşçilerin odun toplama hızını ek %15 artırır (Çift Kollu Bıçkı gerektirir).",
+                "placer_mines" => "İşçilerin altın madenciliği hızını %15 artırır.",
+                "amalgamation" => "İşçilerin altın madenciliği hızını ek %20 artırır (Altın Havzası gerektirir).",
+                "stone_chisels" => "İşçilerin taş madenciliği hızını %15 artırır.",
+                "blast_mining" => "İşçilerin taş madenciliği hızını ek %20 artırır (Taş Keskisi gerektirir).",
+                "great_coat" => "İşçilerin canını (+20 Can) artırarak baskınlara karşı daha dayanıklı kılar.",
+                "blunderbuss" => "İşçilerin saldırı gücünü (+3 Hasar) artırarak kendilerini savunmalarını sağlar.",
                 _ => tDef.description
             };
         }
@@ -691,7 +745,27 @@ namespace Emberfront.UI.TacticalHUD
 
                 // building prerequisites (e.g. stable needs barracks): local pre-check, shown in the hover tooltip
                 bool prereqOk = bDef == null || player == null || GameRules.BuildPrereqMet(player, bDef);
-                bool buildOk = canAfford && prereqOk;
+                bool limitReached = false;
+                if (bDef != null && bDef.build_limit > 0 && player != null)
+                {
+                    int currentCount = player.CompletedCount(bDef.id);
+                    var sites = ConstructionSite.AllSites;
+                    for (int s = 0; s < sites.Count; s++)
+                    {
+                        if (sites[s] != null && sites[s].Building != null && sites[s].Building.Owner == player.Slot &&
+                            BuildingDef.NormalizeId(sites[s].Building.CanonicalBuildingId) == bDef.id)
+                        {
+                            currentCount++;
+                        }
+                    }
+                    if (currentCount >= bDef.build_limit)
+                    {
+                        limitReached = true;
+                        reqLine = $"• Sınır Doldu ({currentCount}/{bDef.build_limit} {entry.displayName})";
+                        reqUnmet = true;
+                    }
+                }
+                bool buildOk = canAfford && prereqOk && !limitReached;
                 if (!prereqOk && !reqUnmet)
                 {
                     string missing = TooltipText.MissingText(entry.displayName, TooltipText.ForBuilding(bDef, entry.displayName, null, player, entry.CostBag).Reqs);
@@ -722,6 +796,11 @@ namespace Emberfront.UI.TacticalHUD
                         }
                         else
                         {
+                            if (limitReached)
+                            {
+                                Refresh();
+                                return;
+                            }
                             var m = TooltipText.ForBuilding(bDef, entry.displayName, null, PlayerState.Local, entry.CostBag);
                             bool prereqNow = bDef == null || PlayerState.Local == null || GameRules.BuildPrereqMet(PlayerState.Local, bDef);
                             if (!PassesLocalPreCheck(entry.buildingId, entry.displayName, entry.CostBag, prereqNow, TooltipText.MissingText(entry.displayName, m.Reqs), true))
@@ -747,6 +826,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private void PopulateBuildingSlots(Building building)
         {
+            building.EnsureProductionQueue();
             var queue = building.GetComponent<ProductionQueue>();
             int slotIdx = 0;
             var player = PlayerState.Local;
@@ -973,6 +1053,201 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     CommandBus.Submit(new DemolishCommand { Building = EntityRegistry.IdOf(building) });
                     SelectionManager.Instance?.DeselectAll();
+                }
+            };
+        }
+
+        private void PopulateMarketSlots(Building building)
+        {
+            building.EnsureProductionQueue();
+            var queue = building.GetComponent<ProductionQueue>();
+            if (queue != null && (queue.ResearchableTechs == null || queue.ResearchableTechs.Count == 0))
+            {
+                queue.ConfigureTrainableUnits();
+            }
+
+            var player = PlayerState.Local;
+
+            if (_activeMarketTab == 0)
+            {
+                // Tech Tab: 10 Market Technologies
+                IReadOnlyList<string> techs = (queue != null && queue.ResearchableTechs != null && queue.ResearchableTechs.Count > 0)
+                    ? queue.ResearchableTechs
+                    : (GameDatabase.TryGetBuilding("market", out var bDef) && bDef.researches != null ? (IReadOnlyList<string>)bDef.researches : Array.Empty<string>());
+
+                if (techs != null)
+                {
+                    int slotIdx = 0;
+                    foreach (string techId in techs)
+                    {
+                        if (slotIdx >= 10) break;
+                        if (GameDatabase.TryGetTech(techId, out var tDef))
+                        {
+                            bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
+                            bool isQueued = queue != null && queue.IsTechQueued(techId);
+                            bool canResearch = !isQueued && queue != null && queue.CanResearch(techId, out string _);
+
+                            string title = UiNames.TechName(tDef.id, tDef.name);
+                            string costStr = isResearched ? "Tamamlandı" : (isQueued ? "Kuyrukta" : FormatCostClean(tDef.CostBag));
+                            int capturedSlot = slotIdx;
+                            bool techPrereq = isResearched || GameRules.TechPrereqMet(player, tDef);
+                            bool tBlocked = !isResearched && !isQueued && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
+
+                            bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
+                            string reqLine = isResearched
+                                ? "• Araştırma Tamamlandı"
+                                : (isQueued
+                                    ? "• Araştırılıyor..."
+                                    : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn"));
+
+                            _slotData[slotIdx] = new ActionSlotData
+                            {
+                                PreCheckBlocked = tBlocked,
+                                Title = title,
+                                Subtitle = costStr,
+                                HotkeyText = isResearched || isQueued ? "" : GridKeyLabels[capturedSlot],
+                                Hotkey = isResearched || isQueued ? Key.None : GridKeys[capturedSlot],
+                                IsEnabled = canResearch,
+                                IsActive = false,
+                                CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (isQueued ? new Color(0.5f, 0.8f, 1f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f))),
+                                Icon = UiIconCatalog.GetTech(tDef.id),
+                                CostBag = isResearched || isQueued ? ResourceBag.Zero : tDef.CostBag,
+                                RequirementLine = reqLine,
+                                RequirementUnmet = ageLocked,
+                                TooltipDescription = TurkishTechDescription(tDef),
+                                OnClick = () =>
+                                {
+                                    if (!isResearched && !isQueued)
+                                    {
+                                        var tm = TooltipText.ForTech(tDef, title, null, PlayerState.Local);
+                                        if (!PassesLocalPreCheck(tDef.id, title, tDef.CostBag, GameRules.TechPrereqMet(PlayerState.Local, tDef), TooltipText.MissingText(title, tm.Reqs), false))
+                                        {
+                                            Refresh();
+                                            return;
+                                        }
+                                        CommandBus.Submit(new ResearchCommand { Building = EntityRegistry.IdOf(building), TechId = tDef.id });
+                                        Refresh();
+                                    }
+                                }
+                            };
+                            slotIdx++;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Trade Tab: Buy & Sell Food, Wood, Stone for Gold
+                var market = MarketService.EnsureExists();
+                var pState = PlayerState.Local;
+
+                // Slot 0 (Q): Buy 100 Food
+                int foodBuyPrice = market.GetBuyPrice(ResourceType.Food, 100);
+                bool canAffordFoodBuy = pState != null && pState.Gold >= foodBuyPrice;
+                _slotData[0] = CreateTradeSlot(building, ResourceType.Food, true, 100, foodBuyPrice, 0, canAffordFoodBuy);
+
+                // Slot 1 (W): Sell 100 Food
+                int foodSellPrice = market.GetSellPrice(ResourceType.Food, 100);
+                bool canAffordFoodSell = pState != null && pState.Food >= 100;
+                _slotData[1] = CreateTradeSlot(building, ResourceType.Food, false, 100, foodSellPrice, 1, canAffordFoodSell);
+
+                // Slot 4 (A): Buy 100 Wood
+                int woodBuyPrice = market.GetBuyPrice(ResourceType.Wood, 100);
+                bool canAffordWoodBuy = pState != null && pState.Gold >= woodBuyPrice;
+                _slotData[4] = CreateTradeSlot(building, ResourceType.Wood, true, 100, woodBuyPrice, 4, canAffordWoodBuy);
+
+                // Slot 5 (S): Sell 100 Wood
+                int woodSellPrice = market.GetSellPrice(ResourceType.Wood, 100);
+                bool canAffordWoodSell = pState != null && pState.Wood >= 100;
+                _slotData[5] = CreateTradeSlot(building, ResourceType.Wood, false, 100, woodSellPrice, 5, canAffordWoodSell);
+
+                // Slot 8 (Z): Buy 100 Stone
+                int stoneBuyPrice = market.GetBuyPrice(ResourceType.Stone, 100);
+                bool canAffordStoneBuy = pState != null && pState.Gold >= stoneBuyPrice;
+                _slotData[8] = CreateTradeSlot(building, ResourceType.Stone, true, 100, stoneBuyPrice, 8, canAffordStoneBuy);
+
+                // Slot 9 (X): Sell 100 Stone
+                int stoneSellPrice = market.GetSellPrice(ResourceType.Stone, 100);
+                bool canAffordStoneSell = pState != null && pState.Stone >= 100;
+                _slotData[9] = CreateTradeSlot(building, ResourceType.Stone, false, 100, stoneSellPrice, 9, canAffordStoneSell);
+            }
+
+            // Demolish Button at last slot (Slot 11 / V)
+            _slotData[11] = new ActionSlotData
+            {
+                Title = "Yık",
+                Subtitle = "Binayı Kaldır",
+                HotkeyText = "V",
+                Hotkey = Key.V,
+                IsEnabled = true,
+                IsActive = false,
+                CostColor = new Color(1f, 0.35f, 0.35f),
+                Icon = UiIconCatalog.GetFeature("cmd_demolish"),
+                TooltipDescription = "Seçili binayı yıkarak alanı temizler.",
+                OnClick = () =>
+                {
+                    CommandBus.Submit(new DemolishCommand { Building = EntityRegistry.IdOf(building) });
+                    SelectionManager.Instance?.DeselectAll();
+                }
+            };
+        }
+
+        private ActionSlotData CreateTradeSlot(Building building, ResourceType res, bool isBuy, int amount, int goldPrice, int slotIdx, bool canAfford)
+        {
+            string resName = res switch
+            {
+                ResourceType.Food => "Gıda",
+                ResourceType.Wood => "Odun",
+                ResourceType.Stone => "Taş",
+                _ => res.ToString()
+            };
+
+            string title = isBuy ? $"{amount} {resName} Al" : $"{amount} {resName} Sat";
+            string subtitle = isBuy ? $"{goldPrice} Altın" : $"+{goldPrice} Altın";
+            ResourceBag costBag = isBuy
+                ? new ResourceBag(0, 0, goldPrice, 0)
+                : (res switch
+                {
+                    ResourceType.Food => new ResourceBag(0, amount, 0, 0),
+                    ResourceType.Wood => new ResourceBag(amount, 0, 0, 0),
+                    ResourceType.Stone => new ResourceBag(0, 0, 0, amount),
+                    _ => ResourceBag.Zero
+                });
+
+            string reqLine = isBuy ? $"• +{amount} {resName} Kazanırsın" : $"• +{goldPrice} Altın Kazanırsın";
+            string desc = isBuy
+                ? $"Pazardan {goldPrice} Altın ödeyerek {amount} {resName} satın alırsın. Her alımda talep arttığı için fiyat yükselir."
+                : $"Pazara {amount} {resName} satarak {goldPrice} Altın kazanırsın. Her satışta arz arttığı için fiyat düşer.";
+
+            return new ActionSlotData
+            {
+                Title = title,
+                Subtitle = subtitle,
+                HotkeyText = GridKeyLabels[slotIdx],
+                Hotkey = GridKeys[slotIdx],
+                IsEnabled = canAfford,
+                PreCheckBlocked = !canAfford,
+                CostColor = canAfford ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
+                Icon = UiIconCatalog.GetResource(res),
+                CostBag = costBag,
+                RequirementLine = reqLine,
+                RequirementUnmet = !canAfford,
+                TooltipDescription = desc,
+                OnClick = () =>
+                {
+                    if (!canAfford)
+                    {
+                        Refresh();
+                        return;
+                    }
+                    CommandBus.Submit(new MarketTradeCommand
+                    {
+                        Building = EntityRegistry.IdOf(building),
+                        Resource = res,
+                        IsBuy = isBuy,
+                        Amount = amount
+                    });
+                    Refresh();
                 }
             };
         }

@@ -199,6 +199,25 @@ namespace Emberfront.Gameplay
             missingId = null; errorCode = null;
             if (player == null || string.IsNullOrEmpty(buildingId)) return false;
             if (!GameDatabase.TryGetBuilding(buildingId, out var def) || def == null) return false;
+            if (def.build_limit > 0 && player is PlayerState ps)
+            {
+                int currentCount = ps.CompletedCount(def.id);
+                var sites = ConstructionSite.AllSites;
+                for (int s = 0; s < sites.Count; s++)
+                {
+                    if (sites[s] != null && sites[s].Building != null && sites[s].Building.Owner == player.Slot &&
+                        BuildingDef.NormalizeId(sites[s].Building.CanonicalBuildingId) == def.id)
+                    {
+                        currentCount++;
+                    }
+                }
+                if (currentCount >= def.build_limit)
+                {
+                    missingId = "limit_" + def.build_limit;
+                    errorCode = "build_limit";
+                    return true;
+                }
+            }
             errorCode = GameRules.BuildPrereqProblem(player, def, out missingId);
             return errorCode != null;
         }
@@ -220,6 +239,11 @@ namespace Emberfront.Gameplay
         public static string PrereqReasonText(string missingId, string buildingId = null)
         {
             if (string.IsNullOrEmpty(missingId)) return "Gereksinim eksik";
+            if (missingId.StartsWith("limit_", StringComparison.OrdinalIgnoreCase))
+            {
+                string bName = !string.IsNullOrEmpty(buildingId) ? DisplayNameOf(buildingId) : "Bu binadan";
+                return $"{bName} inşa sınırına ulaşıldı.";
+            }
             string need = DisplayNameOf(missingId);
             // same wording as the tooltip line (TooltipText.MissingText): "Ahır için gerekli: Kışla."
             return string.IsNullOrEmpty(buildingId) ? "Gerekli: " + need : DisplayNameOf(buildingId) + " için gerekli: " + need + ".";

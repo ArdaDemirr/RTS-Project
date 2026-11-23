@@ -28,6 +28,7 @@ namespace Emberfront.Core
         public const string TargetNotVisible = "TARGET_NOT_VISIBLE";
         public const string InsufficientResources = "INSUFFICIENT_RESOURCES";
         public const string PopCapExceeded = "POP_CAP_EXCEEDED";
+        public const string BuildingUnderConstruction = "BUILDING_UNDER_CONSTRUCTION";
         public const string MissingBuilding = "MISSING_BUILDING";
         public const string MissingPrerequisite = "MISSING_PREREQUISITE";
         public const string TechLocked = "TECH_LOCKED";

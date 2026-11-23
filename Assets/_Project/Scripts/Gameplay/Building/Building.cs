@@ -210,6 +210,7 @@ namespace Emberfront.Gameplay
 
             EnsureDefense();
             EnsureGarrison();
+            EnsureProductionQueue();
         }
 
         /// <summary>
@@ -254,8 +255,33 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>Adds and configures ProductionQueue if the building trains units or researches technologies.</summary>
+        public void EnsureProductionQueue()
+        {
+            string bId = CanonicalBuildingId;
+            bool needsQueue = bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable" || bId == "market" || bId == "blacksmith";
+            if (!needsQueue && GameDatabase.TryGetBuilding(bId, out var def))
+            {
+                needsQueue = (def.trains != null && def.trains.Length > 0) || (def.researches != null && def.researches.Length > 0);
+            }
+
+            if (needsQueue)
+            {
+                var queue = GetComponent<ProductionQueue>() ?? gameObject.AddComponent<ProductionQueue>();
+                queue.SetOwner(owner);
+                queue.ConfigureTrainableUnits();
+
+                if (GetComponent<RallyPoint>() == null)
+                {
+                    gameObject.AddComponent<RallyPoint>();
+                }
+            }
+        }
+
         private void Start()
         {
+            EnsureProductionQueue();
+
             // Set layer to Building if not already set
             int buildingLayer = LayerMask.NameToLayer("Building");
             if (buildingLayer != -1 && gameObject.layer != buildingLayer)
@@ -299,17 +325,7 @@ namespace Emberfront.Gameplay
             if (Application.isPlaying) ApplyDefinitionStats();   // callers pass prefab/catalog HP; the JSON wins
 
             string bId = CanonicalBuildingId;
-            if (bId == "town_center" || bId == "barracks" || bId == "archery_range" || bId == "stable")
-            {
-                var queue = GetComponent<ProductionQueue>() ?? gameObject.AddComponent<ProductionQueue>();
-                queue.SetOwner(owner);
-                queue.ConfigureTrainableUnits();
-
-                if (GetComponent<RallyPoint>() == null)
-                {
-                    gameObject.AddComponent<RallyPoint>();
-                }
-            }
+            EnsureProductionQueue();
 
             if (GetComponent<UnitHealthBar>() == null)
             {

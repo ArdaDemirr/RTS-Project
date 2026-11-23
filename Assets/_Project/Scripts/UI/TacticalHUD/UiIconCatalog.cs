@@ -78,7 +78,25 @@ namespace Emberfront.UI.TacticalHUD
             return LoadFromFolder(BuildingFolder, k);
         }
 
-        public static Sprite GetTech(string techId) => GetFeature(techId);
+        public static Sprite GetTech(string techId)
+        {
+            if (string.IsNullOrEmpty(techId)) return null;
+            var s = GetFeature(techId);
+            if (s != null) return s;
+
+            // Intelligent fallbacks for market & economy upgrades
+            string lower = techId.Trim().ToLowerInvariant();
+            return lower switch
+            {
+                "hunting_dogs" or "steel_traps" => GetResource(ResourceType.Food),
+                "gang_saw" or "log_flume" => GetResource(ResourceType.Wood),
+                "placer_mines" or "amalgamation" => GetResource(ResourceType.Gold),
+                "stone_chisels" or "blast_mining" => GetResource(ResourceType.Stone),
+                "great_coat" => GetFeature("stat_hp") ?? GetFeature("stat_armor"),
+                "blunderbuss" => GetFeature("stat_ranged"),
+                _ => null
+            };
+        }
 
         public static string NormalizeBuildingId(string raw)
         {

@@ -54,6 +54,7 @@ namespace Emberfront.Core
                 CommandType.ConvertToGate => new ConvertToGateCommand(),
                 CommandType.Garrison => new GarrisonCommand(),
                 CommandType.Ungarrison => new UngarrisonCommand(),
+                CommandType.MarketTrade => new MarketTradeCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

@@ -291,6 +291,12 @@ namespace Emberfront.Gameplay
             role = unitRole;
             maxHp = hp;
             currentHp = hp;
+            if (unitRole == UnitRole.Worker && TechManager.Instance != null)
+            {
+                int hpBonus = TechManager.Instance.GetEffects(unitOwner).GetWorkerHpBonus();
+                maxHp += hpBonus;
+                currentHp += hpBonus;
+            }
             _corpsePinned = false;
             attackDamage = damage;
             moveSpeed = speed;
