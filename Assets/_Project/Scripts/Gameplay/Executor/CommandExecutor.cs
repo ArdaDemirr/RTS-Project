@@ -495,7 +495,7 @@ namespace Emberfront.Gameplay
         {
             var building = EntityRegistry.Resolve<Building>(c.Building);
             if (building == null || building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner);
-            if (!building.IsConstructed) return CommandResult.Fail(ErrorCodes.BuildingUnderConstruction);
+            if (!building.IsConstructed) return CommandResult.Fail(ErrorCodes.BuildingUnderConstruction, "under construction");
             if (building.CanonicalBuildingId != "market") return CommandResult.Fail(ErrorCodes.InvalidTarget, "not a market");
 
             var market = MarketService.EnsureExists();

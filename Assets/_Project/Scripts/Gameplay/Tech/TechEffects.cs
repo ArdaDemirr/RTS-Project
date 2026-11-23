@@ -220,7 +220,7 @@ namespace Emberfront.Gameplay
                     break;
 
                 case "gather_multiplier":
-                    float gMult = effect.value > 0f ? effect.value : 1.1f;
+                    float gMult = effect.value > 0f ? (effect.value < 1.0f ? 1.0f + effect.value : effect.value) : 1.1f;
                     string res = effect.resource?.ToLowerInvariant() ?? "";
                     if (res == "food") foodGatherMultiplier *= gMult;
                     else if (res == "wood") woodGatherMultiplier *= gMult;

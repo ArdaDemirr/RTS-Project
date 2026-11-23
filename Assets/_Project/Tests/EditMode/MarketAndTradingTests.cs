@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using Emberfront.Core;
@@ -42,7 +44,7 @@ namespace Emberfront.Tests.EditMode
         {
             foreach (var go in _spawnedObjects)
             {
-                if (go != null) Object.DestroyImmediate(go);
+                if (go != null) UnityEngine.Object.DestroyImmediate(go);
             }
             _spawnedObjects.Clear();
         }
@@ -73,7 +75,7 @@ namespace Emberfront.Tests.EditMode
 
             foreach (var techId in expectedTechs)
             {
-                Assert.IsTrue(def.researches.Contains(techId), $"Market researches should contain {techId}");
+                Assert.IsTrue(def.researches != null && def.researches.Contains(techId), $"Market researches should contain {techId}");
                 var techDef = GameDatabase.Tech(techId);
                 Assert.IsNotNull(techDef, $"Tech definition {techId} must exist in GameDatabase");
             }
@@ -163,7 +165,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void TechEffects_GatherMultipliers_AndWorkerBonuses()
         {
-            var effects = new TechEffects(PlayerSlot.P1);
+            var effects = new TechEffects();
             Assert.AreEqual(1f, effects.GetGatherMultiplier(ResourceType.Food));
             Assert.AreEqual(1f, effects.GetGatherMultiplier(ResourceType.Wood));
             Assert.AreEqual(1f, effects.GetGatherMultiplier(ResourceType.Gold));
@@ -171,21 +173,21 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(0, effects.GetWorkerHpBonus());
 
             // Apply food gather multiplier (Hunting Dogs: +10%)
-            effects.ApplyEffect(new TechEffectDef { type = "gather_multiplier", resource = "food", value = 0.10f });
+            effects.ApplyEffect(new TechEffectDef { type = "gather_multiplier", resource = "food", value = 0.10f }, PlayerSlot.P1);
             Assert.AreEqual(1.10f, effects.GetGatherMultiplier(ResourceType.Food), 0.001f);
 
             // Apply stone gather multiplier (Stone Chisels: +15%)
-            effects.ApplyEffect(new TechEffectDef { type = "gather_multiplier", resource = "stone", value = 0.15f });
+            effects.ApplyEffect(new TechEffectDef { type = "gather_multiplier", resource = "stone", value = 0.15f }, PlayerSlot.P1);
             Assert.AreEqual(1.15f, effects.GetGatherMultiplier(ResourceType.Stone), 0.001f);
 
             // Apply worker HP bonus (Great Coat: +50 HP)
-            effects.ApplyEffect(new TechEffectDef { type = "worker_hp_bonus", value = 50f });
+            effects.ApplyEffect(new TechEffectDef { type = "worker_hp_bonus", value = 50f }, PlayerSlot.P1);
             Assert.AreEqual(50, effects.GetWorkerHpBonus());
 
             // Apply worker damage bonus (Blunderbuss: +3 attack)
-            effects.ApplyEffect(new TechEffectDef { type = "worker_damage_bonus", value = 3f });
-            Assert.AreEqual(3, effects.GetDamageBonus(UnitRole.Worker));
-            Assert.AreEqual(0, effects.GetDamageBonus(UnitRole.Infantry)); // Doesn't buff soldiers
+            effects.ApplyEffect(new TechEffectDef { type = "worker_damage_bonus", value = 3f }, PlayerSlot.P1);
+            Assert.AreEqual(3, effects.GetDamageBonus("worker", UnitRole.Worker));
+            Assert.AreEqual(0, effects.GetDamageBonus("knight", UnitRole.Melee)); // Doesn't buff soldiers
         }
 
         [Test]
@@ -193,7 +195,7 @@ namespace Emberfront.Tests.EditMode
         {
             var cmd = new MarketTradeCommand
             {
-                BuildingNetId = 42,
+                Building = new Emberfront.Core.EntityId(42),
                 Resource = ResourceType.Wood,
                 IsBuy = true,
                 Amount = 100
@@ -203,7 +205,7 @@ namespace Emberfront.Tests.EditMode
             var decoded = CommandCodec.Decode(bytes) as MarketTradeCommand;
 
             Assert.IsNotNull(decoded);
-            Assert.AreEqual(cmd.BuildingNetId, decoded.BuildingNetId);
+            Assert.AreEqual(cmd.Building.Value, decoded.Building.Value);
             Assert.AreEqual(cmd.Resource, decoded.Resource);
             Assert.AreEqual(cmd.IsBuy, decoded.IsBuy);
             Assert.AreEqual(cmd.Amount, decoded.Amount);
