@@ -139,8 +139,9 @@
 - [x] **8.2. Çoklu Nüfus Tüketen Birimler & Tooltip Açıklığı (Nüfus 49/50 Uyarısı) (Arda):**
   - `HoverTooltipUI` maliyet satırına 5. çip olarak dinamik nüfus maliyeti ikonu (`UiIconCatalog.GetPopulation()`) eklendi.
   - Şövalye, Süvari vb. birimlerin butonlarında `ActionSlotData.PopCost` tanımlandı; `ActionGridUI` gereksinim satırında `• Nüfus Yetersiz (49/50) — Gereken: 3 Nüfus` ve `• Gereksinim: Çağ X | Gereken Nüfus: Y` şeklinde birimin talep ettiği nüfus maliyeti açıkça belirtildi.
-- [ ] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap):**
-  - Ev inşa edildiğinde PopCap artışının incelenmesi ve `PlayerState.cs` içindeki 50'lik maksimum nüfus tavanı (`maxPopulation`) sınırının / uyarısının oyuncuya hissettirilmesi veya genişletilmesi.
+- [x] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap) (Arda):**
+  - Takım/oyuncu başına maksimum nüfus sınırı `max_population` 50'den 200'e yükseltildi (`config.json`, `DataContracts.cs`, `PlayerState.cs`).
+  - Her evin sağladığı nüfus bonusu (`pop_bonus`) 5'ten 10'a çıkarıldı (`buildings.json`, `PlayerState.cs`); başlangıç nüfus tavanı 10 (Şehir Merkezi) olarak korundu. Her yeni ev nüfus kapasitesini +10 artırır ve 200 tavanına kadar yükselir.
 - [ ] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering):**
   - Tarlaya (`farm`) sağ tıklandığında `SelectionManager`'ın tarladaki `ResourceNode` bileşenini (çocuk nesnede yer aldığı için) algılayamaması ve işçiye gıda toplama emri verememesi sorununun çözülmesi.
 - [ ] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası:**

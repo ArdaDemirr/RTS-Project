@@ -123,12 +123,12 @@ namespace Emberfront.Tests.EditMode
             state.AddPopulation(4);
             Assert.AreEqual(4, state.Population);
 
-            state.AddPopCap(5); // +5 from House
-            Assert.AreEqual(15, state.PopCap);
+            state.AddPopCap(10); // +10 from House
+            Assert.AreEqual(20, state.PopCap);
 
-            // Cannot exceed max population (50)
-            state.AddPopCap(100);
-            Assert.AreEqual(50, state.PopCap);
+            // Cannot exceed max population (200)
+            state.AddPopCap(250);
+            Assert.AreEqual(200, state.PopCap);
         }
 
         [Test]

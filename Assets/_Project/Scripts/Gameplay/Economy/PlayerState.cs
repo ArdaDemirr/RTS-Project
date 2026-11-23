@@ -68,7 +68,7 @@ namespace Emberfront.Gameplay
         [Header("Population")]
         [SerializeField] private int population = 0;
         [SerializeField] private int popCap = 10;
-        [SerializeField] private int maxPopulation = 50;
+        [SerializeField] private int maxPopulation = 200;
 
         [Header("Progression")]
         [SerializeField] private int age = 1;
@@ -226,7 +226,7 @@ namespace Emberfront.Gameplay
                     }
                     else if (cId == "house")
                     {
-                        calculatedCap += 5;
+                        calculatedCap += 10;
                     }
                 }
             }
