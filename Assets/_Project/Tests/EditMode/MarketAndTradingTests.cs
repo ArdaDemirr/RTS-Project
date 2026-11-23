@@ -82,6 +82,21 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void MarketBuilding_HasProductionQueue_AndResearchableTechsConfigured()
+        {
+            var go = new GameObject("TestMarketInstance");
+            var building = go.AddComponent<Building>();
+            building.Initialize("market", "Pazar", 2000, new Vector2Int(4, 4));
+            _spawnedObjects.Add(go);
+
+            var queue = building.GetComponent<ProductionQueue>();
+            Assert.IsNotNull(queue, "Building.Initialize must attach ProductionQueue to Market");
+            Assert.AreEqual(10, queue.ResearchableTechs.Count, "Market should have 10 researchable technologies");
+            Assert.IsTrue(queue.ResearchableTechs.Contains("hunting_dogs"));
+            Assert.IsTrue(queue.ResearchableTechs.Contains("blunderbuss"));
+        }
+
+        [Test]
         public void MarketService_BuyFood_DeductsGoldAndAddsFood_AndIncreasesPrices()
         {
             _player.ResetForTest(new ResourceBag(wood: 0, food: 0, gold: 500, stone: 0), initialPop: 0, initialCap: 50);

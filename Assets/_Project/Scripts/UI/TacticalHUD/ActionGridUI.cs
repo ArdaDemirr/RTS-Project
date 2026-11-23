@@ -826,6 +826,7 @@ namespace Emberfront.UI.TacticalHUD
 
         private void PopulateBuildingSlots(Building building)
         {
+            building.EnsureProductionQueue();
             var queue = building.GetComponent<ProductionQueue>();
             int slotIdx = 0;
             var player = PlayerState.Local;
@@ -1058,52 +1059,65 @@ namespace Emberfront.UI.TacticalHUD
 
         private void PopulateMarketSlots(Building building)
         {
+            building.EnsureProductionQueue();
             var queue = building.GetComponent<ProductionQueue>();
+            if (queue != null && (queue.ResearchableTechs == null || queue.ResearchableTechs.Count == 0))
+            {
+                queue.ConfigureTrainableUnits();
+            }
+
             var player = PlayerState.Local;
 
             if (_activeMarketTab == 0)
             {
                 // Tech Tab: 10 Market Technologies
-                if (queue != null)
+                IReadOnlyList<string> techs = (queue != null && queue.ResearchableTechs != null && queue.ResearchableTechs.Count > 0)
+                    ? queue.ResearchableTechs
+                    : (GameDatabase.TryGetBuilding("market", out var bDef) && bDef.researches != null ? (IReadOnlyList<string>)bDef.researches : Array.Empty<string>());
+
+                if (techs != null)
                 {
                     int slotIdx = 0;
-                    foreach (string techId in queue.ResearchableTechs)
+                    foreach (string techId in techs)
                     {
                         if (slotIdx >= 10) break;
                         if (GameDatabase.TryGetTech(techId, out var tDef))
                         {
                             bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
-                            bool canResearch = queue.CanResearch(techId, out string _);
+                            bool isQueued = queue != null && queue.IsTechQueued(techId);
+                            bool canResearch = !isQueued && queue != null && queue.CanResearch(techId, out string _);
 
                             string title = UiNames.TechName(tDef.id, tDef.name);
-                            string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
+                            string costStr = isResearched ? "Tamamlandı" : (isQueued ? "Kuyrukta" : FormatCostClean(tDef.CostBag));
                             int capturedSlot = slotIdx;
                             bool techPrereq = isResearched || GameRules.TechPrereqMet(player, tDef);
-                            bool tBlocked = !isResearched && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
+                            bool tBlocked = !isResearched && !isQueued && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
 
                             bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
                             string reqLine = isResearched
                                 ? "• Araştırma Tamamlandı"
-                                : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn");
+                                : (isQueued
+                                    ? "• Araştırılıyor..."
+                                    : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn"));
 
                             _slotData[slotIdx] = new ActionSlotData
                             {
                                 PreCheckBlocked = tBlocked,
                                 Title = title,
                                 Subtitle = costStr,
-                                HotkeyText = isResearched ? "" : GridKeyLabels[capturedSlot],
-                                Hotkey = isResearched ? Key.None : GridKeys[capturedSlot],
+                                HotkeyText = isResearched || isQueued ? "" : GridKeyLabels[capturedSlot],
+                                Hotkey = isResearched || isQueued ? Key.None : GridKeys[capturedSlot],
                                 IsEnabled = canResearch,
                                 IsActive = false,
-                                CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f)),
+                                CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (isQueued ? new Color(0.5f, 0.8f, 1f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f))),
                                 Icon = UiIconCatalog.GetTech(tDef.id),
-                                CostBag = isResearched ? ResourceBag.Zero : tDef.CostBag,
+                                CostBag = isResearched || isQueued ? ResourceBag.Zero : tDef.CostBag,
                                 RequirementLine = reqLine,
                                 RequirementUnmet = ageLocked,
                                 TooltipDescription = TurkishTechDescription(tDef),
                                 OnClick = () =>
                                 {
-                                    if (!isResearched)
+                                    if (!isResearched && !isQueued)
                                     {
                                         var tm = TooltipText.ForTech(tDef, title, null, PlayerState.Local);
                                         if (!PassesLocalPreCheck(tDef.id, title, tDef.CostBag, GameRules.TechPrereqMet(PlayerState.Local, tDef), TooltipText.MissingText(title, tm.Reqs), false))
