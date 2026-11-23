@@ -58,6 +58,7 @@ namespace Emberfront.Core
         public float vision;
         public bool starter;
         public bool optional;
+        public int build_limit;
         public string description;
         // Optional: buildings with an "attack" object shoot arrows at nearby enemy units (BuildingDefense).
         // JsonUtility always creates this object, so a missing block reads as all zeros = no attack.
@@ -110,6 +111,7 @@ namespace Emberfront.Core
         public string type;
         public float value;
         public string building;
+        public string resource;
         public string[] units;
         public string[] classes;
         public bool melee_only;

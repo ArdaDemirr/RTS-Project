@@ -780,7 +780,12 @@ namespace Emberfront.Gameplay
             }
 
             // Tick gather progress
-            _gatherProgressAcc += _targetNode.GatherRate * Time.deltaTime;
+            float rateMult = 1.0f;
+            if (TechManager.Instance != null && _unit != null)
+            {
+                rateMult = TechManager.Instance.GetEffects(Owner).GetGatherMultiplier(_targetNode.ResourceType);
+            }
+            _gatherProgressAcc += _targetNode.GatherRate * rateMult * Time.deltaTime;
             if (_gatherProgressAcc >= 1.0f)
             {
                 int ticks = Mathf.FloorToInt(_gatherProgressAcc);

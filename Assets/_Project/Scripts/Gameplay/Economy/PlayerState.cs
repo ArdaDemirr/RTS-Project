@@ -81,6 +81,18 @@ namespace Emberfront.Gameplay
 
         public PlayerSlot Slot => slot;
         public ResourceBag Resources => resources;
+        public int Gold => resources.Gold;
+        public int Food => resources.Food;
+        public int Wood => resources.Wood;
+        public int Stone => resources.Stone;
+        public int GetResource(ResourceType type) => type switch
+        {
+            ResourceType.Wood => resources.Wood,
+            ResourceType.Food => resources.Food,
+            ResourceType.Gold => resources.Gold,
+            ResourceType.Stone => resources.Stone,
+            _ => 0
+        };
         public int Population => population;
         public int PopCap => popCap;
         public int MaxPopulation => maxPopulation;

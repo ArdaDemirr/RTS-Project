@@ -24,7 +24,8 @@ namespace Emberfront.Core
         BuildLine = 15,  // TASKS 5.1 wall drag: several pieces, each validated and charged on its own by the host
         ConvertToGate = 16,  // TASKS 5.2: replace one own wall segment with a gate site in place
         Garrison = 17,       // TASKS 3.6 units take shelter inside Town Center, Tower, Castle
-        Ungarrison = 18      // TASKS 3.6 eject units or back to work
+        Ungarrison = 18,     // TASKS 3.6 eject units or back to work
+        MarketTrade = 19     // TASKS 7.18 / AoE3 market resource exchange (buy/sell)
     }
 
     public abstract class GameCommand
@@ -571,6 +572,34 @@ namespace Emberfront.Core
             Building = new EntityId(reader.ReadInt32());
             BackToWork = reader.ReadBoolean();
             Unit = new EntityId(reader.ReadInt32());
+        }
+    }
+
+    public class MarketTradeCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.MarketTrade;
+
+        public EntityId Building;
+        public ResourceType Resource; // Food, Wood, Stone
+        public bool IsBuy; // true = Buy (Spend Gold -> Gain Resource), false = Sell (Spend Resource -> Gain Gold)
+        public int Amount = 100;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Building.Value);
+            writer.Write((byte)Resource);
+            writer.Write(IsBuy);
+            writer.Write(Amount);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Building = new EntityId(reader.ReadInt32());
+            Resource = (ResourceType)reader.ReadByte();
+            IsBuy = reader.ReadBoolean();
+            Amount = reader.ReadInt32();
         }
     }
 }

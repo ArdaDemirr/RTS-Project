@@ -24,6 +24,14 @@ namespace Emberfront.Gameplay
         [Header("Economy Modifiers")]
         [SerializeField] private int workerCarryBonus = 0;
         [SerializeField] private float workerSpeedMultiplier = 1.0f;
+        [SerializeField] private float foodGatherMultiplier = 1.0f;
+        [SerializeField] private float woodGatherMultiplier = 1.0f;
+        [SerializeField] private float goldGatherMultiplier = 1.0f;
+        [SerializeField] private float stoneGatherMultiplier = 1.0f;
+
+        [Header("Worker Combat & Survival")]
+        [SerializeField] private int workerHpBonus = 0;
+        [SerializeField] private int workerDamageBonus = 0;
 
         [Header("Building Modifiers")]
         [SerializeField] private int townCenterHpBonus = 0;
@@ -39,6 +47,12 @@ namespace Emberfront.Gameplay
         public float RangedRangeBonus => rangedRangeBonus;
         public int WorkerCarryBonus => workerCarryBonus;
         public float WorkerSpeedMultiplier => workerSpeedMultiplier;
+        public float FoodGatherMultiplier => foodGatherMultiplier;
+        public float WoodGatherMultiplier => woodGatherMultiplier;
+        public float GoldGatherMultiplier => goldGatherMultiplier;
+        public float StoneGatherMultiplier => stoneGatherMultiplier;
+        public int WorkerHpBonus => workerHpBonus;
+        public int WorkerDamageBonus => workerDamageBonus;
         public int TownCenterHpBonus => townCenterHpBonus;
         public float TownCenterVisionBonus => townCenterVisionBonus;
         public float GlobalBuildingVisionBonus => globalBuildingVisionBonus;
@@ -55,6 +69,12 @@ namespace Emberfront.Gameplay
             rangedRangeBonus = 0f;
             workerCarryBonus = 0;
             workerSpeedMultiplier = 1.0f;
+            foodGatherMultiplier = 1.0f;
+            woodGatherMultiplier = 1.0f;
+            goldGatherMultiplier = 1.0f;
+            stoneGatherMultiplier = 1.0f;
+            workerHpBonus = 0;
+            workerDamageBonus = 0;
             townCenterHpBonus = 0;
             townCenterVisionBonus = 0f;
             globalBuildingVisionBonus = 0f;
@@ -75,11 +95,29 @@ namespace Emberfront.Gameplay
             return requiredAge <= currentAge;
         }
 
+        public float GetGatherMultiplier(ResourceType type)
+        {
+            return type switch
+            {
+                ResourceType.Food => foodGatherMultiplier,
+                ResourceType.Wood => woodGatherMultiplier,
+                ResourceType.Gold => goldGatherMultiplier,
+                ResourceType.Stone => stoneGatherMultiplier,
+                _ => 1.0f
+            };
+        }
+
+        public int GetWorkerHpBonus() => workerHpBonus;
+
         public int GetDamageBonus(string unitId, UnitRole role)
         {
             int bonus = 0;
 
-            if (role == UnitRole.Melee || role == UnitRole.Cavalry)
+            if (role == UnitRole.Worker || string.Equals(unitId, "worker", StringComparison.OrdinalIgnoreCase))
+            {
+                bonus += workerDamageBonus;
+            }
+            else if (role == UnitRole.Melee || role == UnitRole.Cavalry)
             {
                 bonus += meleeDamageBonus;
             }
@@ -181,6 +219,32 @@ namespace Emberfront.Gameplay
                     workerSpeedMultiplier *= (effect.value > 0f ? effect.value : 1.1f);
                     break;
 
+                case "gather_multiplier":
+                    float gMult = effect.value > 0f ? effect.value : 1.1f;
+                    string res = effect.resource?.ToLowerInvariant() ?? "";
+                    if (res == "food") foodGatherMultiplier *= gMult;
+                    else if (res == "wood") woodGatherMultiplier *= gMult;
+                    else if (res == "gold") goldGatherMultiplier *= gMult;
+                    else if (res == "stone") stoneGatherMultiplier *= gMult;
+                    else
+                    {
+                        foodGatherMultiplier *= gMult;
+                        woodGatherMultiplier *= gMult;
+                        goldGatherMultiplier *= gMult;
+                        stoneGatherMultiplier *= gMult;
+                    }
+                    break;
+
+                case "worker_hp_bonus":
+                    int wHp = Mathf.RoundToInt(effect.value);
+                    workerHpBonus += wHp;
+                    ApplyWorkerHpBonus(slot, wHp);
+                    break;
+
+                case "worker_damage_bonus":
+                    workerDamageBonus += Mathf.RoundToInt(effect.value);
+                    break;
+
                 case "building_hp_bonus":
                     if (effect.building == "town_center")
                     {
@@ -219,13 +283,26 @@ namespace Emberfront.Gameplay
 
         private void ApplyTownCenterHpBonus(PlayerSlot slot, int hpBonus)
         {
-            var buildings = UnityEngine.Object.FindObjectsByType<Building>();
+            var buildings = UnityEngine.Object.FindObjectsByType<Building>(FindObjectsSortMode.None);
             for (int i = 0; i < buildings.Length; i++)
             {
                 var b = buildings[i];
                 if (b != null && b.Owner == slot && b.CanonicalBuildingId == "town_center")
                 {
                     b.Repair(hpBonus);
+                }
+            }
+        }
+
+        private void ApplyWorkerHpBonus(PlayerSlot slot, int hpBonus)
+        {
+            var units = UnityEngine.Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
+            for (int i = 0; i < units.Length; i++)
+            {
+                var u = units[i];
+                if (u != null && u.Owner == slot && u.Role == UnitRole.Worker && !u.IsDead)
+                {
+                    u.Heal(hpBonus);
                 }
             }
         }

@@ -50,6 +50,7 @@ namespace Emberfront.Gameplay
                 case SetStanceCommand c: return SetStance(c);
                 case GarrisonCommand c: return Garrison(c);
                 case UngarrisonCommand c: return Ungarrison(c);
+                case MarketTradeCommand c: return MarketTrade(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -487,6 +488,22 @@ namespace Emberfront.Gameplay
             {
                 garrison.Ungarrison(c.BackToWork);
             }
+            return CommandResult.Success();
+        }
+
+        static CommandResult MarketTrade(MarketTradeCommand c)
+        {
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null || building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner);
+            if (!building.IsConstructed) return CommandResult.Fail(ErrorCodes.BuildingUnderConstruction);
+            if (building.CanonicalBuildingId != "market") return CommandResult.Fail(ErrorCodes.InvalidTarget, "not a market");
+
+            var market = MarketService.EnsureExists();
+            if (!market.TryExecuteTrade(c.Issuer, c.Resource, c.IsBuy, c.Amount, out string failReason))
+            {
+                return CommandResult.Fail(ErrorCodes.InsufficientResources, failReason);
+            }
+
             return CommandResult.Success();
         }
 
