@@ -35,11 +35,14 @@ namespace Emberfront.UI.TacticalHUD
         private readonly GameObject[] _costChipGos = new GameObject[4];
         private readonly TextMeshProUGUI[] _costChipTexts = new TextMeshProUGUI[4];
         private readonly Image[] _costChipIcons = new Image[4];
+        private GameObject _popChipGo;
+        private TextMeshProUGUI _popChipText;
+        private Image _popChipIcon;
         private TextMeshProUGUI _reqText;
         private TextMeshProUGUI _descText;
         private RectTransform _activeSlotRt;
         private int _builtVersion;
-        private const int CurrentBuildVersion = 2; // bump forces rebuild with larger fonts & 28x28 icons
+        private const int CurrentBuildVersion = 3; // bump forces rebuild with pop chip support
 
         public bool IsShowing => _panelRt != null && _panelRt.gameObject.activeSelf;
         public string CurrentTitle => _titleText != null ? _titleText.text : "";
@@ -214,6 +217,38 @@ namespace Emberfront.UI.TacticalHUD
                 _costChipIcons[i] = icImg;
             }
 
+            // 5th chip: Population Cost
+            _popChipGo = new GameObject("Chip_Pop", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            _popChipGo.transform.SetParent(_costRowGo.transform, false);
+            var pchlg = _popChipGo.GetComponent<HorizontalLayoutGroup>();
+            pchlg.spacing = 3f;
+            pchlg.childAlignment = TextAnchor.MiddleLeft;
+            pchlg.childControlWidth = true;
+            pchlg.childControlHeight = true;
+            pchlg.childForceExpandWidth = false;
+            pchlg.childForceExpandHeight = false;
+
+            var popAmtGo = new GameObject("Amt", typeof(RectTransform));
+            popAmtGo.transform.SetParent(_popChipGo.transform, false);
+            _popChipText = popAmtGo.AddComponent<TextMeshProUGUI>();
+            if (font != null) _popChipText.font = font;
+            _popChipText.fontSize = 16.5f;
+            _popChipText.fontStyle = FontStyles.Bold;
+            _popChipText.raycastTarget = false;
+            _popChipText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            var popIcGo = new GameObject("Icon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            popIcGo.transform.SetParent(_popChipGo.transform, false);
+            var popLe = popIcGo.GetComponent<LayoutElement>();
+            popLe.preferredWidth = ResourceIconSize;
+            popLe.preferredHeight = ResourceIconSize;
+            popLe.minWidth = ResourceIconSize;
+            popLe.minHeight = ResourceIconSize;
+            _popChipIcon = popIcGo.GetComponent<Image>();
+            _popChipIcon.preserveAspect = true;
+            _popChipIcon.raycastTarget = false;
+            _popChipIcon.sprite = UiIconCatalog.GetPopulation();
+
             // 3. Requirement / Limit / Bonus Line — 16.5pt Bold
             var reqGo = new GameObject("ReqLine", typeof(RectTransform));
             reqGo.transform.SetParent(innerGo.transform, false);
@@ -258,7 +293,7 @@ namespace Emberfront.UI.TacticalHUD
 
             var have = PlayerState.Local != null ? PlayerState.Local.Resources : new ResourceBag(9999, 9999, 9999, 9999);
             var cost = data.CostBag;
-            bool hasAnyCost = !cost.IsZero;
+            bool hasAnyCost = !cost.IsZero || data.PopCost > 0;
 
             if (hasAnyCost)
             {
@@ -284,6 +319,26 @@ namespace Emberfront.UI.TacticalHUD
                     else
                     {
                         _costChipGos[i].SetActive(false);
+                    }
+                }
+
+                if (_popChipGo != null)
+                {
+                    if (data.PopCost > 0)
+                    {
+                        _popChipGo.SetActive(true);
+                        if (_popChipIcon != null && _popChipIcon.sprite == null)
+                            _popChipIcon.sprite = UiIconCatalog.GetPopulation();
+                        var pState = PlayerState.Local;
+                        bool popOk = pState == null || (pState.Population + data.PopCost <= pState.PopCap);
+                        string prefix = first ? "" : ", ";
+                        string hex = popOk ? "#FFF8E8" : "#FF3830";
+                        if (_popChipText != null)
+                            _popChipText.text = $"{prefix}<color={hex}>{data.PopCost}</color>";
+                    }
+                    else
+                    {
+                        _popChipGo.SetActive(false);
                     }
                 }
             }

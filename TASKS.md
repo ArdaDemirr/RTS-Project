@@ -136,8 +136,9 @@
 ### 🐛 8. Hata Düzeltmeleri & Mekanik İnce Ayarları (Bugfix & Polish)
 - [x] **8.1. Tüfekçi (Rifleman) ve Süvari Prefab Yükleme Hatası (No prefab for unit) (Arda):**
   - `ProductionQueue.cs` içinde prefab aramasında önce `UnitPrefabCatalog.Find(unitDefId)` sorgulanacak şekilde refactor edildi. `GetUnitPrefabPath` içerisine `rifleman`, `horse_archer`, `horse_rifleman` yolları eklendi; katalog aramasının boş yol sebebiyle bypass edilmesi ve görünmez placeholder oluşma hatası tamamen giderildi.
-- [ ] **8.2. Çoklu Nüfus Tüketen Birimler & Tooltip Açıklığı (Nüfus 49/50 Uyarısı):**
-  - Şövalye (3 nüfus) ve Süvari (2 nüfus) gibi birimlerde nüfus 49/50 iken üretilememe durumunda oyuncunun "1 boş yer var ama üretilmiyor" karışıklığını önlemek için `HoverTooltipUI` gereksinim satırında birimin talep ettiği nüfus miktarının açıkça belirtilmesi (`Gereken: 3 Nüfus`).
+- [x] **8.2. Çoklu Nüfus Tüketen Birimler & Tooltip Açıklığı (Nüfus 49/50 Uyarısı) (Arda):**
+  - `HoverTooltipUI` maliyet satırına 5. çip olarak dinamik nüfus maliyeti ikonu (`UiIconCatalog.GetPopulation()`) eklendi.
+  - Şövalye, Süvari vb. birimlerin butonlarında `ActionSlotData.PopCost` tanımlandı; `ActionGridUI` gereksinim satırında `• Nüfus Yetersiz (49/50) — Gereken: 3 Nüfus` ve `• Gereksinim: Çağ X | Gereken Nüfus: Y` şeklinde birimin talep ettiği nüfus maliyeti açıkça belirtildi.
 - [ ] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap):**
   - Ev inşa edildiğinde PopCap artışının incelenmesi ve `PlayerState.cs` içindeki 50'lik maksimum nüfus tavanı (`maxPopulation`) sınırının / uyarısının oyuncuya hissettirilmesi veya genişletilmesi.
 - [ ] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering):**
