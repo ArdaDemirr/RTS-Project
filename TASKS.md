@@ -142,8 +142,9 @@
 - [x] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap) (Arda):**
   - Takım/oyuncu başına maksimum nüfus sınırı `max_population` 50'den 200'e yükseltildi (`config.json`, `DataContracts.cs`, `PlayerState.cs`).
   - Her evin sağladığı nüfus bonusu (`pop_bonus`) 5'ten 10'a çıkarıldı (`buildings.json`, `PlayerState.cs`); başlangıç nüfus tavanı 10 (Şehir Merkezi) olarak korundu. Her yeni ev nüfus kapasitesini +10 artırır ve 200 tavanına kadar yükselir.
-- [ ] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering):**
-  - Tarlaya (`farm`) sağ tıklandığında `SelectionManager`'ın tarladaki `ResourceNode` bileşenini (çocuk nesnede yer aldığı için) algılayamaması ve işçiye gıda toplama emri verememesi sorununun çözülmesi.
+- [x] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering) (Arda):**
+  - Tarlaya (`farm`) sağ tıklandığında `SelectionManager` içinde dost binanın çocuk nesnesindeki `ResourceNode` (`FarmField`) bileşeni algılanarak işçilere otomatik `GatherCommand` verilmesi sağlandı.
+  - Rally point belirleme ve imleç sistemine (`CursorService`) çocuk düğüm desteği eklendi; tarla üzerine gelindiğinde doğru orak/hasat imleci gösterilir.
 - [ ] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası:**
   - Binalardan yeni üretilen birimlerin belirlenen toplanma noktasına (Rally Point) intikal etmemesi sorunu (`NavMeshAgentGate`'in yeni doğan askerin NavMeshAgent'ını ilk karede pasif tutması sebebiyle `MoveTo` emrinin düşmesi).
 - [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
