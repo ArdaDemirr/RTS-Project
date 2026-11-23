@@ -140,6 +140,7 @@
       - Taş: *Taş Keskisi (Stone Chisels)* (+%15) & *Dinamitle Patlatma (Blast Mining)* (+%20)
       - İşçi Savunması: *Kalın Palto (Great Coat)* (+50 İşçi Canı) & *Trombon Tüfeği (Blunderbuss)* (+3 İşçi Saldırısı)
     - ActionGridUI Entegrasyonu: Pazar seçildiğinde `Teknoloji [Tab]` ve `Ticaret [Tab]` sekmeleri, klavyeden `[Tab]` tuşuyla çift yönlü geçiş, anlık güncellenen alım/satım kurları.
+    - AoE3 Wiki'sinden birebir orijinal teknoloji sembolleri/ikonları (Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Great Coat, Blunderbuss, Stone Chisels, Blast Mining) içe aktarıldı ve Sprite kataloguna entegre edildi.
     - Kapsamlı EditMode testleri (`MarketAndTradingTests.cs`) ve GameData doğrulaması (`validate_gamedata.py`).
 
 ---
