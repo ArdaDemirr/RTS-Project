@@ -468,20 +468,21 @@ namespace Emberfront.Gameplay
 
             GameObject spawnedGo = null;
 
-            // Load matching prefab
+            // Load matching prefab: first consult the runtime catalog, then fall back to path/resources
+            var prefab = UnitPrefabCatalog.Find(unitDefId);
             string prefabPath = GetUnitPrefabPath(unitDefId);
-            if (!string.IsNullOrEmpty(prefabPath))
+            if (prefab == null && !string.IsNullOrEmpty(prefabPath))
             {
-                var prefab = UnitPrefabCatalog.Find(unitDefId) ?? Resources.Load<GameObject>(prefabPath);
-                // Build-safe fallback (was editor-only AssetDatabase): worker aliases use the catalog's worker prefab.
-                if (prefab == null && (unitDefId.ToLowerInvariant() == "worker" || unitDefId.ToLowerInvariant() == "peasant"))
-                {
-                    prefab = UnitPrefabCatalog.Find("worker");
-                }
-                if (prefab != null)
-                {
-                    spawnedGo = EntitySpawner.Instantiate(prefab, spawnPos, Quaternion.LookRotation(transform.forward, Vector3.up));
-                }
+                prefab = Resources.Load<GameObject>(prefabPath);
+            }
+            // Build-safe fallback: worker aliases use the catalog's worker prefab.
+            if (prefab == null && (unitDefId.ToLowerInvariant() == "worker" || unitDefId.ToLowerInvariant() == "peasant"))
+            {
+                prefab = UnitPrefabCatalog.Find("worker");
+            }
+            if (prefab != null)
+            {
+                spawnedGo = EntitySpawner.Instantiate(prefab, spawnPos, Quaternion.LookRotation(transform.forward, Vector3.up));
             }
 
             // No prefab: keep a bare placeholder so production does not stall, but say loudly that the data is broken.
@@ -496,13 +497,11 @@ namespace Emberfront.Gameplay
                 spawnedGo.AddComponent<Selectable>();
                 var unit = spawnedGo.AddComponent<Unit>();
 
-                UnitRole role = unitDefId == "worker" ? UnitRole.Worker :
-                                unitDefId == "archer" ? UnitRole.Ranged :
-                                unitDefId == "cavalry" || unitDefId == "knight" ? UnitRole.Cavalry : UnitRole.Melee;
+                UnitRole role = ResolveUnitRole(unitDefId, null);
 
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    unit.Initialize(def.id, def.name, role, def.hp, def.damage, def.speed, Owner);
+                    unit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
                 }
                 else
                 {
@@ -515,10 +514,7 @@ namespace Emberfront.Gameplay
             {
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    UnitRole role = def.id == "worker" ? UnitRole.Worker :
-                                    def.id == "archer" ? UnitRole.Ranged :
-                                    def.id == "cavalry" || def.id == "knight" ? UnitRole.Cavalry : UnitRole.Melee;
-                    spawnedUnit.Initialize(def.id, def.name, role, def.hp, def.damage, def.speed, Owner);
+                    spawnedUnit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
                 }
                 else
                 {
@@ -559,6 +555,24 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private static UnitRole ResolveUnitRole(string uId, UnitDef uDef)
+        {
+            if (uDef != null)
+            {
+                if (uDef.armor_class == "worker") return UnitRole.Worker;
+                if (uDef.armor_class == "cavalry") return UnitRole.Cavalry;
+                if (uDef.armor_class == "ranged") return UnitRole.Ranged;
+                if (uDef.armor_class == "mage") return UnitRole.Mage;
+                return UnitRole.Melee;
+            }
+            string lower = (uId ?? string.Empty).ToLowerInvariant();
+            if (lower == "worker" || lower == "peasant") return UnitRole.Worker;
+            if (lower.Contains("archer") || lower.Contains("rifle") || lower == "ranger") return UnitRole.Ranged;
+            if (lower.Contains("cavalry") || lower.Contains("knight") || lower.Contains("scout") || lower.Contains("dragoon")) return UnitRole.Cavalry;
+            if (lower.Contains("mage") || lower.Contains("wizard")) return UnitRole.Mage;
+            return UnitRole.Melee;
+        }
+
         private string GetUnitPrefabPath(string defId)
         {
             switch (defId.ToLowerInvariant())
@@ -579,11 +593,19 @@ namespace Emberfront.Gameplay
                 case "archer":
                 case "ranger":
                     return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Ranger.prefab";
+                case "rifleman":
+                    return "Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Rifleman.prefab";
                 case "cavalry":
                 case "scout":
                     return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_RogueHooded.prefab";
                 case "knight":
                     return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Knight.prefab";
+                case "horse_archer":
+                case "cavalry_archer":
+                    return "Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_HorseArcher.prefab";
+                case "horse_rifleman":
+                case "dragoon":
+                    return "Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_HorseRifleman.prefab";
                 case "mage":
                 case "wizard":
                     return "Assets/_Project/Prefabs/Units/Adventurers/P_Unit_Mage.prefab";
