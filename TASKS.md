@@ -133,6 +133,22 @@
 
 ---
 
+### 🐛 8. Hata Düzeltmeleri & Mekanik İnce Ayarları (Bugfix & Polish)
+- [ ] **8.1. Tüfekçi (Rifleman) ve Süvari Prefab Yükleme Hatası (No prefab for unit):**
+  - `ProductionQueue.cs` içinde `GetUnitPrefabPath` fonksiyonu 'rifleman' için boş döndüğünde `UnitPrefabCatalog.Find` kontrolünün bypass edilmesi ve `No prefab for unit 'rifleman': spawning an invisible placeholder` konsol hatasının giderilmesi.
+- [ ] **8.2. Çoklu Nüfus Tüketen Birimler & Tooltip Açıklığı (Nüfus 49/50 Uyarısı):**
+  - Şövalye (3 nüfus) ve Süvari (2 nüfus) gibi birimlerde nüfus 49/50 iken üretilememe durumunda oyuncunun "1 boş yer var ama üretilmiyor" karışıklığını önlemek için `HoverTooltipUI` gereksinim satırında birimin talep ettiği nüfus miktarının açıkça belirtilmesi (`Gereken: 3 Nüfus`).
+- [ ] **8.3. Ev İnşası & Maksimum Nüfus Sınırı / PopCap Tavanı (House PopCap):**
+  - Ev inşa edildiğinde PopCap artışının incelenmesi ve `PlayerState.cs` içindeki 50'lik maksimum nüfus tavanı (`maxPopulation`) sınırının / uyarısının oyuncuya hissettirilmesi veya genişletilmesi.
+- [ ] **8.4. İşçilerin Tarlaya Sağ Tıklayarak Gıda Toplayamaması (Farm Gathering):**
+  - Tarlaya (`farm`) sağ tıklandığında `SelectionManager`'ın tarladaki `ResourceNode` bileşenini (çocuk nesnede yer aldığı için) algılayamaması ve işçiye gıda toplama emri verememesi sorununun çözülmesi.
+- [ ] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası:**
+  - Binalardan yeni üretilen birimlerin belirlenen toplanma noktasına (Rally Point) intikal etmemesi sorunu (`NavMeshAgentGate`'in yeni doğan askerin NavMeshAgent'ını ilk karede pasif tutması sebebiyle `MoveTo` emrinin düşmesi).
+- [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
+  - Farklı hız ve sınıftaki birimler birlikte hareket ederken askerlerin birbirinin içine girmesi, seçim halkalarının üst üste binmesi ve formasyonun dağınık kümelenmesinin giderilerek AoE standartlarında düzenli saf yürüyüşünün sağlanması.
+
+---
+
 ## ✅ Tamamlanan Özellikler (Completed)
 
 - [x] **Suru Kapıya Dönüştürme & Sur Üzerine Kapı İnşası (5.2) (Arda):**
