@@ -142,6 +142,20 @@
     - ActionGridUI Entegrasyonu: Pazar seçildiğinde `Teknoloji [Tab]` ve `Ticaret [Tab]` sekmeleri, klavyeden `[Tab]` tuşuyla çift yönlü geçiş, anlık güncellenen alım/satım kurları.
     - AoE3 Wiki'sinden birebir orijinal teknoloji sembolleri/ikonları (Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Great Coat, Blunderbuss, Stone Chisels, Blast Mining) içe aktarıldı ve Sprite kataloguna entegre edildi.
     - Kapsamlı EditMode testleri (`MarketAndTradingTests.cs`) ve GameData doğrulaması (`validate_gamedata.py`).
+- [ ] **7.19. TopBar Görsel Yenilemesi & Tek Renk Koyu Panel (Arda):**
+  - TopBar'daki üst/alt siyah, ortası açık gri olan çift renkli şerit görünümünden kurtulunup yerine Aksiyon Paneli'ndeki koyu siyah panel dokusunun kullanılması.
+- [ ] **7.20. Eski İşçi Sayısı Kutularının (`WorkerCountersUI`) Kaldırılması (Arda):**
+  - Can'ın eklediği eski renkli işçi sayacı kutularının (`0 0 0 0 Boşta 8/8`) kaldırılması.
+- [ ] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
+  - TopBar üzerindeki kaynakların üstüne gelince açılan hover kutularının ve yazı boyutlarının büyütülmesi.
+- [ ] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
+  - Bizim 3D viewport'lu asker/danışman panelinin, Can'ın yaptığı soldan sağa açılan panelin içine yerleştirilerek iki panelin tek çatı altında birleştirilmesi.
+- [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması (Arda):**
+  - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
+- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi & AoE Wiki Stat Güncellemesi (Arda):**
+  - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
+- [ ] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
+  - Hem işçilerin hem de askerlerin hareket ve grup formasyonlarının (dizilim, mesafe ve çember çakışması) düzeltilmesi (`7.10` & `8.6` ile koordineli).
 
 ---
 
