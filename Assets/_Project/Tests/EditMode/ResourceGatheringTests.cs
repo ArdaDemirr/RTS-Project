@@ -501,5 +501,85 @@ namespace Emberfront.Tests.EditMode
                 Assert.AreSame(other, picked, $"retarget must work for {type}");
             }
         }
+
+        [Test]
+        public void DepletedNode_AfterDeposit_WorkerGoesIdle_NeverAutoReassignsToAnotherNode()
+        {
+            var player = PlayerState.Get(PlayerSlot.P1);
+            if (player != null) player.ResetForTest(new ResourceBag(0, 0, 0, 0), 1, 10);
+
+            var gold1 = CreateTestNode("gold_mine", ResourceType.Gold, 10, 1f, new Vector3(10, 0, 0));
+            var gold2 = CreateTestNode("gold_mine", ResourceType.Gold, 500, 1f, new Vector3(40, 0, 0));
+
+            var workerGo = CreateTestWorker(Vector3.zero);
+            var gatherer = workerGo.GetComponent<Gatherer>();
+
+            gatherer.CommandGather(gold1);
+            gatherer.SetCarriedResourcesForTest(ResourceType.Gold, 10);
+            gold1.Harvest(10); // deplete gold1 (EditMode destroys depleted node immediately)
+            Assert.IsTrue(gold1 == null || gold1.IsDepleted);
+
+            // Deposit final load: must NOT auto-reassign to gold2 (even though gold2 exists)
+            gatherer.DepositResourcesForTest();
+
+            Assert.AreEqual(GatherState.Idle, gatherer.State, "Worker must go Idle after depositing from depleted node (8.8)");
+            Assert.IsNull(gatherer.TargetNode, "Worker must not auto-reassign to another gold mine (8.8)");
+            Assert.AreNotSame(gold2, gatherer.TargetNode);
+        }
+
+        [Test]
+        public void DepletedNode_WithZeroCarried_HandleNodeLost_GoesIdleWithoutAutoReassign()
+        {
+            var gold1 = CreateTestNode("gold_mine", ResourceType.Gold, 10, 1f, new Vector3(10, 0, 0));
+            var gold2 = CreateTestNode("gold_mine", ResourceType.Gold, 500, 1f, new Vector3(25, 0, 0));
+
+            var workerGo = CreateTestWorker(Vector3.zero);
+            var gatherer = workerGo.GetComponent<Gatherer>();
+
+            gatherer.CommandGather(gold1);
+            gold1.Harvest(10);
+            Assert.IsTrue(gold1 == null || gold1.IsDepleted);
+
+            var method = typeof(Gatherer).GetMethod("HandleNodeLost",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            method.Invoke(gatherer, null);
+
+            Assert.AreEqual(GatherState.Idle, gatherer.State, "Worker must go Idle when target node depletes (8.8)");
+            Assert.IsNull(gatherer.TargetNode, "Worker must never auto-walk to another node (8.8)");
+            Assert.AreNotSame(gold2, gatherer.TargetNode);
+        }
+
+        [Test]
+        public void FarmField_GetHarvestSlotPosition_DistributesWorkersAcrossDistinctSpots()
+        {
+            var farmGo = new GameObject("Farm_8_7");
+            farmGo.transform.position = new Vector3(0, 0, 0);
+            var b = farmGo.AddComponent<Building>();
+            b.SetOwner(PlayerSlot.P1);
+            b.Initialize("farm", "Farm", 400, new Vector2Int(4, 4));
+            b.SetConstructionProgress(1f);
+            _spawnedObjects.Add(farmGo);
+
+            var fieldGo = new GameObject("FarmField");
+            fieldGo.transform.SetParent(farmGo.transform, false);
+            var box = fieldGo.AddComponent<BoxCollider>();
+            box.size = new Vector3(5f, 0.5f, 5f);
+            var node = fieldGo.AddComponent<ResourceNode>();
+            node.Initialize("farm_field", ResourceType.Food, 500, 1f);
+
+            var slots = new List<Vector3>();
+            for (int i = 0; i < 4; i++)
+            {
+                var wGo = new GameObject("Farmer_" + i);
+                var g = wGo.AddComponent<Gatherer>();
+                g.SetOwner(PlayerSlot.P1);
+                _spawnedObjects.Add(wGo);
+                slots.Add(node.GetHarvestSlotPosition(g));
+            }
+
+            for (int i = 0; i < slots.Count; i++)
+                for (int j = i + 1; j < slots.Count; j++)
+                    Assert.Greater((slots[i] - slots[j]).magnitude, 1.5f, $"farm slots {i} and {j} must be well-separated (8.7)");
+        }
     }
 }
