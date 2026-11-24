@@ -1182,11 +1182,26 @@ namespace Emberfront.UI.TacticalHUD
                 UpdateHpBar(building.CurrentHp, building.MaxHp);
                 UpdateIconRowsForBuilding(building);
 
+                var farmNode = building.GetComponentInChildren<ResourceNode>(true);
+                bool hasFarmField = farmNode != null && farmNode.IsFarmField;
+
                 if (!building.IsConstructed)
                 {
                     int pct = Mathf.RoundToInt(building.ConstructionProgress * 100f);
                     if (stateText != null) stateText.text = $"İnşa Ediliyor: %{pct}";
-                    if (carriedResourceText != null) carriedResourceText.text = "İşçi ile sağ tıklayarak inşa edin";
+                    if (carriedResourceText != null)
+                        carriedResourceText.text = hasFarmField
+                            ? $"Gıda Kapasitesi: {farmNode.MaxAmount}"
+                            : "İşçi ile sağ tıklayarak inşa edin";
+                }
+                else if (hasFarmField)
+                {
+                    if (stateText != null)
+                        stateText.text = farmNode.IsInfinite
+                            ? "Gıda: <color=#88ff88>Sınırsız</color>"
+                            : $"Kalan Gıda: <color=#88ff88>{farmNode.CurrentAmount} / {farmNode.MaxAmount}</color>";
+                    if (carriedResourceText != null)
+                        carriedResourceText.text = $"Çalışan İşçiler: {farmNode.ActiveWorkerCount} / {farmNode.MaxWorkers}";
                 }
                 else
                 {
