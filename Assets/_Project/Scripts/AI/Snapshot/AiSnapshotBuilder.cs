@@ -45,8 +45,53 @@ namespace Emberfront.AI.Snapshot
                 visible_enemies = BuildVisibleEnemies(slot),
                 tech = BuildTech(slot),
                 buildings = BuildBuildings(slot),
-                recent_events = BuildRecentEvents(slot)
+                recent_events = BuildRecentEvents(slot),
+                enemy_town_center = BuildEnemyTownCenter(slot)
             };
+        }
+
+        // Last-seen enemy town center (only ever filled from a currently visible sighting). One per observing slot.
+        sealed class TcMemory { public int Hp; public string Zone; public Vector3 Pos; public Building Ref; }
+        static readonly Dictionary<PlayerSlot, TcMemory> _tcMemory = new Dictionary<PlayerSlot, TcMemory>();
+
+        internal static void ResetMemory() => _tcMemory.Clear();
+
+        internal static IVisibilityService Vis() => GameServices.Visibility ?? (IVisibilityService)VisibilityService.Instance;
+
+        /// <summary>
+        /// Enemy town center: visible now (hp from the live building) or remembered from the last sighting (visible=false).
+        /// Null when none was ever seen. Never reads hp of a building the slot cannot currently see.
+        /// </summary>
+        public static EnemyTownCenterDto BuildEnemyTownCenter(PlayerSlot slot)
+        {
+            IVisibilityService vis = Vis();
+            if (vis == null || !IsPlayer(slot)) return null;
+
+            Building best = null;
+            int bestHp = 101;
+            var buildings = AllBuildings();
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                if (b == null || b.IsDead || b.Owner == slot || !IsPlayer(b.Owner)) continue;
+                if (b.CanonicalBuildingId != "town_center") continue;
+                if (!(vis is VisibilityService vs ? vs.IsBuildingVisibleTo(slot, b) : vis.IsVisibleTo(slot, b.transform.position))) continue;
+                int hp = b.MaxHp > 0 ? Mathf.Clamp(Mathf.RoundToInt((float)b.CurrentHp / b.MaxHp * 100f), 0, 100) : 0;
+                if (hp < bestHp) { best = b; bestHp = hp; }
+            }
+
+            if (best != null)
+            {
+                string zone = ZoneMap.ZoneOf(best.transform.position);
+                _tcMemory[slot] = new TcMemory { Hp = bestHp, Zone = zone, Pos = best.transform.position, Ref = best };
+                return new EnemyTownCenterDto { hp_pct = bestHp, zone = zone, visible = true };
+            }
+
+            if (!_tcMemory.TryGetValue(slot, out var mem)) return null;
+            // we saw it die (its cell is visible and the building is gone): forget it
+            bool gone = mem.Ref == null || mem.Ref.IsDead;
+            if (gone && vis.IsVisibleTo(slot, mem.Pos)) { _tcMemory.Remove(slot); return null; }
+            return new EnemyTownCenterDto { hp_pct = mem.Hp, zone = mem.Zone, visible = false };
         }
 
         /// <summary>Seconds since the scene (match) started. Same clock the event recorder uses.</summary>

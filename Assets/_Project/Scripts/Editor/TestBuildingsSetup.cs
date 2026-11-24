@@ -13,6 +13,9 @@ namespace Emberfront.Editor
     {
         private const string ScenePath = "Assets/_Project/Scenes/map_childroom.unity";
         private const string SessionKey = "Emberfront_TestBuildingsSetup_Executed_v2";
+        // Opt-in: the auto run (rebuild + scene save + Play) only happens when this EditorPrefs flag is set
+        private const string AutoRunPrefKey = "Emberfront_TestBuildingsSetup_AutoRun";
+        private const string AutoRunMenu = "RTS/Test Buildings Auto-Run On Editor Load";
 
         static TestBuildingsSetup()
         {
@@ -21,11 +24,25 @@ namespace Emberfront.Editor
 
         private static void OnEditorReady()
         {
+            if (!EditorPrefs.GetBool(AutoRunPrefKey, false)) return;
             if (SessionState.GetBool(SessionKey, false)) return;
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
             SessionState.SetBool(SessionKey, true);
             ExecuteSetup(startPlayMode: true);
+        }
+
+        [MenuItem(AutoRunMenu)]
+        private static void ToggleAutoRun()
+        {
+            EditorPrefs.SetBool(AutoRunPrefKey, !EditorPrefs.GetBool(AutoRunPrefKey, false));
+        }
+
+        [MenuItem(AutoRunMenu, true)]
+        private static bool ToggleAutoRunValidate()
+        {
+            Menu.SetChecked(AutoRunMenu, EditorPrefs.GetBool(AutoRunPrefKey, false));
+            return true;
         }
 
         [MenuItem("RTS/Setup Test Buildings Row")]

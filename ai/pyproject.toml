@@ -16,11 +16,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
-laya = ["laya"]
+laya = ["torch>=2.2"]  # CPU build: pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 [tool.setuptools]
 packages = []
 
 [tool.pytest.ini_options]
-testpaths = ["mcp_server", "rag", "agent", "gateway"]
+testpaths = ["mcp_server", "rag", "agent", "gateway", "laya"]
 asyncio_mode = "auto"

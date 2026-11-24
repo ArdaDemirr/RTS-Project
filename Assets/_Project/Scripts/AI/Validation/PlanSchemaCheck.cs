@@ -50,8 +50,8 @@ namespace Emberfront.AI.Validation
     {
         static readonly HashSet<string> PlanKeys = new HashSet<string> { "summary", "confidence", "actions" };
         static readonly HashSet<string> ActionKeys = new HashSet<string>
-            { "action_type", "unit_type", "building_type", "tech_id", "count", "target_zone", "back_to_work", "reason" };
-        static readonly string[] OptionalStringKeys = { "unit_type", "building_type", "tech_id", "target_zone" };
+            { "action_type", "unit_type", "building_type", "tech_id", "count", "target_zone", "resource_type", "back_to_work", "reason" };
+        static readonly string[] OptionalStringKeys = { "unit_type", "building_type", "tech_id", "target_zone", "resource_type" };
 
         /// <summary>Checks raw JSON (also catches unknown fields and wrong JSON types), then the typed rules.</summary>
         public static SchemaCheckResult CheckJson(string json)
@@ -147,6 +147,9 @@ namespace Emberfront.AI.Validation
                 if (a.reason == null) { if (!reasonTypeError) result.Add(i, ErrorCodes.SchemaInvalid, "reason is required"); }
                 else if (a.reason.Length > AiPlanLimits.MaxReasonLength) result.Add(i, ErrorCodes.SchemaInvalid, $"reason longer than {AiPlanLimits.MaxReasonLength}");
 
+                if (a.resource_type != null && !AiResourceTypes.TryParse(a.resource_type, out _))
+                    result.Add(i, ErrorCodes.SchemaInvalid, $"resource_type must be one of {string.Join(", ", AiResourceTypes.All)}");
+
                 if (a.count.HasValue && (a.count.Value < AiPlanLimits.MinCount || a.count.Value > AiPlanLimits.MaxCount))
                     result.Add(i, ErrorCodes.InvalidCount, $"count {a.count.Value} outside {AiPlanLimits.MinCount}..{AiPlanLimits.MaxCount}");
             }
@@ -196,6 +199,7 @@ namespace Emberfront.AI.Validation
                         tech_id = StringOrNull(a["tech_id"]),
                         count = IntOrNull(a["count"]),
                         target_zone = StringOrNull(a["target_zone"]),
+                        resource_type = StringOrNull(a["resource_type"]),
                         back_to_work = a["back_to_work"] != null && a["back_to_work"].Type == JTokenType.Boolean ? a["back_to_work"].Value<bool>() : (bool?)null,
                         reason = StringOrNull(a["reason"])
                     });

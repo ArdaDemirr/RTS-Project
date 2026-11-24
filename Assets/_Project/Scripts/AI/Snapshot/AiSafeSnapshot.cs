@@ -18,6 +18,17 @@ namespace Emberfront.AI.Snapshot
         public TechDto tech = new TechDto();
         public List<BuildingGroupDto> buildings = new List<BuildingGroupDto>();
         public List<RecentEventDto> recent_events = new List<RecentEventDto>();
+        /// <summary>Optional. Null (omitted) when no enemy town center is visible or remembered.</summary>
+        public EnemyTownCenterDto enemy_town_center;
+    }
+
+    [Serializable]
+    public class EnemyTownCenterDto
+    {
+        public int hp_pct;
+        public string zone;
+        /// <summary>False when this is the last-seen state of an explored (currently fogged) town center.</summary>
+        public bool visible;
     }
 
     [Serializable]

@@ -63,6 +63,10 @@ INTENTS: tuple[Intent, ...] = (
                        ("get_base_status", "the question is about your economy, so check your buildings")),
            terms=("population", "pop", "house*", "economy", "expand*", "production", "resource*", "nufus*",
                   "ekonomi*", "kaynak*"), required=False),
+    Intent("strategy", (("get_strategic_situation", "the question is about what to do next, so check the game phase "
+                                                    "and the legal actions"),),
+           terms=("strateg*", "next", "priorit*", "phase", "advantage", "raid*", "siradaki", "oncelik*"),
+           phrases=("what should i do", "what now", "what do i do", "ne yapmaliyim"), required=False),
     Intent("named_tech", ((SEARCH_TOOL, "the question names a technology, so look up what it does"),),
            required=False),  # matched by GameData tech names (see match_intents)
     Intent("rules", ((SEARCH_TOOL, "this is a game-rules question, so look it up"),),

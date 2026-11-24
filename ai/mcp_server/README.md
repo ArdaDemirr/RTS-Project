@@ -10,6 +10,7 @@ Eight narrow, read-mostly tools over the fog-filtered session snapshot (`ai/cont
 | `get_technology_status` | age, researched, researching, `available_next` |
 | `get_base_status` | own buildings + population |
 | `get_recent_events(seconds)` | events within the last 1..120 s |
+| `get_strategic_situation` | derived state from `agent/semantic.py`: phase, army ratio, enemy villagers / town center, resource surplus, free zones, event texts, legal + soft-masked actions |
 | `estimate_plan_cost(items)` | cost vs. resources, shortage; `UNKNOWN_DEF_ID` for bad ids |
 | `search_game_knowledge(query, top_k)` | RAG over rules (`rag.search.search`); `RAG_UNAVAILABLE` if missing |
 

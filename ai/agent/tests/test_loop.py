@@ -190,7 +190,7 @@ async def test_hint_names_likely_tools_in_first_message():
 
 async def test_no_hint_for_neutral_question():
     llm = FakeLLM([final_reply(LIVE_PLAN)])
-    await run_agent("What should I do next?", LIVE_STATE, llm, StubTools())
+    await run_agent("Give me a quick tip.", LIVE_STATE, llm, StubTools())
     assert "likely needs" not in llm.calls[0]["messages"][1]["content"]
 
 

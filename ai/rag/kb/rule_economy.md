@@ -10,7 +10,7 @@ Resource nodes:
 - berry_bush: gives food, gather rate 1.1, 200 total
 - gold_mine: gives gold, gather rate 0.8, 800 total
 - stone_mine: gives stone, gather rate 0.75, 500 total
-- farm_field: gives food, gather rate 0.8, unlimited
+- farm_field: gives food, gather rate 0.8, 250 total
 - food_carcass: gives food, gather rate 1.2, 150 total
-Population cap: Town Center +10, House +5, Castle +20; the maximum population is 50. To get more population, build Houses (50 wood) before the cap blocks training. Cavalry use 2 pop, Knights 3.
+Population cap: Town Center +10, House +10, Castle +20; the maximum population is 200. To get more population, build Houses (50 wood) before the cap blocks training. Cavalry use 2 pop, Knights 3.
 Production queues hold up to 5 items.

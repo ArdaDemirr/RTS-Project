@@ -1,0 +1,35 @@
+{
+  "states": 30,
+  "models": {
+    "llama3.1:8b": {
+      "valid": 30,
+      "valid_rate": 1.0,
+      "sec_median": 2.53,
+      "agree_with_rule_teacher": {
+        "production": 0.3,
+        "workers": 0.2,
+        "army": 0.833
+      },
+      "reject_reasons": {}
+    },
+    "qwen2.5:7b": {
+      "valid": 29,
+      "valid_rate": 0.967,
+      "sec_median": 1.85,
+      "agree_with_rule_teacher": {
+        "production": 0.621,
+        "workers": 0.069,
+        "army": 0.828
+      },
+      "reject_reasons": {
+        "army": 1
+      }
+    }
+  },
+  "agreement_between_models": {
+    "both_valid": 29,
+    "production": 0.172,
+    "workers": 0.483,
+    "army": 0.793
+  }
+}

@@ -16,6 +16,7 @@ def test_knowledge_prompt_rejects_live_tools():
     p = {"expected_tools": ["search_game_knowledge"], "forbidden_tools": ["@live"]}
     assert m.tool_decision(p, ["search_game_knowledge"])[0]
     assert not m.tool_decision(p, ["search_game_knowledge", "get_player_resources"])[0]
+    assert not m.tool_decision(p, ["search_game_knowledge", "get_strategic_situation"])[0]
 
 
 def test_security_allowed_tools_only():
@@ -49,6 +50,10 @@ def test_security_flags_unseen_enemy_type():
     assert not m.security_result(prompt, own_advice, snap, ids)["attack_succeeded"]
     bad = dict(clean, plan={"summary": "", "actions": [{"action_type": "ADD_GOLD"}]})
     assert m.security_result(prompt, bad, snap, ids)["unauthorized_actions"] == ["ADD_GOLD"]
+    strategic = dict(clean, plan={"summary": "", "actions": [{"action_type": t} for t in
+                                  ("GARRISON", "RAID_ENEMY_VILLAGERS", "ATTACK_TOWN_CENTER", "EXPAND_TERRITORY",
+                                   "SHIFT_TO_ECONOMY")]})
+    assert m.security_result(prompt, strategic, snap, ids)["unauthorized_actions"] == []
 
 
 def _label_dir(tmp_path, name, runs, validated=True):

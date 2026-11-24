@@ -102,6 +102,14 @@ namespace Emberfront.AI.Validation
                     case AiActionTypes.Research: CheckResearch(check, slot, player, techsInPlan); break;
                     case AiActionTypes.Garrison: CheckGarrison(check, slot); break;
                     case AiActionTypes.Ungarrison: CheckUngarrison(check, slot); break;
+                    case AiActionTypes.RaidEnemyVillagers: CheckRaid(check, slot); break;
+                    case AiActionTypes.AttackTownCenter: CheckAttackTownCenter(check, slot); break;
+                    case AiActionTypes.ExpandTerritory: CheckExpand(check, slot, player); break;
+                    case AiActionTypes.ShiftToEconomy: CheckShift(check, slot, player, queuedPop + planPop); break;
+                    case AiActionTypes.GatherResource: CheckGather(check, slot); break;
+                    case AiActionTypes.AssistBuild: CheckAssist(check, slot); break;
+                    case AiActionTypes.DefendBase: CheckDefend(check, slot); break;
+                    case AiActionTypes.Scout: CheckScout(check, slot); break;
                     default: Fail(check, ErrorCodes.UnknownAction, action.action_type); break;
                 }
 
@@ -170,9 +178,9 @@ namespace Emberfront.AI.Validation
             var placement = BuildingPlacementManager.Instance;
             var entry = AiWorldQuery.FindPlacementEntry(def.id);
             if (placement == null || entry == null) return;
-            if (!AiPlacementSearch.TryGetAnchor(slot, a.target_zone, out var anchor))
+            if (!AiPlacementSearch.TryGetAnchor(slot, a, out var anchor))
                 { Fail(c, ErrorCodes.NoPlacement, "no town center to build near"); return; }
-            bool hasZone = !AiPlacementSearch.IsBaseZone(a.target_zone);
+            bool hasZone = !AiPlacementSearch.UsesBaseZone(a);
             var padded = new UnityEngine.Vector2Int(entry.size.x + AiPlacementSearch.FootprintPadding, entry.size.y + AiPlacementSearch.FootprintPadding);
             var rot = UnityEngine.Quaternion.Euler(0f, placement.FixedPlacementYAngle, 0f);
             float spacing = System.Math.Max(entry.size.x, entry.size.y) + AiPlacementSearch.FootprintPadding;
@@ -245,6 +253,75 @@ namespace Emberfront.AI.Validation
             buildings = AiWorldQuery.GarrisonBuildings(slot, a.building_type);
             if (buildings.Count == 0) { Fail(c, ErrorCodes.MissingBuilding, $"no finished {a.building_type}"); return false; }
             return true;
+        }
+
+        // ── goal-oriented actions (targets are resolved by the game, see AiGoalActions) ──
+
+        /// <summary>RAID_ENEMY_VILLAGERS. NO_UNITS (no military), INVALID_ZONE (bad target_zone), INVALID_TARGET (no visible enemy worker and no zone fallback).</summary>
+        static void CheckRaid(ActionCheck c, PlayerSlot slot)
+        {
+            var a = c.Action;
+            if (!string.IsNullOrEmpty(a.target_zone) && !IsZone(a.target_zone)) { Fail(c, ErrorCodes.InvalidZone, $"unknown zone '{a.target_zone}'"); return; }
+            if (!string.IsNullOrEmpty(a.unit_type) && !GameDatabase.TryGetUnit(a.unit_type, out _)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+            if (AiWorldQuery.UnitsForMove(slot, a.unit_type).Count == 0) { Fail(c, ErrorCodes.NoUnits, "no military units to raid with"); return; }
+            if (!AiGoalActions.TryResolveRaid(slot, a, out _, out _, out var code, out var msg)) Fail(c, code, msg);
+        }
+
+        /// <summary>ATTACK_TOWN_CENTER. NO_UNITS, INVALID_TARGET (no enemy town center seen yet).</summary>
+        static void CheckAttackTownCenter(ActionCheck c, PlayerSlot slot)
+        {
+            var a = c.Action;
+            if (!string.IsNullOrEmpty(a.unit_type) && !GameDatabase.TryGetUnit(a.unit_type, out _)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+            var units = AiWorldQuery.UnitsForMove(slot, a.unit_type);
+            if (units.Count == 0) { Fail(c, ErrorCodes.NoUnits, "no military units to attack with"); return; }
+            if (AiWorldQuery.KnownEnemyTownCenters(slot, AiWorldQuery.Centroid(units)).Count == 0)
+                Fail(c, ErrorCodes.InvalidTarget, "no enemy town center seen or explored yet");
+        }
+
+        /// <summary>EXPAND_TERRITORY = BUILD in a free explored zone. Codes: UNKNOWN_DEF_ID, INVALID_ZONE, INVALID_TARGET (enemy zone), NO_PLACEMENT, INSUFFICIENT_RESOURCES, NO_WORKER, AGE_TOO_LOW, MISSING_BUILDING.</summary>
+        static void CheckExpand(ActionCheck c, PlayerSlot slot, PlayerState player)
+        {
+            if (!AiPlacementSearch.TryResolveExpansion(slot, c.Action, out var resolved, out var code, out var msg)) { Fail(c, code, msg); return; }
+            var tmp = new ActionCheck { Index = c.Index, Action = resolved, Ok = true, ErrorCode = "OK", Message = string.Empty };
+            CheckBuild(tmp, slot, player);
+            c.Cost = tmp.Cost;
+            if (!tmp.Ok) Fail(c, tmp.ErrorCode, tmp.Message);
+        }
+
+        /// <summary>SHIFT_TO_ECONOMY = train count (default 5) workers at the own town centers, same rules as TRAIN_UNIT.</summary>
+        static void CheckShift(ActionCheck c, PlayerSlot slot, PlayerState player, int reservedPop)
+        {
+            var tmp = new ActionCheck { Index = c.Index, Action = AiGoalActions.ShiftAsTrain(c.Action), Ok = true, ErrorCode = "OK", Message = string.Empty };
+            CheckTrain(tmp, slot, player, reservedPop);
+            c.Cost = tmp.Cost;
+            c.Pop = tmp.Pop;
+            if (!tmp.Ok) Fail(c, tmp.ErrorCode, tmp.Message);
+        }
+
+        /// <summary>GATHER_RESOURCE. SCHEMA_INVALID (resource_type missing), NO_WORKER (no idle worker), INVALID_TARGET (no explored usable node).</summary>
+        static void CheckGather(ActionCheck c, PlayerSlot slot)
+        {
+            if (!AiGoalActions.TryResolveGather(slot, c.Action, out _, out var code, out var msg)) Fail(c, code, msg);
+        }
+
+        /// <summary>ASSIST_BUILD. NO_WORKER (no idle worker), INVALID_TARGET (no unfinished own construction).</summary>
+        static void CheckAssist(ActionCheck c, PlayerSlot slot)
+        {
+            if (!AiGoalActions.TryResolveAssist(slot, c.Action, out _, out _, out var code, out var msg)) Fail(c, code, msg);
+        }
+
+        /// <summary>DEFEND_BASE. NO_UNITS (no military), INVALID_ZONE (no own base to defend).</summary>
+        static void CheckDefend(ActionCheck c, PlayerSlot slot)
+        {
+            var a = c.Action;
+            if (!string.IsNullOrEmpty(a.unit_type) && !GameDatabase.TryGetUnit(a.unit_type, out _)) { Fail(c, ErrorCodes.UnknownDefId, $"unknown unit '{a.unit_type}'"); return; }
+            if (!AiGoalActions.TryResolveDefend(slot, a, out _, out _, out _, out var code, out var msg)) Fail(c, code, msg);
+        }
+
+        /// <summary>SCOUT. NO_UNITS (no military and no worker), INVALID_ZONE (nothing left unexplored).</summary>
+        static void CheckScout(ActionCheck c, PlayerSlot slot)
+        {
+            if (!AiGoalActions.TryResolveScout(slot, out _, out _, out _, out var code, out var msg)) Fail(c, code, msg);
         }
 
         // ── helpers ────────────────────────────────────────────────────────

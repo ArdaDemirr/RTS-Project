@@ -1,0 +1,31 @@
+{
+  "match_id": "fx-enemy-army-destroyed",
+  "slot": 0,
+  "game_time": 655.0,
+  "resources": { "wood": 350, "food": 900, "gold": 300, "stone": 100 },
+  "population": { "current": 27, "cap": 35 },
+  "own_army": [
+    { "unit_id": "worker", "count": 10, "avg_hp_pct": 100, "zones": ["south_west"] },
+    { "unit_id": "spearman", "count": 8, "avg_hp_pct": 100, "zones": ["center"] },
+    { "unit_id": "cavalry", "count": 6, "avg_hp_pct": 100, "zones": ["center", "south"] },
+    { "unit_id": "archer", "count": 3, "avg_hp_pct": 100, "zones": ["south"] }
+  ],
+  "visible_enemies": [
+    { "kind": "unit", "def_id": "worker", "count": 9, "zone": "north_east" },
+    { "kind": "building", "def_id": "town_center", "count": 1, "zone": "north_east" }
+  ],
+  "enemy_town_center": { "hp_pct": 85, "zone": "north_east", "visible": true },
+  "tech": { "age": 1, "researched": ["wheelbarrow"], "researching": [] },
+  "buildings": [
+    { "def_id": "town_center", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },
+    { "def_id": "barracks", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },
+    { "def_id": "archery_range", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },
+    { "def_id": "house", "count": 5, "hp_pct": 100, "under_construction": 0, "training": [] }
+  ],
+  "recent_events": [
+    { "type": "enemy_army_destroyed", "zone": "center", "seconds_ago": 20 },
+    { "type": "enemy_unit_killed", "zone": "center", "def_id": "archer", "seconds_ago": 21 },
+    { "type": "enemy_unit_killed", "zone": "center", "def_id": "spearman", "seconds_ago": 26 },
+    { "type": "enemy_spotted", "zone": "north_east", "def_id": "worker", "seconds_ago": 30 }
+  ]
+}

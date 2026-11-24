@@ -6,7 +6,8 @@ from typing import Any
 from agent.mcp_client import MODEL_PARAMS, ToolResult
 
 TOOL_NAMES = ["get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
-              "get_base_status", "get_recent_events", "estimate_plan_cost", "search_game_knowledge"]
+              "get_base_status", "get_recent_events", "estimate_plan_cost", "search_game_knowledge",
+              "get_strategic_situation"]
 
 DEFAULT_DATA: dict[str, Any] = {
     "get_player_resources": {"wood": 320, "food": 410, "gold": 180, "population": {"current": 14, "cap": 20}},
@@ -17,6 +18,8 @@ DEFAULT_DATA: dict[str, Any] = {
     "get_technology_status": {"age": 1, "researched": [], "researching": [], "available_next": ["age_2"]},
     "get_base_status": {"buildings": [], "population": {"current": 14, "cap": 20}},
     "get_recent_events": {"events": [], "window_seconds": 30},
+    "get_strategic_situation": {"phase": "EARLY_ECONOMY", "army_ratio": "3:4", "legal_actions": ["TRAIN_UNIT"],
+                                "soft_masked_actions": []},
     "estimate_plan_cost": {"total": {"wood": 0, "food": 100, "gold": 0}, "affordable": True, "shortage": {}},
     "search_game_knowledge": {"results": [
         {"source_id": "tech_iron_weapons", "score": 0.91, "text": "Iron Weapons: +2 melee attack."},

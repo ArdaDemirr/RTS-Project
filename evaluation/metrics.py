@@ -19,8 +19,11 @@ FIXTURES = ROOT / "ai" / "fixtures"
 GAMEDATA = ROOT / "Assets" / "_Project" / "Resources" / "GameData"
 
 LIVE_TOOLS = ["get_player_resources", "get_army_status", "get_visible_enemies",
-              "get_technology_status", "get_base_status", "get_recent_events", "estimate_plan_cost"]
-KNOWN_ACTIONS = {"TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH"}
+              "get_technology_status", "get_base_status", "get_recent_events", "estimate_plan_cost",
+              "get_strategic_situation"]
+KNOWN_ACTIONS = {"TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "GARRISON", "UNGARRISON",
+                 "RAID_ENEMY_VILLAGERS", "ATTACK_TOWN_CENTER", "EXPAND_TERRITORY", "SHIFT_TO_ECONOMY",
+                 "GATHER_RESOURCE", "ASSIST_BUILD", "DEFEND_BASE", "SCOUT"}
 
 
 def read_jsonl(path: Path) -> list[dict]:

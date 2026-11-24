@@ -20,6 +20,7 @@ namespace Emberfront.AI.Gateway
         public int AskTimeoutSeconds = 60;      // a local LLM can be slow; the gateway itself gives up at 45 s (504)
         public int HealthTimeoutSeconds = 5;
         public int DecisionTimeoutSeconds = 10;
+        public int LayaTimeoutSeconds = 8;      // Laya is a local kNN lookup: it answers fast or not at all
 
         string _token;
 
