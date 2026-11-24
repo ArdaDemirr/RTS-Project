@@ -58,6 +58,7 @@ namespace Emberfront.UI.TacticalHUD
             if (topBar != null) topBar.gameObject.SetActive(true);
             if (minimap != null) minimap.gameObject.SetActive(true);
             EnsureTopBarBanners();
+            HudTypography.ApplyToCanvas(GetComponentInParent<Canvas>());
         }
 
         private void EnsureTopBarBanners()
@@ -138,6 +139,7 @@ namespace Emberfront.UI.TacticalHUD
         private void Start()
         {
             RefreshHUD();
+            HudTypography.ApplyToCanvas(GetComponentInParent<Canvas>());
         }
 
         private SelectionManager GetSelectionManager()

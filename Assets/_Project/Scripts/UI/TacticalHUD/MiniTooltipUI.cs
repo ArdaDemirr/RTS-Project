@@ -154,12 +154,14 @@ namespace Emberfront.UI.TacticalHUD
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
+            var resolvedFont = font != null ? font : HudTypography.DefaultFont;
             // Title Text: 19pt Bold Gold
             var titleTrans = innerGo.transform.Find("Title");
             GameObject titleGo = titleTrans != null ? titleTrans.gameObject : new GameObject("Title", typeof(RectTransform));
             titleGo.transform.SetParent(innerGo.transform, false);
             _titleText = titleGo.GetComponent<TextMeshProUGUI>() ?? titleGo.AddComponent<TextMeshProUGUI>();
-            if (font != null) _titleText.font = font;
+            if (resolvedFont != null) _titleText.font = resolvedFont;
+            _titleText.extraPadding = true;
             _titleText.fontSize = TitleFontSize;
             _titleText.fontStyle = FontStyles.Bold;
             _titleText.color = new Color(1f, 0.92f, 0.65f, 1f);
@@ -171,7 +173,8 @@ namespace Emberfront.UI.TacticalHUD
             GameObject descGo = descTrans != null ? descTrans.gameObject : new GameObject("Desc", typeof(RectTransform));
             descGo.transform.SetParent(innerGo.transform, false);
             _descText = descGo.GetComponent<TextMeshProUGUI>() ?? descGo.AddComponent<TextMeshProUGUI>();
-            if (font != null) _descText.font = font;
+            if (resolvedFont != null) _descText.font = resolvedFont;
+            _descText.extraPadding = true;
             _descText.fontSize = DescriptionFontSize;
             _descText.color = new Color(0.95f, 0.92f, 0.86f, 1f);
             _descText.raycastTarget = false;

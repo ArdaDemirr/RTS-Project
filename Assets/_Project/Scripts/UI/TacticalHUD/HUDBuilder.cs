@@ -35,6 +35,7 @@ namespace Emberfront.UI.TacticalHUD
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
+            canvas.pixelPerfect = true;
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -54,6 +55,10 @@ namespace Emberfront.UI.TacticalHUD
             var sRoundFrame = LoadSprite("big_roundframe.png");     // Minimap outer circle
             var sLilRoundBg = LoadSprite("lil_roundbackground.png");// Minimap radar disc
 
+            if (font == null)
+            {
+                font = HudTypography.DefaultFont;
+            }
             if (font == null)
             {
 #if UNITY_EDITOR
