@@ -187,11 +187,12 @@
   - `SelectionManager` içinde toplanma noktası belirlerken dost bina kontrolü, zemin katmanı dışındaki tıklamalar için `Physics.Raycast` ve `NavMesh.SamplePosition` yedek hattı ile çift katmanlı hedef güvencesi sağlandı. Binalardan doğan birimler sancağın/hedefin bulunduğu noktaya artık eksiksiz yürür.
 - [x] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish) (Arda):**
   - Yaya (`1.65m`) ve atlı (`2.65m`) birimler için uyarlanabilir formasyon aralığı + kademe boşluğu (`TierGap = 0.65m`) eklendi; `SelectionIndicator` halka boyutları yaya (`0.72m` dış yarıçap) ve atlı (`1.18m` dış yarıçap) olarak dengelenerek seçim çemberlerinin üst üste binmesi tamamen giderildi. `MixedArmyMarchTests` (11/11), `BuildPrereqAndWaypointTests` (17/17) ve `CombatReachAndDeathTests` (12/12) ile doğrulandı.
-- [ ] **8.7. İşçilerin Yürürken veya Kaynak Toplarken Sıkışması (Worker Stuck Bugfix) (Arda):**
-  - İşçilerin aynı noktaya yürürken veya tarla/odun/maden toplarken birbirlerine ya da engellere takılıp sıkışması sorununun çözülmesi (ayrışma/kaçınma ve hasat slot dağılımı).
-- [ ] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**
-  - İşçilerin evlerinin yanındaki maden ocağı (altın vb.) tükendiğinde henüz keşfedilmemiş savaş sisinin içindeki başka bir altın node'unu otomatik bulup gitmesinin engellenmesi.
-  - Kaynak keşfedilmiş olsa bile işçilerin başka bir kaynağa otomatik yürümemesi; kendi topladıkları kaynak bittiğinde yeni kaynağa geçmeyip boşta kalması (o yere dönüp orada beklememeleri).
+- [x] **8.7. İşçilerin Yürürken veya Kaynak Toplarken Sıkışması (Worker Stuck Bugfix) (Arda):**
+  - `UnitMovement.cs`: Birim başına benzersiz `avoidancePriority` dağılımı (hareket halindeyken `35+jitter`, durduğunda `65+jitter`), son noktaya varışta `ResetPath + isStopped = true` ile itişmenin bitirilmesi ve kalabalık hedefe sıkışma durumunda `1.1sn` sonra temiz durma eklendi.
+  - `ResourceNode.cs` & `Gatherer.cs`: Tarla (`IsFarmField`) için buğday alanı içine yayılan 8 ayrı hasat noktası, ağaç/maden için `0.65m` temiz çevre slotları ve birden fazla işçi aynı kaynağa giderken tek kenara yığılmayı önleyen slot-odaklı varış kontrolü eklendi.
+- [x] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**
+  - `Gatherer.cs` içindeki `DepositResources`, `HandleNodeLost` ve `RetargetOrGiveUp` akışlarından `ResourceNode.FindClosest` / `TryResumeNearLastNode` otomatik başka kaynağa yönlendirme kaldırıldı.
+  - Kaynak tükendiğinde işçiler ellerindeki son yükü teslim ettikten sonra (veya elleri boşsa hemen) savaş sisindeki ya da keşfedilmiş herhangi başka bir kaynağa yürümeden, tükenen yere dönmeden temizce `Idle` (boşta) durumuna geçer. `ResourceGatheringTests` (28/28) ile doğrulandı.
 
 ---
 

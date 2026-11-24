@@ -47,14 +47,20 @@ namespace Emberfront.Gameplay
                                 || (_legActive && _waypoints.Count > 0);
         public Vector3 Destination => _agent != null ? _agent.destination : transform.position;
 
+        private static int s_nextPrioritySeed;
+        private int _priorityJitter;
+
         private void Awake()
         {
             NavMeshAgentGate.Attach(gameObject);   // avoids "not close enough to the NavMesh" when the surface registers later
             _agent = GetComponent<NavMeshAgent>();
             _unit = GetComponent<Unit>();
+            _priorityJitter = (s_nextPrioritySeed++) % 11;
             if (_agent != null)
             {
                 _agent.stoppingDistance = defaultStoppingDistance;
+                // Deterministic per-unit jitter prevents symmetrical NavMeshAgent head-on deadlocks (8.7)
+                _agent.avoidancePriority = 50 + _priorityJitter;
                 // We copy the agent position to the transform ourselves (LateUpdate). On an online host the network
                 // transform rewrites the transform with the last tick's state every rendered frame; with updatePosition
                 // on, the agent took that older position back, so at high FPS units walked ~4x slower.
@@ -136,6 +142,16 @@ namespace Emberfront.Gameplay
             {
                 _legActive = false;
                 LeaveMarch();
+                if (_agent != null)
+                {
+                    _agent.avoidancePriority = 65 + _priorityJitter;
+                    if (_agent.isActiveAndEnabled && _agent.isOnNavMesh)
+                    {
+                        _agent.ResetPath();
+                        _agent.isStopped = true;
+                        _agent.velocity = Vector3.zero;
+                    }
+                }
             }
         }
 
@@ -211,11 +227,31 @@ namespace Emberfront.Gameplay
             if (_agent.pathPending) return;
 
             bool arrived = !_agent.hasPath || _agent.remainingDistance <= _agent.stoppingDistance + ArriveSlack;
-            if (!arrived && _waypoints.Count > 0)
+            if (!arrived)
             {
-                // a unit pushed around in a crowded slot never "arrives": move on when it has stood still for a while
-                _stallTimer = _agent.velocity.sqrMagnitude < 0.01f ? _stallTimer + Time.deltaTime : 0f;
-                arrived = _stallTimer >= StallSeconds;
+                if (_waypoints.Count > 0)
+                {
+                    // a unit pushed around in a crowded slot never "arrives": move on when it has stood still for a while
+                    _stallTimer = _agent.velocity.sqrMagnitude < 0.01f ? _stallTimer + Time.deltaTime : 0f;
+                    arrived = _stallTimer >= StallSeconds;
+                }
+                else
+                {
+                    // TASKS 8.7: on a final leg, if workers/units pile onto the same crowded point and grind in place
+                    // close to the target, settle cleanly instead of shoving each other forever.
+                    float dx = transform.position.x - _legTarget.x;
+                    float dz = transform.position.z - _legTarget.z;
+                    float horizDistSqr = dx * dx + dz * dz;
+                    if (horizDistSqr <= 2.8f * 2.8f && _agent.velocity.sqrMagnitude < 0.04f)
+                    {
+                        _stallTimer += Time.deltaTime;
+                        arrived = _stallTimer >= 1.1f;
+                    }
+                    else
+                    {
+                        _stallTimer = 0f;
+                    }
+                }
             }
             if (arrived) CompleteCurrentLeg();
         }
@@ -243,6 +279,7 @@ namespace Emberfront.Gameplay
                 if (sameTarget) return;
 
                 _requestedDestination = destination;
+                _agent.avoidancePriority = 35 + _priorityJitter;
                 _agent.isStopped = false;
                 _agent.SetDestination(destination);
             }
@@ -256,6 +293,7 @@ namespace Emberfront.Gameplay
             LeaveMarch();
             _waypoints.Clear();
             _legActive = false;
+            if (_agent != null) _agent.avoidancePriority = 65 + _priorityJitter;
             if (_agent == null || !_agent.isActiveAndEnabled || !_agent.isOnNavMesh) return;
 
             // In Unity NavMeshAgent, ResetPath() resets isStopped to false; call ResetPath before isStopped = true.

@@ -275,18 +275,53 @@ namespace Emberfront.Gameplay
             int slot = _activeWorkers.IndexOf(worker);
             if (slot < 0) slot = 0;
 
+            Vector3 center = transform.position;
+
+            // TASKS 8.7: For walkable Farm fields, distribute workers across distinct, well-spaced spots
+            // inside the wheat field instead of clumping them onto one edge.
+            if (IsFarmField)
+            {
+                float halfX = 1.6f;
+                float halfZ = 1.6f;
+                if (nodeCollider != null)
+                {
+                    Vector3 ext = nodeCollider.bounds.extents;
+                    halfX = Mathf.Clamp(ext.x * 0.65f, 1.1f, 3.2f);
+                    halfZ = Mathf.Clamp(ext.z * 0.65f, 1.1f, 3.2f);
+                }
+
+                // 8 distinct well-spaced farm slots (4 quadrants + 4 mid-edges)
+                Vector2[] offsets = new Vector2[]
+                {
+                    new Vector2(-halfX, -halfZ),
+                    new Vector2( halfX,  halfZ),
+                    new Vector2(-halfX,  halfZ),
+                    new Vector2( halfX, -halfZ),
+                    new Vector2( 0f,    -halfZ),
+                    new Vector2( 0f,     halfZ),
+                    new Vector2(-halfX,  0f),
+                    new Vector2( halfX,  0f)
+                };
+                Vector2 chosen = offsets[slot % offsets.Length];
+                Vector3 farmPos = new Vector3(center.x + chosen.x, center.y, center.z + chosen.y);
+                if (NavMesh.SamplePosition(farmPos, out NavMeshHit fHit, 3.5f, NavMesh.AllAreas))
+                {
+                    return fHit.position;
+                }
+                return farmPos;
+            }
+
             int totalSlots = Mathf.Max(maxWorkers, _activeWorkers.Count);
             float angle = (slot * (360f / totalSlots)) * Mathf.Deg2Rad;
             Vector3 offsetDir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
 
-            Vector3 center = transform.position;
             float offsetDist = harvestRadius;
             if (nodeCollider != null)
             {
                 Vector3 closestOnBounds = nodeCollider.ClosestPoint(center + offsetDir * 15f);
-                // Maintain generous 0.55m clearance from collider surface so worker's capsule collider
+                // Maintain generous 0.65m clearance from collider surface so worker's capsule collider
                 // (radius 0.35m) never penetrates the resource node's solid obstacle box collider
-                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.55f;
+                offsetDist = Vector3.Distance(center, closestOnBounds) + 0.65f;
             }
 
             Vector3 candidatePos = center + offsetDir * offsetDist;

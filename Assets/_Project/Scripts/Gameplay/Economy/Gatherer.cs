@@ -340,11 +340,22 @@ namespace Emberfront.Gameplay
             }
 
             Collider col = _targetNode.GetComponent<Collider>();
-            float surfaceDist = col != null 
+            float surfaceDist = col != null
                 ? Vector3.Distance(transform.position, col.ClosestPoint(transform.position))
                 : Vector3.Distance(transform.position, _targetNode.transform.position);
 
-            bool arrived = surfaceDist <= harvestRange;
+            // TASKS 8.7: When multiple workers share a node (especially farms/trees/mines), walk to the assigned
+            // perimeter/field slot instead of all stopping piled up on the nearest edge.
+            Vector3 slotTarget = ApproachPoint();
+            float slotDistXZ = Vector2.Distance(
+                new Vector2(transform.position.x, transform.position.z),
+                new Vector2(slotTarget.x, slotTarget.z));
+            bool singleWorker = _targetNode.ActiveWorkerCount <= 1;
+            bool arrived = _targetNode.IsFarmField
+                ? (slotDistXZ <= 0.95f || (surfaceDist <= harvestRange && _stuckTimer >= 0.45f))
+                : ((singleWorker && surfaceDist <= harvestRange) ||
+                   (slotDistXZ <= 1.05f && surfaceDist <= harvestRange + 0.65f) ||
+                   (surfaceDist <= harvestRange && _stuckTimer >= 0.45f));
 
             // U8: no progress for a whole window (no path at an out-of-reach slot, or blocked) -> gather if close
             // enough, else retarget (bounded by MaxRetargetsPerTrip, then idle / drop-off). Runs before the partial-
@@ -666,36 +677,43 @@ namespace Emberfront.Gameplay
         private void RetargetOrGiveUp()
         {
             ResourceNode origin = _targetNode;
+            // TASKS 8.8: Never retarget to another node if the current node is depleted/lost
+            if (origin == null || origin.IsDepleted || !origin.IsUsableBy(Owner))
+            {
+                if (_movement != null) _movement.Stop();
+                if (origin != null) origin.UnregisterWorker(this);
+                _targetNode = null;
+                _hasApproachPoint = false;
+                _hasLastNodePosition = false;
+                if (carriedAmount > 0) HeadToDropoff();
+                else GoIdle();
+                return;
+            }
+
             Vector3 from = transform.position;
             Vector3 point = from;
             ResourceNode next = null;
             if (_retargetCount < MaxRetargetsPerTrip)
             {
                 _retargetCount++;
-                // stops at the first reachable node, so 'point' is that node's approach point
-                next = PickReachableNode(ResourceNode.AllNodes, origin, from, ForestSearchRadius, MaxReachabilityChecks,
-                    n => TryFindReachableApproach(n, from, out point));
+                // Only check if the SAME node has a reachable approach point; never wander to another node
+                if (TryFindReachableApproach(origin, from, out point))
+                {
+                    next = origin;
+                }
             }
 
             if (next == null)
             {
-                // Nothing reachable nearby: stop here instead of re-pathing forever.
+                // Node unreachable right now: stop cleanly instead of re-pathing forever or wandering to another node.
                 if (_movement != null) _movement.Stop();
-                if (origin != null) origin.UnregisterWorker(this);
+                origin.UnregisterWorker(this);
                 _targetNode = null;
                 _hasApproachPoint = false;
-                if (carriedAmount > 0) HeadToDropoff();          // DepositResources resumes near _lastNodePosition
-                else if (!TryResumeNearLastNode()) GoIdle();
+                _hasLastNodePosition = false;
+                if (carriedAmount > 0) HeadToDropoff();
+                else GoIdle();
                 return;
-            }
-
-            if (next != origin)
-            {
-                if (origin != null) origin.UnregisterWorker(this);
-                _targetNode = next;
-                next.RegisterWorker(this);
-                _lastNodePosition = next.transform.position;
-                _hasLastNodePosition = true;
             }
 
             _approachPoint = point;
@@ -1025,35 +1043,16 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // Node depleted while delivering, or given up earlier (target cleared): resume on the nearest
-                // reachable node of the same type around where we last worked before ever going Idle.
-                ResourceNode lost = _targetNode;
-                if (lost != null)
-                {
-                    lost.UnregisterWorker(this);
-                    _targetNode = null;
-                }
-                if (TryResumeNearLastNode()) return;
-                _targetNode = lost;
-
+                // TASKS 8.8: When the target node is depleted/lost, NEVER auto-walk to another resource node
+                // (neither in fog of war nor discovered) and never walk back to the depleted spot — go Idle cleanly.
                 if (_targetNode != null)
                 {
-                    // fallback: closest same type anywhere (no reachability check)
-                    var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode, Owner);
-                    if (nextNode != null)
-                    {
-                        CommandGather(nextNode);
-                        return;
-                    }
                     _targetNode.UnregisterWorker(this);
-                    _targetNode = null;
                 }
-
-                state = GatherState.Idle;
-                if (_animator != null)
-                {
-                    _animator.SetGatheringActivity(_lastGatheredType, false);
-                }
+                _targetNode = null;
+                _hasApproachPoint = false;
+                _hasLastNodePosition = false;
+                GoIdle();
             }
         }
 
@@ -1070,20 +1069,15 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            var nextNode = ResourceNode.FindClosest(transform.position, _lastGatheredType, _targetNode, Owner);
-            if (nextNode != null)
+            // TASKS 8.8: Never auto-search or walk to another resource node when current node depletes.
+            if (_targetNode != null)
             {
-                CommandGather(nextNode);
+                _targetNode.UnregisterWorker(this);
             }
-            else
-            {
-                if (_targetNode != null)
-                {
-                    _targetNode.UnregisterWorker(this);
-                    _targetNode = null;
-                }
-                GoIdle();
-            }
+            _targetNode = null;
+            _hasApproachPoint = false;
+            _hasLastNodePosition = false;
+            GoIdle();
         }
 
         private void FaceTarget(Vector3 worldTarget)
