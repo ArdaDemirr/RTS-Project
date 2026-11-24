@@ -183,6 +183,8 @@
   - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
 - [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
   - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
+- [ ] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:**
+  - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
 
 ---
 
