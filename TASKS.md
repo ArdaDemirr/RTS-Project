@@ -54,10 +54,10 @@
 
 ---
 
-### 🔊 6. Ses, Müzik & Seslendirme
-- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover):**
+### 🔊 6. Ses, Müzik & Seslendirme (Arda'ya Özel)
+- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri:**
+- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda):**
   - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
   - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
@@ -78,7 +78,7 @@
   - **Savaş Alanı & Doğa Ambiyansı (`AmbienceService`):**
     - Çatışma anında arka planda yükselen dinamik savaş uğultusu ve kalabalık (`Battle (loop)` ve `Battle crowd (loop)`).
     - Ağaçlık ve ormanlık alanlara girildiğinde eski ambiyansa harmanlanan derin orman ve gece sesleri (`Forest ambient (loop)` ve `Forest at night (loop)`).
-- [ ] **6.3. Ses ve Müzik Sistemi:**
+- [ ] **6.3. Ses ve Müzik Sistemi (Arda):**
   - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Age of Empires Standartlarında):**
     - **Sürekli Hava Tabanı (Continuous Air Bed):** Ses asla yapay bir 0.0 sessizliğe düşmez; açık hava atmosferik rüzgar tabanı (`baseWindFloor = 0.18f`) her zaman aktiftir ve yavaş sinüs dalgasıyla (~22sn periyotlu `breezeSwell`) organik şekilde nefes alıp verir.
     - **Doğal Biyom Geçişleri (Soft-Knee Tree Density):** Tek bir ağaç orman sesi tetiklemez (üstel soft-knee eğrisi ile 1 ağaç = ~0.02 etki). Gerçek ağaç kümelerine (4-8 ağaç) yaklaşıldığında orman yaprak hışırtısı ve ötücü orman kuşları devreye girer.
