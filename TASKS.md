@@ -161,6 +161,14 @@
   - **Not:** Can bunu yapmak isterse, öncesinde Arda'ya sorması tavsiye edilir.
 - [ ] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
   - Oyundaki metinlerin hem kötü hem de bulanık görünmesi sorununun çözülmesi (TextMeshPro SDF/atlas çözünürlüğü, font seçimi ve keskinlik iyileştirmesi).
+- [ ] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
+  - Tarla inşa edilirken jenerik bina inşaat aşamaları (`building_stage_1..4`) yerine, kapı ve sur (`wall`/`wall_door`) sistemindeki gibi tarlaya özel inşa animasyon aşamalarının (toprağın sürülmesi, ekinlerin yükselmesi vb.) getirilmesi.
+- [ ] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
+  - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
+- [ ] **7.30. Harita (Map) Tasarımı:**
+  - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
+- [ ] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
+  - Sohbet penceresine (`ChatUI`) düşen tüm sistem bildirimlerinin (Çağ başladı, bina bitti vb. dahil hepsinin) tamamen kaldırılması; sohbetin sadece oyuncu/takım mesajlarına ayrılması.
 
 ---
 
@@ -181,6 +189,11 @@
   - `SelectionManager` içinde toplanma noktası belirlerken dost bina kontrolü, zemin katmanı dışındaki tıklamalar için `Physics.Raycast` ve `NavMesh.SamplePosition` yedek hattı ile çift katmanlı hedef güvencesi sağlandı. Binalardan doğan birimler sancağın/hedefin bulunduğu noktaya artık eksiksiz yürür.
 - [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
   - Farklı hız ve sınıftaki birimler birlikte hareket ederken askerlerin birbirinin içine girmesi, seçim halkalarının üst üste binmesi ve formasyonun dağınık kümelenmesinin giderilerek AoE standartlarında düzenli saf yürüyüşünün sağlanması.
+- [ ] **8.7. İşçilerin Yürürken veya Kaynak Toplarken Sıkışması (Worker Stuck Bugfix) (Arda):**
+  - İşçilerin aynı noktaya yürürken veya tarla/odun/maden toplarken birbirlerine ya da engellere takılıp sıkışması sorununun çözülmesi (ayrışma/kaçınma ve hasat slot dağılımı).
+- [ ] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**
+  - İşçilerin evlerinin yanındaki maden ocağı (altın vb.) tükendiğinde henüz keşfedilmemiş savaş sisinin içindeki başka bir altın node'unu otomatik bulup gitmesinin engellenmesi.
+  - Kaynak keşfedilmiş olsa bile işçilerin başka bir kaynağa otomatik yürümemesi; kendi topladıkları kaynak bittiğinde yeni kaynağa geçmeyip boşta kalması (o yere dönüp orada beklememeleri).
 
 ---
 
