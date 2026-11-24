@@ -40,6 +40,11 @@ namespace Emberfront.UI.TacticalHUD
                 inputField.onSubmit.AddListener(OnMessageSubmitted);
             }
 
+            if (logText != null)
+            {
+                logText.text = string.Empty;
+            }
+
             // Hidden by default; visible only when action/message occurs or Enter is pressed
             if (canvasGroup != null)
             {

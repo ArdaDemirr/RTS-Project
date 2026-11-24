@@ -165,8 +165,8 @@
   - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
 - [ ] **7.30. Harita (Map) Tasarımı:**
   - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
-- [ ] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
-  - Sohbet penceresine (`ChatUI`) düşen tüm sistem bildirimlerinin (Çağ başladı, bina bitti vb. dahil hepsinin) tamamen kaldırılması; sohbetin sadece oyuncu/takım mesajlarına ayrılması.
+- [x] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
+  - `NotificationFeedUI.ToChat` kapatıldı, `HUDBuilder` ve `ChatUI.Awake` başlangıç sistem mesajları temizlendi; sohbet kutusu yalnızca oyuncu/takım mesajlarına ayrıldı.
 - [x] **7.32. TopBar Bayraklarının (Banners) Boyutu & Yazı Okunabilirliği (Arda):**
   - `TopBarBannersUI` bayrak ölçüleri `44×106` → `62×128` (`BannerStride = 68`) olarak büyütüldü; başlık (`13pt`), sayaç (`26pt`) ve `Boşta [0]` / grup sayısı (`12.5pt`/`14pt` Bold, açık sıcak beyaz/altın, taşmasız `NoWrap`) metinleri mevcut sahne bayraklarına da uygulanacak şekilde (`ApplyBannerDimensionsAndTypography`) güncellendi.
 

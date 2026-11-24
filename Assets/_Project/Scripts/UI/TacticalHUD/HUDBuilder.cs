@@ -294,7 +294,7 @@ namespace Emberfront.UI.TacticalHUD
 
             // Log Area
             var logGo = CreatePanel(chatGo.transform, "LogArea", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(-36, -68));
-            var logTxt = CreateText(logGo.transform, "LogText", "<color=#888888>[Sistem]:</color> <color=#ffff77>Savaş meydanına hoş geldiniz!</color>\n<color=#888888>[Sistem]:</color> İşçileriniz emir bekliyor.", 13, font, TextAlignmentOptions.BottomLeft, Vector2.zero, new Vector2(350, 200), Color.white);
+            var logTxt = CreateText(logGo.transform, "LogText", "", 13, font, TextAlignmentOptions.BottomLeft, Vector2.zero, new Vector2(350, 200), Color.white);
 
             // Input Field at bottom
             var inputGo = CreatePanel(chatGo.transform, "InputField", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 16), new Vector2(360, 32));
