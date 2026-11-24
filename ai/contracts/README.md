@@ -42,6 +42,14 @@ All endpoints except `/v1/health` need header `Authorization: Bearer <GATEWAY_TO
 - `GET /v1/health` → `{"status":"ok","llm":"ollama:llama3.1:8b","mcp_tools":8}`
 - `POST /v1/ask` body `{"match_id": str, "question": str (≤500), "snapshot": Snapshot}` → `Envelope`
 - `POST /v1/decision` body `{"match_id": str, "plan_id": str, "approved": bool, "reason": str?}` → `{"ok": true}` (log only)
+- `POST /v1/laya` body `{"match_id"?: str, "question"?: str, "snapshot": Snapshot}` (same as `/v1/ask`) → `{"heads":
+  {"production","workers","army"}, "reasons": {...}, "confidence": 0-1, "head_confidence": {...}, "novelty": 0-1,
+  "confident": bool, "phase", "plan": ActionPlan, "neighbors": [{"summary","heads","source","sim","note"?}],
+  "legal": {head: [options]}, "book_size", "ms"}`; 503 when Laya is unavailable. See `laya/README.md`.
+- `POST /v1/laya/teach` body `{"match_id"?: str, "snapshot": Snapshot, "heads": {head: option|null}, "note"?: str}` →
+  `{"ok": true, "book_size", "example": {...}}`; 422 for an unknown or currently illegal option.
+- `/v1/ask`: when Laya is not confident, its nearest examples are added to the agent's first message (RAG).
+- Plan actions for Laya heads: `GATHER_RESOURCE` (`resource_type`), `ASSIST_BUILD`, `DEFEND_BASE` (`target_zone`?), `SCOUT` (`target_zone`?).
 - Errors: 401 bad token, 422 invalid body/snapshot (`{"detail": ...}`), 503 no LLM reachable, 504 agent timeout (45 s).
 
 ### Envelope (`envelope.example.json`)

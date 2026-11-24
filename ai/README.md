@@ -16,13 +16,14 @@ Start the gateway (`http://127.0.0.1:8765`, token in `ai/.env`):
     powershell -ExecutionPolicy Bypass -File scripts\run-gateway.ps1
 
 Tests: `cd ai; .venv\Scripts\python -m pytest -q` (or `pytest ai evaluation -q` from the repo root).
-API and wire format: `contracts/README.md`.
+API and wire format: `contracts/README.md`. Fast decision layer in front of the LLM (Laya): `laya/README.md`.
 
 ## Provider order and models (env in `ai/.env`; real process env vars win)
 
 | Variable | Default | What |
 |---|---|---|
 | `LLM_PROVIDER` | `groq-first` | `groq-first`: Groq answers, the local Ollama model is the fallback (demo setting). `hybrid` (= `ollama-first`): the old order, Ollama first and Groq as fallback. `ollama` / `groq`: one provider only. `fake`: tests. `groq-first` without `GROQ_API_KEY` runs Ollama only. |
+| `LLM_TEMPERATURE` | `0` | Sampling temperature for Groq and Ollama. 0 = the same state gets the same advice (deterministic answers). |
 | `OLLAMA_MODEL` | `llama3.1:8b` | the local model (the only one with `ollama`, the fallback with `groq-first`). Two tested options (`evaluation/results/answer-time.md`): `llama3.1:8b` = better plans, ~7.4 s mean, ~5.3 GB loaded; `llama3.2:3b` = ~3.6 s mean, ~2.6 GB loaded (`ollama pull llama3.2:3b`), but weaker plans: more answers without any action (32/42 vs 23/42) and one wrong army report seen. The gateway warm-up loads the configured model and `OLLAMA_KEEP_ALIVE` keeps it loaded. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | chosen in `evaluation/results/answer-time.md` (fastest, fewest tokens per question; `qwen/qwen3.8-27b` and `openai/gpt-oss-120b` were also measured). |
 | `GROQ_REASONING_EFFORT` | `low` for gpt-oss, unset otherwise | sent as `reasoning_effort`; `off` sends nothing. |

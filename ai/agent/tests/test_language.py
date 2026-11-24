@@ -43,3 +43,9 @@ async def test_repair_turn_keeps_language():
     await run_agent(WHY_TR, LIVE_STATE, llm, StubTools())
     repair = llm.calls[1]["messages"][-1]["content"]
     assert "invalid" in repair and "Answer language: Turkish" in repair
+
+
+def test_ascii_turkish_defaults_to_turkish():
+    assert question_language("Simdi ne yapmaliyim?") == "Turkish"
+    assert question_language("What should I do now?") == "English"
+    assert question_language("Kac koylu var") == "Turkish"

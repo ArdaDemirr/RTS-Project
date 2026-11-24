@@ -113,7 +113,7 @@ class OpenAICompatLLM:
     supports_response_schema = True
 
     def __init__(self, provider: str, base_url: str, model: str, api_key: str = "",
-                 timeout_s: float = 40.0, temperature: float = 0.2, extra_body: dict[str, Any] | None = None,
+                 timeout_s: float = 40.0, temperature: float = 0.0, extra_body: dict[str, Any] | None = None,
                  max_tokens: int = 0, retry_429: bool = True, budget_guard: bool = False,
                  total_deadline_s: float = 0.0):
         self.provider = provider

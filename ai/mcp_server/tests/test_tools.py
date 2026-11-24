@@ -22,9 +22,20 @@ def use(monkeypatch, name):
     monkeypatch.setenv("RTS_SESSION_FILE", str(FIX / name))
 
 
-@pytest.mark.parametrize("name", ["cavalry_north", "poor_economy", "stale_snapshot", "knowledge_only"])
+@pytest.mark.parametrize("name", ["cavalry_north", "poor_economy", "stale_snapshot", "knowledge_only", "under_attack",
+                                  "enemy_army_destroyed"])
 def test_fixtures_valid(name):
+    if name == "enemy_army_destroyed" and "enemy_town_center" not in SCHEMA["properties"]:
+        pytest.skip("needs the batch-G snapshot schema (enemy_town_center, enemy_army_destroyed events)")
     jsonschema.validate(json.loads((FIX / f"{name}.json").read_text(encoding="utf-8")), SCHEMA)
+
+
+def test_strategic_situation_tool(monkeypatch):
+    use(monkeypatch, "under_attack.json")
+    r = server.get_strategic_situation()
+    assert r["phase"] == "UNDER_ATTACK" and r["army_ratio"] == "4:7"
+    assert "EXPAND_TERRITORY" in {m["action_type"] for m in r["soft_masked_actions"]}
+    assert len(json.dumps(r)) < 2500  # fits the agent's tool-result budget (loop.TOOL_RESULT_CHARS)
 
 
 def test_resources(monkeypatch):

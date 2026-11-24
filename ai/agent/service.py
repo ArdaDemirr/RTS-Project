@@ -1,12 +1,31 @@
 """AgentService: what the gateway calls. Holds the LLM and the MCP connection pool."""
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
+from typing import Any
 
 from .config import env
 from .llm import make_llm
 from .loop import AgentResult, run_agent
 from .mcp_client import MCPConnection, MCPPool
+from .semantic import analyze
+
+log = logging.getLogger("agent.service")
+
+
+def load_situation(session_file: Path) -> dict[str, Any] | None:
+    """Semantic state of the session snapshot (the gateway validated it already); None if it cannot be read."""
+    try:
+        sem = analyze(json.loads(Path(session_file).read_text(encoding="utf-8-sig")))
+        hint = Path(session_file).with_suffix(".laya.txt")  # written by the gateway when Laya is not confident
+        if hint.exists():
+            sem["laya_hint"] = hint.read_text(encoding="utf-8")
+        return sem
+    except Exception as e:  # noqa: BLE001  the agent still works without it
+        log.warning("semantic state unavailable: %s", e)
+        return None
 
 
 class AgentService:
@@ -21,7 +40,8 @@ class AgentService:
 
     async def ask(self, question: str, route: str, session_file: Path) -> AgentResult:
         conn = await self.pool.get(session_file)
-        result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1")
+        result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1",
+                                 situation=load_situation(session_file))
         if conn.tool_count is not None:
             self.mcp_tools = conn.tool_count
         return result

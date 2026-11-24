@@ -42,7 +42,7 @@
       "pop_bonus": 0, "requires": ["town_center"], "age": 2, "trains": [], "researches": [], "dropoff": [], "vision": 28,
       "description": "Cathedral providing sight over the surrounding territory." },
     { "id": "market", "name": "Market", "cost": { "wood": 100 }, "hp": 2000, "build_time": 15, "size": [5, 5],
-      "pop_bonus": 0, "requires": [], "age": 1, "trains": [], "researches": ["hunting_dogs", "steel_traps", "gang_saw", "log_flume", "placer_mines", "amalgamation", "stone_chisels", "blast_mining", "great_coat", "blunderbuss"], "dropoff": [], "vision": 16,
+      "pop_bonus": 0, "requires": [], "age": 1, "trains": [], "researches": ["hunting_dogs", "steel_traps", "gang_saw", "log_flume", "placer_mines", "amalgamation", "stone_chisels", "blast_mining", "great_coat", "blunderbuss"], "dropoff": [], "vision": 28,
       "build_limit": 1,
       "description": "Pazar Yeri: Kaynak takasi ve temel ekonomik/toplayici arastirmalarin yapildigi ticaret merkezi." },
     { "id": "castle", "name": "Castle", "cost": { "stone": 650 }, "hp": 4800, "build_time": 150, "size": [6, 6],

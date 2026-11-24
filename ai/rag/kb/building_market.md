@@ -3,10 +3,10 @@ source_id: building_market
 type: building
 title: Market
 ---
-Market is an Age 2 building. Marketplace for trading resources and sending trade caravans.
-Cost: 175 wood. HP: 2100. Build time: 60 s.
+Market is an Age 1 building. Pazar Yeri: Kaynak takasi ve temel ekonomik/toplayici arastirmalarin yapildigi ticaret merkezi.
+Cost: 100 wood. HP: 2000. Build time: 15 s.
 Population bonus: +0.
-Requires: Windmill.
+Requires: none.
 Trains: none.
-Researches: none.
+Researches: Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Stone Chisels, Blast Mining, Great Coat, Blunderbuss.
 Resource drop-off: none.

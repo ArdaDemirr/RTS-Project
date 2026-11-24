@@ -112,6 +112,59 @@ namespace Emberfront.AI.Gateway
             }
         }
 
+        /// <summary>POST /v1/laya: the instant decision layer. Does not cancel or replace a running Ask.</summary>
+        public async Task<LayaResult> AskLaya(string question, string snapshotJson, string matchId, CancellationToken ct = default)
+        {
+            if (!_settings.HasToken)
+                return LayaResult.From(AskResult.Fail(GatewayErrors.NoToken, $"No gateway token. Set {GatewaySettings.TokenEnvVar}, ai/.env or {GatewaySettings.TokenFileName}."));
+            JToken snapshot;
+            try { snapshot = JToken.Parse(snapshotJson ?? string.Empty); }
+            catch (JsonException) { return LayaResult.From(AskResult.Fail(GatewayErrors.BadRequest, "Could not build the game snapshot.")); }
+
+            var body = new JObject { ["match_id"] = matchId ?? string.Empty, ["question"] = (question ?? string.Empty).Trim(), ["snapshot"] = snapshot };
+            using (var req = NewRequest("POST", "/v1/laya", body.ToString(Formatting.None), _settings.LayaTimeoutSeconds))
+            {
+                var outcome = await SendAsync(req, ct);
+                if (outcome != null) return LayaResult.From(outcome);
+                try
+                {
+                    var resp = LayaResponse.Parse(req.downloadHandler.text);
+                    if (!resp.HasHeads) return LayaResult.From(AskResult.Fail(GatewayErrors.BadResponse, "Laya answer had no heads.", req.responseCode));
+                    return new LayaResult { Ok = true, Response = resp, ErrorCode = "OK", Message = string.Empty };
+                }
+                catch (Exception e) when (e is JsonException || e is InvalidCastException || e is ArgumentException)
+                {
+                    return LayaResult.From(AskResult.Fail(GatewayErrors.BadResponse, "Laya answer could not be read.", req.responseCode));
+                }
+            }
+        }
+
+        /// <summary>POST /v1/laya/teach: stores the player's choice of the three heads for this snapshot.</summary>
+        public async Task<AskResult> TeachLaya(string snapshotJson, string production, string workers, string army, string note, string matchId, CancellationToken ct = default)
+        {
+            if (!_settings.HasToken)
+                return AskResult.Fail(GatewayErrors.NoToken, $"No gateway token. Set {GatewaySettings.TokenEnvVar}, ai/.env or {GatewaySettings.TokenFileName}.");
+            JToken snapshot;
+            try { snapshot = JToken.Parse(snapshotJson ?? string.Empty); }
+            catch (JsonException) { return AskResult.Fail(GatewayErrors.BadRequest, "Could not build the game snapshot."); }
+
+            note = (note ?? string.Empty).Trim();
+            if (note.Length > 300) note = note.Substring(0, 300);
+            var body = new JObject
+            {
+                ["match_id"] = matchId ?? string.Empty,
+                ["snapshot"] = snapshot,
+                ["heads"] = new JObject { ["production"] = production, ["workers"] = workers, ["army"] = army },
+                ["note"] = note
+            };
+            using (var req = NewRequest("POST", "/v1/laya/teach", body.ToString(Formatting.None), _settings.LayaTimeoutSeconds))
+            {
+                var outcome = await SendAsync(req, ct);
+                if (outcome != null) return outcome;
+                return new AskResult { Ok = true, HttpStatus = req.responseCode, ErrorCode = "OK", Message = string.Empty };
+            }
+        }
+
         /// <summary>Cancels a running Ask (the panel closes, the match ends...).</summary>
         public void CancelAsk() => _currentAsk?.Cancel();
 

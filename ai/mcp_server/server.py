@@ -1,4 +1,4 @@
-"""Emberfront MCP server (stdio). Eight narrow tools over the fog-filtered session snapshot."""
+"""Emberfront MCP server (stdio). Nine narrow tools over the fog-filtered session snapshot."""
 from __future__ import annotations
 
 import functools
@@ -17,6 +17,11 @@ try:  # import RAG (numpy) at startup: importing it lazily inside a stdio reques
     from rag.search import search as _rag_search
 except Exception:  # RAG missing -> the tool reports RAG_UNAVAILABLE
     _rag_search = None
+
+try:  # imported at startup for the same reason; agent.config needs the GameData files
+    from agent.semantic import analyze as _analyze
+except Exception:
+    _analyze = None
 
 LOG_PATH = AI_DIR / "logs" / "tool_calls.jsonl"
 MAX_QUERY = 300
@@ -135,6 +140,16 @@ def get_recent_events(seconds: int = 30) -> dict:
     s = load_snapshot()
     ev = [e for e in s["recent_events"] if e["seconds_ago"] <= seconds]
     return {"events": ev, "window_seconds": seconds}
+
+
+@mcp.tool()
+@logged
+def get_strategic_situation() -> dict:
+    """Derived strategic state: game phase, army strength ratio (visible enemies only), enemy villagers and town center, resource surplus, free zones, recent events as text, legal actions and actions to avoid in this phase."""
+    snap = load_snapshot()
+    if _analyze is None:
+        raise ToolError("SEMANTIC_UNAVAILABLE", "strategic analysis is not available")
+    return _analyze(snap)
 
 
 class PlanItem(BaseModel):

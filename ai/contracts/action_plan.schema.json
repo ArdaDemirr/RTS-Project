@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RTSActionPlan",
-  "description": "Course PDF schema plus tech_id for RESEARCH (the PDF example has no field for the tech) and back_to_work for UNGARRISON.",
+  "description": "Course PDF schema plus tech_id for RESEARCH (the PDF example has no field for the tech) and back_to_work for UNGARRISON, plus four goal-oriented strategic actions (RAID_ENEMY_VILLAGERS, ATTACK_TOWN_CENTER, EXPAND_TERRITORY, SHIFT_TO_ECONOMY) and four Laya head actions (GATHER_RESOURCE with resource_type, ASSIST_BUILD, DEFEND_BASE, SCOUT).",
   "type": "object",
   "required": ["summary", "confidence", "actions"],
   "additionalProperties": false,
@@ -16,13 +16,16 @@
         "required": ["action_type", "reason"],
         "additionalProperties": false,
         "properties": {
-          "action_type": { "enum": ["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "GARRISON", "UNGARRISON"] },
+          "action_type": { "enum": ["TRAIN_UNIT", "BUILD", "MOVE_GROUP", "RESEARCH", "GARRISON", "UNGARRISON",
+                           "RAID_ENEMY_VILLAGERS", "ATTACK_TOWN_CENTER", "EXPAND_TERRITORY", "SHIFT_TO_ECONOMY",
+                           "GATHER_RESOURCE", "ASSIST_BUILD", "DEFEND_BASE", "SCOUT"] },
           "unit_type": { "type": "string" },
           "building_type": { "type": "string" },
           "tech_id": { "type": "string" },
           "count": { "type": "integer", "minimum": 1, "maximum": 20 },
           "target_zone": { "type": "string" },
           "back_to_work": { "type": "boolean" },
+          "resource_type": { "enum": ["food", "wood", "gold", "stone"] },
           "reason": { "type": "string", "maxLength": 250 }
         }
       }
@@ -34,6 +37,14 @@
     "MOVE_GROUP": "target_zone (+ unit_type to move only that type; otherwise all own military units)",
     "RESEARCH": "tech_id",
     "GARRISON": "building_type (town_center, watch_tower or castle) + optional unit_type (default: own workers) + optional count; own units walk in and shelter",
-    "UNGARRISON": "building_type + optional back_to_work (true: workers resume their previous jobs); ejects everyone from own buildings of that type"
+    "UNGARRISON": "building_type + optional back_to_work (true: workers resume their previous jobs); ejects everyone from own buildings of that type",
+    "RAID_ENEMY_VILLAGERS": "optional target_zone (zone of visible enemy workers); own military attack-move there",
+    "ATTACK_TOWN_CENTER": "no fields; own military attack the visible / last-seen enemy town center (unknown -> INVALID_TARGET)",
+    "EXPAND_TERRITORY": "optional building_type (default watch_tower) + target_zone (a free explored zone); built like BUILD",
+    "SHIFT_TO_ECONOMY": "optional count (villagers to train, default 5) at own town centers",
+    "GATHER_RESOURCE": "resource_type (food|wood|gold|stone) + optional count (idle workers to send; default all idle); Unity picks the nearest node",
+    "ASSIST_BUILD": "optional count; idle workers help the nearest unfinished own construction",
+    "DEFEND_BASE": "optional target_zone (default own base zone); own military attack-move there and engage visible enemies",
+    "SCOUT": "optional target_zone; the fastest own military unit (else 1 worker) goes to the nearest unexplored / least-explored zone"
   }
 }

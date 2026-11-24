@@ -325,9 +325,12 @@ namespace Emberfront.Gameplay
             if (Instance == null) Instance = this;
         }
 
+        [Tooltip("Debug only: spawn the showcase test_buildings rows on Start. Off for normal play/demo.")]
+        [SerializeField] private bool spawnShowcaseRowOnStart = false;
+
         private void Start()
         {
-            SpawnShowcaseBuildingsRow();
+            if (spawnShowcaseRowOnStart) SpawnShowcaseBuildingsRow();
         }
 
         [ContextMenu("Spawn Showcase Buildings Row")]

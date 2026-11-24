@@ -89,6 +89,14 @@ namespace Emberfront.AI.Execution
                     case AiActionTypes.MoveGroup: commands = BuildMove(check.Action, slot, out failCode, out failMessage); break;
                     case AiActionTypes.Garrison: commands = BuildGarrison(check.Action, slot, out failCode, out failMessage); break;
                     case AiActionTypes.Ungarrison: commands = BuildUngarrison(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.RaidEnemyVillagers: commands = BuildRaid(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.AttackTownCenter: commands = BuildAttackTownCenter(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.ExpandTerritory: commands = BuildExpand(check.Action, slot, usedSpots, out failCode, out failMessage); break;
+                    case AiActionTypes.ShiftToEconomy: commands = BuildShift(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.GatherResource: commands = BuildGather(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.AssistBuild: commands = BuildAssist(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.DefendBase: commands = BuildDefend(check.Action, slot, out failCode, out failMessage); break;
+                    case AiActionTypes.Scout: commands = BuildScout(slot, out failCode, out failMessage); break;
                     case AiActionTypes.Build: commands = BuildBuild(check.Action, slot, usedSpots, out failCode, out failMessage); break;
                     default: commands = null; failCode = ErrorCodes.UnknownAction; failMessage = check.Action.action_type; break;
                 }
@@ -186,6 +194,137 @@ namespace Emberfront.AI.Execution
             return new List<GameCommand> { new MoveCommand { Units = EntityRegistry.IdsOf(units), Target = center, Queue = false } };
         }
 
+        // ── goal-oriented actions: the game picks targets, the plan only names the goal ──
+
+        /// <summary>RAID: military (never workers) attack the nearest visible enemy worker; none visible = move to target_zone.</summary>
+        static List<GameCommand> BuildRaid(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            code = msg = null;
+            var units = AiWorldQuery.UnitsForMove(slot, a.unit_type);
+            if (units.Count == 0) { code = ErrorCodes.NoUnits; msg = "no military units to raid with"; return null; }
+            if (!AiGoalActions.TryResolveRaid(slot, a, out var worker, out var zoneCenter, out code, out msg)) return null;
+            var refPos = worker != null ? worker.transform.position : zoneCenter;
+            AiWorldQuery.KeepClosest(units, refPos, a.count);
+            if (units.Count > MaxGarrisonUnitsPerCommand) units.RemoveRange(MaxGarrisonUnitsPerCommand, units.Count - MaxGarrisonUnitsPerCommand);
+            // aggressive stance: after a kill they auto-acquire the next enemy in sight instead of stopping
+            var commands = new List<GameCommand> { new SetStanceCommand { Units = EntityRegistry.IdsOf(units), Stance = (byte)UnitStance.Aggressive } };
+            if (worker == null)
+            {
+                commands.Add(new MoveCommand { Units = EntityRegistry.IdsOf(units), Target = zoneCenter, Queue = false });
+                return commands;
+            }
+            // spread: each raider goes for its nearest visible enemy worker
+            var targets = AiWorldQuery.VisibleEnemyWorkers(slot);
+            var groups = new Dictionary<Unit, List<Unit>>();
+            var order = new List<Unit>();
+            foreach (var u in units)
+            {
+                Unit best = null; float bd = float.MaxValue;
+                foreach (var t in targets)
+                {
+                    float d = (t.transform.position - u.transform.position).sqrMagnitude;
+                    if (d < bd) { bd = d; best = t; }
+                }
+                if (best == null) best = worker;
+                if (!groups.TryGetValue(best, out var g)) { g = new List<Unit>(); groups[best] = g; order.Add(best); }
+                g.Add(u);
+            }
+            foreach (var t in order)
+                commands.Add(new AttackCommand { Units = EntityRegistry.IdsOf(groups[t]), Target = EntityRegistry.IdOf(t) });
+            return commands;
+        }
+
+        /// <summary>ATTACK_TOWN_CENTER: military attack the nearest enemy town center the issuer has seen or explored.</summary>
+        static List<GameCommand> BuildAttackTownCenter(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            code = msg = null;
+            var units = AiWorldQuery.UnitsForMove(slot, a.unit_type);
+            if (units.Count == 0) { code = ErrorCodes.NoUnits; msg = "no military units to attack with"; return null; }
+            var tcs = AiWorldQuery.KnownEnemyTownCenters(slot, AiWorldQuery.Centroid(units));
+            if (tcs.Count == 0) { code = ErrorCodes.InvalidTarget; msg = "no enemy town center seen or explored yet"; return null; }
+            var tc = tcs[0];
+            AiWorldQuery.KeepClosest(units, tc.transform.position, a.count);
+            if (units.Count > MaxGarrisonUnitsPerCommand) units.RemoveRange(MaxGarrisonUnitsPerCommand, units.Count - MaxGarrisonUnitsPerCommand);
+            return new List<GameCommand> { new AttackCommand { Units = EntityRegistry.IdsOf(units), Target = EntityRegistry.IdOf(tc) } };
+        }
+
+        /// <summary>EXPAND_TERRITORY: BUILD (default watch_tower) in the explored enemy-free zone AiPlacementSearch picks.</summary>
+        static List<GameCommand> BuildExpand(AiAction a, PlayerSlot slot, List<Vector3> usedSpots, out string code, out string msg)
+        {
+            if (!AiPlacementSearch.TryResolveExpansion(slot, a, out var build, out code, out msg)) return null;
+            return BuildBuild(build, slot, usedSpots, out code, out msg);
+        }
+
+        // ── Laya head actions ──
+
+        /// <summary>GATHER_RESOURCE: one GatherCommand per node, with the idle workers assigned to it.</summary>
+        static List<GameCommand> BuildGather(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            if (!AiGoalActions.TryResolveGather(slot, a, out var pairs, out code, out msg)) return null;
+            var byNode = new Dictionary<ResourceNode, List<Unit>>();
+            var order = new List<ResourceNode>();
+            var byAnimal = new Dictionary<Unit, List<Unit>>();
+            var animalOrder = new List<Unit>();
+            foreach (var p in pairs)
+            {
+                if (p.Animal != null)   // hunt: attack the animal, the worker harvests the carcass itself
+                {
+                    if (!byAnimal.TryGetValue(p.Animal, out var hunters)) { hunters = new List<Unit>(); byAnimal[p.Animal] = hunters; animalOrder.Add(p.Animal); }
+                    hunters.Add(p.Worker);
+                    continue;
+                }
+                if (!byNode.TryGetValue(p.Node, out var list)) { list = new List<Unit>(); byNode[p.Node] = list; order.Add(p.Node); }
+                list.Add(p.Worker);
+            }
+            var commands = new List<GameCommand>();
+            foreach (var node in order)
+                commands.Add(new GatherCommand { Workers = EntityRegistry.IdsOf(byNode[node]), Node = EntityRegistry.IdOf(node) });
+            foreach (var animal in animalOrder)
+                commands.Add(new AttackCommand { Units = EntityRegistry.IdsOf(byAnimal[animal]), Target = EntityRegistry.IdOf(animal) });
+            return commands;
+        }
+
+        /// <summary>ASSIST_BUILD: a RepairCommand on the unfinished building; the host turns it into CommandBuild for workers.</summary>
+        static List<GameCommand> BuildAssist(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            if (!AiGoalActions.TryResolveAssist(slot, a, out var site, out var workers, out code, out msg)) return null;
+            if (workers.Count > MaxGarrisonUnitsPerCommand) workers.RemoveRange(MaxGarrisonUnitsPerCommand, workers.Count - MaxGarrisonUnitsPerCommand);
+            return new List<GameCommand> { new RepairCommand { Workers = EntityRegistry.IdsOf(workers), Building = EntityRegistry.IdOf(site) } };
+        }
+
+        /// <summary>DEFEND_BASE: attack the nearest visible enemy at the base, else move to the own base.</summary>
+        static List<GameCommand> BuildDefend(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            if (!AiGoalActions.TryResolveDefend(slot, a, out var units, out var enemy, out var basePos, out code, out msg)) return null;
+            if (units.Count > MaxGarrisonUnitsPerCommand) units.RemoveRange(MaxGarrisonUnitsPerCommand, units.Count - MaxGarrisonUnitsPerCommand);
+            if (enemy != null)
+                return new List<GameCommand> { new AttackCommand { Units = EntityRegistry.IdsOf(units), Target = EntityRegistry.IdOf(enemy) } };
+            return new List<GameCommand> { new MoveCommand { Units = EntityRegistry.IdsOf(units), Target = basePos, Queue = false } };
+        }
+
+        /// <summary>SCOUT: one unit (fastest military, else a worker) moves to the nearest unexplored / least-explored zone.</summary>
+        static List<GameCommand> BuildScout(PlayerSlot slot, out string code, out string msg)
+        {
+            if (!AiGoalActions.TryResolveScout(slot, out var scout, out _, out var dest, out code, out msg)) return null;
+            return new List<GameCommand> { new MoveCommand { Units = EntityRegistry.IdsOf(new List<Unit> { scout }), Target = dest, Queue = false } };
+        }
+
+        /// <summary>SHIFT_TO_ECONOMY: train count (default 5) workers, preferring own Town Centers (shortest queue first).</summary>
+        static List<GameCommand> BuildShift(AiAction a, PlayerSlot slot, out string code, out string msg)
+        {
+            var train = AiGoalActions.ShiftAsTrain(a);
+            code = msg = null;
+            var queues = AiWorldQuery.QueuesThatTrain(slot, train.unit_type);
+            if (queues.Count == 0) { code = ErrorCodes.MissingBuilding; msg = "no building trains workers"; return null; }
+            var q = queues[0];
+            foreach (var cand in queues)
+                if (cand.GetComponent<Building>().CanonicalBuildingId == "town_center") { q = cand; break; }
+            return new List<GameCommand>
+            {
+                new TrainCommand { Building = EntityRegistry.IdOf(q.GetComponent<Building>()), UnitDefId = train.unit_type, Count = train.CountOrOne }
+            };
+        }
+
         /// <summary>
         /// GARRISON: the building of that type with free room nearest to the eligible units; the units closest to it go in,
         /// at most its free slots (and 32, the command's wire limit). The host re-checks ownership and capacity.
@@ -248,8 +387,8 @@ namespace Emberfront.AI.Execution
             if (workers.Count == 0) { code = ErrorCodes.NoWorker; msg = "no worker"; return null; }
 
             // "center" = around the own town center (the base), never an unexplored map-center zone
-            bool hasZone = !AiPlacementSearch.IsBaseZone(a.target_zone);
-            if (!AiPlacementSearch.TryGetAnchor(slot, a.target_zone, out var anchor)) { code = ErrorCodes.NoPlacement; msg = "no town center to build near"; return null; }
+            bool hasZone = !AiPlacementSearch.UsesBaseZone(a);
+            if (!AiPlacementSearch.TryGetAnchor(slot, a, out var anchor)) { code = ErrorCodes.NoPlacement; msg = "no town center to build near"; return null; }
 
             float yaw = placement.FixedPlacementYAngle;
             var rotation = Quaternion.Euler(0f, yaw, 0f);

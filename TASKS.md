@@ -31,7 +31,7 @@
 ---
 
 ### ⚔️ 3. Oynanış & RTS Kontrolleri (Gameplay)
-- [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:**
+- [ ] **3.5. Kayıt / Yükleme (Save / Load) Sistemi:** — İPTAL (takım kararı, yapılmayacak)
   - Oyun durumunun (binalar, birimler, kaynaklar, çağ, harita durumu) kaydedilip tekrar yüklenebilmesi için Save sistemi eklenmesi.
 - [x] **3.6. Birimlerin Binalara Sığınması / Garnizon Sistemi (Garrisoning):**
   - İşçilerin ve piyadelerin savunma binalarına (Şehir Merkezi, Gözlem Kulesi, Kale vb.) sağ tıklayarak veya komutla içeri sığınabilmesi.
@@ -97,7 +97,7 @@
 ---
 
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
-- [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):**
+- [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):** — İPTAL (takım kararı, yapılmayacak)
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
 - [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
   - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
@@ -179,8 +179,9 @@
 - [x] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi) (Arda):**
   - `resources.json` (`farm_field`: `amount = 250`, `infinite = false`) ve `farm_red.prefab` sonlu AoE2 tarla sistemine geçirildi.
   - `ResourceNode.Deplete()` içinde tükenen tarlanın tüm `Building` nesnesi (`EntitySpawner.Destroy`) toz efektiyle yok edilir; `ActionGridUI`/`UiNames` açıklamaları ve `StableFarmTests` (56/56) güncellendi.
-- [ ] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
+- [x] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
   - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
+  - Karar (Can): 48×48 kalsın (1080p'de net, tıklanan noktayı kapatmıyor).
 - [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
   - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
 - [ ] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:**
@@ -220,7 +221,11 @@
 
 - [ ] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — Önce Arda'ya Sorulmalı):**
   - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) belirlenip sisteme eklenmesi.
-- [ ] **9.2. Ultimate MCP & Laya Hibrit Karar Mimarisi — MCP Kısmında Ne Yapılmalı? (Can İçin Nihai Mimari):**
+  - Taslak hazır (Can): evreler EARLY_ECONOMY, UNDER_ATTACK, ARMY_ADVANTAGE, ENEMY_ARMY_DESTROYED, EXPAND; başlıklar Üretim/İşçi/Ordu — Arda'nın onayı bekleniyor.
+- [x] **9.2. Ultimate MCP & Laya Hibrit Karar Mimarisi — MCP Kısmında Ne Yapılmalı? (Can İçin Nihai Mimari):**
+  - Yapıldı (Can, batch G): yorumlanmış durum (phase, ordu gücü/oranı, görünen düşman köylüsü, düşman TC canı, kaynak fazlası, son olaylar), kural tabanlı 5 evre, stratejik hamleler (RAID_ENEMY_VILLAGERS, ATTACK_TOWN_CENTER, EXPAND_TERRITORY, SHIFT_TO_ECONOMY), legal + soft mask, strateji ilkeleri + few-shot, temperature 0.
+  - Laya: LeJEPA kodlayıcı (ai/laya/laya_train.py → laya.pt, CPU ~30 sn), move_book.json (1000 llama3.1:8b öğretimi), 3 başlık kNN oylama (~0.4 ms), güven ≥0.6 / yenilik <0.25 eşiği, düşük güvende LLM'e en yakın örneklerle eskalasyon, oyunda T ile öğretme, panelde Laya anında + LLM arka planda.
+  - Ölçüm: evaluation/results/laya.md (5-fold: 3 başlık birlikte %53, başlık başına %86/%68/%87; ENEMY_ARMY_DESTROYED'de askeri üretim 0).
   - **1. Laya'nın Doğası: Eğitim (Training) vs. Öğretim (Teaching):**
     - *Laya Kodlayıcısı (`laya_train.py` → `laya.pt`, Eğitilen Bileşen):* LeJEPA yöntemiyle öz-denetimli (self-supervised, etiketsiz) eğitilen küçük bir MLP'dir. Hangi durumda hangi hamlenin yapılacağını değil, yalnızca hangi oyun durumlarının birbirine benzediğini öğrenir (CPU'da ~30 sn sürer, tek seferliktir; yalnızca state yapısı köklü değişirse yinelenir).
     - *Hamle Belleği (`move_book.json` + Oyun İçi `T` Tuşu, Öğretilen Bileşen):* Model ağırlıklarına dokunulmadan ~1.000 örnek + oyun içi `T` tuşuyla öğretilen örnekler hafızaya eklenir. Kararlar en yakın komşular (kNN) arasında benzerlik ağırlıklı oylamayla alınır; yeni eklenen örnek yeniden eğitime gerek kalmadan anında etkili olur.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Threading;
 using Emberfront.AI.Execution;
@@ -25,7 +26,7 @@ namespace Emberfront.UI.AiCommander
     {
         const float Width = 540f;
         const float TopMargin = 50f;      // below the top bar
-        const float BottomMargin = 400f;  // keeps the panel above the minimap (top edge at 386 canvas units)
+        const float BottomMargin = 470f;  // keeps the panel above the minimap / portrait strip / bottom HUD; content scrolls
 
         static readonly Color BgColor = new Color(0.08f, 0.07f, 0.06f, 0.96f);
         static readonly Color Gold = new Color(0.90f, 0.70f, 0.30f);
@@ -64,11 +65,33 @@ namespace Emberfront.UI.AiCommander
         PlanValidationReport _report;
         string _reportSig = "";
         float _nextRevalidate;
+        float _nextLayaRevalidate;
         readonly List<(string text, Color color)> _resultLines = new List<(string, Color)>();
         string _notice;
         Color _noticeColor = Dim;
         string _whyText;       // explanation of the CURRENT plan, shown inside the plan card (the card itself is kept)
         bool _whyAsking;
+
+        // Laya (instant decision layer) answer, shown above the slower LLM answer
+        LayaResponse _laya;
+        bool _layaPending;
+        PlanValidationReport _layaReport;
+        string _layaSig = "";
+        bool _llmWaiting;
+        readonly List<(string text, Color color)> _layaResultLines = new List<(string, Color)>();
+
+        // teach panel (key T)
+        GameObject _teachRoot;
+        bool _teachOpen;
+        bool _teachBusy;
+        float _teachCloseAt = -1f;
+        readonly int[] _teachIdx = new int[3];
+        readonly Button[] _teachBtns = new Button[3];
+        TMP_InputField _teachNote;
+        Button _teachSend;
+        TextMeshProUGUI _teachStatus;
+        CancellationTokenSource _teachCts;
+        static readonly string[] HeadKeys = { LayaHeads.Production, LayaHeads.Workers, LayaHeads.Army };
 
         void Awake()
         {
@@ -79,6 +102,7 @@ namespace Emberfront.UI.AiCommander
             _client = new AiGatewayClient();
             BuildUi();
             BuildHint(hud);
+            BuildTeachPanel();
             _slide = 0f;
             Apply();
             RebuildContent();
@@ -87,7 +111,9 @@ namespace Emberfront.UI.AiCommander
         void OnDestroy()
         {
             try { _cts?.Cancel(); } catch { /* ignore */ }
+            try { _teachCts?.Cancel(); } catch { /* ignore */ }
             if (_hintTxt != null) Destroy(_hintTxt.gameObject);
+            if (_teachRoot != null) Destroy(_teachRoot);
         }
 
         // ── input / animation ──────────────────────────────────────────────
@@ -98,6 +124,8 @@ namespace Emberfront.UI.AiCommander
 
             var kb = Keyboard.current;
             if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
+            if (kb != null && kb.tKey.wasPressedThisFrame && !IsTypingSomewhere() && !InputFocused) ToggleTeach();
+            if (_teachOpen && _teachCloseAt > 0f && Time.unscaledTime >= _teachCloseAt) CloseTeach();
 
             float target = _open ? 1f : 0f;
             if (!Mathf.Approximately(_slide, target))
@@ -119,6 +147,15 @@ namespace Emberfront.UI.AiCommander
                 string sig = Signature(fresh);
                 _report = fresh;
                 if (sig != _reportSig) { _reportSig = sig; RebuildContent(); }
+            }
+
+            if (_open && _layaPending && _laya != null && Time.unscaledTime >= _nextLayaRevalidate)
+            {
+                _nextLayaRevalidate = Time.unscaledTime + 0.5f;
+                var fresh = ValidatePlan(_laya.Plan, _laya.RawPlanJson);
+                string sig = Signature(fresh);
+                _layaReport = fresh;
+                if (sig != _layaSig) { _layaSig = sig; RebuildContent(); }
             }
 
             if (_hintTxt != null) _hintTxt.color = _open ? Gold : Dim;
@@ -197,6 +234,23 @@ namespace Emberfront.UI.AiCommander
             _sendBtn.interactable = false;
             _cts = new CancellationTokenSource();
             var cts = _cts;
+            if (!why)
+            {
+                _laya = null; _layaPending = false; _layaReport = null; _layaResultLines.Clear();
+                _env = null; _planPending = false; _report = null; _resultLines.Clear(); _notice = null; _whyText = null;
+                _llmWaiting = true;
+                RebuildContent();
+                LayaResult lr;
+                try { lr = await _client.AskLaya(question, snapshot, AiCommanderStats.MatchId, cts.Token); }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("[AI] laya failed: " + e.GetType().Name);
+                    lr = LayaResult.From(AskResult.Fail(GatewayErrors.BadResponse, "unexpected"));
+                }
+                if (this == null) return;
+                // a failed Laya is not fatal: the LLM call below reports gateway problems the usual way
+                if (lr.Ok) ShowLaya(lr.Response);
+            }
             AskResult result;
             try { result = await _client.Ask(question, snapshot, AiCommanderStats.MatchId, cts.Token, 0f); }
             catch (Exception e)
@@ -208,6 +262,7 @@ namespace Emberfront.UI.AiCommander
 
             _busy = false;
             _whyAsking = false;
+            _llmWaiting = false;
             _cancelBtn.gameObject.SetActive(false);
             _sendBtn.interactable = true;
             if (_cts == cts) _cts = null;
@@ -257,11 +312,150 @@ namespace Emberfront.UI.AiCommander
 
         // ── answer / plan ──────────────────────────────────────────────────
 
-        static PlanValidationReport Validate(AiEnvelope env)
+        static PlanValidationReport Validate(AiEnvelope env) => ValidatePlan(env.plan, env.RawPlanJson);
+
+        static PlanValidationReport ValidatePlan(ActionPlan plan, string rawJson)
         {
             var slot = GameAuthority.LocalSlot;
-            if (env.plan != null) return AiPlanValidator.Validate(env.plan, slot);
-            return AiPlanValidator.ValidateJson(env.RawPlanJson ?? "{}", slot);
+            if (plan != null) return AiPlanValidator.Validate(plan, slot);
+            return AiPlanValidator.ValidateJson(rawJson ?? "{}", slot);
+        }
+
+        // -- Laya -----------------------------------------------------------
+
+        void ShowLaya(LayaResponse laya)
+        {
+            _laya = laya;
+            _layaResultLines.Clear();
+            _layaReport = ValidatePlan(laya.Plan, laya.RawPlanJson);
+            _layaSig = Signature(_layaReport);
+            _layaPending = laya.Confident && (laya.HasActions || (laya.Plan == null && !string.IsNullOrEmpty(laya.RawPlanJson)));
+            _nextLayaRevalidate = Time.unscaledTime + 0.5f;
+            RebuildContent();
+            if (_scroll != null) _scroll.verticalNormalizedPosition = 1f;
+            if (laya.Confident)
+                PostToMcp($"Laya: {LayaHeads.Label(laya.Production)}, {LayaHeads.Label(laya.Workers)}, {LayaHeads.Label(laya.Army)}");
+        }
+
+        void OnLayaApply()
+        {
+            if (_laya == null || !_layaPending) return;
+            var report = ValidatePlan(_laya.Plan, _laya.RawPlanJson);
+            _layaReport = report;
+            _layaSig = Signature(report);
+
+            int okCount = 0;
+            foreach (var act in report.Actions) if (act.Ok) okCount++;
+            if (!report.SchemaOk || okCount == 0)
+            {
+                // nothing can be sent: say why and keep the card so the player can retry
+                _layaResultLines.Clear();
+                _layaResultLines.Add(("Laya planı uygulanamadı: gönderilebilecek geçerli eylem yok.", Red));
+                if (!report.SchemaOk) _layaResultLines.Add(("[X] Plan şemaya uymuyor.", Red));
+                foreach (var i in report.PlanIssues) _layaResultLines.Add(($"[X] {TrReason(i.Code, i.Message)}", Red));
+                foreach (var act in report.Actions)
+                    if (!act.Ok) _layaResultLines.Add(($"[X] {(act.Action != null ? act.Action.ToString() : "?")}: {TrReason(act.ErrorCode, act.Message)}", Red));
+                RebuildContent();
+                return;
+            }
+
+            // valid actions are sent; the executor skips the invalid ones and reports them below
+            PlanExecutionReport exec;
+            try { exec = AiPlanExecutor.Execute(_laya.Plan, GameAuthority.LocalSlot); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] laya execute failed: " + e.Message);
+                _layaResultLines.Clear();
+                _layaResultLines.Add(("Laya planı uygulanamadı: " + e.Message, Red));
+                RebuildContent();
+                return;
+            }
+            AiCommanderStats.Approved++;
+            _layaResultLines.Clear();
+            int rejected = exec.Actions.Count - exec.SubmittedCount;
+            _layaResultLines.Add(($"Laya planı uygulandı: {exec.SubmittedCount}/{exec.Actions.Count} eylem gönderildi" + (rejected > 0 ? $", {rejected} eylem reddedildi." : "."), Gold));
+            foreach (var a in exec.Actions)
+            {
+                bool ok = a.Submitted && a.HostAccepted != false;
+                string what = a.Action != null ? a.Action.ToString() : "?";
+                _layaResultLines.Add((ok ? $"[OK] {what}" : $"[X] {what}: {TrReason(a.ErrorCode, a.Message)}", ok ? Green : Red));
+            }
+            _layaPending = false;
+            _layaReport = null;
+            RebuildContent();
+        }
+
+        /// <summary>Turkish player-facing reason for a validator/executor error code (falls back to the raw text).</summary>
+        static string TrReason(string code, string message)
+        {
+            string tr;
+            switch (code)
+            {
+                case ErrorCodes.InvalidTarget: tr = "geçersiz hedef (keşfedilmiş uygun hedef yok)"; break;
+                case ErrorCodes.TargetNotVisible: tr = "hedef görünmüyor (savaş sisi)"; break;
+                case ErrorCodes.InsufficientResources: tr = "yetersiz kaynak"; break;
+                case ErrorCodes.PopCapExceeded: tr = "nüfus sınırı dolu"; break;
+                case ErrorCodes.BuildingUnderConstruction: tr = "bina henüz inşa halinde"; break;
+                case ErrorCodes.MissingBuilding: tr = "gerekli bina yok"; break;
+                case ErrorCodes.MissingPrerequisite: tr = "ön koşul eksik"; break;
+                case ErrorCodes.TechLocked: tr = "teknoloji kilitli"; break;
+                case ErrorCodes.AgeTooLow: tr = "çağ yetersiz"; break;
+                case ErrorCodes.InvalidPosition: tr = "geçersiz konum"; break;
+                case ErrorCodes.QueueFull: tr = "üretim sırası dolu"; break;
+                case ErrorCodes.NoWorker: tr = "işçi yok"; break;
+                case ErrorCodes.NoPlacement: tr = "uygun yerleştirme noktası yok"; break;
+                case ErrorCodes.NoUnits: tr = "uygun birim yok"; break;
+                case ErrorCodes.SchemaInvalid: tr = "plan şemaya uymuyor"; break;
+                case ErrorCodes.AlreadyResearched: tr = "zaten araştırıldı / sırada"; break;
+                case ErrorCodes.NotOwner: tr = "size ait değil"; break;
+                case ErrorCodes.EntityNotFound:
+                case ErrorCodes.EntityDead: tr = "birim/bina bulunamadı"; break;
+                case ErrorCodes.InvalidCount: tr = "geçersiz sayı"; break;
+                case ErrorCodes.InvalidZone: tr = "geçersiz bölge"; break;
+                case ErrorCodes.UnknownDefId:
+                case ErrorCodes.UnknownAction: tr = "bilinmeyen eylem/tanım"; break;
+                default: tr = null; break;
+            }
+            if (tr == null) return string.IsNullOrWhiteSpace(message) ? (code ?? "hata") : $"{code} {message}";
+            return string.IsNullOrWhiteSpace(message) ? tr : $"{tr} <size=85%>({message})</size>";
+        }
+
+        void BuildLayaCard()
+        {
+            var l = _laya;
+            bool sure = l.Confident;
+            Color main = sure ? Color.white : Dim;
+            double sec = Math.Max(0.1, l.Ms / 1000.0);
+            Header($"Laya · {sec.ToString("0.0", CultureInfo.InvariantCulture)} sn");
+            if (!sure) Line("Laya emin değil — LLM düşünüyor…", 14, Yellow);
+            foreach (var key in HeadKeys)
+            {
+                string reason = l.Reason(key);
+                string r = string.IsNullOrWhiteSpace(reason) ? "" : $"\n    <size=85%><color=#B5AE9E>{reason}</color></size>";
+                Line($"<b>{LayaHeads.HeadTitle(key)}:</b> {LayaHeads.Label(l.Head(key))}{r}", 15, main);
+            }
+            Line($"güven: {l.Confidence * 100:0}%   yenilik: {l.Novelty * 100:0}%", 13, Dim);
+
+            if (_layaPending && _layaReport != null)
+            {
+                var rep = _layaReport;
+                foreach (var i in rep.PlanIssues) Line($"[X] {TrReason(i.Code, i.Message)}", 13, Red);
+                bool anyOk = false;
+                foreach (var a in rep.Actions)
+                {
+                    string what = a.Action != null ? a.Action.ToString() : "?";
+                    if (a.Ok) { anyOk = true; Line($"<color=#73E673>[OK]</color> {what}", 13, Color.white); }
+                    else Line($"<color=#FF6659>[X]</color> {what}\n    <color=#FF6659>{TrReason(a.ErrorCode, a.Message)}</color>", 13, Color.white);
+                }
+                var apply = MakeButton(_content, rep.IsValid ? "UYGULA" : "GEÇERLİ OLANLARI UYGULA", new Color(0.18f, 0.5f, 0.2f));
+                apply.gameObject.AddComponent<LayoutElement>().preferredHeight = 38;
+                apply.interactable = rep.SchemaOk && anyOk;
+                apply.onClick.AddListener(OnLayaApply);
+            }
+            else if (sure && _layaResultLines.Count == 0 && !l.HasActions)
+                Line("Laya için uygulanacak bir eylem yok (bekle / yok).", 13, Dim);
+
+            foreach (var (text, color) in _layaResultLines) Line(text, 14, color);
         }
 
         static string Signature(PlanValidationReport r)
@@ -404,16 +598,21 @@ namespace Emberfront.UI.AiCommander
 
             if (!string.IsNullOrEmpty(_notice)) Line(_notice, 15, _noticeColor);
 
-            if (_env == null && string.IsNullOrEmpty(_notice) && _resultLines.Count == 0)
+            if (_laya != null) BuildLayaCard();
+
+            if (_env == null && _laya == null && !_llmWaiting && string.IsNullOrEmpty(_notice) && _resultLines.Count == 0)
             {
                 Line("Komutana bir soru sorun. Örnek: \"Ordum yeterli mi?\", \"Ne inşa etmeliyim?\"", 15, Dim);
                 Line("AI yalnızca gördüğünüz bilgiyi kullanır (savaş sisi korunur). Hiçbir plan sizin onayınız olmadan çalışmaz.", 13, Dim);
                 return;
             }
 
+            if (_env == null && _laya != null && _llmWaiting) Header("LLM ayrıntılı öneri — düşünüyor…");
+
             if (_env != null)
             {
                 var env = _env;
+                if (_laya != null) Header("LLM ayrıntılı öneri");
                 Header("Açıklama");
                 Line(string.IsNullOrWhiteSpace(env.explanation) ? "(açıklama yok)" : env.explanation, 15, Color.white);
 
@@ -668,6 +867,205 @@ namespace Emberfront.UI.AiCommander
             _scroll.vertical = true;
             _scroll.movementType = ScrollRect.MovementType.Clamped;
             _scroll.scrollSensitivity = 30f;
+            var sbGo = new GameObject("Scrollbar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            sbGo.transform.SetParent(sv.transform, false);
+            var sbRt = (RectTransform)sbGo.transform;
+            sbRt.anchorMin = new Vector2(1, 0); sbRt.anchorMax = new Vector2(1, 1); sbRt.pivot = new Vector2(1, 1);
+            sbRt.sizeDelta = new Vector2(6, 0); sbRt.anchoredPosition = Vector2.zero;
+            sbGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.35f);
+            var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            handle.transform.SetParent(sbGo.transform, false);
+            Stretch((RectTransform)handle.transform, 0, 0, 0, 0);
+            handle.GetComponent<Image>().color = Gold;
+            var bar = sbGo.GetComponent<Scrollbar>();
+            bar.handleRect = (RectTransform)handle.transform;
+            bar.targetGraphic = handle.GetComponent<Image>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            _scroll.verticalScrollbar = bar;
+            _scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        }
+
+        // ── teach panel (key T) ────────────────────────────────────────────
+
+        static T Sized<T>(T comp, float height) where T : Component
+        {
+            var le = comp.gameObject.GetComponent<LayoutElement>() ?? comp.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = height;
+            return comp;
+        }
+
+        void BuildTeachPanel()
+        {
+            _teachRoot = new GameObject("AiLayaTeachPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+            _teachRoot.transform.SetParent(_rt.parent, false);
+            var rt = (RectTransform)_teachRoot.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(400f, 330f);
+            rt.anchoredPosition = Vector2.zero;
+            _teachRoot.GetComponent<Image>().color = BgColor;
+            var v = _teachRoot.GetComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(14, 14, 12, 12);
+            v.spacing = 8;
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+
+            var title = NewText(_teachRoot.transform, "Title", 20, Gold, FontStyles.Bold);
+            title.text = "LAYA'YA ÖĞRET   <size=60%><color=#B5AE9E>[T] kapat</color></size>";
+            Sized(title, 30);
+
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                var b = MakeButton(_teachRoot.transform, "-", new Color(0.25f, 0.22f, 0.16f));
+                Sized(b, 38);
+                b.onClick.AddListener(() => CycleHead(idx));
+                _teachBtns[i] = b;
+            }
+
+            var inGo = new GameObject("NoteInput", typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
+            inGo.transform.SetParent(_teachRoot.transform, false);
+            inGo.GetComponent<Image>().color = new Color(0.16f, 0.15f, 0.13f, 1f);
+            Sized(inGo.GetComponent<Image>(), 38);
+            var area = new GameObject("Area", typeof(RectTransform), typeof(RectMask2D));
+            area.transform.SetParent(inGo.transform, false);
+            Stretch((RectTransform)area.transform, 8, 4, 8, 4);
+            var ph = NewText(area.transform, "Placeholder", 14, Dim, FontStyles.Italic);
+            Stretch(ph.rectTransform, 0, 0, 0, 0);
+            ph.text = "Not (isteğe bağlı)...";
+            ph.alignment = TextAlignmentOptions.MidlineLeft;
+            var tx = NewText(area.transform, "Text", 14, Color.white, FontStyles.Normal);
+            Stretch(tx.rectTransform, 0, 0, 0, 0);
+            tx.alignment = TextAlignmentOptions.MidlineLeft;
+            _teachNote = inGo.GetComponent<TMP_InputField>();
+            _teachNote.textViewport = (RectTransform)area.transform;
+            _teachNote.textComponent = tx;
+            _teachNote.placeholder = ph;
+            _teachNote.lineType = TMP_InputField.LineType.SingleLine;
+            _teachNote.characterLimit = 200;
+            _teachNote.onSelect.AddListener(_ => { _inputFocused = true; _inputFocusFrame = Time.frameCount; });
+            _teachNote.onDeselect.AddListener(_ => { _inputFocused = false; _inputFocusFrame = Time.frameCount; });
+
+            var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(_teachRoot.transform, false);
+            var h = row.GetComponent<HorizontalLayoutGroup>();
+            h.spacing = 8; h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+            row.GetComponent<LayoutElement>().preferredHeight = 40;
+            _teachSend = MakeButton(row.transform, "ÖĞRET", new Color(0.18f, 0.5f, 0.2f));
+            _teachSend.onClick.AddListener(OnTeachSend);
+            var cancel = MakeButton(row.transform, "İPTAL", new Color(0.5f, 0.2f, 0.15f));
+            cancel.onClick.AddListener(CloseTeach);
+
+            _teachStatus = NewText(_teachRoot.transform, "Status", 14, Yellow, FontStyles.Normal);
+            _teachStatus.text = "";
+            Sized(_teachStatus, 24);
+
+            _teachRoot.SetActive(false);
+        }
+
+        void ToggleTeach()
+        {
+            if (_teachOpen) CloseTeach(); else OpenTeach();
+        }
+
+        void OpenTeach()
+        {
+            // prefill from the last Laya answer, otherwise the safe defaults
+            string[] cur = _laya != null
+                ? new[] { _laya.Production, _laya.Workers, _laya.Army }
+                : new[] { LayaHeads.DefaultProduction, LayaHeads.DefaultWorkers, LayaHeads.DefaultArmy };
+            for (int i = 0; i < 3; i++)
+            {
+                int k = Array.IndexOf(LayaHeads.Options(HeadKeys[i]), cur[i]);
+                _teachIdx[i] = k < 0 ? 0 : k;
+            }
+            RefreshTeachButtons();
+            _teachNote.text = "";
+            _teachStatus.text = "";
+            _teachCloseAt = -1f;
+            _teachSend.interactable = !_teachBusy;
+            _teachOpen = true;
+            _teachRoot.SetActive(true);
+            _teachRoot.transform.SetAsLastSibling();
+        }
+
+        void CloseTeach()
+        {
+            _teachOpen = false;
+            _teachCloseAt = -1f;
+            if (_teachRoot != null) _teachRoot.SetActive(false);
+            if (_teachNote != null) _teachNote.DeactivateInputField();
+            _inputFocused = false;
+            _inputFocusFrame = Time.frameCount;
+        }
+
+        void CycleHead(int i)
+        {
+            var opts = LayaHeads.Options(HeadKeys[i]);
+            _teachIdx[i] = (_teachIdx[i] + 1) % opts.Length;
+            RefreshTeachButtons();
+        }
+
+        void RefreshTeachButtons()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var t = _teachBtns[i].GetComponentInChildren<TextMeshProUGUI>();
+                t.text = $"{LayaHeads.HeadTitle(HeadKeys[i])}:  {LayaHeads.Label(LayaHeads.Options(HeadKeys[i])[_teachIdx[i]])}  >";
+            }
+        }
+
+        async void OnTeachSend()
+        {
+            if (_teachBusy) return;
+            var slot = GameAuthority.LocalSlot;
+            if (slot != PlayerSlot.P1 && slot != PlayerSlot.P2)
+            {
+                _teachStatus.color = Red; _teachStatus.text = "Yalnızca oyuncular öğretebilir.";
+                return;
+            }
+            string snapshot;
+            try { snapshot = AiSnapshotBuilder.BuildJson(slot, AiCommanderStats.MatchId); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] teach snapshot failed: " + e.Message);
+                _teachStatus.color = Red; _teachStatus.text = "Oyun durumu okunamadı.";
+                return;
+            }
+
+            _teachBusy = true;
+            _teachSend.interactable = false;
+            _teachStatus.color = Yellow; _teachStatus.text = "Öğretiliyor...";
+            _teachCts = new CancellationTokenSource();
+            var cts = _teachCts;
+            AskResult res;
+            try
+            {
+                res = await _client.TeachLaya(snapshot,
+                    LayaHeads.ProductionOptions[_teachIdx[0]], LayaHeads.WorkersOptions[_teachIdx[1]], LayaHeads.ArmyOptions[_teachIdx[2]],
+                    _teachNote.text, AiCommanderStats.MatchId, cts.Token);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[AI] teach failed: " + e.GetType().Name);
+                res = AskResult.Fail(GatewayErrors.BadResponse, "unexpected");
+            }
+            if (this == null) return;
+            _teachBusy = false;
+            _teachSend.interactable = true;
+            if (_teachCts == cts) _teachCts = null;
+            cts.Dispose();
+
+            if (res.Ok)
+            {
+                _teachStatus.color = Green; _teachStatus.text = "Laya öğrendi";
+                _teachCloseAt = Time.unscaledTime + 1.2f;
+            }
+            else
+            {
+                _teachStatus.color = Red;
+                _teachStatus.text = res.Cancelled ? "İptal edildi." : FriendlyError(res);
+            }
         }
 
         void BuildHint(TacticalHUDController hud)

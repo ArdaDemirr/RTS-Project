@@ -21,7 +21,8 @@ namespace Emberfront.AI.Snapshot
         const int MaxStored = 200;
 
         sealed class Entry { public string Type, Zone, DefId; public float Time; }
-        sealed class UnitRec { public string Def, Zone; public int Hp; }
+        const float ArmyDestroyedWindow = 30f;
+        sealed class UnitRec { public string Def, Zone; public int Hp; public bool Military; }
         sealed class BuildingRec { public string Def, Zone; public int Hp; public bool Constructed; }
 
         static readonly List<Entry> _events = new List<Entry>();
@@ -31,6 +32,8 @@ namespace Emberfront.AI.Snapshot
         static readonly HashSet<string> _enemiesNow = new HashSet<string>();
         static readonly Dictionary<string, float> _lastSpotted = new Dictionary<string, float>();
         static readonly Dictionary<string, float> _lastAttack = new Dictionary<string, float>();
+        static Dictionary<Unit, UnitRec> _enemyVisible = new Dictionary<Unit, UnitRec>();
+        static int _enemyMilitary, _age;
         static PlayerSlot _slot = PlayerSlot.None;
         static bool _baselined, _popCapped;
         static float _lastPoll = float.NegativeInfinity;
@@ -68,6 +71,10 @@ namespace Emberfront.AI.Snapshot
             _enemiesNow.Clear();
             _lastSpotted.Clear();
             _lastAttack.Clear();
+            _enemyVisible.Clear();
+            _enemyMilitary = 0;
+            _age = 0;
+            AiSnapshotBuilder.ResetMemory();
             _slot = PlayerSlot.None;
             _baselined = false;
             _popCapped = false;
@@ -190,12 +197,19 @@ namespace Emberfront.AI.Snapshot
                     if (_researched.Add(t.id) && !baseline) Record("research_completed", null, t.id, now);
                 }
 
+                int age = Mathf.Max(1, ps.Age);
+                if (_age > 0 && age > _age && !baseline) Record("age_up", null, "age_" + age, now);
+                _age = age;
+
                 bool capped = ps.PopCap > 0 && ps.Population >= ps.PopCap;
                 if (capped && !_popCapped && !baseline) Record("pop_cap_reached", null, null, now);
                 _popCapped = capped;
             }
 
             // Enemies that just came into view (same fog-filtered list the snapshot uses)
+            DiffEnemyKills(slot, now, baseline);
+            AiSnapshotBuilder.BuildEnemyTownCenter(slot);   // refreshes the last-seen town center memory
+
             _enemiesNow.Clear();
             foreach (var e in AiSnapshotBuilder.BuildVisibleEnemies(slot))
             {
@@ -208,6 +222,64 @@ namespace Emberfront.AI.Snapshot
             }
 
             _baselined = true;
+        }
+
+        /// <summary>
+        /// Enemy units that were visible at the previous poll and are now dead/destroyed = enemy_unit_killed (a unit that merely
+        /// walked into the fog is still alive, so it is not counted). The game has no per-unit death hook that works on an
+        /// online client, so this diffs the mirrored state like the other events. enemy_army_destroyed fires when the visible
+        /// enemy military count falls from &gt;0 to 0 in a poll where a military enemy died and a kill happened in the last 30 s.
+        /// </summary>
+        static void DiffEnemyKills(PlayerSlot slot, float now, bool baseline)
+        {
+            var vis = AiSnapshotBuilder.Vis();
+            var seen = new Dictionary<Unit, UnitRec>(_enemyVisible.Count + 8);
+            int militaryNow = 0;
+            if (vis != null)
+            {
+                var units = AiSnapshotBuilder.AllUnits();
+                for (int i = 0; i < units.Count; i++)
+                {
+                    var u = units[i];
+                    if (u == null || u.IsDead || u.Owner == slot || (u.Owner != PlayerSlot.P1 && u.Owner != PlayerSlot.P2)) continue;
+                    if (string.IsNullOrEmpty(u.UnitId) || !vis.IsVisibleTo(slot, u.transform.position)) continue;
+                    bool mil = IsMilitary(u.Role);
+                    seen[u] = new UnitRec { Def = u.UnitId, Zone = ZoneMap.ZoneOf(u.transform.position), Military = mil };
+                    if (mil) militaryNow++;
+                }
+            }
+
+            if (!baseline)
+            {
+                int militaryKilled = 0;
+                foreach (var kv in _enemyVisible)
+                {
+                    if (seen.ContainsKey(kv.Key)) continue;
+                    if (kv.Key != null && !kv.Key.IsDead) continue;   // still alive, just left our sight
+                    Record("enemy_unit_killed", kv.Value.Zone, kv.Value.Def, now);
+                    if (kv.Value.Military) militaryKilled++;
+                }
+                if (_enemyMilitary > 0 && militaryNow == 0 && militaryKilled > 0 && KilledWithin(now, ArmyDestroyedWindow))
+                {
+                    string zone = null;
+                    foreach (var kv in _enemyVisible) if (kv.Value.Military) { zone = kv.Value.Zone; break; }
+                    Record("enemy_army_destroyed", zone, null, now);
+                }
+            }
+            _enemyVisible = seen;
+            _enemyMilitary = militaryNow;
+        }
+
+        static bool IsMilitary(UnitRole r) => r != UnitRole.Worker && r != UnitRole.Animal && r != UnitRole.Beast;
+
+        static bool KilledWithin(float now, float window)
+        {
+            for (int i = _events.Count - 1; i >= 0; i--)
+            {
+                if (now - _events[i].Time > window) break;
+                if (_events[i].Type == "enemy_unit_killed") return true;
+            }
+            return false;
         }
 
         static void NoteAttack(string zone, float now)

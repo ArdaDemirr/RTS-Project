@@ -100,7 +100,9 @@ def start_rag_warm() -> threading.Thread | None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     start_rag_warm()
-    warm = asyncio.create_task(_warmup()) if env("GATEWAY_WARMUP", "1") == "1" else None
+    if laya_enabled():  # load torch + laya.pt + move book off the request path
+        threading.Thread(target=get_laya, name="laya-warm", daemon=True).start()
+    warm =asyncio.create_task(_warmup()) if env("GATEWAY_WARMUP", "1") == "1" else None
     yield
     if warm is not None:
         warm.cancel()
@@ -166,6 +168,19 @@ class AskBody(BaseModel):
     snapshot: dict[str, Any]
 
 
+class LayaBody(BaseModel):
+    match_id: str = Field(default="laya", min_length=1, max_length=64)
+    question: str | None = Field(default=None, max_length=500)  # accepted (same body as /v1/ask), not used
+    snapshot: dict[str, Any]
+
+
+class LayaTeachBody(BaseModel):
+    match_id: str = Field(default="laya", min_length=1, max_length=64)
+    snapshot: dict[str, Any]
+    heads: dict[str, str | None]
+    note: str = Field(default="", max_length=300)
+
+
 class DecisionBody(BaseModel):
     match_id: str = Field(min_length=1, max_length=64)
     plan_id: str = Field(min_length=1, max_length=64)
@@ -207,14 +222,73 @@ async def health(service: AgentService = Depends(get_service)) -> dict[str, Any]
     return {"status": "ok", "llm": service.llm_name, "mcp_tools": service.mcp_tools, "agent_version": AGENT_VERSION}
 
 
-@app.post("/v1/ask", dependencies=[Depends(require_token)])
-async def ask(body: AskBody, request: Request, service: AgentService = Depends(get_service)) -> JSONResponse:
-    t0 = time.perf_counter()
-    errors = sorted(_snapshot_validator.iter_errors(body.snapshot), key=lambda e: list(e.path))
+def check_snapshot(snapshot: dict[str, Any]) -> None:
+    errors = sorted(_snapshot_validator.iter_errors(snapshot), key=lambda e: list(e.path))
     if errors:
         detail = [{"loc": ["body", "snapshot", *[str(p) for p in e.path]], "msg": e.message[:200]}
                   for e in errors[:5]]
         raise HTTPException(status_code=422, detail=detail)
+
+
+# ---------------------------------------------------------------- Laya (fast decision layer, ai/laya)
+
+def get_laya():
+    """The process-wide Laya (torch + laya.pt + move_book.json); None when unavailable (logged once)."""
+    try:
+        from laya.runtime import get_laya as _get
+        return _get()
+    except Exception as e:  # noqa: BLE001  missing torch / laya.pt must never break /v1/ask
+        log.warning("Laya unavailable: %s", e)
+        return None
+
+
+def laya_enabled() -> bool:
+    return env("LAYA_ENABLED", "1") == "1"
+
+
+def laya_sidecar(session_file: Path, decision: dict[str, Any] | None) -> None:
+    """Neighbor hint for the agent's first message (agent.service.load_situation reads it) when Laya is not confident."""
+    from laya.runtime import hint_text
+    side = session_file.with_suffix(".laya.txt")
+    if decision is not None and not decision["confident"] and decision["neighbors"]:
+        side.write_text(hint_text(decision), encoding="utf-8")
+    elif side.exists():
+        side.unlink()
+
+
+@app.post("/v1/laya", dependencies=[Depends(require_token)])
+async def laya_decide(body: LayaBody, laya=Depends(get_laya)) -> JSONResponse:
+    check_snapshot(body.snapshot)
+    if laya is None:
+        raise HTTPException(status_code=503, detail="Laya unavailable (torch or ai/laya/laya.pt missing)")
+    d = await asyncio.to_thread(laya.decide, body.snapshot)
+    out = {k: d[k] for k in ("heads", "reasons", "confidence", "head_confidence", "novelty", "confident", "phase",
+                             "plan", "neighbors", "legal", "book_size", "ms")}
+    write_log({"endpoint": "/v1/laya", "match_id": body.match_id, "status": 200, "heads": d["heads"],
+               "confidence": d["confidence"], "novelty": d["novelty"], "confident": d["confident"], "ms": d["ms"]})
+    return JSONResponse(out)
+
+
+@app.post("/v1/laya/teach", dependencies=[Depends(require_token)])
+async def laya_teach(body: LayaTeachBody, laya=Depends(get_laya)) -> JSONResponse:
+    check_snapshot(body.snapshot)
+    if laya is None:
+        raise HTTPException(status_code=503, detail="Laya unavailable (torch or ai/laya/laya.pt missing)")
+    from laya.runtime import TeachError
+    try:
+        r = await asyncio.to_thread(laya.teach, body.snapshot, body.heads, body.note)
+    except TeachError as e:
+        write_log({"endpoint": "/v1/laya/teach", "match_id": body.match_id, "status": 422, "error": str(e)})
+        raise HTTPException(status_code=422, detail=str(e))
+    write_log({"endpoint": "/v1/laya/teach", "match_id": body.match_id, "status": 200, "heads": r["example"]["heads"],
+               "book_size": r["book_size"]})
+    return JSONResponse(r)
+
+
+@app.post("/v1/ask", dependencies=[Depends(require_token)])
+async def ask(body: AskBody, request: Request, service: AgentService = Depends(get_service)) -> JSONResponse:
+    t0 = time.perf_counter()
+    check_snapshot(body.snapshot)
 
     pre_warnings: list[str] = []
     age = None
@@ -239,6 +313,16 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
                              warnings=[BLOCKED_WARNING])
     else:
         session_file = write_session(body.match_id, body.snapshot)
+        if laya_enabled():  # retrieval by Laya, reasoning by the LLM: neighbors go in when Laya is not confident
+            try:
+                laya = get_laya()
+                decision = await asyncio.to_thread(laya.decide, body.snapshot) if laya else None
+                laya_sidecar(session_file, decision)
+                if decision is not None:
+                    log_entry.update(laya_confident=decision["confident"], laya_confidence=decision["confidence"],
+                                     laya_novelty=decision["novelty"])
+            except Exception as e:  # noqa: BLE001
+                log.warning("Laya hint skipped: %s", e)
         try:
             result = await asyncio.wait_for(service.ask(body.question, route, session_file), agent_timeout_s())
         except asyncio.TimeoutError:

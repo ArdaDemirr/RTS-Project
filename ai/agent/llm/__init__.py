@@ -29,12 +29,20 @@ def _keep_alive(value: str) -> str | int:
         return v or "30m"
 
 
+def _temperature() -> float:
+    """LLM_TEMPERATURE (default 0: the same state gets the same advice). Bad values fall back to 0."""
+    try:
+        return max(0.0, min(2.0, float(env("LLM_TEMPERATURE", "0"))))
+    except ValueError:
+        return 0.0
+
+
 def _ollama() -> OpenAICompatLLM:
     base = env("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/") + "/v1"
     # keep_alive: Ollama unloads an idle model after 5 min by default; a reload costs ~5-15 s on the next question.
     # Every request (and the gateway warm-up) renews this timer. "-1" = never unload, "0" = unload at once.
     return OpenAICompatLLM("ollama", base, env("OLLAMA_MODEL", "llama3.1:8b"),
-                           timeout_s=float(env("OLLAMA_TIMEOUT_S", "30")),
+                           timeout_s=float(env("OLLAMA_TIMEOUT_S", "30")), temperature=_temperature(),
                            extra_body={"keep_alive": _keep_alive(env("OLLAMA_KEEP_ALIVE", "30m"))},
                            max_tokens=int(env("OLLAMA_MAX_TOKENS", "300")))  # compact plans use ~60-150 tokens; caps a runaway
 
@@ -54,7 +62,8 @@ def _groq(first: bool = False) -> OpenAICompatLLM | None:
         return None
     model = env("GROQ_MODEL", DEFAULT_GROQ_MODEL)
     return OpenAICompatLLM("groq", env("GROQ_URL", GROQ_URL), model, api_key=key,
-                           timeout_s=float(env("GROQ_TIMEOUT_S", "10")), extra_body=_groq_reasoning(model),
+                           timeout_s=float(env("GROQ_TIMEOUT_S", "10")), temperature=_temperature(),
+                           extra_body=_groq_reasoning(model),
                            max_tokens=int(env("GROQ_MAX_TOKENS", "600")),
                            retry_429=not first, budget_guard=first,
                            # groq-first: a dead / silent Groq costs one question at most this long, then Ollama

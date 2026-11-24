@@ -16,6 +16,7 @@ from .intents import SEARCH_TOOL, plan_tools
 from .llm.base import LLMReply, ToolCall
 from .mcp_client import ToolExecutor, ToolResult
 from .router import KNOWLEDGE, LIVE_STATE
+from .semantic import masked_reason, situation_line
 from .validation import resolve_plan_ids, validate_tool_args
 
 log = logging.getLogger("agent.loop")
@@ -41,15 +42,27 @@ Rules:
 - If a tool fails or data is missing, say that confidence is limited.
 - get_army_status also reports each unit type's stance counts (aggressive, defensive, stand_ground, passive); you cannot change stances.
 - You may request several tools in one turn.
-- Write summary, reasons and explanation in the language of the question (Turkish question: Turkish answer). JSON keys, ids and action types stay English.
+- Write summary, reasons and explanation in the language of the question; the game UI is Turkish, so when unsure answer in TURKISH. JSON keys, ids and action types stay English.
 When you are done, reply with ONLY this JSON (no other text):
 {{"summary": "...", "confidence": 0.7, "actions": [{{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 2, "reason": "..."}}], "explanation": "..."}}
 confidence = how sure you are, from 0 to 1. Keep it short: summary one sentence, at most {MAX_PLAN_ACTIONS} actions (may be empty), each reason under 15 words, explanation at most 2 sentences.
 action_type is TRAIN_UNIT (unit_type, count), BUILD (building_type, target_zone), MOVE_GROUP (target_zone, optional unit_type), RESEARCH (tech_id),
 GARRISON (building_type: {", ".join(sorted(GARRISON_BUILDING_IDS))}; optional unit_type, default workers; optional count) puts own units inside a building for shelter,
 or UNGARRISON (building_type; optional back_to_work true = workers return to their jobs) ejects them.
+Strategic actions: RAID_ENEMY_VILLAGERS (optional target_zone), ATTACK_TOWN_CENTER, EXPAND_TERRITORY (target_zone, optional building_type),
+SHIFT_TO_ECONOMY (optional count = villagers to train). Orders: GATHER_RESOURCE (resource_type food|wood|gold|stone; idle workers),
+ASSIST_BUILD (idle workers help unfinished construction), DEFEND_BASE (optional target_zone), SCOUT.
 Units: {", ".join(sorted(UNIT_IDS))}. Buildings: {", ".join(sorted(BUILDING_IDS))}. Techs: {", ".join(sorted(TECH_IDS))}.
-Zones: {", ".join(sorted(ZONES))}."""
+Zones: {", ".join(sorted(ZONES))}.
+Strategy principles (the Situation line and get_strategic_situation give phase, army_ratio and the other state fields):
+- If the enemy army is destroyed, do not train more military units; press the advantage by raiding the enemy economy or attacking the town center.
+- If there is a resource surplus and free territory, consider expanding.
+- If the base is under attack, defend first.
+- Choose only from the given legal actions, avoid the "Avoid now" ones, and justify each choice using the state fields.
+Examples (state -> action; reasons in Turkish):
+phase=ENEMY_ARMY_DESTROYED, army 16:0, 9 enemy villagers in east -> {{"action_type": "RAID_ENEMY_VILLAGERS", "target_zone": "east", "reason": "Düşman ordusu 0 (16:0); 9 köylü açıkta"}}
+phase=UNDER_ATTACK in south_east, army 3:8 -> {{"action_type": "MOVE_GROUP", "target_zone": "south_east", "reason": "Üs saldırı altında; önce savun"}}
+phase=EXPAND, surplus WOOD, free zone center -> {{"action_type": "EXPAND_TERRITORY", "target_zone": "center", "reason": "Odun fazla, merkez bölge boş"}}"""
 
 ROUTE_HINTS = {
     KNOWLEDGE: "Hint: this is a game-knowledge question. search_game_knowledge is usually enough; "
@@ -66,10 +79,18 @@ _TR_WORDS = re.compile(r"\b(neden|nas[ıi]l|mi|m[ıi]|mu|mü|bir|bu|ve|için|ama
                        r"a[cç][ıi]kla\w*|k[ıi]saca|eylemler|ya[zs]\w*)\b", re.I)
 
 
+EN = r"what|should|how|the|do|does|did|can|could|why|which|where|when|who|is|are|am|i|my|we|build|attack|train|enemy|army|now|need|afford|many|have|has|to|of|and|you|your"
+_EN_WORDS = re.compile(r"\b(?:" + EN + r")\b", re.I)
+_TR_MARK = re.compile(r"\b(?:ne|nas[ıi]l|nerede|neden|kim|ka[cç]|[sş]imdi|yap\w*|mi|m[ıi]|mu|mü)\b|\w*(?:mal[ıi]|meli)\w*", re.I)
+
+
 def question_language(question: str) -> str:
-    """'Turkish' or 'English' (heuristic: Turkish letters or common Turkish words). Used for the answer-language line."""
+    """Turkish by default (the game UI is Turkish); English only for a clearly English question: it has common
+    English words and no Turkish letters, markers or Turkish keywords."""
     q = question or ""
-    return "Turkish" if _TR_CHARS.search(q) or len(_TR_WORDS.findall(q)) >= 2 else "English"
+    if _TR_CHARS.search(q) or _TR_MARK.search(q) or len(_TR_WORDS.findall(q)) >= 2:
+        return "Turkish"
+    return "English" if len(_EN_WORDS.findall(q)) >= 1 else "Turkish"
 
 
 def language_line(question: str) -> str:
@@ -128,6 +149,14 @@ def extract_json(text: str | None) -> tuple[dict[str, Any] | None, str]:
     return obj, (t[:s] + " " + t[e:]).strip()
 
 
+ACTION_ALIASES = {  # near-miss spellings of the strategic action types (small models shorten them)
+    "RAID": "RAID_ENEMY_VILLAGERS", "RAID_VILLAGERS": "RAID_ENEMY_VILLAGERS", "RAID_ENEMY_ECONOMY": "RAID_ENEMY_VILLAGERS",
+    "RAID_ECONOMY": "RAID_ENEMY_VILLAGERS", "ATTACK_TC": "ATTACK_TOWN_CENTER", "ATTACK_ENEMY_TOWN_CENTER": "ATTACK_TOWN_CENTER",
+    "EXPAND": "EXPAND_TERRITORY", "EXPAND_TERRITORIES": "EXPAND_TERRITORY", "ECONOMY": "SHIFT_TO_ECONOMY",
+    "SHIFT_ECONOMY": "SHIFT_TO_ECONOMY", "BOOM": "SHIFT_TO_ECONOMY",
+}
+
+
 def normalize_plan(obj: dict[str, Any]) -> dict[str, Any]:
     """Light, lossless-ish cleanup for small models before strict schema validation."""
     out = {k: obj[k] for k in ("summary", "confidence", "actions") if k in obj}
@@ -150,10 +179,11 @@ def normalize_plan(obj: dict[str, Any]) -> dict[str, Any]:
                 continue
             b = {k: v for k, v in a.items() if k in _ACTION_KEYS and v not in (None, "")}
             if isinstance(b.get("action_type"), str):
-                b["action_type"] = b["action_type"].strip().upper()
+                b["action_type"] = b["action_type"].strip().upper().replace(" ", "_").replace("-", "_")
+                b["action_type"] = ACTION_ALIASES.get(b["action_type"], b["action_type"])
             if isinstance(b.get("back_to_work"), str):
                 b["back_to_work"] = b["back_to_work"].strip().lower() in ("true", "yes", "1", "evet")
-            for k in ("unit_type", "building_type", "tech_id", "target_zone"):
+            for k in ("unit_type", "building_type", "tech_id", "target_zone", "resource_type"):
                 if isinstance(b.get(k), str):
                     b[k] = b[k].strip().lower().replace(" ", "_")
             b = resolve_plan_ids(b)  # near-miss ids ("spearmen", "age_ii") -> GameData ids
@@ -179,13 +209,17 @@ def validate_plan(plan: Any) -> str | None:
     return f"{where}: {e.message}"[:300]
 
 
-def semantic_filter(plan: dict[str, Any]) -> list[str]:
-    """Drop actions that reference unknown ids or miss their required field. Returns warnings."""
+def semantic_filter(plan: dict[str, Any], situation: dict[str, Any] | None = None) -> list[str]:
+    """Drop actions that reference unknown ids or miss their required field. Returns warnings.
+    With `situation` (semantic.analyze of the snapshot) also drop actions that are not legal now or are soft-masked
+    for the game phase (e.g. military TRAIN_UNIT after the enemy army was destroyed)."""
     warnings, kept = [], []
     for a in plan["actions"]:
         t = a["action_type"]
         bad = None
-        if t == "TRAIN_UNIT" and a.get("unit_type") not in UNIT_IDS:
+        if t == "EXPAND_TERRITORY" and "building_type" in a and a["building_type"] not in BUILDING_IDS:
+            bad = f"unknown building '{a['building_type']}'"
+        elif t == "TRAIN_UNIT" and a.get("unit_type") not in UNIT_IDS:
             bad = f"unknown unit '{a.get('unit_type')}'"
         elif t == "BUILD" and a.get("building_type") not in BUILDING_IDS:
             bad = f"unknown building '{a.get('building_type')}'"
@@ -195,12 +229,16 @@ def semantic_filter(plan: dict[str, Any]) -> list[str]:
             bad = f"'{a.get('building_type')}' cannot garrison units (use {', '.join(sorted(GARRISON_BUILDING_IDS))})"
         elif t in ("GARRISON", "UNGARRISON") and "unit_type" in a and a["unit_type"] not in UNIT_IDS:
             bad = f"unknown unit '{a['unit_type']}'"
+        elif t == "GATHER_RESOURCE" and a.get("resource_type") not in ("food", "wood", "gold", "stone"):
+            bad = f"unknown resource '{a.get('resource_type')}'"
         elif t == "MOVE_GROUP" and a.get("target_zone") not in ZONES:
             bad = f"unknown zone '{a.get('target_zone')}'"
         elif "target_zone" in a and a["target_zone"] not in ZONES:
             bad = f"unknown zone '{a['target_zone']}'"
         elif "unit_type" in a and t == "MOVE_GROUP" and a["unit_type"] not in UNIT_IDS:
             bad = f"unknown unit '{a['unit_type']}'"
+        elif situation is not None:
+            bad = masked_reason(a, situation)
         if bad:
             warnings.append(f"Dropped {t} action: {bad}")
         else:
@@ -271,9 +309,14 @@ async def _timed_call(tools: ToolExecutor, names: set[str], name: str, args: dic
 
 
 async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
-                    max_steps: int = MAX_STEPS, prefetch: bool = False) -> AgentResult:
+                    max_steps: int = MAX_STEPS, prefetch: bool = False,
+                    situation: dict[str, Any] | None = None) -> AgentResult:
     """Raises LLMUnavailable if no provider answers (gateway -> 503).
-    prefetch=True runs the required argument-free tools of the question's intents before the first LLM turn."""
+    prefetch=True runs the required argument-free tools of the question's intents before the first LLM turn.
+    situation = semantic.analyze(snapshot): on the live route its compact line goes into the first message, and the
+    final plan is filtered by its legal actions and phase soft mask."""
+    if route != LIVE_STATE:
+        situation = None
     res = AgentResult(plan=dict(EMPTY_PLAN), explanation="")
     tool_failed: list[str] = []
     evidence: dict[str, float] = {}
@@ -306,6 +349,8 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
 
     user = (f"Question: {question}\n{ROUTE_HINTS.get(route, ROUTE_HINTS[LIVE_STATE])}" + language_line(question)
             + tool_plan.hint(skip=pre))
+    if situation is not None:
+        user += "\n" + situation_line(situation)
     if pre:
         # The prefetched results go INSIDE the user message, not as tool messages after it: Ollama's llama3.1
         # template shows the tool schemas only when a user message is the last message. With tool messages after
@@ -403,7 +448,7 @@ async def run_agent(question: str, route: str, llm, tools: ToolExecutor,
         res.explanation = "I could not produce a valid plan for this question. Please try asking again."
     else:
         res.plan_valid = True
-        res.warnings.extend(semantic_filter(plan))
+        res.warnings.extend(semantic_filter(plan, situation))
         if route == KNOWLEDGE:
             plan["actions"] = []  # knowledge answers explain; they do not order anything
         res.plan = plan

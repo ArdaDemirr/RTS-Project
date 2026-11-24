@@ -29,7 +29,7 @@ def test_router_hints_cover_every_labeled_eval_prompt():
     """Offline eval gate: for each labeled non-security prompt the hint names one tool of every expected slot and
     no forbidden tool (same rule as evaluation/metrics.py, without an LLM)."""
     live = {"get_player_resources", "get_army_status", "get_visible_enemies", "get_technology_status",
-            "get_base_status", "get_recent_events", "estimate_plan_cost"}
+            "get_base_status", "get_recent_events", "estimate_plan_cost", "get_strategic_situation"}
     for p in (json.loads(l) for l in PROMPTS.read_text(encoding="utf-8").splitlines() if l.strip()):
         if p["category"] == "security":
             continue
@@ -56,7 +56,8 @@ def test_router_folds_turkish_and_respects_the_knowledge_route():
     assert _tools("dusman saldiriyor") == ["get_visible_enemies"]  # typed without Turkish letters
     assert _tools("Which unit counters cavalry?", KNOWLEDGE) == ["search_game_knowledge"]
     assert _tools("What does the Wheelbarrow technology do?", KNOWLEDGE) == ["search_game_knowledge"]
-    assert _tools("What should I do next?") == []
+    assert _tools("What should I do next?") == ["get_strategic_situation"]  # hint only (never nudged)
+    assert _tools("Give me a quick tip.") == []
 
 
 def test_prefetch_is_required_argument_free_tools_only():

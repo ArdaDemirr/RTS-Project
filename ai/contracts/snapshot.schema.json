@@ -82,11 +82,20 @@
       "items": {
         "type": "object", "additionalProperties": false, "required": ["type", "seconds_ago"],
         "properties": {
-          "type": { "enum": ["under_attack", "unit_lost", "building_lost", "building_completed", "training_completed", "research_completed", "enemy_spotted", "pop_cap_reached"] },
+          "type": { "enum": ["under_attack", "unit_lost", "building_lost", "building_completed", "training_completed", "research_completed", "enemy_spotted", "pop_cap_reached", "enemy_unit_killed", "enemy_army_destroyed", "age_up"] },
           "zone": { "type": "string" },
           "def_id": { "type": "string" },
           "seconds_ago": { "type": "number", "minimum": 0 }
         }
+      }
+    },
+    "enemy_town_center": {
+      "description": "Optional. Enemy town center currently visible, or last seen (visible=false, hp from that sighting). Omitted/null if never seen.",
+      "type": ["object", "null"], "additionalProperties": false, "required": ["hp_pct", "zone", "visible"],
+      "properties": {
+        "hp_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "zone": { "type": "string" },
+        "visible": { "type": "boolean" }
       }
     }
   }
