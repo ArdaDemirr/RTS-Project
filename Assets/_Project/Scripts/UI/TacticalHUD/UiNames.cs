@@ -53,7 +53,7 @@ namespace Emberfront.UI.TacticalHUD
             { "barracks", "Mızraklı ve kılıççı gibi piyadeleri eğitir." },
             { "archery_range", "Okçu ve atlı okçu eğitir." },
             { "stable", "Süvari ve şövalye eğitir." },
-            { "farm", "Tükenmeyen Gıda kaynağı; işçi çalıştırır." },
+            { "farm", "250 Gıda sağlayan tarla; tükendiğinde yok olur." },
             { "lumber_camp", "Odun teslim noktası; oduncular yakında çalışsın." },
             { "mining_camp", "Altın ve Taş teslim noktası; madenciler yakında çalışsın." },
             { "watch_tower", "Çevreyi gözetler ve yaklaşan düşmana ok atar." },

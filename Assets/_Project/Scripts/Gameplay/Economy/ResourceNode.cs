@@ -407,6 +407,23 @@ namespace Emberfront.Gameplay
             ));
 
             // Sinking/collapsing animation or destroy
+            ResolveFarm();
+            if (_isFarmField && _farm != null)
+            {
+                // TASKS 7.33 (AoE2 finite farms): when a farm's food runs out, remove the entire farm building.
+                var farmGo = _farm.gameObject;
+                if (!Application.isPlaying)
+                {
+                    DestroyImmediate(farmGo);
+                }
+                else
+                {
+                    RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.4f, new Color(0.68f, 0.56f, 0.30f, 0.85f), 1.4f);
+                    EntitySpawner.Destroy(farmGo);
+                }
+                return;
+            }
+
             if (!Application.isPlaying)
             {
                 DestroyImmediate(gameObject);

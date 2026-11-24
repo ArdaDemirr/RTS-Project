@@ -6,7 +6,7 @@
     { "id": "berry_bush",  "resource": "food", "amount": 200, "gather_rate": 1.1, "infinite": false, "description": "A berry bush; a quick early food source." },
     { "id": "gold_mine",   "resource": "gold", "amount": 800, "gather_rate": 0.8, "infinite": false, "description": "A gold deposit; slow but valuable." },
     { "id": "stone_mine",  "resource": "stone", "amount": 500, "gather_rate": 0.75, "infinite": false, "description": "A stone quarry; mined like gold, pays for towers, walls, castles and wonders." },
-    { "id": "farm_field",  "resource": "food", "amount": 0,   "gather_rate": 0.8, "infinite": true,  "description": "Farm field; unlimited food (COULD, requires farm building)." },
+    { "id": "farm_field",  "resource": "food", "amount": 250, "gather_rate": 0.8, "infinite": false, "description": "Farm field; finite food source (AoE2 style, 250 Food) that depletes and disappears when exhausted." },
     { "id": "food_carcass","resource": "food", "amount": 150, "gather_rate": 1.2, "infinite": false, "description": "Hunted animal carcass; valuable source of food meat." }
   ]
 }
