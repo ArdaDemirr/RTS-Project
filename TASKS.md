@@ -156,9 +156,6 @@
   - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
 - [ ] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonlarının (dizilim, mesafe ve çember çakışması) düzeltilmesi (`7.10` & `8.6` ile koordineli).
-- [ ] **7.26. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States):**
-  - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) eklenmesi.
-  - **Not:** Can bunu yapmak isterse, öncesinde Arda'ya sorması tavsiye edilir.
 - [ ] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
   - Oyundaki metinlerin hem kötü hem de bulanık görünmesi sorununun çözülmesi (TextMeshPro SDF/atlas çözünürlüğü, font seçimi ve keskinlik iyileştirmesi).
 - [ ] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
@@ -194,6 +191,38 @@
 - [ ] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**
   - İşçilerin evlerinin yanındaki maden ocağı (altın vb.) tükendiğinde henüz keşfedilmemiş savaş sisinin içindeki başka bir altın node'unu otomatik bulup gitmesinin engellenmesi.
   - Kaynak keşfedilmiş olsa bile işçilerin başka bir kaynağa otomatik yürümemesi; kendi topladıkları kaynak bittiğinde yeni kaynağa geçmeyip boşta kalması (o yere dönüp orada beklememeleri).
+
+---
+
+### 🤖 9. Yapay Zeka (AI), MCP & Laya Karar Mimarisi (Can'a Özel İletim)
+
+> **📌 Can İçin Koordinasyon Notu:** Laya ve MCP karar mimarisi üzerinde geliştirme yapmaya başlamadan önce tasarım ve önceden tanımlı durumlar (predefined states) konusunda **Arda'ya danışılması tavsiye edilir**. Aşağıdaki yapı, MCP/AI tarafında nihai (ultimate) olarak kurulması gereken mimariyi özetler.
+
+- [ ] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — Önce Arda'ya Sorulmalı):**
+  - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) belirlenip sisteme eklenmesi.
+- [ ] **9.2. Ultimate MCP & Laya Hibrit Karar Mimarisi — MCP Kısmında Ne Yapılmalı? (Can İçin Nihai Mimari):**
+  - **1. Laya'nın Doğası: Eğitim (Training) vs. Öğretim (Teaching):**
+    - *Laya Kodlayıcısı (`laya_train.py` → `laya.pt`, Eğitilen Bileşen):* LeJEPA yöntemiyle öz-denetimli (self-supervised, etiketsiz) eğitilen küçük bir MLP'dir. Hangi durumda hangi hamlenin yapılacağını değil, yalnızca hangi oyun durumlarının birbirine benzediğini öğrenir (CPU'da ~30 sn sürer, tek seferliktir; yalnızca state yapısı köklü değişirse yinelenir).
+    - *Hamle Belleği (`move_book.json` + Oyun İçi `T` Tuşu, Öğretilen Bileşen):* Model ağırlıklarına dokunulmadan ~1.000 örnek + oyun içi `T` tuşuyla öğretilen örnekler hafızaya eklenir. Kararlar en yakın komşular (kNN) arasında benzerlik ağırlıklı oylamayla alınır; yeni eklenen örnek yeniden eğitime gerek kalmadan anında etkili olur.
+  - **2. Laya + Yerel LLM Hibrit Eskalasyon & Gerçek RAG Mimarisi:**
+    - *Yüksek Güven (`confidence ≥ 0.6` ve `novelty < 0.25`):* Laya'nın kararı birkaç milisaniye (~0.1 sn) gecikmeyle doğrudan kullanılır.
+    - *Düşük Güven veya Yüksek Yenilik:* İstek Ollama üzerinden yerel çalışan büyük dil modeline (Qwen, DeepSeek, Llama vb.) aktarılır. Modele *mevcut yorumlanmış state + legal actions listesi + Laya'nın bulduğu en yakın örneklerin notları* bağlam olarak verilir (**Gerçek RAG:** erişimi Laya yapar, erişilen kanıtlar üzerinde akıl yürütmeyi LLM yapar).
+  - **3. Üç Katmanlı Hızlı ve Doğru Karar Mimarisi (*Hız Laya'dan, Kalite LLM'den, Doğruluk Kurallardan*):**
+    - *Katman 1 — Legal Action Mask (Kurallar, Anlık):* Her karardan önce oyun kurallarına göre yalnızca yapılabilir hamle kümesi hesaplanır (ör. nüfus sınırdayken `TRAIN_VILLAGER`, `TRAIN_ARCHER`, `TRAIN_SOLDIER` listeden çıkarılır, `BUILD_HOUSE` seçilebilir kalır). İmkânsız hamle önerilmesi olanaksızlaşır.
+    - *Katman 2 — Factorized Action Space (Ayrıştırılmış Hamle Uzayı, Laya ~0.1 sn):* ~1.000 düz hamle kombinasyonu (hamle başına 1 örnek düşüp kNN'i bozduğu için) 3 bağımsız başlığa (head) bölünür; hedef/konum parametreleri (en yakın orman, görünen en zayıf düşman grubu vb.) oyun tarafından deterministik doldurulur:
+      - `Production`: `TRAIN_VILLAGER`, `TRAIN_ARCHER`, `TRAIN_SOLDIER`, `BUILD_HOUSE`, `BUILD_TOWER`, `NONE` (+ `reason`)
+      - `Workers`: `GATHER_FOOD`, `GATHER_WOOD`, `GATHER_GOLD`, `BUILD`, `FLEE_TO_BASE` (+ `reason`)
+      - `Army`: `ATTACK`, `DEFEND_BASE`, `RETREAT`, `SCOUT`, `HOLD` (+ `reason`)
+    - *Katman 3 — LLM Teaching (Knowledge Distillation) & Eşzamansız Runtime:*
+      - **Offline (Öğretmen → Öğrenci):** Karar başına 15–20 sn süren büyük LLM (örn. Qwen), çevrimdışı bir script ile üretilen binlerce temsili oyun durumu üzerinde legal action listesiyle sorgulanır; doğrulanan yanıtlar Laya'nın belleğine kaydedilir.
+      - **Runtime (Kesintisiz Oyun):** LLM hiçbir zaman kritik yol (critical path) üzerinde yer almaz ve oyunu bekletmez. Oyuncu *"What should I do?"* dediğinde Laya'nın önerisi gerekçesiyle anında ekranda gösterilir; LLM aynı soruyu arka planda işleyip birkaç saniye sonra daha ayrıntılı strateji önerisini ekler.
+  - **4. Bağlama Uygunsuz LLM Önerilerinin Çözümü (Neden Düşman Ordusu Yokken Hâlâ Okçu Öneriyor?):**
+    - *Kök Nedenler:* Ham sayısal state'in (`food: 800, soldiers: 12`) durumun anlamını taşımaması, modelin geçmiş hafızasının olmaması (20 sn önce düşman ordusunun yok edildiğini bilmemesi), 8B modellerin `enemyUnits: 0` gibi ham sayılardan stratejik çıkarım yapamaması, legal mask'ın mantıksız hamleleri elememesi ve sorunun stratejik ilkelerden yoksun olması.
+    - *(a) Türetilmiş Anlamsal (Semantic) State Alanları:* Ham sayılar yerine yorumlanmış state gönderilmeli: `phase` (`"ENEMY_ARMY_DESTROYED"`), `myArmyStrength`, `enemyArmyStrength`, `armyRatio` (`"16:0"`), `enemyVillagersVisible`, `enemyTownCenterHealth`, `resourceSurplus` (`"FOOD"`), `freeTerritory` (`true`) ve `recentEvents` (`["Enemy army destroyed 20 s ago", "Enemy villagers gathering near their base"]`).
+    - *(b) Kural Tabanlı Oyun Evreleri (`Game Phase`):* Basit kurallarla mevcut aşama hesaplanmalı: `EARLY_ECONOMY`, `UNDER_ATTACK`, `ARMY_ADVANTAGE`, `ENEMY_ARMY_DESTROYED`, `EXPAND`.
+    - *(c) Amaç Odaklı Stratejik Hamleler:* Düşük seviye hamlelerin yanına üst seviye stratejik hamleler eklenmeli: `RAID_ENEMY_VILLAGERS`, `ATTACK_TOWN_CENTER`, `EXPAND_TERRITORY`, `SHIFT_TO_ECONOMY`.
+    - *(d) System Prompt Strateji İlkeleri & Few-Shot Örnekler:* System prompt'a açık stratejik kurallar (*"Düşman ordusu yok edildiyse askeri birim basma; düşman ekonomisine veya TC'ye saldır. Kaynak fazlası ve boş alan varsa genişle. Üs saldırı altındaysa önce savun. Yalnızca legal hamlelerden seç ve state alanlarıyla gerekçelendir."*) ve birkaç doğru örnek durum (few-shot) eklenmeli.
+    - *(e) Soft Mask & LLM Teaching Geçerlilik Kontrolleri:* Mevcut aşamada legal ama anlamsız hamleleri daraltan ikinci filtre katmanı (`phase == ENEMY_ARMY_DESTROYED` ve bariz güç üstünlüğü varken `TRAIN_ARCHER` elenir). Laya'nın hatalı önerileri milisaniyeler içinde kopyalamaması için LLM yanıtları belleğe yazılmadan önce geçerlilik kontrolünden geçirilmeli (`enemyArmyStrength == 0` iken askeri üretim önerisi kaydedilmez) ve tutarlılık için `temperature: 0` kullanılmalı.
 
 ---
 
