@@ -121,8 +121,9 @@
 - [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
   - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
   - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
-- [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
-  - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
+- [x] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
+  - `ProductionQueueUI` animasyon ve çalışma düzeni korunarak arkasına koyu siyah panel (`Image`) garanti altına alındı; tüm dolu slot ikonlarının aktif ve tam parlaklıkta (`Color.white`) görünmesi sağlandı.
+  - `GlobalQueueUI` her karede (`Update`) pürüzsüz dönen radial pie animasyonu ve tam parlak slot ikonlarıyla bina kuyruğuyla birebir uyumlu hale getirildi; yalnızca aktif üretim/araştırma varken görünür (`_entries.Count > 0`), boşken tamamen gizlenir.
 - [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
   - Oyun içi farklı aksiyon ve durumlar için özel mouse cursorlarının eklenmesi.
 - [x] **7.17. İnfo Paneli Üstü Garnizon Kuyruğu & Tekil Tahliye & 5'li Slot Gruplaması (Arda):**

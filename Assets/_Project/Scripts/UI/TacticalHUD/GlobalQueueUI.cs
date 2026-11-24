@@ -133,25 +133,49 @@ namespace Emberfront.UI.TacticalHUD
 
         void Update()
         {
-            if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + RefreshInterval;
-
             if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
-            Refresh();
+
+            if (Time.unscaledTime >= _next)
+            {
+                _next = Time.unscaledTime + RefreshInterval;
+                Refresh();
+                return;
+            }
+
+            // Smooth per-frame radial pie animation matching ProductionQueueUI
+            if (_panel != null && _panel.gameObject.activeSelf)
+            {
+                int count = Mathf.Min(_entries.Count, _slots.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    var e = _entries[i];
+                    var s = _slots[i];
+                    if (e.Active && e.Queue != null && s.Pie != null && s.Pie.gameObject.activeSelf)
+                    {
+                        s.Pie.fillAmount = e.Queue.CurrentProgress;
+                    }
+                }
+            }
         }
 
         public void Refresh()
         {
             if ((_panel == null || _slots.Count < MaxSlots) && !BuildPanel()) return;
 
-            // Global queue panel is ALWAYS visible per user request
-            if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
-
             BuildEntries(Building.Active, GameAuthority.LocalSlot, _entries, MaxSlots);
+
+            // Show global queue ONLY when there is active production/research
+            if (_entries.Count == 0)
+            {
+                if (_panel.gameObject.activeSelf) _panel.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
 
             _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
 
-            // Always show all 5 slots: filled or empty frames
+            // Show all 5 slots inside the dark panel: filled (full brightness) or empty frames
             for (int i = 0; i < MaxSlots; i++)
             {
                 var s = _slots[i];
@@ -167,7 +191,9 @@ namespace Emberfront.UI.TacticalHUD
                     if (s.Icon != null)
                     {
                         s.Icon.sprite = sp;
+                        s.Icon.color = Color.white;
                         s.Icon.enabled = sp != null;
+                        s.Icon.gameObject.SetActive(sp != null);
                     }
                     if (sp != null)
                     {
@@ -181,7 +207,7 @@ namespace Emberfront.UI.TacticalHUD
                     if (s.CountBadge != null) s.CountBadge.SetActive(e.Count > 1);
                     if (s.CountText != null) s.CountText.text = e.Count > 1 ? "x" + e.Count : string.Empty;
 
-                    s.Pie.fillAmount = e.Progress;
+                    s.Pie.fillAmount = e.Active && e.Queue != null ? e.Queue.CurrentProgress : e.Progress;
                     s.Pie.gameObject.SetActive(e.Active);
 
                     var captured = e;
@@ -192,7 +218,11 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     // Empty slot frame
                     s.Bg.color = new Color(0.10f, 0.10f, 0.12f, 0.50f);
-                    if (s.Icon != null) s.Icon.enabled = false;
+                    if (s.Icon != null)
+                    {
+                        s.Icon.enabled = false;
+                        s.Icon.gameObject.SetActive(false);
+                    }
                     s.Label.text = string.Empty;
                     if (s.CountBadge != null) s.CountBadge.SetActive(false);
                     s.Pie.gameObject.SetActive(false);
@@ -262,8 +292,8 @@ namespace Emberfront.UI.TacticalHUD
             _slots.Clear();
             for (int i = 0; i < MaxSlots; i++) _slots.Add(MakeSlot(_panel, i));
 
-            // Always active
-            _panel.gameObject.SetActive(true);
+            // Hidden until there is active production/research
+            _panel.gameObject.SetActive(false);
             return true;
         }
 
