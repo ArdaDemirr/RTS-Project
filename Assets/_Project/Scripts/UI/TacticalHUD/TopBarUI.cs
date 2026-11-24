@@ -161,7 +161,23 @@ namespace Emberfront.UI.TacticalHUD
 
         public const float ResourceSlotStep = 156f;
         public const float ExpandedBarHeight = 60f;
-        public static readonly Color ActionPanelDarkColor = new Color(0.082f, 0.078f, 0.086f, 0.97f);
+        public static readonly Color ActionPanelDarkColor = new Color(0.082f, 0.078f, 0.086f, 1.0f);
+
+        private static Texture2D _topCapTex;
+
+        private void OnGUI()
+        {
+            // Unity Editor fractional DPI scaling (e.g. Canvas.pixelRect=839.75 vs Screen=840) can clip
+            // ScreenSpaceOverlay 1-2 physical pixels below the top of the viewport. Seal the top 4px seam.
+            if (Event.current.type != EventType.Repaint) return;
+            if (_topCapTex == null)
+            {
+                _topCapTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                _topCapTex.SetPixel(0, 0, ActionPanelDarkColor);
+                _topCapTex.Apply();
+            }
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, 4f), _topCapTex);
+        }
 
         /// <summary>
         /// TASKS 7.19: Anchors TopBar flush to the very top edge (zero gap, full width, preserved 60px height)
