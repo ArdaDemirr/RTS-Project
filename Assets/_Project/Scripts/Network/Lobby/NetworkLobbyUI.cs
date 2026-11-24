@@ -13,7 +13,9 @@ namespace Emberfront.Network.Lobby
         // "Gizle" collapses it to one button so the panel does not cover the game. The default follows the session:
         // expanded in the lobby (no running/connecting session, also after leaving or play-again), collapsed once a
         // match runs. The player's own toggle holds until the session state flips again.
-        private bool _open = true;
+        private bool _open;
+        // below the top bar (60) + worker/group banners (128) so the panel never covers them
+        private const float PanelTop = 200f;
         private bool? _lastInSession;
 
         private void Awake()
@@ -73,14 +75,14 @@ namespace Emberfront.Network.Lobby
             // Simple, immediate-mode lobby UI for testing connection
             var net = NetworkBootstrap.Instance;
             bool inSession = net != null && (net.State == NetworkState.Connected || net.State == NetworkState.Connecting);
-            if (_lastInSession != inSession) { _lastInSession = inSession; _open = !inSession; }
+            if (_lastInSession != inSession) { _lastInSession = inSession; _open = false; }   // collapsed offline and while connected; the player opens it on click
 
             if (!_open)
             {
-                if (GUI.Button(new Rect(20, 90, 120, 26), "Çok Oyunculu")) _open = true;   // below the resource bar
+                if (GUI.Button(new Rect(20, PanelTop, 120, 26), "Çok Oyunculu")) _open = true;   
                 return;
             }
-            GUILayout.BeginArea(new Rect(20, 90, 320, 290), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(20, PanelTop, 320, 290), GUI.skin.box);
             if (GUILayout.Button("Gizle", GUILayout.Width(60))) _open = false;
             GUILayout.Label("<b>Emberfront - Çok Oyunculu Lobi</b>", GUI.skin.label);
             GUILayout.Space(8);

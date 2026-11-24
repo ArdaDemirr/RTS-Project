@@ -25,6 +25,12 @@ namespace Emberfront.Gameplay
         /// <summary>Host match clock replicated to a client (set by PlayerStateNet each Render); negative = none received.</summary>
         public float NetworkElapsed { get; set; } = -1f;
 
+        /// <summary>Wonder victory: owner of the leading running countdown (None = no countdown) and its seconds left. Host computes, client receives via PlayerStateNet.</summary>
+        public PlayerSlot WonderOwner { get; private set; } = PlayerSlot.None;
+        public float WonderRemaining { get; private set; }
+        public WonderCountdown Wonder => _wonder;
+        WonderCountdown _wonder;
+
         readonly bool[] _hadTownCenter = new bool[2];
         readonly HashSet<Unit> _knownUnits = new HashSet<Unit>();
         readonly HashSet<Unit> _deadUnits = new HashSet<Unit>();
@@ -58,9 +64,37 @@ namespace Emberfront.Gameplay
             bool p1 = HasTownCenter(PlayerSlot.P1), p2 = HasTownCenter(PlayerSlot.P2);
             _hadTownCenter[0] |= p1;
             _hadTownCenter[1] |= p2;
+            if (GameAuthority.IsAuthority) TickWonder(Time.time);
+
             // only judge once both bases existed: town centers may spawn after this component starts
             if (GameAuthority.IsAuthority && _hadTownCenter[0] && _hadTownCenter[1] && MatchRules.IsOver(p1, p2))
                 EndMatch(MatchRules.Winner(p1, p2), "town_center_destroyed");
+        }
+
+        /// <summary>Host: advances the Wonder countdown and ends the match when one runs out (AoE style Wonder victory).</summary>
+        public void TickWonder(float now)
+        {
+            if (IsOver) return;
+            _wonder ??= new WonderCountdown(WonderCountdown.ConfiguredDuration());
+            var winner = _wonder.Update(now, HasWonder(PlayerSlot.P1), HasWonder(PlayerSlot.P2), out _, out _);
+            WonderOwner = _wonder.Leader(now);
+            WonderRemaining = WonderOwner == PlayerSlot.None ? 0f : _wonder.Remaining(WonderOwner, now);
+            if (winner != PlayerSlot.None) EndMatch(winner, "wonder");
+        }
+
+        /// <summary>Client: the host's Wonder countdown state (for the HUD only; the host judges the result).</summary>
+        public void ApplyNetworkWonder(PlayerSlot owner, float remaining)
+        {
+            if (IsOver) return;
+            WonderOwner = owner;
+            WonderRemaining = owner == PlayerSlot.None ? 0f : remaining;
+        }
+
+        static bool HasWonder(PlayerSlot slot)
+        {
+            foreach (var b in Building.Active)
+                if (b != null && b.Owner == slot && b.IsConstructed && !b.IsDead && b.CanonicalBuildingId == "wonder") return true;
+            return false;
         }
 
         static bool HasTownCenter(PlayerSlot slot)
@@ -96,6 +130,7 @@ namespace Emberfront.Gameplay
             _localAtEnd = GameAuthority.LocalSlot;
             Winner = winner;
             EndReason = reason;
+            WonderOwner = PlayerSlot.None;
             Stats.DurationSeconds = Time.time - _startTime;
             Time.timeScale = 0f;   // freeze the battlefield behind the result screen
             GameServices.Events?.Publish(new GameEvent(GameEventType.MatchEnded, winner, null, reason, Time.time));
@@ -173,6 +208,7 @@ namespace Emberfront.Gameplay
             int me = (int)local, them = 1 - me;
             string reason = EndReason == "opponent_left" ? (Winner == local ? "Rakip oyundan ayrıldı" : "Oyundan ayrıldın")
                 : EndReason == "surrender" ? (Winner == local ? "Rakip teslim oldu" : "Teslim oldun")
+                : EndReason == "wonder" ? (Winner == local ? "Harikan ayakta kaldı" : "Düşman Harikası ayakta kaldı")
                 : EndReason == "town_center_destroyed" ? (Winner == local ? "Düşman Ana Bina yıkıldı" : "Ana Binan yıkıldı") : "Maç sona erdi";
             GUI.Label(new Rect(r.x, r.y + 60, w, 120),
                 $"{reason}\nSüre: {Mathf.FloorToInt(Stats.DurationSeconds / 60)}:{Mathf.FloorToInt(Stats.DurationSeconds % 60):00}\n" +

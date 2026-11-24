@@ -1,5 +1,9 @@
 # AI Commander evaluation: results (E4)
 
+> Note (2026-11-24): the model comparison below was run on 2026-11-11 and is kept as measured. The current default is
+> `LLM_PROVIDER=groq-first` with `openai/gpt-oss-20b` on Groq and `llama3.1:8b` on Ollama as the fallback. The Laya
+> fast decision layer, added later, is evaluated separately in [laya.md](laya.md).
+
 Date 2026-11-11 · main LLM `ollama:llama3.1:8b` (Groq and qwen only in the model comparison below) · 16 labeled prompts
 (`evaluation/prompts.jsonl`) · fixture snapshots from `ai/fixtures` · plans checked by the real Unity
 `AiPlanValidator`. LLM answers change between runs, so each version was run several times and the numbers pool

@@ -1,6 +1,6 @@
 # Emberfront MCP server
 
-Eight narrow, read-mostly tools over the fog-filtered session snapshot (`ai/contracts/`). stdio transport, FastMCP.
+Nine narrow, read-mostly tools over the fog-filtered session snapshot (`ai/contracts/`). stdio transport, FastMCP.
 
 | Tool | Purpose |
 |---|---|

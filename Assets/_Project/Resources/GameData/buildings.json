@@ -51,7 +51,7 @@
       "description": "Massive fortress that oversees the region, trains elite units, and provides devastating defense." },
     { "id": "wonder", "name": "Wonder", "cost": { "wood": 1000, "gold": 1000, "stone": 1000 }, "hp": 10000, "build_time": 250, "size": [6, 6],
       "pop_bonus": 0, "requires": ["town_center"], "age": 2, "trains": [], "researches": [], "dropoff": [], "vision": 40,
-      "description": "A magnificent architectural monument." },
+      "description": "A magnificent architectural monument. When it finishes, a victory countdown starts; if it survives the countdown its owner wins (see Victory rule). Destroying it cancels the countdown." },
     { "id": "wall", "name": "Wall", "cost": { "stone": 5 }, "hp": 900, "build_time": 5, "size": [1, 1],
       "pop_bonus": 0, "requires": [], "age": 1, "trains": [], "researches": [], "dropoff": [], "vision": 6,
       "description": "Defensive perimeter wall." },

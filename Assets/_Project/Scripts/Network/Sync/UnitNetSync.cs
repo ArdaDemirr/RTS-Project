@@ -30,6 +30,7 @@ namespace Emberfront.Network.Sync
         Gatherer _gatherer;
         WorkerBuilder _builder;
         WorkerJobReplica _jobReplica;
+        ReplicatedWorkerBusy _busyReplica;   // idle-worker banner / hotkey on clients (SelectionManager reads it)
 
         public override void Spawned()
         {
@@ -45,7 +46,10 @@ namespace Emberfront.Network.Sync
                 StopLocalSimulation();
                 // clients' Gatherer/WorkerBuilder are off: the worker counters read the host's job from here
                 if (_gatherer != null || _builder != null)
+                {
                     _jobReplica = TryGetComponent<WorkerJobReplica>(out var r) ? r : gameObject.AddComponent<WorkerJobReplica>();
+                    _busyReplica = TryGetComponent<ReplicatedWorkerBusy>(out var b) ? b : gameObject.AddComponent<ReplicatedWorkerBusy>();
+                }
             }
         }
 
@@ -93,6 +97,7 @@ namespace Emberfront.Network.Sync
                 _combat.ApplyRemoteShot(Shot, ShotTarget);        // visual-only arrow/bullet/fireball, no damage
             }
             if (_jobReplica != null) { _jobReplica.Job = (NetWorkerJob)Job; _jobReplica.HasValue = true; }
+            if (_busyReplica != null) { _busyReplica.IsBusy = (NetWorkerJob)Job != NetWorkerJob.None; _busyReplica.HasValue = true; }
             if (_unit.Animator != null)
             {
                 _unit.Animator.RemoteSpeed = Speed;

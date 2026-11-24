@@ -10,6 +10,12 @@ py="$ai/.venv/bin/python"
 "$py" -m pip install -q --upgrade pip
 "$py" -c "import tomllib; d=tomllib.load(open('$ai/pyproject.toml','rb'))['project']; print('\n'.join(d['dependencies']+d['optional-dependencies']['dev']))" > "$ai/.req.tmp"
 "$py" -m pip install -q -r "$ai/.req.tmp"; rm -f "$ai/.req.tmp"
+echo "==> PyTorch (Laya layer)"
+if "$py" -c "import torch" 2>/dev/null; then echo "    already installed"
+else
+  if [ "$(uname)" = "Darwin" ]; then idx=(); else idx=(--index-url https://download.pytorch.org/whl/cpu); fi
+  "$py" -m pip install -q torch "${idx[@]}" || echo "WARNING: torch install failed; Laya disabled. Retry: $py -m pip install torch ${idx[*]:-}" >&2
+fi
 if command -v ollama >/dev/null; then
   ollama list | grep -q "llama3.1:8b" || ollama pull llama3.1:8b
 else echo "WARNING: Ollama not installed (https://ollama.com/download); set GROQ_API_KEY in ai/.env instead" >&2; fi

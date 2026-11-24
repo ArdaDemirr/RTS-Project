@@ -23,11 +23,14 @@ llama3.1 quirks handled: a tool call written as JSON text, and the final plan se
 `LLM_PROVIDER=groq-first|hybrid|ollama|groq|fake`, `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_S` (30),
 `GROQ_API_KEY`, `GROQ_MODEL` and the other `GROQ_*` / `OLLAMA_*` settings in `ai/README.md`, `ROUTER=heuristic|laya`, `RTS_GAMEDATA_DIR`, `RTS_RUNTIME_DIR` (default `runtime`).
 
-## Laya router (optional, off by default)
-`laya` needs torch, transformers and a model download from the Hugging Face Hub (GBs; network on first
-load), so it is not installed. To enable it: `.venv/Scripts/python -m pip install laya`, set `ROUTER=laya`
-(and optionally `LAYA_MODEL`, default `convaiinnovations/laya`). The heuristic block list always runs first,
-and if Laya fails or is unsure (`route == "review"`), the heuristic answer is used.
+## Laya
+Two separate things share the name:
+- **Laya decision layer (in this repo, `ai/laya`)**: small MLP encoder + move book + legal-action masks (PyTorch, installed by
+  `scripts/setup-ai.ps1`). The gateway uses it on `/v1/ask` (neighbor hints for the LLM when Laya is unsure; `LAYA_ENABLED=0`
+  disables) and exposes `/v1/laya` and `/v1/laya/teach`. See `laya/README.md` and `gateway/README.md`.
+- **`ROUTER=laya` (optional, off by default)**: an older question router that needs the external `laya` pip package and a
+  Hugging Face model download (`LAYA_MODEL`). It is not installed by setup. The heuristic block list always runs first and any
+  failure falls back to it. Leave `ROUTER=heuristic`.
 
 ## Tests (from `ai/`)
     .venv/Scripts/python -m pytest agent gateway -q

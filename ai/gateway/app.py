@@ -232,13 +232,21 @@ def check_snapshot(snapshot: dict[str, Any]) -> None:
 
 # ---------------------------------------------------------------- Laya (fast decision layer, ai/laya)
 
+_laya_warned = False
+_laya_reason = "torch or ai/laya/laya.pt missing"
+
+
 def get_laya():
-    """The process-wide Laya (torch + laya.pt + move_book.json); None when unavailable (logged once)."""
+    """The process-wide Laya (torch + laya.pt + move_book.json); None when unavailable (warned once)."""
+    global _laya_warned, _laya_reason
     try:
         from laya.runtime import get_laya as _get
         return _get()
     except Exception as e:  # noqa: BLE001  missing torch / laya.pt must never break /v1/ask
-        log.warning("Laya unavailable: %s", e)
+        _laya_reason = "torch not installed (re-run scripts/setup-ai)" if isinstance(e, ImportError) and "torch" in str(e) else str(e)
+        if not _laya_warned:
+            _laya_warned = True
+            log.warning("Laya unavailable: %s. /v1/laya returns 503 and /v1/ask runs without Laya.", _laya_reason)
         return None
 
 
@@ -260,7 +268,7 @@ def laya_sidecar(session_file: Path, decision: dict[str, Any] | None) -> None:
 async def laya_decide(body: LayaBody, laya=Depends(get_laya)) -> JSONResponse:
     check_snapshot(body.snapshot)
     if laya is None:
-        raise HTTPException(status_code=503, detail="Laya unavailable (torch or ai/laya/laya.pt missing)")
+        raise HTTPException(status_code=503, detail=f"laya unavailable: {_laya_reason}")
     d = await asyncio.to_thread(laya.decide, body.snapshot)
     out = {k: d[k] for k in ("heads", "reasons", "confidence", "head_confidence", "novelty", "confident", "phase",
                              "plan", "neighbors", "legal", "book_size", "ms")}
@@ -273,7 +281,7 @@ async def laya_decide(body: LayaBody, laya=Depends(get_laya)) -> JSONResponse:
 async def laya_teach(body: LayaTeachBody, laya=Depends(get_laya)) -> JSONResponse:
     check_snapshot(body.snapshot)
     if laya is None:
-        raise HTTPException(status_code=503, detail="Laya unavailable (torch or ai/laya/laya.pt missing)")
+        raise HTTPException(status_code=503, detail=f"laya unavailable: {_laya_reason}")
     from laya.runtime import TeachError
     try:
         r = await asyncio.to_thread(laya.teach, body.snapshot, body.heads, body.note)

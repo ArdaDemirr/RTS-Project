@@ -586,6 +586,9 @@ namespace Emberfront.Gameplay
 
         private Vector2 ReadEdgeScroll(Mouse mouse)
         {
+            // pointer over HUD (top-bar buttons, panels): no edge-scroll
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null && es.IsPointerOverGameObject()) return Vector2.zero;
             Vector2 mousePos = mouse.position.ReadValue();
             return ReadEdgeScrollForPosition(mousePos, Screen.width, Screen.height);
         }

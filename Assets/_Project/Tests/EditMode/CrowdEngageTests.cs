@@ -66,6 +66,20 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void MeleeChaseLeg_DoesNotStopShortOfItsSlot()
+        {
+            // a chaser 0.4 m short of its slot is NOT in reach yet: the leg must keep walking (precise), while a
+            // normal move order still settles with the usual slack (formation slots, 8.7 anti-clump)
+            float r = 0.38f;
+            float ring = MeleeSlots.RingRadius(r, r);
+            float shortBy = 0.4f;
+            Assert.Greater(ring + shortBy - r, UnitCombat.MeleeReach(1.6f, r), "0.4 m short of the slot is out of reach");
+            Assert.IsFalse(UnitMovement.LegArrived(shortBy, 0.2f, true), "melee chase leg stops short of its slot");
+            Assert.IsTrue(UnitMovement.LegArrived(shortBy, 0.2f, false), "plain move keeps its arrival slack");
+            Assert.IsTrue(UnitMovement.LegArrived(0.22f, 0.2f, true));
+        }
+
+        [Test]
         public void OuterLane_ClearsAttackersStandingAtFullReach()
         {
             float r = 0.38f;

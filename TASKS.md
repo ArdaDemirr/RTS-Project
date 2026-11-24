@@ -212,6 +212,14 @@
 - [x] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**
   - `Gatherer.cs` içindeki `DepositResources`, `HandleNodeLost` ve `RetargetOrGiveUp` akışlarından `ResourceNode.FindClosest` / `TryResumeNearLastNode` otomatik başka kaynağa yönlendirme kaldırıldı.
   - Kaynak tükendiğinde işçiler ellerindeki son yükü teslim ettikten sonra (veya elleri boşsa hemen) savaş sisindeki ya da keşfedilmiş herhangi başka bir kaynağa yürümeden, tükenen yere dönmeden temizce `Idle` (boşta) durumuna geçer. `ResourceGatheringTests` (28/28) ile doğrulandı.
+  - Güncelleme (Can, batch H, kullanıcı kararı): kaynak bitince işçi, ~8 m içindeki keşfedilmiş ve ulaşılabilir aynı tür kaynağa kendisi geçer (AoE gibi); yoksa eskisi gibi boşta kalır. Tarlayı kuran işçi tarlada çalışmaya başlar. Client boşta işçi sayısı artık host durumundan.
+
+- [x] **8.9. Harika (Wonder) Zaferi (Can):**
+  - Harika tamamlanınca 60 sn sayaç (config `wonder_victory_seconds`), iki oyuncuya da ekranda gösterilir; Harika yıkılırsa iptal, süre dolarsa zafer.
+- [x] **8.10. Kalabalıkta Yakın Dövüş Regresyonu (Can):**
+  - Yeni formasyon hareketinin 0.8 m erken durması yakın dövüşçüleri menzil dışında bırakıyordu; saldırı hareketleri artık tam slota yürüyor (8v4 herkes ≤4 sn vuruyor).
+- [x] **8.11. Demo & Build Hazırlığı (Can):**
+  - Şirket adı ArCa Team, sürüm 1.0.0, 1920×1080; SampleScene build listesinden çıktı; sahnedeki 3 fazla PlayerState_P1 silindi; lobi paneli kapalı başlar; kurulum script'i PyTorch'u kurar; kök README eklendi.
 
 ---
 

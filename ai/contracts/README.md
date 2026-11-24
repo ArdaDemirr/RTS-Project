@@ -39,7 +39,7 @@ keys `aggressive, defensive, stand_ground, passive`, zero counts omitted. The AI
 
 ## Gateway HTTP (FastAPI, `uvicorn gateway.app:app --host 127.0.0.1 --port 8765`, run from `ai/`)
 All endpoints except `/v1/health` need header `Authorization: Bearer <GATEWAY_TOKEN>` (401 otherwise).
-- `GET /v1/health` → `{"status":"ok","llm":"ollama:llama3.1:8b","mcp_tools":8}`
+- `GET /v1/health` → `{"status":"ok","llm":"ollama:llama3.1:8b","mcp_tools":9}`
 - `POST /v1/ask` body `{"match_id": str, "question": str (≤500), "snapshot": Snapshot}` → `Envelope`
 - `POST /v1/decision` body `{"match_id": str, "plan_id": str, "approved": bool, "reason": str?}` → `{"ok": true}` (log only)
 - `POST /v1/laya` body `{"match_id"?: str, "question"?: str, "snapshot": Snapshot}` (same as `/v1/ask`) → `{"heads":

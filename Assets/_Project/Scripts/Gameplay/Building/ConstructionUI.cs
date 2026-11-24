@@ -109,6 +109,9 @@ namespace Emberfront.Gameplay
             }
             _canvas.renderMode = RenderMode.WorldSpace;
             _canvas.worldCamera = _mainCamera;
+            // screen-space HUD canvases sit above world-space ones at equal order; keep labels clearly below them
+            _canvas.overrideSorting = true;
+            _canvas.sortingOrder = -100;
 
             var scaler = gameObject.GetComponent<CanvasScaler>();
             if (scaler == null)

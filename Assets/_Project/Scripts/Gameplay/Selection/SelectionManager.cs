@@ -638,6 +638,13 @@ namespace Emberfront.Gameplay
                 if (u.Role != UnitRole.Worker) continue;
                 if (u.Owner != mySlot) continue;
 
+                // Online client: Gatherer/WorkerBuilder are switched off (always Idle); the host's replicated job decides
+                if (u.TryGetComponent<ReplicatedWorkerBusy>(out var remote) && remote.HasValue)
+                {
+                    if (!remote.IsBusy) result.Add(u);
+                    continue;
+                }
+
                 var gatherer = u.GetComponent<Gatherer>();
                 if (gatherer != null && gatherer.State != GatherState.Idle) continue;
 
@@ -2169,5 +2176,15 @@ namespace Emberfront.Gameplay
                 Destroy(_whiteTexture);
             }
         }
+    }
+
+    /// <summary>
+    /// Online client: whether the host says this worker has an order (set by UnitNetSync from the replicated job).
+    /// Plain component so Gameplay needs no Network reference; absent or !HasValue = read local Gatherer/WorkerBuilder.
+    /// </summary>
+    public class ReplicatedWorkerBusy : MonoBehaviour
+    {
+        public bool IsBusy { get; set; }
+        public bool HasValue { get; set; }
     }
 }

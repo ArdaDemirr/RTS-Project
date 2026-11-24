@@ -176,6 +176,7 @@ namespace Emberfront.Core
         public StartEntityDef[] start_buildings = Array.Empty<StartEntityDef>();
         public bool surrender_enabled = true;
         public int disconnect_grace_seconds = 20;
+        public float wonder_victory_seconds = 60f;   // Wonder victory: seconds a finished Wonder must survive
     }
 
     [Serializable]

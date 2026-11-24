@@ -561,12 +561,13 @@ namespace Emberfront.Gameplay
             var owner = _unit != null ? _unit.Owner : Core.PlayerSlot.P1;
 
             // AoE farm: the worker who finished a farm starts farming it
-            var field = finishedSite != null ? finishedSite.GetComponentInChildren<ResourceNode>() : null;
+            // (includeInactive: the field child may still be switched off at this instant; a full 4/4 farm just refuses)
+            var field = finishedSite != null ? finishedSite.GetComponentInChildren<ResourceNode>(true) : null;
             var gatherer = GetComponent<Gatherer>();
             if (field != null && field.IsFarmField && field.IsUsableBy(owner) && gatherer != null)
             {
                 gatherer.CommandGather(field);
-                return;
+                if (gatherer.State == GatherState.MovingToNode) return;   // farm full: fall through to chaining
             }
 
             // Auto-Chain Construction (Age of Empires style):
