@@ -38,10 +38,10 @@ namespace Emberfront.Gameplay
 
         [Header("Ground Ring Dimensions")]
         [Tooltip("Halkanin ic yaricapi")]
-        [SerializeField] private float ringInnerRadius = 0.75f;
+        [SerializeField] private float ringInnerRadius = 0.52f;
 
         [Tooltip("Halkanin dis yaricapi (daha dengeli border icin)")]
-        [SerializeField] private float ringOuterRadius = 1.10f;
+        [SerializeField] private float ringOuterRadius = 0.72f;
 
         private bool _isSelected;
         private Building _cachedBuilding;
@@ -113,13 +113,19 @@ namespace Emberfront.Gameplay
             if (!isBuilding)
             {
                 var unit = GetComponentInParent<Unit>();
-                bool isMounted = unit != null && (unit.Role == UnitRole.Cavalry || unit.UnitId.Contains("horse") || unit.UnitId == "cavalry" || unit.UnitId == "knight");
+                bool isMounted = unit != null && (unit.Role == UnitRole.Cavalry || (unit.UnitId != null && (unit.UnitId.Contains("horse") || unit.UnitId == "cavalry" || unit.UnitId == "knight")));
                 if (isMounted)
                 {
-                    if (beamBottomRadius <= 1.15f) beamBottomRadius = 1.8f;
-                    if (beamTopRadius <= 0.8f) beamTopRadius = 1.35f;
-                    if (ringInnerRadius <= 0.8f) ringInnerRadius = 1.35f;
-                    if (ringOuterRadius <= 1.15f) ringOuterRadius = 1.85f;
+                    if (beamBottomRadius <= 1.15f) beamBottomRadius = 1.5f;
+                    if (beamTopRadius <= 0.8f) beamTopRadius = 1.15f;
+                    ringInnerRadius = 0.92f;
+                    ringOuterRadius = 1.18f;
+                }
+                else
+                {
+                    // Keep foot unit rings crisp so they never overlap in formation (8.6)
+                    ringInnerRadius = 0.52f;
+                    ringOuterRadius = 0.72f;
                 }
             }
 

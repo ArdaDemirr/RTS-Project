@@ -181,7 +181,7 @@ namespace Emberfront.Gameplay
             if (_march != null)
             {
                 if (_unit != null && _unit.IsDead) LeaveMarch();
-                else if (_agent != null && _march.Speed > 0f) _agent.speed = _march.Speed;
+                else if (_agent != null && _march.Speed > 0f) _agent.speed = _march.SpeedFor(this);
             }
 
             if (!_legActive || _agent == null || !_agent.isActiveAndEnabled) return;

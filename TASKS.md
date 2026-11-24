@@ -105,9 +105,10 @@
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
   - Yapıldı: ölümde hareket ve dönüş anında duruyor (client dahil), ceset 7 sn yerde kalıyor.
-- [ ] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı) (Arda):**
-  - Atlı, yaya ve okçu birimler birlikte seçilip yürüme (move) emri verildiğinde atlıların tek başına önden kopup gitmesi yerine, grubun ortak hızda ve taktik formasyonda (atlılar önde, yayalar ortada, okçular arkada) toplu halde yürümesi.
-  - Yalnızca saldırı (attack) emri verildiğinde veya çatışmaya girildiğinde hız senkronizasyonunun çözülmesi: atlıların kendi hızıyla önden hücum etmesi, yayaların onları takip etmesi ve okçuların kendi atış menziline kadar ilerleyip oradan ateş açması.
+- [x] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı) (Arda):**
+  - AoE2/AoE3 standartlarında varsayılan taktik saf düzeni (`MilitaryFormation.Default`) eklendi: önden arkaya **Atlı Kılıççı/Mızraklı (Tier 0) → Atlı Okçu/Tüfekçi (Tier 1) → Yaya Kılıççı/Mızraklı (Tier 2) → Yaya Okçu/Tüfekçi (Tier 3) → İşçiler (Tier 4)**.
+  - Aksiyon menüsünden seçilen aktif bir formasyona tekrar basıldığında formasyon kapatılıp Varsayılan AoE düzenine dönülür (`SelectionManager.ToggleFormation`).
+  - Grup yürüyüşünde hız senkronizasyonu (`MarchGroup`) tüm birimleri en yavaş birime kilitler; saldırı/çatışma anında serbest kalır. Menzilli birimler (`archer`, `rifleman`, `horse_archer`, `horse_rifleman`) düşmanın dibine girmeden kendi atış menzilinin kenarında (`RangedStandoffPoint`) durup ateş açar.
 - [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
@@ -154,8 +155,8 @@
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
 - [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi & AoE Wiki Stat Güncellemesi (Arda):**
   - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
-- [ ] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
-  - Hem işçilerin hem de askerlerin hareket ve grup formasyonlarının (dizilim, mesafe ve çember çakışması) düzeltilmesi (`7.10` & `8.6` ile koordineli).
+- [x] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
+  - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
 - [ ] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
   - Oyundaki metinlerin hem kötü hem de bulanık görünmesi sorununun çözülmesi (TextMeshPro SDF/atlas çözünürlüğü, font seçimi ve keskinlik iyileştirmesi).
 - [ ] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
@@ -184,8 +185,8 @@
 - [x] **8.5. Toplanma Noktası (Rally Point) İntikal Arızası (Arda):**
   - `UnitMovement.cs` içinde NavMeshAgent doğuş anında kapalıyken (`NavMeshAgentGate`) verilen intikal emirlerinin ilk karede düşmesi önlendi; ajan aktifleşip NavMesh'e oturduğu anda hedef otomatik olarak ajana atanır (`SetDestination`).
   - `SelectionManager` içinde toplanma noktası belirlerken dost bina kontrolü, zemin katmanı dışındaki tıklamalar için `Physics.Raycast` ve `NavMesh.SamplePosition` yedek hattı ile çift katmanlı hedef güvencesi sağlandı. Binalardan doğan birimler sancağın/hedefin bulunduğu noktaya artık eksiksiz yürür.
-- [ ] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish):**
-  - Farklı hız ve sınıftaki birimler birlikte hareket ederken askerlerin birbirinin içine girmesi, seçim halkalarının üst üste binmesi ve formasyonun dağınık kümelenmesinin giderilerek AoE standartlarında düzenli saf yürüyüşünün sağlanması.
+- [x] **8.6. Karma Ordu Formasyon Düzeni & Seçim Çemberi Çakışması (Formation Polish) (Arda):**
+  - Yaya (`1.65m`) ve atlı (`2.65m`) birimler için uyarlanabilir formasyon aralığı + kademe boşluğu (`TierGap = 0.65m`) eklendi; `SelectionIndicator` halka boyutları yaya (`0.72m` dış yarıçap) ve atlı (`1.18m` dış yarıçap) olarak dengelenerek seçim çemberlerinin üst üste binmesi tamamen giderildi. `MixedArmyMarchTests` (11/11), `BuildPrereqAndWaypointTests` (17/17) ve `CombatReachAndDeathTests` (12/12) ile doğrulandı.
 - [ ] **8.7. İşçilerin Yürürken veya Kaynak Toplarken Sıkışması (Worker Stuck Bugfix) (Arda):**
   - İşçilerin aynı noktaya yürürken veya tarla/odun/maden toplarken birbirlerine ya da engellere takılıp sıkışması sorununun çözülmesi (ayrışma/kaçınma ve hasat slot dağılımı).
 - [ ] **8.8. Tükenen Kaynak Sonrası Sisin İçindeki / Başka Kaynağa Otomatik Gitme Hatası (Auto-Reassign Bugfix) (Arda):**

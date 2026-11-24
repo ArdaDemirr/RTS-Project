@@ -1313,19 +1313,19 @@ namespace Emberfront.UI.TacticalHUD
             _slotData[index] = new ActionSlotData
             {
                 Title = label,
-                Subtitle = isActive ? "Aktif" : "Formasyon",
+                Subtitle = isActive ? "Aktif (Kapat)" : "Formasyon",
                 HotkeyText = hotkeyLabel,
                 Hotkey = hotkey,
                 IsEnabled = true,
                 IsActive = isActive,
                 CostColor = isActive ? new Color(0.4f, 1f, 0.4f) : Color.white,
                 Icon = UiIconCatalog.GetFeature(iconKey),
-                TooltipDescription = desc,
+                TooltipDescription = desc + "\n(Aktif formasyona tekrar basıldığında Varsayılan AoE taktik düzenine dönülür.)",
                 OnClick = () =>
                 {
                     if (selMgr != null)
                     {
-                        selMgr.CurrentFormation = formation;
+                        selMgr.ToggleFormation(formation);
                         Refresh();
                     }
                 }
