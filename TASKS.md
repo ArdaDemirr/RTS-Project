@@ -124,8 +124,14 @@
 - [x] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
   - `ProductionQueueUI` animasyon ve çalışma düzeni korunarak arkasına koyu siyah panel (`Image`) garanti altına alındı; tüm dolu slot ikonlarının aktif ve tam parlaklıkta (`Color.white`) görünmesi sağlandı.
   - `GlobalQueueUI` her karede (`Update`) pürüzsüz dönen radial pie animasyonu ve tam parlak slot ikonlarıyla bina kuyruğuyla birebir uyumlu hale getirildi; yalnızca aktif üretim/araştırma varken görünür (`_entries.Count > 0`), boşken tamamen gizlenir.
-- [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
-  - Oyun içi farklı aksiyon ve durumlar için özel mouse cursorlarının eklenmesi.
+- [x] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
+  - `Assets/_Project/Art/UI/Cursors/Cursors 64` paketinden özel 64×64 imleçler `Resources/Cursors` altına `TextureImporterType.Cursor` olarak aktarıldı ve `CursorArt` + `CursorService` üzerinden entegre edildi:
+    - Varsayılan: `Cursor_Basic`, Geçersiz yerleşim: `Cursor_Basic2_R`
+    - Yakın dövüş saldırı: `Cursor_Attack`, Menzilli seçiliyken saldırı/av: `Cursor_shoot` (`CursorKind.Shoot`)
+    - Seçilebilir birim/bina üstü: `Cursor_Hand` (`CursorKind.Select`)
+    - İnşa/onarım bekleyen bina (işçi seçiliyken): `Cursor_Production` (`CursorKind.Build`)
+    - Kaynak toplama: `Cursor_loot`
+    - Sağ tık hareket animasyonu: `Cursor_Move1` ↔ `Cursor_Move2` (`CursorKind.Move` / `MoveAlt`) 2 karelik darbe animasyonu.
 - [x] **7.17. İnfo Paneli Üstü Garnizon Kuyruğu & Tekil Tahliye & 5'li Slot Gruplaması (Arda):**
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
