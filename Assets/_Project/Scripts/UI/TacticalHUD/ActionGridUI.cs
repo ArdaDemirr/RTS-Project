@@ -643,7 +643,7 @@ namespace Emberfront.UI.TacticalHUD
                 "barracks" => "Piyade birimleri (Mızraklı, Kılıçlı) eğitir ve Demir Silahlar araştırmasını açar.",
                 "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir ve Okçuluk araştırmasını açar.",
                 "stable" => "Hızlı süvari birimleri (Süvari, Şövalye, Atlı Okçu, Atlı Tüfekçi) eğitir.",
-                "farm" => "İşçiler için tükenmeyen sürekli gıda kaynağı sağlar.",
+                "farm" => "İşçiler için 250 Gıda sağlayan tarla; tükendiğinde yok olur ve yeniden inşa edilir.",
                 "lumber_camp" => "Orman yakınlarında odun teslim noktası.",
                 "mining_camp" => "Maden yakınlarında altın ve taş teslim noktası.",
                 "watch_tower" => "Geniş görüş alanına (34m) sahip erken uyarı ve savunma gözetleme kulesi.",

@@ -49,11 +49,21 @@ namespace Emberfront.Gameplay
             "Assets/_Project/Prefabs/Final Prefabs/Buildings/neutral/building_stage_4.prefab"
         };
 
+        private static readonly string[] FarmStagePrefabPaths = new string[]
+        {
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/farm/farm_dirt_stage_1.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/farm/farm_dirt_stage_2.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/farm/farm_dirt_stage_3.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/farm/farm_wheat_stage_1.prefab",
+            "Assets/_Project/Prefabs/Final Prefabs/Buildings/farm/farm_wheat_stage_2.prefab"
+        };
+
         private GameObject _currentStageInstance;
         private int _currentStageIndex = -1;
         private int _lastDustStage = -1;
 
         public bool IsWallOrGate => _building != null && (WallLineLayout.IsWallId(_building.BuildingId) || WallGate.IsGateId(_building.BuildingId));
+        public bool IsFarm => _building != null && _building.CanonicalBuildingId == "farm";
 
         public Building Building => _building;
         public float BuildTime => buildTime;
@@ -232,7 +242,7 @@ namespace Emberfront.Gameplay
             uiGo.transform.SetParent(transform, false);
 
             float buildingHeight = _boxCollider != null ? _boxCollider.size.y : 3.0f;
-            if (IsWallOrGate) buildingHeight = Mathf.Min(buildingHeight, 1.8f);
+            if (IsWallOrGate || IsFarm) buildingHeight = Mathf.Min(buildingHeight, 1.8f);
             _ui = uiGo.AddComponent<ConstructionUI>();
             _ui.Initialize(_building.BuildingName, buildingHeight);
             _ui.UpdateProgress(0f, 0, _building.CurrentHp, _building.MaxHp);
@@ -347,12 +357,82 @@ namespace Emberfront.Gameplay
                 return;
             }
 
+            // TASKS 7.28: Dedicated 5-stage farm construction visuals (farm_dirt_stage_1..3 -> farm_wheat_stage_1..2)
+            if (IsFarm)
+            {
+                int farmStage = Mathf.Clamp(Mathf.FloorToInt(progress * FarmStagePrefabPaths.Length), 0, FarmStagePrefabPaths.Length - 1);
+                if (farmStage != _currentStageIndex || _currentStageInstance == null)
+                {
+                    SwitchFarmStage(farmStage);
+                }
+                return;
+            }
+
             // Progressive construction stages: 0 (0-25%), 1 (25-50%), 2 (50-75%), 3 (75-100%)
             int stage = Mathf.Clamp(Mathf.FloorToInt(progress * 4f), 0, 3);
             if (stage != _currentStageIndex || _currentStageInstance == null)
             {
                 SwitchStage(stage);
             }
+        }
+
+        private void SwitchFarmStage(int stage)
+        {
+            if (_currentStageInstance != null)
+            {
+                SafeDestroy(_currentStageInstance);
+                _currentStageInstance = null;
+            }
+
+            _currentStageIndex = stage;
+            string path = FarmStagePrefabPaths[stage];
+            GameObject stagePrefab = RuntimeAssetCatalog.FarmStagePrefab(stage);
+            if (stagePrefab == null)
+            {
+                Debug.LogWarning($"[ConstructionSite] RuntimeAssetCatalog has no farm stage {stage + 1} ({path}).");
+                return;
+            }
+
+            _currentStageInstance = Instantiate(stagePrefab, transform);
+            _currentStageInstance.name = $"FarmStageVisual_{stage + 1}";
+            _currentStageInstance.transform.localPosition = Vector3.zero;
+            _currentStageInstance.transform.localRotation = Quaternion.identity;
+
+            // Match the finished farm_red footprint (5.15m x 4.36m) so stages never pop in size on completion
+            var stageRenderers = _currentStageInstance.GetComponentsInChildren<Renderer>(true);
+            float scaleX = 0.58f, scaleZ = 0.60f, scaleY = 0.59f;
+            if (stageRenderers.Length > 0)
+            {
+                Bounds sb = stageRenderers[0].bounds;
+                for (int i = 1; i < stageRenderers.Length; i++) sb.Encapsulate(stageRenderers[i].bounds);
+                float targetW = _building != null && _building.SizeInTiles.x > 0 ? _building.SizeInTiles.x : 5.15f;
+                float targetD = _building != null && _building.SizeInTiles.y > 0 ? _building.SizeInTiles.y : 4.36f;
+                if (sb.size.x > 0.1f && sb.size.z > 0.1f)
+                {
+                    scaleX = Mathf.Clamp(targetW / sb.size.x, 0.25f, 2.0f);
+                    scaleZ = Mathf.Clamp(targetD / sb.size.z, 0.25f, 2.0f);
+                    scaleY = (scaleX + scaleZ) * 0.5f;
+                }
+            }
+            _currentStageInstance.transform.localScale = new Vector3(scaleX, scaleY, scaleZ);
+
+            StripStageNonCosmetics(_currentStageInstance);
+
+            if (Application.isPlaying)
+            {
+                RTSVfxUtility.SpawnDepletionPuff(transform.position + Vector3.up * 0.35f, new Color(0.55f, 0.42f, 0.24f, 0.78f), 1.3f);
+            }
+        }
+
+        private void StripStageNonCosmetics(GameObject stageInstance)
+        {
+            foreach (var fx in stageInstance.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
+            foreach (var hp in stageInstance.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
+            foreach (var ind in stageInstance.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
+            foreach (var sel in stageInstance.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
+            foreach (var b in stageInstance.GetComponentsInChildren<Building>()) SafeDestroy(b);
+            foreach (var obs in stageInstance.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(obs);
+            foreach (var c in stageInstance.GetComponentsInChildren<Collider>()) SafeDestroy(c);
         }
 
         private void SwitchStage(int stage)

@@ -69,7 +69,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void FarmPrefab_HasInfiniteFoodField()
+        public void FarmPrefab_HasFiniteAoE2FoodField()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FarmPrefab);
             var node = prefab.GetComponentInChildren<ResourceNode>(true);
@@ -77,7 +77,8 @@ namespace Emberfront.Tests.EditMode
             Assert.AreNotSame(prefab, node.gameObject, "field sits on a child so the building keeps its layer");
             Assert.AreEqual("farm_field", node.NodeDefId);
             Assert.AreEqual(ResourceType.Food, node.ResourceType);
-            Assert.IsTrue(node.IsInfinite);
+            Assert.IsFalse(node.IsInfinite, "AoE2 farms must be finite (7.33)");
+            Assert.Greater(node.MaxAmount, 0, "AoE2 farms must have positive finite food amount");
             Assert.IsNotNull(node.GetComponent<Collider>(), "gatherers measure distance to the field collider");
         }
 
@@ -111,7 +112,7 @@ namespace Emberfront.Tests.EditMode
             field.transform.SetParent(go.transform, false);
             field.AddComponent<BoxCollider>().size = new Vector3(5f, 0.6f, 4f);
             var node = field.AddComponent<ResourceNode>();
-            node.Initialize("farm_field", ResourceType.Food, 0, 0.8f, infinite: true);
+            node.Initialize("farm_field", ResourceType.Food, 250, 0.8f, infinite: false);
             return node;
         }
 
@@ -130,11 +131,65 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void Farm_GivesEndlessFood()
+        public void Farm_DepletesAfterFiniteFood_AndDestroysFarmBuilding()
         {
             var node = CreateFarm(PlayerSlot.P1, new Vector3(300, 0, 300), built: true);
-            for (int i = 0; i < 50; i++) Assert.AreEqual(10, node.Harvest(10));
-            Assert.IsFalse(node.IsDepleted);
+            var farmGo = node.Farm.gameObject;
+            int total = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                if (node == null || node.IsDepleted) break;
+                total += node.Harvest(10);
+            }
+            Assert.AreEqual(250, total, "AoE2 farm must yield exactly its finite food total");
+            Assert.IsTrue(farmGo == null, "Depleted farm building must be destroyed (7.33)");
+        }
+
+        [Test]
+        public void FarmConstruction_UsesDedicatedFarmStages()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.IsNotNull(RuntimeAssetCatalog.FarmStagePrefab(i), $"RuntimeAssetCatalog.farmStagePrefabs[{i}] must be populated (7.28)");
+            }
+
+            var go = new GameObject("TestFarmConstruction");
+            _objects.Add(go);
+            var b = go.AddComponent<Building>();
+            b.SetOwner(PlayerSlot.P1);
+            b.Initialize("farm", "Çiftlik", 150, new Vector2Int(5, 4));
+            var site = go.AddComponent<ConstructionSite>();
+            site.Initialize(b, 15f);
+
+            Assert.IsTrue(site.IsFarm);
+            Assert.IsNotNull(go.transform.Find("FarmStageVisual_1"), "0% progress should show FarmStageVisual_1");
+
+            site.ApplyNetworkProgress(0.65f);
+            Assert.IsNotNull(go.transform.Find("FarmStageVisual_4"), "65% progress should advance to FarmStageVisual_4 (wheat stage 1)");
+
+            site.Complete();
+            Assert.IsNull(go.transform.Find("FarmStageVisual_4"), "Completed farm must clear temporary construction stage visual");
+        }
+
+        [Test]
+        public void Farm_EnforcesMax4WorkersCap()
+        {
+            var node = CreateFarm(PlayerSlot.P1, new Vector3(310, 0, 310), built: true);
+            Assert.AreEqual(4, node.MaxWorkers);
+
+            var workers = new List<Gatherer>();
+            for (int i = 0; i < 6; i++)
+            {
+                var w = CreateWorker(new Vector3(305 + i, 0, 305));
+                w.GetComponent<Unit>().SetOwner(PlayerSlot.P1);
+                workers.Add(w);
+                w.CommandGather(node);
+            }
+
+            Assert.AreEqual(4, node.ActiveWorkerCount, "Farm must cap active workers at 4/4");
+            Assert.AreSame(node, workers[3].TargetNode);
+            Assert.IsNull(workers[4].TargetNode, "5th worker must not crowd into a full 4/4 farm");
+            Assert.IsNull(workers[5].TargetNode, "6th worker must not crowd into a full 4/4 farm");
         }
 
         [Test]

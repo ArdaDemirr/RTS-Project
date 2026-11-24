@@ -166,8 +166,8 @@
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
 - [x] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
   - Tam Türkçe karakter setini (`ÇçĞğİıÖöŞşÜü`) ve okunaklı koyu alt gölgeyi (`UNDERLAY_ON`) içeren `2048×2048` statik `EmberfrontUI_Roboto SDF` (`SDFAA`, 90pt) font varlığı oluşturuldu; `HudTypography` yardımcısıyla tüm `TacticalHUD_Canvas` metinlerine otomatik uygulanıp `canvas.pixelPerfect = true` ve `extraPadding = true` etkinleştirildi.
-- [ ] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
-  - Tarla inşa edilirken jenerik bina inşaat aşamaları (`building_stage_1..4`) yerine, kapı ve sur (`wall`/`wall_door`) sistemindeki gibi tarlaya özel inşa animasyon aşamalarının (toprağın sürülmesi, ekinlerin yükselmesi vb.) getirilmesi.
+- [x] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
+  - `RuntimeAssetCatalog.farmStagePrefabs` (5 aşama: `farm_dirt_stage_1..3` → `farm_wheat_stage_1..2`) eklendi ve `ConstructionSite.IsFarm` üzerinden jenerik bina inşaat aşamaları yerine tarlaya özel 5 aşamalı toprak sürme/ekin büyüme geçişi (`SwitchFarmStage`) uygulandı; her aşama `farm_red` footprint'ine dinamik ölçeklenir.
 - [ ] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
   - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
 - [ ] **7.30. Harita (Map) Tasarımı:**
@@ -176,12 +176,15 @@
   - `NotificationFeedUI.ToChat` kapatıldı, `HUDBuilder` ve `ChatUI.Awake` başlangıç sistem mesajları temizlendi; sohbet kutusu yalnızca oyuncu/takım mesajlarına ayrıldı.
 - [x] **7.32. TopBar Bayraklarının (Banners) Boyutu & Yazı Okunabilirliği (Arda):**
   - `TopBarBannersUI` bayrak ölçüleri `44×106` → `62×128` (`BannerStride = 68`) olarak büyütüldü; başlık (`13pt`), sayaç (`26pt`) ve `Boşta [0]` / grup sayısı (`12.5pt`/`14pt` Bold, açık sıcak beyaz/altın, taşmasız `NoWrap`) metinleri mevcut sahne bayraklarına da uygulanacak şekilde (`ApplyBannerDimensionsAndTypography`) güncellendi.
-- [ ] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi):**
-  - Tarlalar sonsuz gıda kaynağı olmayacak; belirli bir toplam gıda miktarı (ör. 175–250 Gıda, Age of Empires 2 sistemi) toplandıktan sonra tükenip yok olacak ve yeniden inşa/ekim gerektirecek.
+- [x] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi) (Arda):**
+  - `resources.json` (`farm_field`: `amount = 250`, `infinite = false`) ve `farm_red.prefab` sonlu AoE2 tarla sistemine geçirildi.
+  - `ResourceNode.Deplete()` içinde tükenen tarlanın tüm `Building` nesnesi (`EntitySpawner.Destroy`) toz efektiyle yok edilir; `ActionGridUI`/`UiNames` açıklamaları ve `StableFarmTests` (56/56) güncellendi.
 - [ ] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
   - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
 - [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
   - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
+- [ ] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:**
+  - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
 
 ---
 

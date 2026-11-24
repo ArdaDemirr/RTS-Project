@@ -15,6 +15,8 @@ namespace Emberfront.Gameplay
         public GameObject scaffoldPrefab;
         [Tooltip("Construction stage visuals 1..4 (building_stage_N).")]
         public GameObject[] constructionStagePrefabs = new GameObject[4];
+        [Tooltip("Farm construction stage visuals 1..5 (farm_dirt_stage_1..3, farm_wheat_stage_1..2).")]
+        public GameObject[] farmStagePrefabs = new GameObject[5];
         public GameObject showcaseHouseB;
         public GameObject showcaseWatchtowerB;
 
@@ -51,6 +53,14 @@ namespace Emberfront.Gameplay
             if (c == null || c.constructionStagePrefabs == null) return null;
             if (stageIndex < 0 || stageIndex >= c.constructionStagePrefabs.Length) return null;
             return c.constructionStagePrefabs[stageIndex];
+        }
+
+        public static GameObject FarmStagePrefab(int stageIndex)
+        {
+            var c = Instance;
+            if (c == null || c.farmStagePrefabs == null) return null;
+            if (stageIndex < 0 || stageIndex >= c.farmStagePrefabs.Length) return null;
+            return c.farmStagePrefabs[stageIndex];
         }
     }
 }

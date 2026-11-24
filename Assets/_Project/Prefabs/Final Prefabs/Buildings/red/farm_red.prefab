@@ -85,10 +85,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.ResourceNode
   nodeDefId: farm_field
   resourceType: 1
-  maxAmount: 0
-  currentAmount: 0
+  maxAmount: 250
+  currentAmount: 250
   gatherRate: 0.8
-  isInfinite: 1
+  isInfinite: 0
   harvestRadius: 1.2
   obstacle: {fileID: 1024959910655335408}
   nodeCollider: {fileID: 6111514942593767458}
@@ -366,6 +366,14 @@ MonoBehaviour:
   _HasRally:
     RawValue: 0
   _RallyPos: {x: 0, y: 0, z: 0}
+  _ShotCount: 0
+  _ShotTarget: {x: 0, y: 0, z: 0}
+  _GateOpen:
+    RawValue: 0
+  _LastHitBy: 0
+  _GarrisonIds: 
+  _GarrisonCount: 0
+  _GarrisonCap: 0
 --- !u!1 &8998157421665653625
 GameObject:
   m_ObjectHideFlags: 0
@@ -413,6 +421,7 @@ MonoBehaviour:
   beamTransform: {fileID: 0}
   ringTransform: {fileID: 0}
   boxOutlineTransform: {fileID: 0}
+  showBeam: 0
   ringRotationSpeed: 30
   beamHeight: 25
   beamBottomRadius: 1.1
