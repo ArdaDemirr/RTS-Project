@@ -147,8 +147,8 @@
   - TopBar'daki çift renkli şerit kaldırılıp Aksiyon Paneli'ndeki yekpare koyu siyah panel rengi (`TopBarUI.ActionPanelDarkColor`) ve ince alt çerçeveyle boydan boya en üst kenara sıfır boşlukla sabitlendi (`TopBarUI.EnsureUnifiedDarkTopBar`, `HUDBuilder.cs`).
 - [x] **7.20. Eski İşçi Sayısı Kutularının (`WorkerCountersUI`) Kaldırılması (Arda):**
   - `WorkerCountersBootstrap` devre dışı bırakılarak alttaki eski renkli işçi sayacı kutuları (`0 0 0 0 Boşta 8/8`) kaldırıldı; TopBar içi canlı işçi sayımı (`TopBarUI.TallyLiveWorkers`) ve `WorkerCounts` yardımcıları korundu.
-- [ ] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
-  - TopBar üzerindeki kaynakların üstüne gelince açılan hover kutularının ve yazı boyutlarının büyütülmesi.
+- [x] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
+  - `MiniTooltipUI` kart boyutları (`DefaultCardWidth = 300`, `MinCardHeight = 52`, `maxW = 340`, `minW = 240`, padding `14/10`), başlık (`19pt`) ve açıklama (`15.5pt`) yazı boyutları büyütüldü; açıklama genişliği de hesaplamaya dahil edilerek sıkışma giderildi.
 - [ ] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
   - Bizim 3D viewport'lu asker/danışman panelinin, Can'ın yaptığı soldan sağa açılan panelin içine yerleştirilerek iki panelin tek çatı altında birleştirilmesi.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması (Arda):**
@@ -167,6 +167,8 @@
   - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
 - [ ] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
   - Sohbet penceresine (`ChatUI`) düşen tüm sistem bildirimlerinin (Çağ başladı, bina bitti vb. dahil hepsinin) tamamen kaldırılması; sohbetin sadece oyuncu/takım mesajlarına ayrılması.
+- [ ] **7.32. TopBar Bayraklarının (Banners) Boyutu & Yazı Okunabilirliği (Arda):**
+  - TopBar altındaki asılı kırmızı bayrakların (`TopBarBannersUI`) boyutlarının büyütülmesi ve üzerindeki başlık, sayı ve `Boşta [0]` metinlerinin daha okunabilir hale getirilmesi.
 
 ---
 

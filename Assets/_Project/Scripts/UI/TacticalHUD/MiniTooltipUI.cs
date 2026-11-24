@@ -14,8 +14,10 @@ namespace Emberfront.UI.TacticalHUD
     /// </summary>
     public class MiniTooltipUI : MonoBehaviour
     {
-        public const float DefaultCardWidth = 230f;
-        public const float MinCardHeight = 36f;
+        public const float DefaultCardWidth = 300f;
+        public const float MinCardHeight = 52f;
+        public const float TitleFontSize = 19f;
+        public const float DescriptionFontSize = 15.5f;
 
         private static MiniTooltipUI _instance;
         public static MiniTooltipUI Instance => _instance;
@@ -29,7 +31,7 @@ namespace Emberfront.UI.TacticalHUD
         private TextMeshProUGUI _titleText;
         private TextMeshProUGUI _descText;
         private int _builtVersion;
-        private const int CurrentBuildVersion = 1;
+        private const int CurrentBuildVersion = 2;
 
         public bool IsShowing => _panelRt != null && _panelRt.gameObject.activeSelf;
         public string CurrentTitle => _titleText != null ? _titleText.text : "";
@@ -144,34 +146,34 @@ namespace Emberfront.UI.TacticalHUD
 
             // Layout inside inner background
             var vlg = innerGo.GetComponent<VerticalLayoutGroup>() ?? innerGo.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(10, 10, 7, 7);
-            vlg.spacing = 3f;
+            vlg.padding = new RectOffset(14, 14, 10, 10);
+            vlg.spacing = 6f;
             vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            // Title Text: 15.5pt Bold Gold
+            // Title Text: 19pt Bold Gold
             var titleTrans = innerGo.transform.Find("Title");
             GameObject titleGo = titleTrans != null ? titleTrans.gameObject : new GameObject("Title", typeof(RectTransform));
             titleGo.transform.SetParent(innerGo.transform, false);
             _titleText = titleGo.GetComponent<TextMeshProUGUI>() ?? titleGo.AddComponent<TextMeshProUGUI>();
             if (font != null) _titleText.font = font;
-            _titleText.fontSize = 15.5f;
+            _titleText.fontSize = TitleFontSize;
             _titleText.fontStyle = FontStyles.Bold;
             _titleText.color = new Color(1f, 0.92f, 0.65f, 1f);
             _titleText.raycastTarget = false;
             _titleText.textWrappingMode = TextWrappingModes.Normal;
 
-            // Description Text: 13f Normal Warm White
+            // Description Text: 15.5pt Normal Warm White
             var descTrans = innerGo.transform.Find("Desc");
             GameObject descGo = descTrans != null ? descTrans.gameObject : new GameObject("Desc", typeof(RectTransform));
             descGo.transform.SetParent(innerGo.transform, false);
             _descText = descGo.GetComponent<TextMeshProUGUI>() ?? descGo.AddComponent<TextMeshProUGUI>();
             if (font != null) _descText.font = font;
-            _descText.fontSize = 13f;
-            _descText.color = new Color(0.92f, 0.89f, 0.83f, 1f);
+            _descText.fontSize = DescriptionFontSize;
+            _descText.color = new Color(0.95f, 0.92f, 0.86f, 1f);
             _descText.raycastTarget = false;
             _descText.textWrappingMode = TextWrappingModes.Normal;
 
@@ -196,19 +198,25 @@ namespace Emberfront.UI.TacticalHUD
             _descText.text = hasDesc ? description : "";
 
             // Dynamic sizing
-            float paddingX = 24f;
-            float paddingY = 16f;
-            float maxW = 260f;
-            float minW = 190f;
+            float paddingX = 32f;
+            float paddingY = 24f;
+            float maxW = 340f;
+            float minW = 240f;
 
             Vector2 titlePref = _titleText.GetPreferredValues(_titleText.text, maxW - paddingX, 0f);
-            float targetW = Mathf.Clamp(titlePref.x + paddingX + 8f, minW, maxW);
+            float contentW = titlePref.x;
+            if (hasDesc)
+            {
+                Vector2 descMaxPref = _descText.GetPreferredValues(_descText.text, maxW - paddingX, 0f);
+                contentW = Mathf.Max(contentW, descMaxPref.x);
+            }
+            float targetW = Mathf.Clamp(contentW + paddingX + 10f, minW, maxW);
 
             float totalH = paddingY + titlePref.y;
             if (hasDesc)
             {
                 Vector2 descPref = _descText.GetPreferredValues(_descText.text, targetW - paddingX, 0f);
-                totalH += 3f + descPref.y;
+                totalH += 6f + descPref.y + 4f;
             }
 
             _panelRt.sizeDelta = new Vector2(targetW, Mathf.Max(MinCardHeight, totalH));
