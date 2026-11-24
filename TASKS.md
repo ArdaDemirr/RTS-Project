@@ -176,6 +176,8 @@
   - `NotificationFeedUI.ToChat` kapatıldı, `HUDBuilder` ve `ChatUI.Awake` başlangıç sistem mesajları temizlendi; sohbet kutusu yalnızca oyuncu/takım mesajlarına ayrıldı.
 - [x] **7.32. TopBar Bayraklarının (Banners) Boyutu & Yazı Okunabilirliği (Arda):**
   - `TopBarBannersUI` bayrak ölçüleri `44×106` → `62×128` (`BannerStride = 68`) olarak büyütüldü; başlık (`13pt`), sayaç (`26pt`) ve `Boşta [0]` / grup sayısı (`12.5pt`/`14pt` Bold, açık sıcak beyaz/altın, taşmasız `NoWrap`) metinleri mevcut sahne bayraklarına da uygulanacak şekilde (`ApplyBannerDimensionsAndTypography`) güncellendi.
+- [ ] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi):**
+  - Tarlalar sonsuz gıda kaynağı olmayacak; belirli bir toplam gıda miktarı (ör. 175–250 Gıda, Age of Empires 2 sistemi) toplandıktan sonra tükenip yok olacak ve yeniden inşa/ekim gerektirecek.
 
 ---
 

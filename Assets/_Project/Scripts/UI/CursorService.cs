@@ -79,8 +79,8 @@ namespace Emberfront.UI
     public class CursorService : MonoBehaviour
     {
         const float PollInterval = 0.05f;
-        const float MovePulseDuration = 0.36f;
-        const float MovePulseFrameTime = 0.09f;
+        const float MovePulseDuration = 0.48f;
+        const float MovePulseFrameTime = 0.12f;
 
         static CursorService _instance;
 
@@ -154,7 +154,8 @@ namespace Emberfront.UI
             _applied = true;
             var tex = CursorArt.Get(kind);
             var hotspot = CursorArt.HotspotForTexture(kind, tex);
-            Cursor.SetCursor(tex, hotspot, CursorMode.Auto);
+            // ForceSoftware renders at true texture size (64x64) instead of Windows' 32x32 hardware limit.
+            Cursor.SetCursor(tex, hotspot, CursorMode.ForceSoftware);
         }
 
         CursorKind Evaluate()
