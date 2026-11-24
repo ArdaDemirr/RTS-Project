@@ -161,6 +161,60 @@ namespace Emberfront.UI.TacticalHUD
 
         public const float ResourceSlotStep = 156f;
         public const float ExpandedBarHeight = 60f;
+        public static readonly Color ActionPanelDarkColor = new Color(0.082f, 0.078f, 0.086f, 0.97f);
+
+        /// <summary>
+        /// TASKS 7.19: Anchors TopBar flush to the very top edge (zero gap, full width, preserved 60px height)
+        /// and replaces the two-tone sliced strip with the uniform dark panel look of ActionGrid.
+        /// </summary>
+        public void EnsureUnifiedDarkTopBar()
+        {
+            var topBarRt = transform as RectTransform;
+            if (topBarRt != null)
+            {
+                topBarRt.anchorMin = new Vector2(0f, 1f);
+                topBarRt.anchorMax = new Vector2(1f, 1f);
+                topBarRt.pivot = new Vector2(0.5f, 1f);
+                topBarRt.anchoredPosition = Vector2.zero;
+                topBarRt.sizeDelta = new Vector2(0f, ExpandedBarHeight);
+            }
+
+            var bgTr = transform.Find("MidBackground");
+            Image bgImg = bgTr != null ? bgTr.GetComponent<Image>() : null;
+            if (bgImg == null)
+            {
+                var bgGo = new GameObject("MidBackground", typeof(RectTransform), typeof(Image));
+                bgGo.transform.SetParent(transform, false);
+                bgGo.transform.SetAsFirstSibling();
+                bgImg = bgGo.GetComponent<Image>();
+            }
+            var bgRt = bgImg.rectTransform;
+            bgRt.anchorMin = Vector2.zero;
+            bgRt.anchorMax = Vector2.one;
+            bgRt.pivot = new Vector2(0.5f, 0.5f);
+            bgRt.offsetMin = Vector2.zero;
+            bgRt.offsetMax = Vector2.zero;
+            bgImg.sprite = null;
+            bgImg.type = Image.Type.Simple;
+            bgImg.color = ActionPanelDarkColor;
+            bgImg.raycastTarget = true;
+
+            var borderTr = transform.Find("TopBarBottomBorder");
+            if (borderTr == null)
+            {
+                var bGo = new GameObject("TopBarBottomBorder", typeof(RectTransform), typeof(Image));
+                bGo.transform.SetParent(transform, false);
+                var bRt = bGo.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(0f, 0f);
+                bRt.anchorMax = new Vector2(1f, 0f);
+                bRt.pivot = new Vector2(0.5f, 0f);
+                bRt.anchoredPosition = Vector2.zero;
+                bRt.sizeDelta = new Vector2(0f, 2f);
+                var bImg = bGo.GetComponent<Image>();
+                bImg.color = new Color(0.28f, 0.24f, 0.18f, 0.92f);
+                bImg.raycastTarget = false;
+            }
+        }
 
         /// <summary>
         /// Expands the TopBar downward to 60px, ensures StoneText exists, and builds the large readable
@@ -169,11 +223,7 @@ namespace Emberfront.UI.TacticalHUD
         /// </summary>
         public void EnsureStoneText()
         {
-            var topBarRt = transform as RectTransform;
-            if (topBarRt != null && topBarRt.sizeDelta.y < ExpandedBarHeight)
-            {
-                topBarRt.sizeDelta = new Vector2(topBarRt.sizeDelta.x, ExpandedBarHeight);
-            }
+            EnsureUnifiedDarkTopBar();
 
             if (goldText == null) return;
             var parent = goldText.transform.parent;

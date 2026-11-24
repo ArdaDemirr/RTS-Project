@@ -69,19 +69,13 @@ namespace Emberfront.UI.TacticalHUD
             var controller = canvasGo.AddComponent<TacticalHUDController>();
 
             // -------------------------------------------------------------
-            // A. TOP BAR (Height: 46px, Zeroed to Top, Left, and Right edges)
+            // A. TOP BAR (Height: 60px, Flush to Top, Left, and Right edges, Uniform Dark Panel — 7.19)
             // -------------------------------------------------------------
-            var topBarGo = CreatePanel(canvasGo.transform, "TopBar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0, 48));
-            var topBgImg = AddPanelBackground(topBarGo, sBgMid, new Color(0.92f, 0.92f, 0.92f, 0.98f), 2.0f);
-            if (topBgImg != null)
-            {
-                var rt = topBgImg.rectTransform;
-                // Stretch past screen edges to ensure the opaque border is flush with top, left, and right screen edges with zero gap
-                rt.anchorMin = Vector2.zero;
-                rt.anchorMax = Vector2.one;
-                rt.offsetMin = new Vector2(-24f, -4f);
-                rt.offsetMax = new Vector2(24f, 36f);
-            }
+            var topBarGo = CreatePanel(canvasGo.transform, "TopBar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0, TopBarUI.ExpandedBarHeight));
+            var topBgGo = CreatePanel(topBarGo.transform, "MidBackground", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            var topBgImg = topBgGo.AddComponent<Image>();
+            topBgImg.color = TopBarUI.ActionPanelDarkColor;
+            topBgImg.raycastTarget = true;
 
             var topBarUI = topBarGo.AddComponent<TopBarUI>();
 

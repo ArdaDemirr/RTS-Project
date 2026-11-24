@@ -143,8 +143,8 @@
     - ActionGridUI Entegrasyonu: Pazar seçildiğinde `Teknoloji [Tab]` ve `Ticaret [Tab]` sekmeleri, klavyeden `[Tab]` tuşuyla çift yönlü geçiş, anlık güncellenen alım/satım kurları.
     - AoE3 Wiki'sinden birebir orijinal teknoloji sembolleri/ikonları (Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Great Coat, Blunderbuss, Stone Chisels, Blast Mining) içe aktarıldı ve Sprite kataloguna entegre edildi.
     - Kapsamlı EditMode testleri (`MarketAndTradingTests.cs`) ve GameData doğrulaması (`validate_gamedata.py`).
-- [ ] **7.19. TopBar Görsel Yenilemesi & Tek Renk Koyu Panel (Arda):**
-  - TopBar'daki üst/alt siyah, ortası açık gri olan çift renkli şerit görünümünden kurtulunup yerine Aksiyon Paneli'ndeki koyu siyah panel dokusunun kullanılması.
+- [x] **7.19. TopBar Görsel Yenilemesi & Tek Renk Koyu Panel (Arda):**
+  - TopBar'daki çift renkli şerit kaldırılıp Aksiyon Paneli'ndeki yekpare koyu siyah panel rengi (`TopBarUI.ActionPanelDarkColor`) ve ince alt çerçeveyle boydan boya en üst kenara sıfır boşlukla sabitlendi (`TopBarUI.EnsureUnifiedDarkTopBar`, `HUDBuilder.cs`).
 - [ ] **7.20. Eski İşçi Sayısı Kutularının (`WorkerCountersUI`) Kaldırılması (Arda):**
   - Can'ın eklediği eski renkli işçi sayacı kutularının (`0 0 0 0 Boşta 8/8`) kaldırılması.
 - [ ] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
