@@ -25,6 +25,8 @@ namespace Emberfront.Gameplay
         private float _stallTimer;
         private const float ArriveSlack = 0.6f;     // metres past stoppingDistance that count as "arrived"
         private const float StallSeconds = 1.5f;    // a crowded formation slot may never be reached exactly
+        private const float PreciseSlack = 0.05f;   // melee chase legs: the last half metre decides "in reach", walk it
+        private bool _precise;
 
         /// <summary>Legs still to walk after the current one, in order.</summary>
         public IReadOnlyList<Vector3> QueuedWaypoints => _waypoints;
@@ -105,11 +107,18 @@ namespace Emberfront.Gameplay
         /// <summary>
         /// Commands this unit to move to a target world coordinate on the NavMesh.
         /// </summary>
-        public void MoveTo(Vector3 destination)
+        public void MoveTo(Vector3 destination) => MoveTo(destination, false);
+
+        /// <summary>
+        /// <paramref name="precise"/>: arrive only on the point itself (melee chase to an attack slot). The normal
+        /// arrival slack stops the unit up to ~0.8 m short, which for a slot just inside melee reach means never in reach.
+        /// </summary>
+        public void MoveTo(Vector3 destination, bool precise)
         {
             LeaveMarch();     // a new order replaces the old group order (FormationMath.Dispatch re-joins after this)
             _waypoints.Clear();   // any direct order replaces a queued route
             BeginLeg(destination);
+            _precise = precise;
         }
 
         /// <summary>
@@ -118,7 +127,7 @@ namespace Emberfront.Gameplay
         public void QueueMoveTo(Vector3 destination)
         {
             if (_legActive) _waypoints.Add(destination);
-            else BeginLeg(destination);
+            else { BeginLeg(destination); _precise = false; }
         }
 
         /// <summary>Forgets the queued route without stopping the agent (the caller issues its own move next).</summary>
@@ -137,6 +146,7 @@ namespace Emberfront.Gameplay
                 var next = _waypoints[0];
                 _waypoints.RemoveAt(0);
                 BeginLeg(next);
+                _precise = false;
             }
             else
             {
@@ -226,7 +236,7 @@ namespace Emberfront.Gameplay
 
             if (_agent.pathPending) return;
 
-            bool arrived = !_agent.hasPath || _agent.remainingDistance <= _agent.stoppingDistance + ArriveSlack;
+            bool arrived = !_agent.hasPath || LegArrived(_agent.remainingDistance, _agent.stoppingDistance, _precise);
             if (!arrived)
             {
                 if (_waypoints.Count > 0)
@@ -255,6 +265,10 @@ namespace Emberfront.Gameplay
             }
             if (arrived) CompleteCurrentLeg();
         }
+
+        /// <summary>Has a leg with this much path left arrived? Precise (melee chase) legs walk to the point itself.</summary>
+        public static bool LegArrived(float remainingDistance, float stoppingDistance, bool precise)
+            => remainingDistance <= stoppingDistance + (precise ? PreciseSlack : ArriveSlack);
 
         private void BeginLeg(Vector3 destination)
         {

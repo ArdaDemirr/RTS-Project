@@ -28,12 +28,15 @@ namespace Emberfront.Network.Sync
         }
 
         // index = Result.Reason; strings are MatchController.EndReason values
-        static readonly string[] Reasons = { "town_center_destroyed", "surrender", "opponent_left" };
+        static readonly string[] Reasons = { "town_center_destroyed", "surrender", "opponent_left", "wonder" };
 
         [Networked] public Economy P1 { get; set; }
         [Networked] public Economy P2 { get; set; }
         [Networked] public Result Match { get; set; }
         [Networked] public float Elapsed { get; set; }   // host match clock (seconds), so the client top bar shows the host time
+
+        [Networked] public int WonderOwner { get; set; }          // 0 = no Wonder countdown, else PlayerSlot + 1 of the leading one
+        [Networked] public float WonderRemaining { get; set; }    // seconds left on that countdown (host value)
 
         public override void FixedUpdateNetwork()
         {
@@ -42,6 +45,7 @@ namespace Emberfront.Network.Sync
             P2 = Read(PlayerSlot.P2);
             var mc = MatchController.Instance;
             if (mc != null && !mc.IsOver) Elapsed = mc.Elapsed;
+            if (mc != null) { WonderOwner = mc.WonderOwner == PlayerSlot.None ? 0 : (int)mc.WonderOwner + 1; WonderRemaining = mc.WonderRemaining; }
             if (mc != null && mc.IsOver && !Match.Over) Match = ReadResult(mc);
         }
 
@@ -51,7 +55,7 @@ namespace Emberfront.Network.Sync
             Apply(PlayerSlot.P1, P1);
             Apply(PlayerSlot.P2, P2);
             var mc = MatchController.Instance;
-            if (mc != null) mc.NetworkElapsed = Elapsed;
+            if (mc != null) { mc.NetworkElapsed = Elapsed; mc.ApplyNetworkWonder(WonderOwner <= 0 ? PlayerSlot.None : (PlayerSlot)(WonderOwner - 1), WonderRemaining); }
             var m = Match;
             if (m.Over && mc != null && !mc.IsOver)
                 mc.ApplyNetworkResult((PlayerSlot)m.Winner, Reasons[m.Reason >= 0 && m.Reason < Reasons.Length ? m.Reason : 0], m.Duration,

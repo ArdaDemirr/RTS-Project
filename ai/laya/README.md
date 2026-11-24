@@ -8,6 +8,8 @@ Three layers, fastest first:
 2. **Laya** (~1 ms): small encoder + taught move memory + kNN vote over 3 factorized heads.
 3. **LLM** (seconds): offline teacher, and the online fallback/advisor (`/v1/ask`, asynchronous, never on the critical path).
 
+Setup: `scripts/setup-ai.ps1` / `setup-ai.sh` install the CPU build of PyTorch automatically (manual: `pip install torch --index-url https://download.pytorch.org/whl/cpu`). Without torch the gateway logs one warning and `/v1/laya` returns 503.
+
 ## Pieces
 
 | File | What |

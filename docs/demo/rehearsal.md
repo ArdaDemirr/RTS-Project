@@ -9,7 +9,7 @@ Date: 2026-11-13 (18:17 to 19:05) · branch `docs/U7-demo-rehearsal` (main de05f
 | Scene | `Assets/_Project/Scenes/map_childroom.unity` (build index 0) |
 | Host P1 | Windows build `Builds/Emberfront/Emberfront.exe -screen-width 1024 -screen-height 600 -host RoomU7c` (release build, so no `[CMD]` lines) |
 | Client P2 | Unity Editor Play mode, joined through the lobby code path (`LobbyController.JoinGame`, scene reloads first) |
-| AI | Gateway `uvicorn gateway.app` on 127.0.0.1:8765, `LLM_PROVIDER=ollama`, `llama3.1:8b`, 8 MCP tools, BM25 RAG |
+| AI | Gateway `uvicorn gateway.app` on 127.0.0.1:8765, `LLM_PROVIDER=ollama`, `llama3.1:8b`, 8 MCP tools, BM25 RAG (state on 2026-11-13; the current default is groq-first `openai/gpt-oss-20b` with `llama3.1:8b` fallback, 9 MCP tools, hybrid RAG, plus Laya) |
 | Driving | P2 orders through `CommandBus.Submit` (same path as the mouse UI). The AI panel was driven through its own methods (`Toggle`, `AskAsync`, `OnApprove`, `OnReject`, `OnWhy`), the same code the K key and buttons call. |
 | Evidence | `docs/evidence/*.png`, 27 files, 3.7 MB (256-colour PNG) |
 
@@ -70,8 +70,9 @@ Host `Player.log`: 0 exceptions (clean build), 57× "Failed to create agent beca
 
 0. Before the teacher arrives: clean build, smoke-test `Player.log`; start the gateway and send one warm-up question; two PCs (or build + build); close extra panels; Error Pause off.
 1. **RTS + Photon (35 %)**, 5 min: Host / Join in the lobby (say: Fusion 2 Host Mode, host = StateAuthority, client orders travel as commands, host validates). Gather → barracks → spearman on P2 (scenario 2). Move armies to the middle, fight, show HP drop on both screens (scenario 1). Mention fog of war (8 m vision, each side sees only its own).
-2. **MCP (15 %)**, 3 min: compound question (scenario 3); point at the tool trace (4 to 5 tools, not fixed order). Mention the 8 tools, typed inputs, `ai/logs/tool_calls.jsonl`.
+2. **MCP (15 %)**, 3 min: compound question (scenario 3); point at the tool trace (4 to 5 tools, not fixed order). Mention the 9 tools (incl. `get_strategic_situation`), typed inputs, `ai/logs/tool_calls.jsonl`.
 3. **LLM + RAG + structured (20 %)**, 4 min: counters question with source ids, then strategy question (RAG + live state); show the plan card with the schema-checked actions (scenarios 4 and 5).
+3b. **Laya (fast layer)**, 2 min: open the AI panel (K); a routine question gets a Laya card (production / workers / army heads with confidence and novelty) in milliseconds, while an unfamiliar state goes to the LLM with Laya's nearest examples. Press **T**, pick the heads you would choose, add a note and save: the example goes into the move book and the next similar state is answered by Laya. Say: retrieval by Laya, reasoning by the LLM; numbers in `evaluation/results/laya.md`. Needs torch (`scripts\setup-ai.ps1`); without it `/v1/laya` returns 503 and the demo still works.
 4. **HITL + security (10 %)**, 4 min: reject a plan (resources unchanged), approve the same plan (unit trains) (scenario 6); show an invalid plan (scenario 7, live INSUFFICIENT_RESOURCES or the Plan Replay window with unknown action / negative count); injection question blocked, Turkish hidden-info question answered from visible data only (scenario 8). Say: filter before the model, visible-only snapshot, router, schema + Unity validator, every action through CommandBus.
 5. **Evaluation (10 %)**, 2 min: `evaluation/results/summary.md` table, the C01 failure case, the coverage-check fix, the honest numbers (94 % tool accuracy, 14 % invalid actions caught by the validator, 8 to 26 s latency on a local 8B model).
 6. **Wrap-up (10 %)**: surrender to show the end screens; limitations (latency, small model mistakes the validator must catch, Editor-only replay tool).
@@ -89,7 +90,7 @@ Host `Player.log`: 0 exceptions (clean build), 57× "Failed to create agent beca
 
 | Item | Status |
 |---|---|
-| Inspector screenshots (8 tools, valid + invalid) | not done; needs `npx @modelcontextprotocol/inspector` (download) |
+| Inspector screenshots (9 tools now, valid + invalid) | not done; needs `npx @modelcontextprotocol/inspector` (download) |
 | Tool log of the compound question | done: in-game trace `s3_compound_question_tool_trace.png`; rows in `ai/logs/tool_calls.jsonl` (gitignored) |
 | RAG query + source ids (≥ 3) | done: three `s4_rag_*` screenshots |
 | Valid + ≥ 2 invalid ActionPlans | done: `s5_*`, `s7_*` (unknown action, negative count) + live INSUFFICIENT_RESOURCES |

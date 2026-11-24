@@ -219,7 +219,9 @@ def build_docs(data_dir: Path) -> dict[str, str]:
 
     docs["rule_victory"] = _doc("rule_victory", "rule", "Victory and defeat", (
         "A player wins when the enemy Town Center is destroyed. A player can also surrender "
-        f"(surrender enabled: {str(m['surrender_enabled']).lower()}). A disconnected player has a "
+        f"(surrender enabled: {str(m['surrender_enabled']).lower()}). Wonder victory: when a player's Wonder "
+        f"finishes, a {m['wonder_victory_seconds']} second countdown starts; if the Wonder survives the countdown, "
+        "that player wins. Destroying the Wonder cancels the countdown. A disconnected player has a "
         f"{m['disconnect_grace_seconds']} second grace period to reconnect. Protect your Town Center."))
     return docs
 

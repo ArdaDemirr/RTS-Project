@@ -4,6 +4,7 @@
   1. creates ai/.venv (Python 3.12) if missing and installs ai/pyproject.toml dependencies (+ pytest)
   2. checks Ollama and pulls llama3.1:8b if missing (use -SkipOllama to skip)
   3. creates ai/.env from ai/.env.example if missing, with a random GATEWAY_TOKEN (never overwrites, never printed)
+  3b. installs PyTorch (CPU) for Laya if `import torch` fails
   4. runs the ai tests
   -DryRun only prints what would happen and changes nothing.
 #>
@@ -50,6 +51,20 @@ Do-Run 'pip install runtime + dev dependencies' {
         & $py -m pip install --quiet -r $req
         if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }
     } finally { Remove-Item $req -Force }
+}
+
+# 1b. PyTorch (CPU) for the Laya layer (ai/laya). Non-fatal: without it the gateway still runs, /v1/laya returns 503.
+Step 'PyTorch CPU build (Laya layer)'
+$hasTorch = $false
+if (Test-Path $py) { & $py -c "import torch" 2>$null; $hasTorch = ($LASTEXITCODE -eq 0) }
+if ($hasTorch) { Write-Host '    already installed' }
+else {
+    Do-Run 'pip install torch --index-url https://download.pytorch.org/whl/cpu (about 200 MB)' {
+        & $py -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning 'torch install failed (network?). Laya is disabled until you run: ai\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu'
+        }
+    }
 }
 
 # 2. Ollama

@@ -733,7 +733,7 @@ namespace Emberfront.Gameplay
                     _repathTimer = 0f;
                     if (_movement != null)
                     {
-                        _movement.MoveTo(ChaseDestination(targetCenter, targetSurface));
+                        _movement.MoveTo(ChaseDestination(targetCenter, targetSurface), !IsRangedUnit);
                     }
                 }
             }
@@ -1011,7 +1011,7 @@ namespace Emberfront.Gameplay
                 }
                 else
                 {
-                    _movement.MoveTo(SlotWorldPoint());
+                    _movement.MoveTo(SlotWorldPoint(), true);
                 }
                 return;
             }
@@ -1147,7 +1147,7 @@ namespace Emberfront.Gameplay
                 else
                 {
                     EdgeDistanceTo(target, out Vector3 tCenter, out Vector3 tSurface);
-                    _movement.MoveTo(ChaseDestination(tCenter, tSurface));
+                    _movement.MoveTo(ChaseDestination(tCenter, tSurface), !IsRangedUnit);
                 }
             }
         }
@@ -1390,7 +1390,8 @@ namespace Emberfront.Gameplay
             }
 
             // Only scan if not currently moving
-            if (_movement != null && _movement.IsMoving) return;
+            // (the first scan after a move ends runs at once: a unit arriving in a fight should not stand idle 0.45 s)
+            if (_movement != null && _movement.IsMoving) { _aggroScanTimer = 0.45f; return; }
 
             _aggroScanTimer += Time.deltaTime;
             if (_aggroScanTimer < 0.45f) return;

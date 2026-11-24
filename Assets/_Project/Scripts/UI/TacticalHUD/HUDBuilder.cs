@@ -426,6 +426,8 @@ namespace Emberfront.UI.TacticalHUD
             var bannersUI = bannersGo.AddComponent<TopBarBannersUI>();
             bannersUI.Initialize(sNameBarPointed, font);
 
+            WonderCountdownUI.Create(canvasGo.transform, font);
+
             // Bind Master Controller
             controller.BindAll(topBarUI, actionGridUI, prodQueueUI, unitInfoUI, minimapUI, mcpUI, chatUI, bannersUI);
 

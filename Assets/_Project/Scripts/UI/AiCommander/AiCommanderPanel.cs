@@ -120,11 +120,13 @@ namespace Emberfront.UI.AiCommander
 
         void Update()
         {
-            if (_inputFocused || (_input != null && _input.isFocused)) _inputFocusFrame = Time.frameCount;
+            bool fieldFocused = (_input != null && _input.isFocused) || (_teachNote != null && _teachNote.isFocused);
+            if (_inputFocused && !fieldFocused && Time.frameCount - _inputFocusFrame > 2) _inputFocused = false;   // a hidden field never sends onDeselect
+            if (fieldFocused) _inputFocusFrame = Time.frameCount;
 
             var kb = Keyboard.current;
             if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
-            if (kb != null && kb.tKey.wasPressedThisFrame && !IsTypingSomewhere() && !InputFocused) ToggleTeach();
+            if (kb != null && kb.tKey.wasPressedThisFrame && !IsTypingSomewhere()) ToggleTeach();
             if (_teachOpen && _teachCloseAt > 0f && Time.unscaledTime >= _teachCloseAt) CloseTeach();
 
             float target = _open ? 1f : 0f;
@@ -174,6 +176,7 @@ namespace Emberfront.UI.AiCommander
         {
             _open = !_open;
             if (_open) _rt.SetAsLastSibling();
+            else if (_input != null) { _input.DeactivateInputField(); _inputFocused = false; }
         }
 
         void Apply()
@@ -427,7 +430,7 @@ namespace Emberfront.UI.AiCommander
             Color main = sure ? Color.white : Dim;
             double sec = Math.Max(0.1, l.Ms / 1000.0);
             Header($"Laya · {sec.ToString("0.0", CultureInfo.InvariantCulture)} sn");
-            if (!sure) Line("Laya emin değil — LLM düşünüyor…", 14, Yellow);
+            if (!sure) Line(_llmWaiting ? "Laya emin değil — LLM düşünüyor…" : "Laya emin değil — ayrıntılı LLM önerisi aşağıda.", 14, _llmWaiting ? Yellow : Dim);
             foreach (var key in HeadKeys)
             {
                 string reason = l.Reason(key);
@@ -456,6 +459,14 @@ namespace Emberfront.UI.AiCommander
                 Line("Laya için uygulanacak bir eylem yok (bekle / yok).", 13, Dim);
 
             foreach (var (text, color) in _layaResultLines) Line(text, 14, color);
+        }
+
+        static string TrCost(ResourceBag c)
+        {
+            var sb = new StringBuilder();
+            void Add(string n, int v) { if (v == 0) return; if (sb.Length > 0) sb.Append(", "); sb.Append(n).Append(": ").Append(v); }
+            Add("Odun", c.Wood); Add("Yiyecek", c.Food); Add("Altın", c.Gold); Add("Taş", c.Stone);
+            return sb.Length == 0 ? "yok" : sb.ToString();
         }
 
         static string Signature(PlanValidationReport r)
@@ -673,7 +684,7 @@ namespace Emberfront.UI.AiCommander
                 else Line($"<color=#FF6659>[X] {a.ErrorCode}</color> {what}\n    <color=#FF6659>{a.Message}</color>{reason}", 14, Color.white);
             }
 
-            Line($"Toplam maliyet: {rep.TotalCost}   Nüfus: +{rep.TotalPop}", 13, Dim);
+            Line($"Toplam maliyet: {TrCost(rep.TotalCost)}   Nüfus: +{rep.TotalPop}", 13, Dim);
 
             bool hasActions = rep.Actions.Count > 0;
             bool canApprove = rep.IsValid && hasActions;
@@ -722,6 +733,7 @@ namespace Emberfront.UI.AiCommander
             var t = NewText(_content, "Line", size, color, FontStyles.Normal);
             t.text = text;
             t.overflowMode = TextOverflowModes.Overflow;
+            t.textWrappingMode = TextWrappingModes.Normal;   // long lines wrap instead of clipping
             return t;
         }
 

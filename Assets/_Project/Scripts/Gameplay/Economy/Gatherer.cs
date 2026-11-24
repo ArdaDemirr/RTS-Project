@@ -141,8 +141,13 @@ namespace Emberfront.Gameplay
         public const float ResumeSearchRadius = 20f;
         public const int MaxResumesWithoutGain = 3;
         private int _resumeCount;
+        private int _altNodeTries;   // unreachable-node fallbacks since the last harvest gain (bounded to 1)
         private Vector3 _lastNodePosition;
         private bool _hasLastNodePosition;
+        private bool _lastNodeWasFarm;
+
+        /// <summary>AoE style: a depleted node's worker moves on to the nearest explored same-type node within this many metres.</summary>
+        public const float NextNodeRadius = 8f;
 
         public enum PartialPathDecision { KeepMoving, Gather, Retarget, Repath }
 
@@ -245,10 +250,12 @@ namespace Emberfront.Gameplay
             _lastGatheredType = node.ResourceType;
             _lastNodePosition = node.transform.position;
             _hasLastNodePosition = true;
+            _lastNodeWasFarm = node.IsFarmField;
             _hasApproachPoint = false;
             _retargetCount = 0;
             _farRepathCount = 0;
             _nearWaitStalls = 0;
+            _altNodeTries = 0;
             _resumeCount = 0;   // a fresh order (player or auto-chain); TryResumeNearLastNode restores its own count
 
             if (_animator != null)
@@ -676,6 +683,13 @@ namespace Emberfront.Gameplay
             return true;
         }
 
+        /// <summary>Reachability filter for auto-next; with no NavMesh baked at all (edit-mode tests) nothing can be judged, so allow.</summary>
+        private bool NextNodeReachable(ResourceNode n, Vector3 from)
+        {
+            if (!NavMesh.SamplePosition(from, out _, 3f, NavMesh.AllAreas)) return true;
+            return TryFindReachableApproach(n, from, out _);
+        }
+
         private void RetargetOrGiveUp()
         {
             ResourceNode origin = _targetNode;
@@ -683,12 +697,8 @@ namespace Emberfront.Gameplay
             if (origin == null || origin.IsDepleted || !origin.IsUsableBy(Owner))
             {
                 if (_movement != null) _movement.Stop();
-                if (origin != null) origin.UnregisterWorker(this);
-                _targetNode = null;
-                _hasApproachPoint = false;
-                _hasLastNodePosition = false;
-                if (carriedAmount > 0) HeadToDropoff();
-                else GoIdle();
+                if (carriedAmount > 0) HeadToDropoff();   // node refs stay: the post-deposit step moves on
+                else ContinueAfterNodeLost();
                 return;
             }
 
@@ -713,8 +723,22 @@ namespace Emberfront.Gameplay
                 _targetNode = null;
                 _hasApproachPoint = false;
                 _hasLastNodePosition = false;
-                if (carriedAmount > 0) HeadToDropoff();
-                else GoIdle();
+                if (carriedAmount > 0) { HeadToDropoff(); return; }
+                // once: try another reachable same-type node nearby before idling (boxed-in tree)
+                if (_altNodeTries < 1 && !origin.IsFarmField)
+                {
+                    int tries = _altNodeTries + 1;
+                    Vector3 here = transform.position;
+                    var alt = PickNextNode(ResourceNode.AllNodes, origin.ResourceType, origin.transform.position, NextNodeRadius,
+                        n => n != origin && !n.IsDepleted && n.IsUsableBy(Owner) && n.HasWorkerSlotFor(this) && IsExploredForOwner(n.transform.position),
+                        n => NextNodeReachable(n, here));
+                    if (alt != null)
+                    {
+                        CommandGather(alt);
+                        if (state == GatherState.MovingToNode) { _altNodeTries = tries; return; }
+                    }
+                }
+                GoIdle();
                 return;
             }
 
@@ -831,6 +855,7 @@ namespace Emberfront.Gameplay
                         _farRepathCount = 0;
                         _nearWaitStalls = 0;
                         _resumeCount = 0;
+                        _altNodeTries = 0;
                     }
                     carriedAmount += gathered;
                     carriedType = _targetNode.ResourceType;
@@ -1045,17 +1070,74 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                // TASKS 8.8: When the target node is depleted/lost, NEVER auto-walk to another resource node
-                // (neither in fog of war nor discovered) and never walk back to the depleted spot — go Idle cleanly.
-                if (_targetNode != null)
-                {
-                    _targetNode.UnregisterWorker(this);
-                }
-                _targetNode = null;
-                _hasApproachPoint = false;
-                _hasLastNodePosition = false;
-                GoIdle();
+                // AoE style: move on to the nearest explored node of the same type next to the depleted one, else idle
+                ContinueAfterNodeLost();
             }
+        }
+
+        /// <summary>
+        /// The target node is gone (empty hands): go on to the nearest explored node of the same resource type within
+        /// <see cref="NextNodeRadius"/> of where it stood (never into fog, never a full node / farm); otherwise Idle.
+        /// </summary>
+        private void ContinueAfterNodeLost()
+        {
+            ResourceNode lost = _targetNode;
+            bool autoNext = lost != null ? (lost.IsDepleted && !lost.IsFarmField) : (_hasLastNodePosition && !_lastNodeWasFarm);
+            Vector3 anchor = lost != null ? lost.transform.position : (_hasLastNodePosition ? _lastNodePosition : transform.position);
+            if (lost != null) lost.UnregisterWorker(this);
+            _targetNode = null;
+            _hasApproachPoint = false;
+            _hasLastNodePosition = false;
+
+            if (autoNext)
+            {
+                Vector3 here = transform.position;
+                var next = PickNextNode(ResourceNode.AllNodes, _lastGatheredType, anchor, NextNodeRadius,
+                    n => !n.IsDepleted && n.IsUsableBy(Owner) && n.HasWorkerSlotFor(this) && IsExploredForOwner(n.transform.position),
+                    n => NextNodeReachable(n, here));
+                if (next != null)
+                {
+                    CommandGather(next);
+                    if (state == GatherState.MovingToNode) return;
+                }
+            }
+            GoIdle();
+        }
+
+        /// <summary>
+        /// Nearest (to <paramref name="anchor"/>) eligible non-farm node of <paramref name="type"/> within <paramref name="radius"/>.
+        /// With <paramref name="reachable"/>, the first of the <paramref name="maxChecks"/> nearest candidates that passes wins
+        /// (null if none does); without it the nearest eligible wins.
+        /// </summary>
+        public static ResourceNode PickNextNode(IReadOnlyList<ResourceNode> nodes, ResourceType type, Vector3 anchor,
+            float radius, Func<ResourceNode, bool> eligible, Func<ResourceNode, bool> reachable = null, int maxChecks = 4)
+        {
+            if (nodes == null) return null;
+            var cands = new List<KeyValuePair<float, ResourceNode>>();
+            float radiusSqr = radius * radius;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var n = nodes[i];
+                if (n == null || n.ResourceType != type || n.IsFarmField) continue;
+                Vector3 d = n.transform.position - anchor;
+                d.y = 0f;
+                float sqr = d.sqrMagnitude;
+                if (sqr > radiusSqr) continue;
+                if (eligible != null && !eligible(n)) continue;
+                cands.Add(new KeyValuePair<float, ResourceNode>(sqr, n));
+            }
+            cands.Sort((a, b) => a.Key.CompareTo(b.Key));
+            if (reachable == null) return cands.Count > 0 ? cands[0].Value : null;
+            for (int i = 0; i < cands.Count && i < maxChecks; i++)
+                if (reachable(cands[i].Value)) return cands[i].Value;
+            return null;
+        }
+
+        private bool IsExploredForOwner(Vector3 pos)
+        {
+            var vis = VisibilityService.Instance;
+            var grid = vis != null ? vis.GridOf(Owner) : null;
+            return grid == null || grid.Get(pos) != FogCell.Unexplored;
         }
 
         private void HandleNodeLost()
@@ -1071,15 +1153,7 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            // TASKS 8.8: Never auto-search or walk to another resource node when current node depletes.
-            if (_targetNode != null)
-            {
-                _targetNode.UnregisterWorker(this);
-            }
-            _targetNode = null;
-            _hasApproachPoint = false;
-            _hasLastNodePosition = false;
-            GoIdle();
+            ContinueAfterNodeLost();
         }
 
         private void FaceTarget(Vector3 worldTarget)

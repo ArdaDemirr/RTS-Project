@@ -7,7 +7,8 @@
     "start_units": [ { "def": "worker", "count": 4 } ],
     "start_buildings": [ { "def": "town_center", "count": 1 } ],
     "surrender_enabled": true,
-    "disconnect_grace_seconds": 20
+    "disconnect_grace_seconds": 20,
+    "wonder_victory_seconds": 60
   },
   "economy": {
     "base_carry_capacity": 15,

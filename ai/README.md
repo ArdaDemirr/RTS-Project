@@ -9,7 +9,8 @@ Windows (PowerShell, from the repo root):
 macOS/Linux: `scripts/setup-ai.sh`. The script is safe to re-run. It creates `ai/.venv` (Python 3.12), installs the
 dependencies from `ai/pyproject.toml`, pulls `llama3.1:8b` if Ollama is installed (otherwise put `GROQ_API_KEY` in
 `ai/.env`), creates `ai/.env` from `.env.example` with a random `GATEWAY_TOKEN` (an existing `.env` is never touched)
-and runs the tests. Requires the repo's `Assets/` folder (GameData JSON) next to `ai/`.
+installs PyTorch (CPU build, skipped if present) for the Laya layer, and runs the tests. If the torch download fails the
+rest of setup still completes; the gateway then answers `/v1/laya` with 503 and Unity falls back to `/v1/ask`. Requires the repo's `Assets/` folder (GameData JSON) next to `ai/`.
 
 Start the gateway (`http://127.0.0.1:8765`, token in `ai/.env`):
 

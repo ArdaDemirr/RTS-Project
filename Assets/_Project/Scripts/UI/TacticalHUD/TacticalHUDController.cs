@@ -58,7 +58,21 @@ namespace Emberfront.UI.TacticalHUD
             if (topBar != null) topBar.gameObject.SetActive(true);
             if (minimap != null) minimap.gameObject.SetActive(true);
             EnsureTopBarBanners();
+            EnsureWonderCountdown();
             HudTypography.ApplyToCanvas(GetComponentInParent<Canvas>());
+        }
+
+        private void EnsureWonderCountdown()
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            TMPro.TMP_FontAsset font = null;
+            if (topBar != null)
+            {
+                var tmp = topBar.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                if (tmp != null) font = tmp.font;
+            }
+            WonderCountdownUI.Create(canvas.transform, font); // reuses an existing instance
         }
 
         private void EnsureTopBarBanners()

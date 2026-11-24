@@ -119,7 +119,7 @@ namespace Emberfront.AI.Validation
                 if (!check.Ok) continue;
                 if (!remaining.Covers(check.Cost))
                 {
-                    Fail(check, ErrorCodes.InsufficientResources, $"needs {Fmt(check.Cost)}, {Fmt(remaining)} left after earlier actions");
+                    Fail(check, ErrorCodes.InsufficientResources, $"gereken {Fmt(check.Cost)}, önceki eylemlerden sonra kalan {Fmt(remaining)}");
                     continue;
                 }
                 remaining -= check.Cost;
@@ -131,7 +131,7 @@ namespace Emberfront.AI.Validation
             {
                 if (!player.Resources.Covers(report.TotalCost))
                     report.PlanIssues.Add(new PlanIssue(-1, ErrorCodes.InsufficientResources,
-                        $"plan costs {Fmt(report.TotalCost)}, player has {Fmt(player.Resources)}"));
+                        $"Plan maliyeti: {Fmt(report.TotalCost)}, eldeki: {Fmt(player.Resources)}"));
                 if (report.TotalPop > 0 && player.Population + queuedPop + report.TotalPop > player.PopCap)
                     report.PlanIssues.Add(new PlanIssue(-1, ErrorCodes.PopCapExceeded,
                         $"plan adds {report.TotalPop} pop, {player.Population + queuedPop}/{player.PopCap} used or queued"));
@@ -153,7 +153,7 @@ namespace Emberfront.AI.Validation
             if (AiWorldQuery.QueuesThatTrain(slot, def.id).Count == 0)
                 { Fail(c, ErrorCodes.MissingBuilding, $"no finished building that trains {def.id} (needs {def.trained_at})"); return; }
             if (!GameRules.AgeAllows(player, def)) { Fail(c, ErrorCodes.AgeTooLow, $"{def.id} needs age {def.age}"); return; }
-            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}"); return; }
+            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id}: maliyet {Fmt(c.Cost)}, eldeki {Fmt(player.Resources)}"); return; }
             if (!GameRules.HasPopulationCapacity(player, def, count, reservedPop))
                 Fail(c, ErrorCodes.PopCapExceeded, $"{count}x {def.id} needs {c.Pop} pop, {player.Population + reservedPop}/{player.PopCap} used or queued");
         }
@@ -171,7 +171,7 @@ namespace Emberfront.AI.Validation
             if (!string.IsNullOrEmpty(a.target_zone) && !IsZone(a.target_zone)) { Fail(c, ErrorCodes.InvalidZone, $"unknown zone '{a.target_zone}'"); return; }
             if (BuildingPlacementManager.Instance != null && AiWorldQuery.FindPlacementEntry(def.id) == null)
                 { Fail(c, ErrorCodes.NoPlacement, $"{def.id} has no placeable prefab in this scene"); return; }
-            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}"); return; }
+            if (!GameRules.CanAfford(player, c.Cost)) { Fail(c, ErrorCodes.InsufficientResources, $"{count}x {def.id}: maliyet {Fmt(c.Cost)}, eldeki {Fmt(player.Resources)}"); return; }
             if (AiWorldQuery.Workers(slot).Count == 0) { Fail(c, ErrorCodes.NoWorker, "no living worker to build it"); return; }
 
             // same search as the executor: needs a free spot on ground the player has explored
@@ -216,7 +216,7 @@ namespace Emberfront.AI.Validation
                 foreach (var req in def.requires)
                     if (!string.IsNullOrEmpty(req) && !AiWorldQuery.HasTech(slot, player, req) && !player.HasRequiredBuilding(req))
                         { Fail(c, ErrorCodes.MissingPrerequisite, $"{def.id} requires {req}"); return; }
-            if (!GameRules.CanAfford(player, c.Cost)) Fail(c, ErrorCodes.InsufficientResources, $"{def.id} costs {Fmt(c.Cost)}, have {Fmt(player.Resources)}");
+            if (!GameRules.CanAfford(player, c.Cost)) Fail(c, ErrorCodes.InsufficientResources, $"{def.id}: maliyet {Fmt(c.Cost)}, eldeki {Fmt(player.Resources)}");
         }
 
         /// <summary>Codes: UNKNOWN_DEF_ID (bad id), INVALID_TARGET (building cannot garrison), MISSING_BUILDING (none built), QUEUE_FULL (garrison full), NO_UNITS.</summary>
@@ -353,6 +353,6 @@ namespace Emberfront.AI.Validation
             c.Message = message;
         }
 
-        static string Fmt(ResourceBag b) => $"{b.Food}f/{b.Wood}w/{b.Gold}g/{b.Stone}s";
+        static string Fmt(ResourceBag b) => $"{b.Food} Yiyecek, {b.Wood} Odun, {b.Gold} Altın, {b.Stone} Taş";
     }
 }
