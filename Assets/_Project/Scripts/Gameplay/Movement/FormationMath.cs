@@ -590,6 +590,55 @@ namespace Emberfront.Gameplay
             Speed = FormationMath.CommonSpeed(speeds);
         }
 
+        /// <summary>
+        /// Dynamic formation pacing speed for a specific member:
+        /// - Members trailing behind their formation slot (e.g. cavalry after a 180° turn) accelerate up to OwnSpeed
+        ///   so they swing swiftly to the front vanguard, then smoothly lock back to <see cref="Speed"/>.
+        /// - Members temporarily ahead of the slowest unit's progress ease slightly (down to 78%) while the vanguard passes.
+        /// </summary>
+        public float SpeedFor(UnitMovement member)
+        {
+            if (member == null || Speed <= 0f || _members.Count < 2 || !member.HasActiveLeg) return Speed;
+
+            // Reference remaining distance: the slowest active member's distance to its own formation slot.
+            float slowestOwn = float.MaxValue;
+            float refRem = -1f;
+            for (int i = 0; i < _members.Count; i++)
+            {
+                var m = _members[i];
+                if (m == null || !m.HasActiveLeg) continue;
+                float rem = HorizontalDist(m.transform.position, m.CurrentLegTarget);
+                if (m.OwnSpeed < slowestOwn - 0.05f || (Mathf.Abs(m.OwnSpeed - slowestOwn) <= 0.05f && rem > refRem))
+                {
+                    slowestOwn = m.OwnSpeed;
+                    refRem = rem;
+                }
+            }
+            if (refRem < 0f) return Speed;
+
+            float myRem = HorizontalDist(member.transform.position, member.CurrentLegTarget);
+            float lag = myRem - refRem;
+
+            if (lag > 0.35f && member.OwnSpeed > Speed)
+            {
+                float t = Mathf.Clamp01((lag - 0.35f) / 2.5f);
+                return Mathf.Lerp(Speed, member.OwnSpeed, t);
+            }
+            if (lag < -0.75f)
+            {
+                float t = Mathf.Clamp01((-lag - 0.75f) / 3.0f);
+                return Mathf.Lerp(Speed, Speed * 0.78f, t);
+            }
+            return Speed;
+        }
+
+        private static float HorizontalDist(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
         /// <summary>Everyone back to their own speed (attack order / combat started).</summary>
         public void ReleaseAll()
         {

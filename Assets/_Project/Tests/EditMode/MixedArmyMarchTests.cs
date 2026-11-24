@@ -239,5 +239,32 @@ namespace Emberfront.Tests.EditMode
             }
             finally { Object.DestroyImmediate(go); }
         }
+
+        [Test]
+        public void MarchGroup_SpeedFor_CavalryCatchesUpOnReverseTurn_ThenLocksToCommonSpeed()
+        {
+            var cav = NewMover("cav"); var inf = NewMover("inf");
+            try
+            {
+                cav.Agent.speed = 8.25f; inf.Agent.speed = 4.8f;
+                // Army was facing +Z (cav at z=+5, inf at z=0), now turns 180 deg to -Z (target around z=-30):
+                // cav's new front slot is z=-33 (38m away), inf's new back slot is z=-30 (30m away).
+                cav.transform.position = new Vector3(0, 0, 5f);
+                inf.transform.position = new Vector3(0, 0, 0f);
+                cav.MoveTo(new Vector3(0, 0, -33f));
+                inf.MoveTo(new Vector3(0, 0, -30f));
+
+                var g = MarchGroup.Form(new[] { cav, inf });
+                Assert.AreEqual(4.8f, g.Speed, 1e-4f);
+                Assert.Greater(g.SpeedFor(cav), 8.0f, "trailing cavalry accelerates to OwnSpeed to overtake into front");
+
+                // Once cavalry overtakes into its front position (same remaining distance as infantry):
+                cav.transform.position = new Vector3(0, 0, -13f); // 20m left
+                inf.transform.position = new Vector3(0, 0, -10f); // 20m left
+                Assert.AreEqual(4.8f, g.SpeedFor(cav), 1e-4f, "cavalry in position locks smoothly to CommonSpeed");
+                Assert.AreEqual(4.8f, g.SpeedFor(inf), 1e-4f);
+            }
+            finally { Object.DestroyImmediate(cav.gameObject); Object.DestroyImmediate(inf.gameObject); }
+        }
     }
 }
