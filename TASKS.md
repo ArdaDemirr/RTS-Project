@@ -156,6 +156,11 @@
   - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
 - [ ] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonlarının (dizilim, mesafe ve çember çakışması) düzeltilmesi (`7.10` & `8.6` ile koordineli).
+- [ ] **7.26. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States):**
+  - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) eklenmesi.
+  - **Not:** Can bunu yapmak isterse, öncesinde Arda'ya sorması tavsiye edilir.
+- [ ] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
+  - Oyundaki metinlerin hem kötü hem de bulanık görünmesi sorununun çözülmesi (TextMeshPro SDF/atlas çözünürlüğü, font seçimi ve keskinlik iyileştirmesi).
 
 ---
 
