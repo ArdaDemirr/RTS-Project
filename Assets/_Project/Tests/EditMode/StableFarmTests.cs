@@ -172,6 +172,27 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void Farm_EnforcesMax4WorkersCap()
+        {
+            var node = CreateFarm(PlayerSlot.P1, new Vector3(310, 0, 310), built: true);
+            Assert.AreEqual(4, node.MaxWorkers);
+
+            var workers = new List<Gatherer>();
+            for (int i = 0; i < 6; i++)
+            {
+                var w = CreateWorker(new Vector3(305 + i, 0, 305));
+                w.GetComponent<Unit>().SetOwner(PlayerSlot.P1);
+                workers.Add(w);
+                w.CommandGather(node);
+            }
+
+            Assert.AreEqual(4, node.ActiveWorkerCount, "Farm must cap active workers at 4/4");
+            Assert.AreSame(node, workers[3].TargetNode);
+            Assert.IsNull(workers[4].TargetNode, "5th worker must not crowd into a full 4/4 farm");
+            Assert.IsNull(workers[5].TargetNode, "6th worker must not crowd into a full 4/4 farm");
+        }
+
+        [Test]
         public void Farm_OnlyOwnerUsesIt_OnlyWhenBuilt()
         {
             var built = CreateFarm(PlayerSlot.P1, new Vector3(300, 0, 300), built: true);

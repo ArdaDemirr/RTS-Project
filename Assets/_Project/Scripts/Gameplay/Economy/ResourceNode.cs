@@ -66,11 +66,17 @@ namespace Emberfront.Gameplay
         }
 
         // lazy: Awake does not run for components added in EditMode tests
+        public const int FarmMaxWorkers = 4;
+
         private void ResolveFarm()
         {
             if (_farmResolved) return;
             _farm = GetComponentInParent<Building>();
             _isFarmField = _farm != null;
+            if (_isFarmField && (maxWorkers <= 0 || maxWorkers > FarmMaxWorkers))
+            {
+                maxWorkers = FarmMaxWorkers;
+            }
             _farmResolved = true;
         }
 
@@ -201,6 +207,7 @@ namespace Emberfront.Gameplay
             currentAmount = amount;
             gatherRate = rate;
             isInfinite = infinite;
+            if (defId == "farm_field") maxWorkers = FarmMaxWorkers;
 
             if (defId == "food_carcass" || GetComponent<AnimalAI>() != null)
             {
@@ -245,14 +252,21 @@ namespace Emberfront.Gameplay
             return gathered;
         }
 
+        public bool HasWorkerSlotFor(Gatherer worker)
+        {
+            if (!IsFarmField || maxWorkers <= 0) return true;
+            _activeWorkers.RemoveAll(w => w == null);
+            if (worker != null && _activeWorkers.Contains(worker)) return true;
+            return _activeWorkers.Count < maxWorkers;
+        }
+
         public bool RegisterWorker(Gatherer worker)
         {
             if (worker == null) return false;
             _activeWorkers.RemoveAll(w => w == null);
-            if (!_activeWorkers.Contains(worker))
-            {
-                _activeWorkers.Add(worker);
-            }
+            if (_activeWorkers.Contains(worker)) return true;
+            if (IsFarmField && maxWorkers > 0 && _activeWorkers.Count >= maxWorkers) return false;
+            _activeWorkers.Add(worker);
             return true;
         }
 

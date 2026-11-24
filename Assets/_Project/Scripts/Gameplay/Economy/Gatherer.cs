@@ -227,6 +227,7 @@ namespace Emberfront.Gameplay
         public void CommandGather(ResourceNode node)
         {
             if (node == null || node.IsDepleted || !node.IsUsableBy(Owner)) return;
+            if (!node.HasWorkerSlotFor(this)) return;
 
             // Cancel any building construction order
             if (_workerBuilder != null && _workerBuilder.State != WorkerBuildState.Idle)
@@ -234,11 +235,12 @@ namespace Emberfront.Gameplay
                 _workerBuilder.CancelTask();
             }
 
-            if (_targetNode != null)
+            if (_targetNode != null && _targetNode != node)
             {
                 _targetNode.UnregisterWorker(this);
             }
 
+            if (!node.RegisterWorker(this)) return;
             _targetNode = node;
             _lastGatheredType = node.ResourceType;
             _lastNodePosition = node.transform.position;
