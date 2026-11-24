@@ -18,7 +18,8 @@ namespace Emberfront.UI
         Hunt = 9,     // spear (huntable animals)
         Shoot = 10,   // bow / ranged attack crosshair
         Select = 11,  // hand (hovering selectable unit/building)
-        MoveAlt = 12  // 2nd frame of right-click move animation
+        MoveAlt = 12, // 2nd frame of right-click move animation
+        Valid = 13    // silver pointer with green arrow (valid placement)
     }
 
     /// <summary>
@@ -28,7 +29,7 @@ namespace Emberfront.UI
     /// </summary>
     public static class CursorArt
     {
-        public const int Size = 48;
+        public const int Size = 64;
         const int Grid = 64;     // authoring grid
         const int Super = 4;     // supersample factor
 
@@ -39,20 +40,23 @@ namespace Emberfront.UI
         {
             switch (kind)
             {
-                case CursorKind.Default: return "Cursors/Cursor_Basic";
-                case CursorKind.Attack: return "Cursors/Cursor_Attack";
-                case CursorKind.Shoot: return "Cursors/Cursor_shoot";
-                case CursorKind.Select: return "Cursors/Cursor_Hand";
-                case CursorKind.Build: return "Cursors/Cursor_Production";
-                case CursorKind.Move: return "Cursors/Cursor_Move1";
-                case CursorKind.MoveAlt: return "Cursors/Cursor_Move2";
-                case CursorKind.Invalid: return "Cursors/Cursor_Basic2_R";
+                case CursorKind.Default: return "Cursors/G_Cursor_Basic";
+                case CursorKind.Select: return "Cursors/G_Cursor_Hand";
+                case CursorKind.Attack: return "Cursors/G_Cursor_Attack_R";
+                case CursorKind.Shoot: return "Cursors/G_Cursor_shoot";
+                case CursorKind.Move: return "Cursors/G_Cursor_Move1";
+                case CursorKind.MoveAlt: return "Cursors/G_Cursor_Move2";
+                case CursorKind.Valid: return "Cursors/G_Cursor_Basic2_G";
+                case CursorKind.Invalid: return "Cursors/G_Cursor_Basic2_R";
+                // Preserve classic procedural tool cursors (axe, pickaxe, sickle, spear, hammer)
                 case CursorKind.Gather:
                 case CursorKind.Chop:
                 case CursorKind.Mine:
-                case CursorKind.Harvest: return "Cursors/Cursor_loot";
-                case CursorKind.Hunt: return "Cursors/Cursor_shoot";
-                default: return "Cursors/Cursor_Basic";
+                case CursorKind.Harvest:
+                case CursorKind.Hunt:
+                case CursorKind.Build:
+                default:
+                    return null;
             }
         }
 
@@ -85,10 +89,11 @@ namespace Emberfront.UI
                 case CursorKind.Attack: return new Vector2(10, 10);
                 case CursorKind.Shoot: return new Vector2(32, 32);
                 case CursorKind.Select: return new Vector2(18, 8);
+                case CursorKind.Valid: return new Vector2(18, 6);
                 case CursorKind.Move:
                 case CursorKind.MoveAlt:
                 case CursorKind.Invalid: return new Vector2(32, 32);
-                default: return new Vector2(4, 4);
+                default: return new Vector2(18, 6);
             }
         }
 
@@ -99,7 +104,7 @@ namespace Emberfront.UI
             return new Vector2(Mathf.Clamp(Mathf.Round(p.x), 0, Size - 1), Mathf.Clamp(Mathf.Round(p.y), 0, Size - 1));
         }
 
-        /// <summary>Hotspot scaled to the actual active texture dimensions (e.g. 64x64 pack texture vs 48x48 procedural).</summary>
+        /// <summary>Hotspot scaled to the actual active texture dimensions (e.g. 96x96 silver pack vs 64x64 procedural).</summary>
         public static Vector2 HotspotForTexture(CursorKind kind, Texture2D tex)
         {
             if (tex == null || tex.width <= 0 || tex.height <= 0) return Hotspot(kind);
@@ -109,17 +114,21 @@ namespace Emberfront.UI
             return new Vector2(Mathf.Clamp(Mathf.Round(p.x * sx), 0, tex.width - 1), Mathf.Clamp(Mathf.Round(p.y * sy), 0, tex.height - 1));
         }
 
-        /// <summary>Cached texture for a kind: prefers custom art pack in Resources/Cursors, falls back to procedural.</summary>
+        /// <summary>Cached texture for a kind: uses silver pack textures for pointer/hand/attack/shoot/move/valid/invalid, procedural tools for gather/build.</summary>
         public static Texture2D Get(CursorKind kind)
         {
             if (_cache.TryGetValue(kind, out var tex) && tex != null) return tex;
 
-            var pack = Resources.Load<Texture2D>(ResourceName(kind));
-            if (pack != null)
+            var res = ResourceName(kind);
+            if (!string.IsNullOrEmpty(res))
             {
-                _cache[kind] = pack;
-                _assetBacked.Add(kind);
-                return pack;
+                var pack = Resources.Load<Texture2D>(res);
+                if (pack != null)
+                {
+                    _cache[kind] = pack;
+                    _assetBacked.Add(kind);
+                    return pack;
+                }
             }
 
             tex = Generate(kind);
@@ -268,6 +277,10 @@ namespace Emberfront.UI
 
                 case CursorKind.Select: // hand pointer
                     c.Polygon(new[] { V(22, 10), V(29, 10), V(29, 32), V(44, 28), V(47, 46), V(38, 56), V(20, 56), V(15, 40), V(22, 32) }, Gold);
+                    break;
+
+                case CursorKind.Valid: // green pointer arrow
+                    c.Polygon(new[] { V(12, 6), V(12, 48), V(24, 38), V(32, 54), V(39, 50), V(31, 35), V(45, 35) }, Green);
                     break;
 
                 case CursorKind.Invalid: // red ring with slash

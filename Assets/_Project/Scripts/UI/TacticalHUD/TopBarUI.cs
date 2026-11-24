@@ -192,8 +192,8 @@ namespace Emberfront.UI.TacticalHUD
             bgRt.anchorMin = Vector2.zero;
             bgRt.anchorMax = Vector2.one;
             bgRt.pivot = new Vector2(0.5f, 0.5f);
-            bgRt.offsetMin = Vector2.zero;
-            bgRt.offsetMax = Vector2.zero;
+            bgRt.offsetMin = new Vector2(-4f, 0f);
+            bgRt.offsetMax = new Vector2(4f, 6f);
             bgImg.sprite = null;
             bgImg.type = Image.Type.Simple;
             bgImg.color = ActionPanelDarkColor;

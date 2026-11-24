@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,20 +8,20 @@ namespace Emberfront.Gameplay
     /// Displays a World-Space billboard progress bar and status panel above an under-construction building.
     /// Shows building name, build percentage, active worker count, and current scaling HP.
     /// Billboards to continuously face the RTS camera.
-    /// Procedurally built at runtime with zero external prefab dependencies.
+    /// Procedurally built at runtime with crisp TMP SDF text.
     /// </summary>
     [DisallowMultipleComponent]
     public class ConstructionUI : MonoBehaviour
     {
         [Header("Tuning")]
         [SerializeField] private float heightOffset = 3.5f;
-        [SerializeField] private float canvasScale = 0.024f;
+        [SerializeField] private float canvasScale = 0.012f;
 
         private Camera _mainCamera;
         private Canvas _canvas;
         private Image _fillBarImage;
-        private Text _titleText;
-        private Text _statusText;
+        private TextMeshProUGUI _titleText;
+        private TextMeshProUGUI _statusText;
         private string _buildingName = "Bina";
 
         private void Awake()
@@ -85,7 +86,7 @@ namespace Emberfront.Gameplay
                 else
                 {
                     string workerStr = activeWorkers == 1 ? "1 İşçi" : $"{activeWorkers} İşçi";
-                    _statusText.text = $"🔨 {workerStr} | {currentHp}/{maxHp} Can";
+                    _statusText.text = $"{workerStr} | {currentHp}/{maxHp} Can";
                 }
             }
         }
@@ -120,7 +121,9 @@ namespace Emberfront.Gameplay
             transform.localPosition = new Vector3(0f, heightOffset, 0f);
 
             var rectTransform = GetComponent<RectTransform>();
-            rectTransform.sizeDelta = new Vector2(240f, 72f);
+            rectTransform.sizeDelta = new Vector2(480f, 144f);
+
+            var sdfFont = Resources.Load<TMP_FontAsset>("Fonts/EmberfrontUI_Roboto SDF");
 
             // 1. Outer Border Panel (Gold/Bronze frame)
             var borderGo = new GameObject("Panel_Border");
@@ -139,32 +142,30 @@ namespace Emberfront.Gameplay
             var bgRect = bgGo.AddComponent<RectTransform>();
             bgRect.anchorMin = Vector2.zero;
             bgRect.anchorMax = Vector2.one;
-            bgRect.offsetMin = new Vector2(2f, 2f);
-            bgRect.offsetMax = new Vector2(-2f, -2f);
+            bgRect.offsetMin = new Vector2(4f, 4f);
+            bgRect.offsetMax = new Vector2(-4f, -4f);
 
             var bgImage = bgGo.AddComponent<Image>();
             bgImage.color = new Color(0.05f, 0.07f, 0.10f, 0.95f);
 
-            // 3. Title Text
+            // 3. Title Text (Crisp TMP SDF)
             var titleGo = new GameObject("Text_Title");
             titleGo.transform.SetParent(bgGo.transform, false);
             var titleRect = titleGo.AddComponent<RectTransform>();
             titleRect.anchorMin = new Vector2(0f, 0.58f);
             titleRect.anchorMax = new Vector2(1f, 0.96f);
-            titleRect.offsetMin = new Vector2(6f, 0f);
-            titleRect.offsetMax = new Vector2(-6f, 0f);
+            titleRect.offsetMin = new Vector2(12f, 0f);
+            titleRect.offsetMax = new Vector2(-12f, 0f);
 
-            _titleText = titleGo.AddComponent<Text>();
-            _titleText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
-            _titleText.fontSize = 17;
-            _titleText.fontStyle = FontStyle.Bold;
-            _titleText.alignment = TextAnchor.MiddleCenter;
+            _titleText = titleGo.AddComponent<TextMeshProUGUI>();
+            if (sdfFont != null) _titleText.font = sdfFont;
+            _titleText.fontSize = 36f;
+            _titleText.fontStyle = FontStyles.Bold;
+            _titleText.alignment = TextAlignmentOptions.Center;
             _titleText.color = new Color(1f, 0.94f, 0.65f, 1f);
+            _titleText.extraPadding = true;
+            _titleText.raycastTarget = false;
             _titleText.text = $"{_buildingName} (%0)";
-
-            var titleOutline = titleGo.AddComponent<Outline>();
-            titleOutline.effectColor = new Color(0f, 0f, 0f, 0.95f);
-            titleOutline.effectDistance = new Vector2(1.2f, -1.2f);
 
             // 4. Progress Bar Frame & Fill
             var barBgGo = new GameObject("Bar_Background");
@@ -192,26 +193,24 @@ namespace Emberfront.Gameplay
             _fillBarImage.fillOrigin = (int)Image.OriginHorizontal.Left;
             _fillBarImage.fillAmount = 0f;
 
-            // 5. Status Text (Workers + HP)
+            // 5. Status Text (Workers + HP — Crisp TMP SDF)
             var statusGo = new GameObject("Text_Status");
             statusGo.transform.SetParent(bgGo.transform, false);
             var statusRect = statusGo.AddComponent<RectTransform>();
             statusRect.anchorMin = new Vector2(0f, 0.05f);
             statusRect.anchorMax = new Vector2(1f, 0.33f);
-            statusRect.offsetMin = new Vector2(6f, 0f);
-            statusRect.offsetMax = new Vector2(-6f, 0f);
+            statusRect.offsetMin = new Vector2(12f, 0f);
+            statusRect.offsetMax = new Vector2(-12f, 0f);
 
-            _statusText = statusGo.AddComponent<Text>();
-            _statusText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
-            _statusText.fontSize = 13;
-            _statusText.fontStyle = FontStyle.Bold;
-            _statusText.alignment = TextAnchor.MiddleCenter;
-            _statusText.color = new Color(0.92f, 0.96f, 1.0f, 1f);
+            _statusText = statusGo.AddComponent<TextMeshProUGUI>();
+            if (sdfFont != null) _statusText.font = sdfFont;
+            _statusText.fontSize = 27f;
+            _statusText.fontStyle = FontStyles.Bold;
+            _statusText.alignment = TextAlignmentOptions.Center;
+            _statusText.color = new Color(0.94f, 0.96f, 1.0f, 1f);
+            _statusText.extraPadding = true;
+            _statusText.raycastTarget = false;
             _statusText.text = "İşçi bekleniyor...";
-
-            var statusOutline = statusGo.AddComponent<Outline>();
-            statusOutline.effectColor = new Color(0f, 0f, 0f, 0.9f);
-            statusOutline.effectDistance = new Vector2(1f, -1f);
         }
     }
 }

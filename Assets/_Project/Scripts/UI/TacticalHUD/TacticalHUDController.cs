@@ -75,7 +75,7 @@ namespace Emberfront.UI.TacticalHUD
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(230f, -46f);
+                rt.anchoredPosition = new Vector2(230f, -TopBarUI.ExpandedBarHeight);
                 rt.sizeDelta = new Vector2(400f, 110f);
 
                 topBarBanners = bannersGo.AddComponent<TopBarBannersUI>();

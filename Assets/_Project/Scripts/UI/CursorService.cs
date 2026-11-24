@@ -36,7 +36,7 @@ namespace Emberfront.UI
         public static CursorKind Decide(CursorSelection sel, CursorHover hover, bool overUi, bool placing, bool placementValid)
         {
             if (overUi) return CursorKind.Default;
-            if (placing) return placementValid ? CursorKind.Default : CursorKind.Invalid;
+            if (placing) return placementValid ? CursorKind.Valid : CursorKind.Invalid;
 
             bool worker = (sel & CursorSelection.Worker) != 0;
             bool military = (sel & CursorSelection.Military) != 0;

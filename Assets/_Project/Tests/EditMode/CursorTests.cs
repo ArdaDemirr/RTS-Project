@@ -88,7 +88,7 @@ namespace Emberfront.Tests.EditMode
         {
             Assert.AreEqual(CursorKind.Default, CursorContext.Decide(CursorSelection.Military, CursorHover.Enemy, true, false, true));
             Assert.AreEqual(CursorKind.Invalid, CursorContext.Decide(CursorSelection.Worker, CursorHover.Ground, false, true, false));
-            Assert.AreEqual(CursorKind.Default, CursorContext.Decide(CursorSelection.Worker, CursorHover.Ground, false, true, true));
+            Assert.AreEqual(CursorKind.Valid, CursorContext.Decide(CursorSelection.Worker, CursorHover.Ground, false, true, true));
             Assert.AreEqual(CursorKind.Default, CursorContext.Decide(CursorSelection.Worker, CursorHover.Ground, true, true, false));
         }
 

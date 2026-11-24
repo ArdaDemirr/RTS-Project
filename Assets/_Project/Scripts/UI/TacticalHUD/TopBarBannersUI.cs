@@ -235,6 +235,15 @@ namespace Emberfront.UI.TacticalHUD
 
         public void ApplyBannerDimensionsAndTypography()
         {
+            // Hang flush directly beneath the 60px TopBar bottom border (never overlapping TopBar)
+            if (transform is RectTransform containerRt)
+            {
+                containerRt.anchorMin = new Vector2(0f, 1f);
+                containerRt.anchorMax = new Vector2(0f, 1f);
+                containerRt.pivot = new Vector2(0f, 1f);
+                containerRt.anchoredPosition = new Vector2(containerRt.anchoredPosition.x, -TopBarUI.ExpandedBarHeight);
+            }
+
             if (_workerBannerGo != null)
             {
                 ResizeBannerSlot(_workerBannerGo, 0);
