@@ -41,9 +41,9 @@ namespace Emberfront.Gameplay
         [SerializeField] private float dragThreshold = 12f; // pixels to distinguish click vs drag
 
         [Header("Movement & Formation")]
-        [SerializeField] private float unitFormationSpacing = 1.3f;
+        [SerializeField] private float unitFormationSpacing = 1.65f;
         [SerializeField] private Color movePingColor = new Color(0.25f, 1.0f, 0.55f, 0.9f);
-        [SerializeField] private MilitaryFormation currentFormation = MilitaryFormation.Line;
+        [SerializeField] private MilitaryFormation currentFormation = MilitaryFormation.Default;
 
         [Header("Tactical Stances")]
         [SerializeField] private UnitStance currentStance = UnitStance.Aggressive;
@@ -56,6 +56,15 @@ namespace Emberfront.Gameplay
                 currentFormation = value;
                 ApplyCurrentFormationToSelectedUnits();
             }
+        }
+
+        /// <summary>
+        /// AoE-style formation toggle: clicking an explicit formation activates it;
+        /// clicking the already-active formation turns it off and returns to Default tiered formation.
+        /// </summary>
+        public void ToggleFormation(MilitaryFormation formation)
+        {
+            CurrentFormation = (currentFormation == formation) ? MilitaryFormation.Default : formation;
         }
 
         public UnitStance CurrentStance
@@ -1619,7 +1628,8 @@ namespace Emberfront.Gameplay
             if (movers.Count == 0) return;
             // one shared formation even when CommandBus splits a >32 selection: ids go out in slot order with the facing
             var fallback = PrimarySelected != null ? PrimarySelected.transform.forward : Vector3.forward;
-            CommandBus.Submit(FormationMath.BuildGroupMove(movers, target, currentFormation, unitFormationSpacing, queue, fallback));
+            float spacing = Mathf.Max(unitFormationSpacing, FormationMath.DefaultSpacing);
+            CommandBus.Submit(FormationMath.BuildGroupMove(movers, target, currentFormation, spacing, queue, fallback));
         }
 
         private static bool HasWorker(List<Selectable> units)
@@ -1703,7 +1713,7 @@ namespace Emberfront.Gameplay
                 foreach (var u in units) if (u != null) { c += u.transform.position; n++; }
                 if (n > 0) fwd = FormationMath.Facing(c / n, targetPos, PrimarySelected.transform.forward);
             }
-            FormationMath.Dispatch(units, targetPos, formation, unitFormationSpacing, queue, fwd);
+            FormationMath.Dispatch(units, targetPos, formation, Mathf.Max(unitFormationSpacing, FormationMath.DefaultSpacing), queue, fwd);
         }
 
         public void SelectUnit(Selectable unit)
@@ -1835,7 +1845,7 @@ namespace Emberfront.Gameplay
 
                 if (GUI.Button(new Rect(x, y, btnW, btnH), formations[i].label))
                 {
-                    CurrentFormation = formations[i].form;
+                    ToggleFormation(formations[i].form);
                 }
             }
 

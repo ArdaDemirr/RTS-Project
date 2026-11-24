@@ -253,7 +253,7 @@ namespace Emberfront.Gameplay
                 techRangeBonus = effects.GetRangeBonus(_unit.UnitId, _unit.Role);
             }
             float attackRange = baseAttackRange + techRangeBonus;
-            if (_unit != null && (_unit.Role == UnitRole.Ranged || _unit.Role == UnitRole.Mage))
+            if (IsRangedUnit)
             {
                 return attackRange;
             }
@@ -743,8 +743,24 @@ namespace Emberfront.Gameplay
         /// Unit target: a free spot on the ring just outside the target's body (flanked after a blocked attempt), not the
         /// point on its surface every attacker pushes into. Building: the closest point on its wall (NavMesh clamps it).
         /// </summary>
+        private bool IsRangedUnit => FormationMath.IsRanged(_unit);
+
+        private Vector3 RangedStandoffPoint(Vector3 targetCenter, Vector3 targetSurface)
+        {
+            float standOff = Mathf.Max(2.0f, GetEffectiveAttackRange() * 0.90f);
+            Vector3 dir = transform.position - targetCenter;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = -transform.forward;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.back;
+            Vector3 desired = targetSurface + dir * standOff;
+            desired.y = targetSurface.y;
+            return desired;
+        }
+
         private Vector3 ChaseDestination(Vector3 targetCenter, Vector3 targetSurface)
         {
+            if (IsRangedUnit) return RangedStandoffPoint(targetCenter, targetSurface);
             if (targetUnit == null) return targetSurface;
             if (UsesSlots && EnsureSlot()) return SlotWorldPoint();
             Vector3 targetPos = targetUnit.transform.position;
@@ -755,9 +771,8 @@ namespace Emberfront.Gameplay
 
         // ---------------- melee slots (crowd engage) ----------------
 
-        /// <summary>Melee units chasing a unit use ring slots; ranged/mage and building targets keep the plain chase.</summary>
-        private bool UsesSlots => targetUnit != null && _unit != null
-                                  && _unit.Role != UnitRole.Ranged && _unit.Role != UnitRole.Mage;
+        /// <summary>Melee units chasing a unit use ring slots; ranged/mage and building targets keep stand-off / plain chase.</summary>
+        private bool UsesSlots => targetUnit != null && _unit != null && !IsRangedUnit;
 
         private float SelfRadius => BodyRadius(_unit);
 
@@ -1125,7 +1140,15 @@ namespace Emberfront.Gameplay
             if (_movement != null) _movement.ReleaseMarchGroup();
             if (_movement != null && stance != UnitStance.StandGround)
             {
-                _movement.MoveTo(ChaseDestination(target.transform.position, target.transform.position));
+                if (IsRangedUnit && EdgeDistanceTo(target) <= GetEffectiveAttackRange())
+                {
+                    _movement.Stop();
+                }
+                else
+                {
+                    EdgeDistanceTo(target, out Vector3 tCenter, out Vector3 tSurface);
+                    _movement.MoveTo(ChaseDestination(tCenter, tSurface));
+                }
             }
         }
 
@@ -1158,8 +1181,15 @@ namespace Emberfront.Gameplay
             if (_movement != null) _movement.ReleaseMarchGroup();
             if (_movement != null && stance != UnitStance.StandGround)
             {
-                EdgeDistanceTo(target, out _, out Vector3 surface);
-                _movement.MoveTo(surface);
+                float edgeDist = EdgeDistanceTo(target, out Vector3 bCenter, out Vector3 surface);
+                if (IsRangedUnit && edgeDist <= GetEffectiveAttackRange())
+                {
+                    _movement.Stop();
+                }
+                else
+                {
+                    _movement.MoveTo(IsRangedUnit ? RangedStandoffPoint(bCenter, surface) : surface);
+                }
             }
         }
 
