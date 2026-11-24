@@ -178,6 +178,10 @@
   - `TopBarBannersUI` bayrak ölçüleri `44×106` → `62×128` (`BannerStride = 68`) olarak büyütüldü; başlık (`13pt`), sayaç (`26pt`) ve `Boşta [0]` / grup sayısı (`12.5pt`/`14pt` Bold, açık sıcak beyaz/altın, taşmasız `NoWrap`) metinleri mevcut sahne bayraklarına da uygulanacak şekilde (`ApplyBannerDimensionsAndTypography`) güncellendi.
 - [ ] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi):**
   - Tarlalar sonsuz gıda kaynağı olmayacak; belirli bir toplam gıda miktarı (ör. 175–250 Gıda, Age of Empires 2 sistemi) toplandıktan sonra tükenip yok olacak ve yeniden inşa/ekim gerektirecek.
+- [ ] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
+  - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
+- [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
+  - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
 
 ---
 

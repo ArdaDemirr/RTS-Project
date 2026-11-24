@@ -29,7 +29,7 @@ namespace Emberfront.UI
     /// </summary>
     public static class CursorArt
     {
-        public const int Size = 64;
+        public const int Size = 48;
         const int Grid = 64;     // authoring grid
         const int Super = 4;     // supersample factor
 
