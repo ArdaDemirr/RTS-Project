@@ -158,14 +158,17 @@ namespace Emberfront.UI.TacticalHUD
 
             HideTitleTexts();
 
-            // Enforce clean plain panel dimensions (296x60) and styling
+            // Enforce clean plain dark panel dimensions (296x60) and styling (matching GlobalQueueUI)
             if (TryGetComponent<RectTransform>(out var panelRt))
             {
                 panelRt.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
             }
-            if (TryGetComponent<Image>(out var panelBg))
+            var panelBg = GetComponent<Image>() ?? gameObject.AddComponent<Image>();
+            if (panelBg != null)
             {
+                panelBg.enabled = true;
                 panelBg.sprite = null;
+                panelBg.type = Image.Type.Simple;
                 panelBg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
             }
 
@@ -226,7 +229,9 @@ namespace Emberfront.UI.TacticalHUD
                     {
                         var sp = item.IsTech ? UiIconCatalog.GetTech(item.Id) : UiIconCatalog.GetUnit(item.Id);
                         itemImg.sprite = sp;
+                        itemImg.color = Color.white;
                         itemImg.enabled = sp != null;
+                        itemImg.gameObject.SetActive(sp != null);
                     }
 
                     // 2. Radial fill pie with valid sprite for smooth 360 wipe

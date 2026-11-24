@@ -18,6 +18,10 @@ namespace Emberfront.UI.TacticalHUD
     /// </summary>
     public class TopBarBannersUI : MonoBehaviour
     {
+        public const float BannerWidth = 62f;
+        public const float BannerHeight = 128f;
+        public const float BannerStride = 68f;
+
         [Header("Assets")]
         [SerializeField] private Sprite nameBarSprite;
         [SerializeField] private TMP_FontAsset fontAsset;
@@ -194,9 +198,9 @@ namespace Emberfront.UI.TacticalHUD
                     if (rt == null) rt = gameObject.AddComponent<RectTransform>();
 
                     _workerBannerGo = CreateBannerSlot(0, "Slot_Worker", out _workerBannerBg, out var workerContent);
-                    CreateBannerText(workerContent, "LabelText", "İŞÇİ", 9, FontStyles.Bold, new Vector2(0f, -18f), new Color(1f, 0.88f, 0.35f));
-                    _workerCountText = CreateBannerText(workerContent, "CountText", "0", 18, FontStyles.Bold, new Vector2(0f, -44f), Color.white);
-                    CreateBannerText(workerContent, "SubText", "Boşta [0]", 9, FontStyles.Normal, new Vector2(0f, -70f), new Color(0.75f, 0.75f, 0.75f));
+                    CreateBannerText(workerContent, "LabelText", "İŞÇİ", 13f, FontStyles.Bold, new Vector2(0f, -20f), new Color(1f, 0.90f, 0.42f));
+                    _workerCountText = CreateBannerText(workerContent, "CountText", "0", 26f, FontStyles.Bold, new Vector2(0f, -52f), Color.white);
+                    CreateBannerText(workerContent, "SubText", "Boşta [0]", 12.5f, FontStyles.Bold, new Vector2(0f, -86f), new Color(0.94f, 0.92f, 0.88f));
                 }
             }
 
@@ -217,15 +221,90 @@ namespace Emberfront.UI.TacticalHUD
                     else
                     {
                         _groupBannerGos[i] = CreateBannerSlot(i + 1, $"Slot_Group{groupNum}", out _groupBannerBgs[i], out var gContent);
-                        CreateBannerText(gContent, "GroupLabel", "GRUP", 9, FontStyles.Bold, new Vector2(0f, -18f), new Color(0.9f, 0.8f, 0.4f));
-                        CreateBannerText(gContent, "NumText", groupNum.ToString(), 20, FontStyles.Bold, new Vector2(0f, -42f), Color.white);
-                        _groupCountTexts[i] = CreateBannerText(gContent, "CountText", "(0)", 11, FontStyles.Bold, new Vector2(0f, -68f), new Color(1f, 0.88f, 0.35f));
+                        CreateBannerText(gContent, "GroupLabel", "GRUP", 12.5f, FontStyles.Bold, new Vector2(0f, -20f), new Color(0.96f, 0.86f, 0.48f));
+                        CreateBannerText(gContent, "NumText", groupNum.ToString(), 26f, FontStyles.Bold, new Vector2(0f, -52f), Color.white);
+                        _groupCountTexts[i] = CreateBannerText(gContent, "CountText", "(0)", 14f, FontStyles.Bold, new Vector2(0f, -86f), new Color(1f, 0.90f, 0.42f));
                         _groupBannerGos[i].SetActive(false); // Initially hidden until units are assigned
                     }
                 }
             }
 
+            ApplyBannerDimensionsAndTypography();
             WireBannerButtons();
+        }
+
+        public void ApplyBannerDimensionsAndTypography()
+        {
+            // Hang flush directly beneath the 60px TopBar bottom border (never overlapping TopBar)
+            if (transform is RectTransform containerRt)
+            {
+                containerRt.anchorMin = new Vector2(0f, 1f);
+                containerRt.anchorMax = new Vector2(0f, 1f);
+                containerRt.pivot = new Vector2(0f, 1f);
+                containerRt.anchoredPosition = new Vector2(containerRt.anchoredPosition.x, -TopBarUI.ExpandedBarHeight);
+            }
+
+            if (_workerBannerGo != null)
+            {
+                ResizeBannerSlot(_workerBannerGo, 0);
+                StyleBannerLabel(_workerBannerGo.transform.Find("Content/LabelText"), 13f, FontStyles.Bold, new Vector2(0f, -20f), new Color(1f, 0.90f, 0.42f), 24f);
+                StyleBannerLabel(_workerBannerGo.transform.Find("Content/CountText"), 26f, FontStyles.Bold, new Vector2(0f, -52f), null, 34f);
+                StyleBannerLabel(_workerBannerGo.transform.Find("Content/SubText"), 12.5f, FontStyles.Bold, new Vector2(0f, -86f), new Color(0.94f, 0.92f, 0.88f), 24f);
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                var go = _groupBannerGos[i];
+                if (go == null) continue;
+                ResizeBannerSlot(go, i + 1);
+                StyleBannerLabel(go.transform.Find("Content/GroupLabel"), 12.5f, FontStyles.Bold, new Vector2(0f, -20f), new Color(0.96f, 0.86f, 0.48f), 24f);
+                StyleBannerLabel(go.transform.Find("Content/NumText"), 26f, FontStyles.Bold, new Vector2(0f, -52f), Color.white, 34f);
+                StyleBannerLabel(go.transform.Find("Content/CountText"), 14f, FontStyles.Bold, new Vector2(0f, -86f), new Color(1f, 0.90f, 0.42f), 24f);
+            }
+        }
+
+        private static void ResizeBannerSlot(GameObject slotGo, int defaultSlotIndex)
+        {
+            if (slotGo == null) return;
+            var sRt = slotGo.transform as RectTransform;
+            if (sRt != null)
+            {
+                sRt.sizeDelta = new Vector2(BannerWidth, BannerHeight);
+                if (defaultSlotIndex == 0)
+                {
+                    sRt.anchoredPosition = new Vector2(0f, 0f);
+                }
+            }
+
+            var bgRt = slotGo.transform.Find("BannerBg") as RectTransform;
+            if (bgRt != null)
+            {
+                bgRt.sizeDelta = new Vector2(BannerHeight, BannerWidth);
+                bgRt.anchoredPosition = Vector2.zero;
+                bgRt.localEulerAngles = new Vector3(0f, 0f, -90f);
+            }
+        }
+
+        private static void StyleBannerLabel(Transform labelTr, float fontSize, FontStyles style, Vector2 anchoredPos, Color? color, float height)
+        {
+            if (labelTr == null) return;
+            var rt = labelTr as RectTransform;
+            if (rt != null)
+            {
+                rt.sizeDelta = new Vector2(BannerWidth - 4f, height);
+                rt.anchoredPosition = anchoredPos;
+            }
+
+            var tmp = labelTr.GetComponent<TextMeshProUGUI>();
+            if (tmp != null)
+            {
+                tmp.fontSize = fontSize;
+                tmp.fontStyle = style;
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.textWrappingMode = TextWrappingModes.NoWrap;
+                tmp.overflowMode = TextOverflowModes.Overflow;
+                if (color.HasValue) tmp.color = color.Value;
+            }
         }
 
         private void WireBannerButtons()
@@ -278,8 +357,8 @@ namespace Emberfront.UI.TacticalHUD
             sRt.anchorMin = new Vector2(0f, 1f);
             sRt.anchorMax = new Vector2(0f, 1f);
             sRt.pivot = new Vector2(0f, 1f);
-            sRt.sizeDelta = new Vector2(44f, 106f);
-            sRt.anchoredPosition = new Vector2(slotIndex * 50f, 0f);
+            sRt.sizeDelta = new Vector2(BannerWidth, BannerHeight);
+            sRt.anchoredPosition = new Vector2(slotIndex * BannerStride, 0f);
 
             // Banner Background: name_bar.png rotated 90 degrees (-90 around Z) so pointed triangular notch points down
             var bgGo = new GameObject("BannerBg", typeof(RectTransform), typeof(Image));
@@ -289,7 +368,7 @@ namespace Emberfront.UI.TacticalHUD
             bgRt.anchorMin = new Vector2(0.5f, 0.5f);
             bgRt.anchorMax = new Vector2(0.5f, 0.5f);
             bgRt.pivot = new Vector2(0.5f, 0.5f);
-            bgRt.sizeDelta = new Vector2(106f, 44f);
+            bgRt.sizeDelta = new Vector2(BannerHeight, BannerWidth);
             bgRt.anchoredPosition = Vector2.zero; // Perfectly centered inside slotGo
             bgRt.localEulerAngles = new Vector3(0f, 0f, -90f);
 
@@ -328,7 +407,7 @@ namespace Emberfront.UI.TacticalHUD
             rt.anchorMin = new Vector2(0.5f, 1f);
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(42f, 22f);
+            rt.sizeDelta = new Vector2(BannerWidth - 4f, 26f);
             rt.anchoredPosition = anchoredPos;
 
             var tmp = go.AddComponent<TextMeshProUGUI>();
@@ -336,6 +415,8 @@ namespace Emberfront.UI.TacticalHUD
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;
             tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.text = text;
             tmp.color = color;
             tmp.raycastTarget = false;
@@ -383,7 +464,7 @@ namespace Emberfront.UI.TacticalHUD
 
                         // Align consecutively to the right of idle worker
                         var sRt = (RectTransform)_groupBannerGos[i].transform;
-                        Vector2 targetPos = new Vector2(activeSlot * 50f, 0f);
+                        Vector2 targetPos = new Vector2(activeSlot * BannerStride, 0f);
                         if (sRt.anchoredPosition != targetPos)
                         {
                             sRt.anchoredPosition = targetPos;

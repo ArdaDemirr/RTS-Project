@@ -54,10 +54,10 @@
 
 ---
 
-### 🔊 6. Ses, Müzik & Seslendirme
-- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover):**
+### 🔊 6. Ses, Müzik & Seslendirme (Arda'ya Özel)
+- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri:**
+- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda):**
   - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
   - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
@@ -78,7 +78,7 @@
   - **Savaş Alanı & Doğa Ambiyansı (`AmbienceService`):**
     - Çatışma anında arka planda yükselen dinamik savaş uğultusu ve kalabalık (`Battle (loop)` ve `Battle crowd (loop)`).
     - Ağaçlık ve ormanlık alanlara girildiğinde eski ambiyansa harmanlanan derin orman ve gece sesleri (`Forest ambient (loop)` ve `Forest at night (loop)`).
-- [ ] **6.3. Ses ve Müzik Sistemi:**
+- [ ] **6.3. Ses ve Müzik Sistemi (Arda):**
   - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Age of Empires Standartlarında):**
     - **Sürekli Hava Tabanı (Continuous Air Bed):** Ses asla yapay bir 0.0 sessizliğe düşmez; açık hava atmosferik rüzgar tabanı (`baseWindFloor = 0.18f`) her zaman aktiftir ve yavaş sinüs dalgasıyla (~22sn periyotlu `breezeSwell`) organik şekilde nefes alıp verir.
     - **Doğal Biyom Geçişleri (Soft-Knee Tree Density):** Tek bir ağaç orman sesi tetiklemez (üstel soft-knee eğrisi ile 1 ağaç = ~0.02 etki). Gerçek ağaç kümelerine (4-8 ağaç) yaklaşıldığında orman yaprak hışırtısı ve ötücü orman kuşları devreye girer.
@@ -121,10 +121,17 @@
 - [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
   - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
   - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
-- [ ] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
-  - Global üretim kuyruğu ve bina üretim sırası UI'larının görsel tasarımı, ikonları, dönen tamamlama karesi okunabilirliği ve "x2/x4" metinlerinin yenilenmesi.
-- [ ] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
-  - Oyun içi farklı aksiyon ve durumlar için özel mouse cursorlarının eklenmesi.
+- [x] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
+  - `ProductionQueueUI` animasyon ve çalışma düzeni korunarak arkasına koyu siyah panel (`Image`) garanti altına alındı; tüm dolu slot ikonlarının aktif ve tam parlaklıkta (`Color.white`) görünmesi sağlandı.
+  - `GlobalQueueUI` her karede (`Update`) pürüzsüz dönen radial pie animasyonu ve tam parlak slot ikonlarıyla bina kuyruğuyla birebir uyumlu hale getirildi; yalnızca aktif üretim/araştırma varken görünür (`_entries.Count > 0`), boşken tamamen gizlenir.
+- [x] **7.16. Özel Fare İmleçleri (Custom Mouse Cursors) (Arda):**
+  - `Assets/_Project/Art/UI/Cursors/Cursors 64` paketinden özel 64×64 imleçler `Resources/Cursors` altına `TextureImporterType.Cursor` olarak aktarıldı ve `CursorArt` + `CursorService` üzerinden entegre edildi:
+    - Varsayılan: `Cursor_Basic`, Geçersiz yerleşim: `Cursor_Basic2_R`
+    - Yakın dövüş saldırı: `Cursor_Attack`, Menzilli seçiliyken saldırı/av: `Cursor_shoot` (`CursorKind.Shoot`)
+    - Seçilebilir birim/bina üstü: `Cursor_Hand` (`CursorKind.Select`)
+    - İnşa/onarım bekleyen bina (işçi seçiliyken): `Cursor_Production` (`CursorKind.Build`)
+    - Kaynak toplama: `Cursor_loot`
+    - Sağ tık hareket animasyonu: `Cursor_Move1` ↔ `Cursor_Move2` (`CursorKind.Move` / `MoveAlt`) 2 karelik darbe animasyonu.
 - [x] **7.17. İnfo Paneli Üstü Garnizon Kuyruğu & Tekil Tahliye & 5'li Slot Gruplaması (Arda):**
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
@@ -143,12 +150,12 @@
     - ActionGridUI Entegrasyonu: Pazar seçildiğinde `Teknoloji [Tab]` ve `Ticaret [Tab]` sekmeleri, klavyeden `[Tab]` tuşuyla çift yönlü geçiş, anlık güncellenen alım/satım kurları.
     - AoE3 Wiki'sinden birebir orijinal teknoloji sembolleri/ikonları (Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Great Coat, Blunderbuss, Stone Chisels, Blast Mining) içe aktarıldı ve Sprite kataloguna entegre edildi.
     - Kapsamlı EditMode testleri (`MarketAndTradingTests.cs`) ve GameData doğrulaması (`validate_gamedata.py`).
-- [ ] **7.19. TopBar Görsel Yenilemesi & Tek Renk Koyu Panel (Arda):**
-  - TopBar'daki üst/alt siyah, ortası açık gri olan çift renkli şerit görünümünden kurtulunup yerine Aksiyon Paneli'ndeki koyu siyah panel dokusunun kullanılması.
-- [ ] **7.20. Eski İşçi Sayısı Kutularının (`WorkerCountersUI`) Kaldırılması (Arda):**
-  - Can'ın eklediği eski renkli işçi sayacı kutularının (`0 0 0 0 Boşta 8/8`) kaldırılması.
-- [ ] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
-  - TopBar üzerindeki kaynakların üstüne gelince açılan hover kutularının ve yazı boyutlarının büyütülmesi.
+- [x] **7.19. TopBar Görsel Yenilemesi & Tek Renk Koyu Panel (Arda):**
+  - TopBar'daki çift renkli şerit kaldırılıp Aksiyon Paneli'ndeki yekpare koyu siyah panel rengi (`TopBarUI.ActionPanelDarkColor`) ve ince alt çerçeveyle boydan boya en üst kenara sıfır boşlukla sabitlendi (`TopBarUI.EnsureUnifiedDarkTopBar`, `HUDBuilder.cs`).
+- [x] **7.20. Eski İşçi Sayısı Kutularının (`WorkerCountersUI`) Kaldırılması (Arda):**
+  - `WorkerCountersBootstrap` devre dışı bırakılarak alttaki eski renkli işçi sayacı kutuları (`0 0 0 0 Boşta 8/8`) kaldırıldı; TopBar içi canlı işçi sayımı (`TopBarUI.TallyLiveWorkers`) ve `WorkerCounts` yardımcıları korundu.
+- [x] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
+  - `MiniTooltipUI` kart boyutları (`DefaultCardWidth = 300`, `MinCardHeight = 52`, `maxW = 340`, `minW = 240`, padding `14/10`), başlık (`19pt`) ve açıklama (`15.5pt`) yazı boyutları büyütüldü; açıklama genişliği de hesaplamaya dahil edilerek sıkışma giderildi.
 - [ ] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
   - Bizim 3D viewport'lu asker/danışman panelinin, Can'ın yaptığı soldan sağa açılan panelin içine yerleştirilerek iki panelin tek çatı altında birleştirilmesi.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması (Arda):**
@@ -157,16 +164,24 @@
   - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
 - [x] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
-- [ ] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
-  - Oyundaki metinlerin hem kötü hem de bulanık görünmesi sorununun çözülmesi (TextMeshPro SDF/atlas çözünürlüğü, font seçimi ve keskinlik iyileştirmesi).
+- [x] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
+  - Tam Türkçe karakter setini (`ÇçĞğİıÖöŞşÜü`) ve okunaklı koyu alt gölgeyi (`UNDERLAY_ON`) içeren `2048×2048` statik `EmberfrontUI_Roboto SDF` (`SDFAA`, 90pt) font varlığı oluşturuldu; `HudTypography` yardımcısıyla tüm `TacticalHUD_Canvas` metinlerine otomatik uygulanıp `canvas.pixelPerfect = true` ve `extraPadding = true` etkinleştirildi.
 - [ ] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
   - Tarla inşa edilirken jenerik bina inşaat aşamaları (`building_stage_1..4`) yerine, kapı ve sur (`wall`/`wall_door`) sistemindeki gibi tarlaya özel inşa animasyon aşamalarının (toprağın sürülmesi, ekinlerin yükselmesi vb.) getirilmesi.
 - [ ] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
   - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
 - [ ] **7.30. Harita (Map) Tasarımı:**
   - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
-- [ ] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
-  - Sohbet penceresine (`ChatUI`) düşen tüm sistem bildirimlerinin (Çağ başladı, bina bitti vb. dahil hepsinin) tamamen kaldırılması; sohbetin sadece oyuncu/takım mesajlarına ayrılması.
+- [x] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
+  - `NotificationFeedUI.ToChat` kapatıldı, `HUDBuilder` ve `ChatUI.Awake` başlangıç sistem mesajları temizlendi; sohbet kutusu yalnızca oyuncu/takım mesajlarına ayrıldı.
+- [x] **7.32. TopBar Bayraklarının (Banners) Boyutu & Yazı Okunabilirliği (Arda):**
+  - `TopBarBannersUI` bayrak ölçüleri `44×106` → `62×128` (`BannerStride = 68`) olarak büyütüldü; başlık (`13pt`), sayaç (`26pt`) ve `Boşta [0]` / grup sayısı (`12.5pt`/`14pt` Bold, açık sıcak beyaz/altın, taşmasız `NoWrap`) metinleri mevcut sahne bayraklarına da uygulanacak şekilde (`ApplyBannerDimensionsAndTypography`) güncellendi.
+- [ ] **7.33. Tarlaların (Farm) Sonlu Gıda Miktarı & Tükenince Yok Olması (AoE2 Sistemi):**
+  - Tarlalar sonsuz gıda kaynağı olmayacak; belirli bir toplam gıda miktarı (ör. 175–250 Gıda, Age of Empires 2 sistemi) toplandıktan sonra tükenip yok olacak ve yeniden inşa/ekim gerektirecek.
+- [ ] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
+  - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
+- [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
+  - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
 
 ---
 

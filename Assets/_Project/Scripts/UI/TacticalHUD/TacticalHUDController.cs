@@ -58,6 +58,7 @@ namespace Emberfront.UI.TacticalHUD
             if (topBar != null) topBar.gameObject.SetActive(true);
             if (minimap != null) minimap.gameObject.SetActive(true);
             EnsureTopBarBanners();
+            HudTypography.ApplyToCanvas(GetComponentInParent<Canvas>());
         }
 
         private void EnsureTopBarBanners()
@@ -74,7 +75,7 @@ namespace Emberfront.UI.TacticalHUD
                 rt.anchorMin = new Vector2(0f, 1f);
                 rt.anchorMax = new Vector2(0f, 1f);
                 rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(230f, -46f);
+                rt.anchoredPosition = new Vector2(230f, -TopBarUI.ExpandedBarHeight);
                 rt.sizeDelta = new Vector2(400f, 110f);
 
                 topBarBanners = bannersGo.AddComponent<TopBarBannersUI>();
@@ -138,6 +139,7 @@ namespace Emberfront.UI.TacticalHUD
         private void Start()
         {
             RefreshHUD();
+            HudTypography.ApplyToCanvas(GetComponentInParent<Canvas>());
         }
 
         private SelectionManager GetSelectionManager()

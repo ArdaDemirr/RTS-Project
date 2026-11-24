@@ -226,37 +226,15 @@ namespace Emberfront.UI.TacticalHUD
         }
     }
 
-    /// <summary>Adds the worker badges under the top bar once the HUD exists (no scene edit).</summary>
+    /// <summary>
+    /// TASKS 7.20: Legacy colored worker badges under the TopBar have been removed in favor of
+    /// TopBarUI's inline worker counts and TopBarBannersUI. Kept disabled to preserve WorkerCounts helpers.
+    /// </summary>
     public class WorkerCountersBootstrap : MonoBehaviour
     {
         private static WorkerCountersBootstrap _instance;
-        private WorkerCountersUI _ui;
-        private float _nextCheck;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => _instance = null;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Init()
-        {
-            if (_instance != null) return;
-            var go = new GameObject("WorkerCountersBootstrap");
-            DontDestroyOnLoad(go);
-            _instance = go.AddComponent<WorkerCountersBootstrap>();
-        }
-
-        private void Update()
-        {
-            if (Time.unscaledTime < _nextCheck) return;
-            _nextCheck = Time.unscaledTime + 0.5f;
-            if (_ui != null) return;
-            var hud = TacticalHUDController.Instance;
-            var bar = hud != null ? hud.TopBar : null;
-            if (bar == null || bar.FoodText == null) return;
-            var go = new GameObject("WorkerCounters", typeof(RectTransform));
-            go.transform.SetParent(bar.transform, false);
-            _ui = go.AddComponent<WorkerCountersUI>();
-            _ui.Initialize(bar);
-        }
     }
 }

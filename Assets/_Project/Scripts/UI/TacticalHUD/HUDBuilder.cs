@@ -35,6 +35,7 @@ namespace Emberfront.UI.TacticalHUD
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
+            canvas.pixelPerfect = true;
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -56,6 +57,10 @@ namespace Emberfront.UI.TacticalHUD
 
             if (font == null)
             {
+                font = HudTypography.DefaultFont;
+            }
+            if (font == null)
+            {
 #if UNITY_EDITOR
                 font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                     "Assets/ThirdParty/VFX/UnityTechnologies/ParticlePack/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
@@ -69,19 +74,13 @@ namespace Emberfront.UI.TacticalHUD
             var controller = canvasGo.AddComponent<TacticalHUDController>();
 
             // -------------------------------------------------------------
-            // A. TOP BAR (Height: 46px, Zeroed to Top, Left, and Right edges)
+            // A. TOP BAR (Height: 60px, Flush to Top, Left, and Right edges, Uniform Dark Panel — 7.19)
             // -------------------------------------------------------------
-            var topBarGo = CreatePanel(canvasGo.transform, "TopBar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0, 48));
-            var topBgImg = AddPanelBackground(topBarGo, sBgMid, new Color(0.92f, 0.92f, 0.92f, 0.98f), 2.0f);
-            if (topBgImg != null)
-            {
-                var rt = topBgImg.rectTransform;
-                // Stretch past screen edges to ensure the opaque border is flush with top, left, and right screen edges with zero gap
-                rt.anchorMin = Vector2.zero;
-                rt.anchorMax = Vector2.one;
-                rt.offsetMin = new Vector2(-24f, -4f);
-                rt.offsetMax = new Vector2(24f, 36f);
-            }
+            var topBarGo = CreatePanel(canvasGo.transform, "TopBar", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0, TopBarUI.ExpandedBarHeight));
+            var topBgGo = CreatePanel(topBarGo.transform, "MidBackground", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            var topBgImg = topBgGo.AddComponent<Image>();
+            topBgImg.color = TopBarUI.ActionPanelDarkColor;
+            topBgImg.raycastTarget = true;
 
             var topBarUI = topBarGo.AddComponent<TopBarUI>();
 
@@ -300,7 +299,7 @@ namespace Emberfront.UI.TacticalHUD
 
             // Log Area
             var logGo = CreatePanel(chatGo.transform, "LogArea", new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(-36, -68));
-            var logTxt = CreateText(logGo.transform, "LogText", "<color=#888888>[Sistem]:</color> <color=#ffff77>Savaş meydanına hoş geldiniz!</color>\n<color=#888888>[Sistem]:</color> İşçileriniz emir bekliyor.", 13, font, TextAlignmentOptions.BottomLeft, Vector2.zero, new Vector2(350, 200), Color.white);
+            var logTxt = CreateText(logGo.transform, "LogText", "", 13, font, TextAlignmentOptions.BottomLeft, Vector2.zero, new Vector2(350, 200), Color.white);
 
             // Input Field at bottom
             var inputGo = CreatePanel(chatGo.transform, "InputField", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 16), new Vector2(360, 32));

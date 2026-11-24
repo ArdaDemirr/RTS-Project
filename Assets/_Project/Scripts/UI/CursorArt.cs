@@ -15,7 +15,11 @@ namespace Emberfront.UI
         Chop = 6,     // axe (trees)
         Mine = 7,     // pickaxe (gold / stone)
         Harvest = 8,  // sickle (food: farms, berries, carcasses)
-        Hunt = 9      // spear (huntable animals)
+        Hunt = 9,     // spear (huntable animals)
+        Shoot = 10,   // bow / ranged attack crosshair
+        Select = 11,  // hand (hovering selectable unit/building)
+        MoveAlt = 12, // 2nd frame of right-click move animation
+        Valid = 13    // silver pointer with green arrow (valid placement)
     }
 
     /// <summary>
@@ -30,6 +34,31 @@ namespace Emberfront.UI
         const int Super = 4;     // supersample factor
 
         static readonly Dictionary<CursorKind, Texture2D> _cache = new Dictionary<CursorKind, Texture2D>();
+        static readonly HashSet<CursorKind> _assetBacked = new HashSet<CursorKind>();
+
+        static string ResourceName(CursorKind kind)
+        {
+            switch (kind)
+            {
+                case CursorKind.Default: return "Cursors/G_Cursor_Basic";
+                case CursorKind.Select: return "Cursors/G_Cursor_Hand";
+                case CursorKind.Attack: return "Cursors/G_Cursor_Attack_R";
+                case CursorKind.Shoot: return "Cursors/G_Cursor_shoot";
+                case CursorKind.Move: return "Cursors/G_Cursor_Move1";
+                case CursorKind.MoveAlt: return "Cursors/G_Cursor_Move2";
+                case CursorKind.Valid: return "Cursors/G_Cursor_Basic2_G";
+                case CursorKind.Invalid: return "Cursors/G_Cursor_Basic2_R";
+                // Preserve classic procedural tool cursors (axe, pickaxe, sickle, spear, hammer)
+                case CursorKind.Gather:
+                case CursorKind.Chop:
+                case CursorKind.Mine:
+                case CursorKind.Harvest:
+                case CursorKind.Hunt:
+                case CursorKind.Build:
+                default:
+                    return null;
+            }
+        }
 
         // Palette
         static readonly Color32 Steel = new Color32(206, 214, 224, 255);
@@ -57,10 +86,14 @@ namespace Emberfront.UI
                 case CursorKind.Harvest: return Rot(4, 31, ToolTilt);
                 case CursorKind.Build: return Rot(16, 16, ToolTilt);
                 case CursorKind.Hunt: return Rot(32, 2, ToolTilt);
-                case CursorKind.Attack: return new Vector2(32, 32);
+                case CursorKind.Attack: return new Vector2(10, 10);
+                case CursorKind.Shoot: return new Vector2(32, 32);
+                case CursorKind.Select: return new Vector2(18, 8);
+                case CursorKind.Valid: return new Vector2(18, 6);
                 case CursorKind.Move:
+                case CursorKind.MoveAlt:
                 case CursorKind.Invalid: return new Vector2(32, 32);
-                default: return new Vector2(3, 3);
+                default: return new Vector2(18, 6);
             }
         }
 
@@ -71,24 +104,48 @@ namespace Emberfront.UI
             return new Vector2(Mathf.Clamp(Mathf.Round(p.x), 0, Size - 1), Mathf.Clamp(Mathf.Round(p.y), 0, Size - 1));
         }
 
-        /// <summary>Cached texture for a kind (created on first request).</summary>
+        /// <summary>Hotspot scaled to the actual active texture dimensions (e.g. 96x96 silver pack vs 64x64 procedural).</summary>
+        public static Vector2 HotspotForTexture(CursorKind kind, Texture2D tex)
+        {
+            if (tex == null || tex.width <= 0 || tex.height <= 0) return Hotspot(kind);
+            var p = ToolTip(kind);
+            float sx = tex.width / (float)Grid;
+            float sy = tex.height / (float)Grid;
+            return new Vector2(Mathf.Clamp(Mathf.Round(p.x * sx), 0, tex.width - 1), Mathf.Clamp(Mathf.Round(p.y * sy), 0, tex.height - 1));
+        }
+
+        /// <summary>Cached texture for a kind: uses silver pack textures for pointer/hand/attack/shoot/move/valid/invalid, procedural tools for gather/build.</summary>
         public static Texture2D Get(CursorKind kind)
         {
             if (_cache.TryGetValue(kind, out var tex) && tex != null) return tex;
+
+            var res = ResourceName(kind);
+            if (!string.IsNullOrEmpty(res))
+            {
+                var pack = Resources.Load<Texture2D>(res);
+                if (pack != null)
+                {
+                    _cache[kind] = pack;
+                    _assetBacked.Add(kind);
+                    return pack;
+                }
+            }
+
             tex = Generate(kind);
             _cache[kind] = tex;
             return tex;
         }
 
-        /// <summary>Destroys cached textures (tests / cleanup).</summary>
+        /// <summary>Destroys cached procedural textures (never destroys Resources asset textures).</summary>
         public static void ClearCache()
         {
-            foreach (var t in _cache.Values)
+            foreach (var kv in _cache)
             {
-                if (t == null) continue;
-                if (Application.isPlaying) Object.Destroy(t); else Object.DestroyImmediate(t);
+                if (kv.Value == null || _assetBacked.Contains(kv.Key)) continue;
+                if (Application.isPlaying) Object.Destroy(kv.Value); else Object.DestroyImmediate(kv.Value);
             }
             _cache.Clear();
+            _assetBacked.Clear();
         }
 
         /// <summary>Rotates a grid point about the grid centre; positive degrees = counter-clockwise on screen.</summary>
@@ -202,6 +259,28 @@ namespace Emberfront.UI
                 case CursorKind.Move: // target ring + dot
                     c.Ring(32, 32, 21f, 14.5f, Green);
                     c.Disc(32, 32, 4.5f, Green);
+                    break;
+
+                case CursorKind.MoveAlt: // expanded pulse ring
+                    c.Ring(32, 32, 25f, 19f, Green);
+                    c.Disc(32, 32, 5.5f, Gold);
+                    break;
+
+                case CursorKind.Shoot: // ranged crosshair
+                    c.Ring(32, 32, 19f, 14f, Red);
+                    c.Line(32, 6, 32, 22, 3.5f, Red);
+                    c.Line(32, 42, 32, 58, 3.5f, Red);
+                    c.Line(6, 32, 22, 32, 3.5f, Red);
+                    c.Line(42, 32, 58, 32, 3.5f, Red);
+                    c.Disc(32, 32, 3.5f, Gold);
+                    break;
+
+                case CursorKind.Select: // hand pointer
+                    c.Polygon(new[] { V(22, 10), V(29, 10), V(29, 32), V(44, 28), V(47, 46), V(38, 56), V(20, 56), V(15, 40), V(22, 32) }, Gold);
+                    break;
+
+                case CursorKind.Valid: // green pointer arrow
+                    c.Polygon(new[] { V(12, 6), V(12, 48), V(24, 38), V(32, 54), V(39, 50), V(31, 35), V(45, 35) }, Green);
                     break;
 
                 case CursorKind.Invalid: // red ring with slash

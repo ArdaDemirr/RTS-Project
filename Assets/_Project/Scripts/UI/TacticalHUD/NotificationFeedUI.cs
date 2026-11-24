@@ -363,7 +363,8 @@ namespace Emberfront.UI.TacticalHUD
 
         void ToChat(string text)
         {
-            if (_hud != null && _hud.Chat != null) _hud.Chat.AddMessage("Sistem", text, "#ffd966");
+            // Intentionally disabled (7.31): ChatUI is reserved strictly for player/team chat,
+            // never system notifications (those live exclusively in NotificationFeedUI).
         }
 
         // ── pure helpers ───────────────────────────────────────────────────

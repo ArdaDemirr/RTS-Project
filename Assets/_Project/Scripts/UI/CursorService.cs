@@ -12,7 +12,8 @@ namespace Emberfront.UI
         None = 0,
         Worker = 1,
         Military = 2,
-        Building = 4
+        Building = 4,
+        Ranged = 8
     }
 
     public enum CursorHover : byte
@@ -35,15 +36,17 @@ namespace Emberfront.UI
         public static CursorKind Decide(CursorSelection sel, CursorHover hover, bool overUi, bool placing, bool placementValid)
         {
             if (overUi) return CursorKind.Default;
-            if (placing) return placementValid ? CursorKind.Default : CursorKind.Invalid;
+            if (placing) return placementValid ? CursorKind.Valid : CursorKind.Invalid;
 
             bool worker = (sel & CursorSelection.Worker) != 0;
             bool military = (sel & CursorSelection.Military) != 0;
             bool building = (sel & CursorSelection.Building) != 0;
+            bool ranged = (sel & CursorSelection.Ranged) != 0;
 
             switch (hover)
             {
                 case CursorHover.Enemy:
+                    if (ranged) return CursorKind.Shoot;
                     return military ? CursorKind.Attack : CursorKind.Default;
                 case CursorHover.Resource:
                     return worker ? CursorKind.Gather : CursorKind.Default;
@@ -55,9 +58,12 @@ namespace Emberfront.UI
                     return worker ? CursorKind.Harvest : CursorKind.Default;
                 case CursorHover.Animal:
                     if (worker) return CursorKind.Hunt;
+                    if (ranged) return CursorKind.Shoot;
                     return military ? CursorKind.Attack : CursorKind.Default;
                 case CursorHover.OwnRepairable:
-                    return worker ? CursorKind.Build : CursorKind.Default;
+                    return worker ? CursorKind.Build : CursorKind.Select;
+                case CursorHover.OwnOther:
+                    return CursorKind.Select;
                 case CursorHover.Ground:
                     return (worker || military || building) ? CursorKind.Move : CursorKind.Default;
                 default:
@@ -73,10 +79,14 @@ namespace Emberfront.UI
     public class CursorService : MonoBehaviour
     {
         const float PollInterval = 0.05f;
+        const float MovePulseDuration = 0.48f;
+        const float MovePulseFrameTime = 0.12f;
 
         static CursorService _instance;
 
         float _nextPoll;
+        float _movePulseStart;
+        float _movePulseUntil;
         CursorKind _current = CursorKind.Default;
         bool _applied;
 
@@ -104,6 +114,30 @@ namespace Emberfront.UI
 
         void Update()
         {
+            // Trigger 2-frame Move1 <-> Move2 animation on right-click move order
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame)
+            {
+                var sm = SelectionManager.Instance;
+                Vector2 pos = mouse.position.ReadValue();
+                if (sm != null && !SelectionManager.IsPointerOverUI(pos))
+                {
+                    var sel = ClassifySelection(sm);
+                    if ((sel & (CursorSelection.Worker | CursorSelection.Military | CursorSelection.Building)) != 0)
+                    {
+                        _movePulseStart = Time.unscaledTime;
+                        _movePulseUntil = Time.unscaledTime + MovePulseDuration;
+                    }
+                }
+            }
+
+            if (Time.unscaledTime < _movePulseUntil)
+            {
+                int frame = Mathf.FloorToInt((Time.unscaledTime - _movePulseStart) / MovePulseFrameTime);
+                Apply((frame & 1) == 0 ? CursorKind.Move : CursorKind.MoveAlt);
+                return;
+            }
+
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + PollInterval;
 
@@ -118,10 +152,10 @@ namespace Emberfront.UI
             if (_applied && kind == _current) return;
             _current = kind;
             _applied = true;
-            if (kind == CursorKind.Default)
-                Cursor.SetCursor(CursorArt.Get(CursorKind.Default), CursorArt.Hotspot(CursorKind.Default), CursorMode.Auto);
-            else
-                Cursor.SetCursor(CursorArt.Get(kind), CursorArt.Hotspot(kind), CursorMode.Auto);
+            var tex = CursorArt.Get(kind);
+            var hotspot = CursorArt.HotspotForTexture(kind, tex);
+            // ForceSoftware renders at true texture size (64x64) instead of Windows' 32x32 hardware limit.
+            Cursor.SetCursor(tex, hotspot, CursorMode.ForceSoftware);
         }
 
         CursorKind Evaluate()
@@ -144,8 +178,6 @@ namespace Emberfront.UI
             if (cam == null) return CursorKind.Default;
 
             var sel = ClassifySelection(sm);
-            if (sel == CursorSelection.None) return CursorKind.Default;
-
             var hover = ClassifyHover(cam.ScreenPointToRay(pos));
             return CursorContext.Decide(sel, hover, false, false, true);
         }
@@ -162,7 +194,14 @@ namespace Emberfront.UI
                 {
                     if (u.IsDead || u.Owner != GameAuthority.LocalSlot) continue;
                     if (u.Role == UnitRole.Worker) result |= CursorSelection.Worker;
-                    else if (u.Role != UnitRole.Animal) result |= CursorSelection.Military;
+                    else if (u.Role != UnitRole.Animal)
+                    {
+                        result |= CursorSelection.Military;
+                        if (u.Role == UnitRole.Ranged || u.AttackRange > 3.5f)
+                        {
+                            result |= CursorSelection.Ranged;
+                        }
+                    }
                 }
                 else if (s.TryGetComponent<Building>(out var b))
                 {
