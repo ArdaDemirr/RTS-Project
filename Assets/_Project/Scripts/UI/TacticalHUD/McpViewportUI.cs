@@ -526,7 +526,9 @@ namespace Emberfront.UI.TacticalHUD
                 _portraitRT = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "MCP_CommanderPortrait_RT",
-                    antiAliasing = 4,
+                    // DX11 forbids MSAA (antiAliasing > 1) combined with autoGenerateMips=true.
+                    // Using antiAliasing=1 + Trilinear mipmaps eliminates downscale pixelation cleanly on DX11.
+                    antiAliasing = 1,
                     filterMode = FilterMode.Trilinear,
                     anisoLevel = 4,
                     useMipMap = true,
