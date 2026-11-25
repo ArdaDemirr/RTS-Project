@@ -110,10 +110,8 @@ namespace Emberfront.UI.TacticalHUD
 
         public void HideLegacyDrawerVisuals()
         {
-            if (_hideGroup == null)
-            {
-                _hideGroup = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
-            }
+            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>();
+            if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
             _hideGroup.alpha = 0f;
             _hideGroup.blocksRaycasts = false;
             _hideGroup.interactable = false;
@@ -191,7 +189,8 @@ namespace Emberfront.UI.TacticalHUD
         // The legacy bottom drawer is permanently hidden (7.22 unified into AiCommanderPanel); keep CanvasGroup hidden.
         private void UpdateHiddenWhenMatchOver()
         {
-            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>();
+            if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
             _hideGroup.alpha = 0f;
             _hideGroup.blocksRaycasts = false;
             _hideGroup.interactable = false;
