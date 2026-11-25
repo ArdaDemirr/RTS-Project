@@ -55,9 +55,9 @@
 ---
 
 ### 🔊 6. Ses, Müzik & Seslendirme (Arda'ya Özel)
-- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda):**
+- [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda — Zaman olursa yapılacak):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda):**
+- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
   - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
   - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
@@ -78,7 +78,7 @@
   - **Savaş Alanı & Doğa Ambiyansı (`AmbienceService`):**
     - Çatışma anında arka planda yükselen dinamik savaş uğultusu ve kalabalık (`Battle (loop)` ve `Battle crowd (loop)`).
     - Ağaçlık ve ormanlık alanlara girildiğinde eski ambiyansa harmanlanan derin orman ve gece sesleri (`Forest ambient (loop)` ve `Forest at night (loop)`).
-- [ ] **6.3. Ses ve Müzik Sistemi (Arda):**
+- [x] **6.3. Ses ve Müzik Sistemi (Arda):**
   - [x] **6.3.1. Dinamik Doğa & Ortam Ambiyans Sistemi (Age of Empires Standartlarında):**
     - **Sürekli Hava Tabanı (Continuous Air Bed):** Ses asla yapay bir 0.0 sessizliğe düşmez; açık hava atmosferik rüzgar tabanı (`baseWindFloor = 0.18f`) her zaman aktiftir ve yavaş sinüs dalgasıyla (~22sn periyotlu `breezeSwell`) organik şekilde nefes alıp verir.
     - **Doğal Biyom Geçişleri (Soft-Knee Tree Density):** Tek bir ağaç orman sesi tetiklemez (üstel soft-knee eğrisi ile 1 ağaç = ~0.02 etki). Gerçek ağaç kümelerine (4-8 ağaç) yaklaşıldığında orman yaprak hışırtısı ve ötücü orman kuşları devreye girer.
@@ -99,8 +99,8 @@
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):** — İPTAL (takım kararı, yapılmayacak)
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
-- [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
-  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek.
+- [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune) (Can'a Sorulacak):**
+  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek. *(Not: Can bir sonraki kez listeyi sorduğunda mevcut ses/müzik ayarı iyi mi kötü mü diye sorulacak; iyi derse listeden çıkarılacak.)*
 - [x] **7.9. Birim ve Hayvan Ölüm Sonrası Kayma/Takip Düzeltmesi & Yerde Kalma Süresi:** (Can)
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
@@ -158,7 +158,7 @@
   - `MiniTooltipUI` kart boyutları (`DefaultCardWidth = 300`, `MinCardHeight = 52`, `maxW = 340`, `minW = 240`, padding `14/10`), başlık (`19pt`) ve açıklama (`15.5pt`) yazı boyutları büyütüldü; açıklama genişliği de hesaplamaya dahil edilerek sıkışma giderildi.
 - [x] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
   - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
-- [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması (Arda):**
+- [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
 - [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi & AoE Wiki Stat Güncellemesi (Arda):**
   - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
