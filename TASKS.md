@@ -221,6 +221,13 @@
 - [x] **8.11. Demo & Build Hazırlığı (Can):**
   - Şirket adı ArCa Team, sürüm 1.0.0, 1920×1080; SampleScene build listesinden çıktı; sahnedeki 3 fazla PlayerState_P1 silindi; lobi paneli kapalı başlar; kurulum script'i PyTorch'u kurar; kök README eklendi.
 
+- [x] **8.12. Atlı Birimlerin Bozuk Görüntüsü (Can):**
+  - Mounted animasyon klipleri 1.33 kat ölçekliydi ve sadece IK kontrollerini oynatıyordu (bacaklar uzuyor, toynaklar kopuyordu); 20 klip 0.75 ile ölçeklendi, `MountLegIK.cs` (iki kemik bacak IK) eklendi.
+- [x] **8.13. Duvar/Kapı İnşaatında Havada Kalma (Can):**
+  - Çağ II modeli inşaat sırasında batırılmış görselin altına eklendiği için duvar bitince ~2.5 m havada kalıyordu; `BuildingAgeVisuals` artık modeli bitmiş konuma göre yerleştiriyor.
+- [x] **8.14. 90 sn Oyun Fragmanı (Can):**
+  - Unity Recorder ile sinematik çekimler (`Assets/_Project/Scripts/Trailer`), Remotion ile kurgu (`tools/trailer/remotion`), müzik vuruşlarına göre kesim; video repoda değil (Masaüstü/EmberfrontTrailer).
+
 ---
 
 ### 🤖 9. Yapay Zeka (AI), MCP & Laya Karar Mimarisi (Can'a Özel İletim)

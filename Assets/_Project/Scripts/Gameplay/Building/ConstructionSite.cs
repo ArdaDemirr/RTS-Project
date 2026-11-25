@@ -72,6 +72,13 @@ namespace Emberfront.Gameplay
         public bool RequireWorkers { get => requireWorkers; set => requireWorkers = value; }
         public int AssignedWorkerCount => _assignedWorkers.Count;
 
+        /// <summary>
+        /// Local position of "Visual" when the building stands finished. A wall/gate site sinks "Visual" below the
+        /// ground and raises it with progress, so anything parented under it mid-build must be placed against this
+        /// rest pose (else it ends up floating by the sink depth once the wall is done).
+        /// </summary>
+        public Vector3 RestVisualLocalPosition => _visualRoot != null ? _originalVisualPos : (transform.Find("Visual")?.localPosition ?? Vector3.zero);
+
         public event Action<ConstructionSite> OnConstructionCompleted;
         /// <summary>Static twin of <see cref="OnConstructionCompleted"/>; also fires on clients (Complete() runs from network progress).</summary>
         public static event Action<ConstructionSite> AnyConstructionCompleted;

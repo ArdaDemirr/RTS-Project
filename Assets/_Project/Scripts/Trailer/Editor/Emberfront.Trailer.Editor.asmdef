@@ -1,0 +1,23 @@
+{
+    "name": "Emberfront.Trailer.Editor",
+    "rootNamespace": "Emberfront.Trailer.Editor",
+    "references": [
+        "Emberfront.Trailer",
+        "Emberfront.Core",
+        "Emberfront.Gameplay",
+        "Unity.Recorder",
+        "Unity.Recorder.Base",
+        "Unity.Recorder.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

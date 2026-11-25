@@ -1,0 +1,40 @@
+{
+  "_comment": "Emberfront trailer EDL. Shot 'target' = length of its slot on the timeline (s); crossfade/dip transitions overlap into the next slot, so total = sum of targets. 'in'/'out' trim the source (out optional). Text card times are relative to shot start.",
+  "footage_dir": "C:/Users/PC/Desktop/EmberfrontTrailer",
+  "output_dir": "C:/Users/PC/Desktop/EmberfrontTrailer",
+  "tmp_dir": "C:/Users/PC/Desktop/EmberfrontTrailer/tmp",
+  "use_placeholders": false,
+  "fonts": {
+    "title": "Assets/Photon/Fusion/Editor/EditorResources/Fonts/Oswald-Header.ttf",
+    "sub": "Assets/Photon/Fusion/Runtime/RuntimeAssets/Roboto-Regular.ttf"
+  },
+  "style": { "color": "0xF6E7C8", "sub_color": "0xE8D6B0", "shadow": "black@0.65", "title_size": 78, "sub_size": 36 },
+  "video": { "width": 1920, "height": 1080, "fps": 60, "crf": 17, "preset": "medium" },
+  "expected_duration": [88, 92],
+  "shots": [
+    { "id": "S1", "file": "shots/S1.mp4", "in": 0, "target": 6, "audio_volume": 0.5, "transition": "cut",
+      "cards": [ { "text": "EMBERFRONT", "pos": "center", "size": 150, "tracking": 2, "start": 3.6, "dur": 2.4, "fade": 0.25 } ] },
+    { "id": "S2", "file": "shots/S2.mp4", "in": 0, "target": 8, "audio_volume": 0.3, "transition": "crossfade", "transition_dur": 0.5 },
+    { "id": "S3", "file": "shots/S3.mp4", "in": 0, "target": 14, "audio_volume": 0.4, "transition": "crossfade", "transition_dur": 0.4,
+      "cards": [ { "text": "Build your toy empire", "sub": "Gather. Grow. Construct.", "pos": "lower", "start": 1.5, "dur": 3.5, "fade": 0.4 } ] },
+    { "id": "S4", "file": "shots/S4.mp4", "in": 0, "target": 12, "audio_volume": 0.4, "transition": "crossfade", "transition_dur": 0.4,
+      "cards": [ { "text": "Command a living army", "sub": "Walls, gates, formations", "pos": "lower", "start": 1.5, "dur": 3.5, "fade": 0.4 } ] },
+    { "id": "S5", "file": "shots/S5.mp4", "in": 0, "target": 16, "audio_volume": 0.5, "transition": "dip", "transition_dur": 0.5,
+      "cards": [ { "text": "AI Commander answers in 0.1 s", "sub": "Instant tactical orders", "pos": "lower", "start": 3.5, "dur": 4, "fade": 0.4 },
+                 { "text": "Teach it your strategy", "sub": "Press T and show it how you play", "pos": "lower", "start": 10.5, "dur": 4, "fade": 0.4 } ] },
+    { "id": "S6", "file": "shots/S6.mp4", "in": 0, "target": 20, "audio_volume": 0.6, "transition": "crossfade", "transition_dur": 0.4 },
+    { "id": "S7", "file": "shots/S7.mp4", "in": 0, "target": 8, "audio_volume": 0.5, "transition": "dip", "transition_dur": 0.5 },
+    { "id": "S8", "type": "endcard", "target": 6, "transition": "none",
+      "endcard": { "title": "EMBERFRONT", "lines": ["2-player online RTS", "AI Commander: LLM + Laya", "ArCa Team \u00b7 CSE-377 Akdeniz University"], "fade_in": 0.8, "title_start": 0.4, "lines_start": 1.4, "line_gap": 0.45 } }
+  ],
+  "audio": {
+    "music": "Assets/_Project/Audio/Music/Fantasy Battle Music Free Pack/Battle Theme 2 The Battle Begins.ogg",
+    "music_offset": 0,
+    "music_volume": 1.0,
+    "fade_in": 1.5,
+    "fade_out": 3.0,
+    "duck": { "enabled": true, "threshold": 0.03, "ratio": 6, "attack": 20, "release": 400 },
+    "loudnorm": { "I": -14, "TP": -1.5, "LRA": 11 },
+    "bitrate": "320k"
+  }
+}
