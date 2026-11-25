@@ -152,6 +152,27 @@ namespace Emberfront.Gameplay
         public IReadOnlyList<WallPiece> WallPreviewPieces => _wallPieces;
         /// <summary>True when a Shift placement keeps placement mode on until Shift is released.</summary>
         public bool IsShiftChaining => _shiftChain;
+
+        // TASKS 7.36 endpoint snap + Shift polyline
+        private bool _wallStartSnapped, _wallEndSnapped;
+        private bool _cursorSnapped;          // idle wall ghost: cursor sits on an own wall end / gate post / tower
+        private Vector3 _cursorSnapPoint;
+        private bool _chainActive;            // Shift polyline: the next line starts at _chainAnchor (rubber band)
+        private Vector3 _chainAnchor, _chainOrigin;
+        private bool _chainHasOrigin;
+        private GameObject _snapRingA, _snapRingB;
+        private readonly List<Vector3> _snapPoints = new List<Vector3>();
+        private readonly List<Building> _snapOwners = new List<Building>();
+
+        /// <summary>TASKS 7.36: a Shift polyline is waiting for its next corner (the line rubber-bands from the last end).</summary>
+        public bool IsWallChaining => _chainActive;
+        /// <summary>TASKS 7.36: where the next chained line starts (the last committed line's end).</summary>
+        public Vector3 WallChainAnchor => _chainAnchor;
+        /// <summary>TASKS 7.36: the current wall line's start / end sit on an existing own joint.</summary>
+        public bool WallStartSnapped => _wallStartSnapped;
+        public bool WallEndSnapped => _wallEndSnapped;
+        /// <summary>TASKS 7.36: start of the current wall line (snapped joint or press point).</summary>
+        public Vector3 WallLineStart => _wallStart;
         private float _extraRotationAngle = 0f;
         private Camera _mainCamera;
         private Plane _groundMathPlane;
@@ -437,6 +458,7 @@ namespace Emberfront.Gameplay
                 UpdateGhostPositionAndValidation();
                 HandlePlacementInput();
             }
+            UpdateSnapRings();
         }
 
         private float _prereqRecheckTimer;
@@ -574,6 +596,8 @@ namespace Emberfront.Gameplay
             _shiftChain = false;
             _gateSnapWall = null;
             _wallSwallowRelease = false;
+            _cursorSnapped = false;
+            EndWallChain();
             EndWallDrag();
 
             OnPlacementCancelled?.Invoke();
@@ -704,9 +728,30 @@ namespace Emberfront.Gameplay
                     return;
                 }
 
+                // TASKS 7.36: a wall cursor near an own wall end / gate post / tower snaps onto that joint; the idle
+                // ghost then starts there (one segment along the placement angle), exactly like the line will
+                _cursorSnapped = false;
+                if (WallLineLayout.IsWallId(_activeEntry.buildingId) && TrySnapWallPoint(worldTarget, GameAuthority.LocalSlot, out var joint))
+                {
+                    _cursorSnapped = true;
+                    _cursorSnapPoint = joint;
+                    _currentPlacementPosition = joint;
+                    var one = WallLineLayout.LayoutAnchored(joint, joint, FootprintLength(_activeEntry), 0f, false, false, CurrentYAngle);
+                    var centre = one[0].Position;
+                    if (Terrain.activeTerrain != null) centre.y = Terrain.activeTerrain.SampleHeight(centre);
+                    _ghostInstance.transform.SetPositionAndRotation(centre, PlacementRotation);
+                    _ghostInstance.SetActive(!_wallDragging && !_chainActive);
+                    var ignore = JointNeighbours(GameAuthority.LocalSlot, joint, joint);
+                    _isSpotFree = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, centre)
+                                  && IsSpotFree(centre, _activeEntry.size, PlacementRotation, ignore);
+                    _isCurrentPositionValid = _isSpotFree && CanAffordLocal(_activeEntry.CostBag);
+                    SetGhostColor(_isCurrentPositionValid ? validColor : invalidColor);
+                    return;
+                }
+
                 _ghostInstance.transform.position = _currentPlacementPosition;
                 _ghostInstance.transform.rotation = PlacementRotation;
-                _ghostInstance.SetActive(true);
+                _ghostInstance.SetActive(!_wallDragging && !_chainActive);
 
                 _isSpotFree = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, _currentPlacementPosition)
                               && IsSpotFree(_currentPlacementPosition, _activeEntry.size, PlacementRotation);
@@ -749,6 +794,161 @@ namespace Emberfront.Gameplay
             float len = FootprintLength(FindEntry("wall"));
             int idx = WallLineLayout.SnapToWall(point, _snapCenters, _snapYaws, len, WallLineLayout.GateSnapTolerance);
             return idx >= 0 ? _snapWalls[idx] : null;
+        }
+
+        // ── TASKS 7.36 wall endpoint snap ──────────────────────────────────
+
+        /// <summary>True for an own standing building a wall can join: wall segment, gate (its posts) or watch tower.</summary>
+        public static bool IsWallJoinable(Building b, PlayerSlot owner)
+        {
+            if (b == null || b.IsDead || b.Owner != owner) return false;
+            string id = BuildingDef.NormalizeId(b.BuildingId);
+            return id == "wall" || id == "wall_door" || id == "watch_tower";
+        }
+
+        /// <summary>
+        /// Every joint a wall can snap to for owner: both ends of each own wall segment and gate (gate posts) and the
+        /// centre of each own watch tower. owners[i] is the building of points[i].
+        /// </summary>
+        public void CollectWallSnapPoints(PlayerSlot owner, List<Vector3> points, List<Building> owners)
+        {
+            points.Clear(); owners?.Clear();
+            float wallLen = FootprintLength(FindEntry("wall"));
+            var gateEntry = FindEntry("wall_door");
+            float gateLen = gateEntry != null ? FootprintLength(gateEntry) : wallLen;
+            var all = Building.Active;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (!IsWallJoinable(b, owner)) continue;
+                var t = b.transform;
+                string id = BuildingDef.NormalizeId(b.BuildingId);
+                if (id == "watch_tower")
+                {
+                    points.Add(t.position); owners?.Add(b);
+                    continue;
+                }
+                WallLineLayout.PieceEnds(t.position, t.eulerAngles.y, id == "wall_door" ? gateLen : wallLen, out var a, out var e);
+                points.Add(a); owners?.Add(b);
+                points.Add(e); owners?.Add(b);
+            }
+        }
+
+        /// <summary>
+        /// Snaps point onto the nearest own joint within <see cref="WallLineLayout.EndpointSnapRadius"/> (y = terrain).
+        /// exclude (optional): a joint never snapped to (the line's own start, so the end cannot collapse onto it).
+        /// While a Shift polyline runs, its first corner is a snap point even before the host's sites replicate.
+        /// </summary>
+        public bool TrySnapWallPoint(Vector3 point, PlayerSlot owner, out Vector3 snapped, Vector3? exclude = null)
+        {
+            snapped = point;
+            CollectWallSnapPoints(owner, _snapPoints, null);
+            if (_chainActive && _chainHasOrigin) _snapPoints.Add(_chainOrigin);
+            if (exclude.HasValue)
+                for (int i = _snapPoints.Count - 1; i >= 0; i--)
+                    if (WallLineLayout.SameJoint(_snapPoints[i], exclude.Value)) _snapPoints.RemoveAt(i);
+            int idx = WallLineLayout.NearestSnap(point, _snapPoints, WallLineLayout.EndpointSnapRadius);
+            if (idx < 0) return false;
+            snapped = _snapPoints[idx];
+            if (Terrain.activeTerrain != null) snapped.y = Terrain.activeTerrain.SampleHeight(snapped);
+            return true;
+        }
+
+        /// <summary>
+        /// The own wall pieces / gates / towers that share a joint with a new line's start or end. Their colliders touch
+        /// the new line's first/last piece by design (corner, T, tower), so the free-spot check ignores them; the host
+        /// derives the same set from the BuildLineCommand alone (no extra data on the wire).
+        /// </summary>
+        public HashSet<Building> JointNeighbours(PlayerSlot owner, Vector3 lineStart, Vector3 lineEnd)
+        {
+            var set = new HashSet<Building>();
+            var pts = new List<Vector3>();
+            var owners = new List<Building>();
+            CollectWallSnapPoints(owner, pts, owners);
+            for (int i = 0; i < pts.Count; i++)
+                if (WallLineLayout.SameJoint(pts[i], lineStart) || WallLineLayout.SameJoint(pts[i], lineEnd)) set.Add(owners[i]);
+            return set;
+        }
+
+        /// <summary>Host side: joint neighbours of a BuildLineCommand's run (ends rebuilt from its pieces and yaw).</summary>
+        public HashSet<Building> JointNeighboursOfLine(PlayerSlot owner, IReadOnlyList<string> defIds, IReadOnlyList<Vector3> positions, float yaw)
+        {
+            int n = Mathf.Min(defIds?.Count ?? 0, positions?.Count ?? 0);
+            if (n == 0) return new HashSet<Building>();
+            var pieces = new List<WallPiece>(n);
+            for (int i = 0; i < n; i++) pieces.Add(new WallPiece { Position = positions[i], IsGate = WallGate.IsGateId(defIds[i]) });
+            float segLen = FootprintLength(FindEntry("wall"));
+            var gate = FindEntry("wall_door");
+            WallLineLayout.LineEnds(pieces, yaw, segLen, gate != null ? FootprintLength(gate) : segLen, out var a, out var b);
+            return JointNeighbours(owner, a, b);
+        }
+
+        private GameObject MakeSnapRing(string name)
+        {
+            var go = new GameObject(name);
+            var lr = go.AddComponent<LineRenderer>();
+            const int n = 40;
+            lr.positionCount = n;
+            lr.loop = true;
+            lr.useWorldSpace = false;
+            lr.widthMultiplier = 0.16f;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            var mat = new Material(RuntimeShaders.Unlit);
+            var c = new Color(1f, 0.82f, 0.15f, 1f);
+            mat.color = c;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+            lr.sharedMaterial = mat;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                lr.SetPosition(i, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.9f);
+            }
+            // centre pin: a short upright post so the joint reads from a low camera too
+            var pin = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pin.name = "Pin";
+            var col = pin.GetComponent<Collider>(); if (col != null) Destroy(col);
+            pin.transform.SetParent(go.transform, false);
+            pin.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            pin.transform.localScale = new Vector3(0.18f, 1.6f, 0.18f);
+            var pr = pin.GetComponent<Renderer>();
+            pr.sharedMaterial = mat;
+            pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            int ghostLayer = LayerMask.NameToLayer("PlacementGhost");
+            if (ghostLayer != -1) SetLayerRecursively(go, ghostLayer);
+            go.SetActive(false);
+            return go;
+        }
+
+        private void PlaceRing(ref GameObject ring, string name, bool show, Vector3 at)
+        {
+            if (!show) { if (ring != null && ring.activeSelf) ring.SetActive(false); return; }
+            if (ring == null) ring = MakeSnapRing(name);
+            if (Terrain.activeTerrain != null) at.y = Terrain.activeTerrain.SampleHeight(at);
+            ring.transform.position = at + Vector3.up * 0.12f;
+            float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 6f);
+            ring.transform.localScale = new Vector3(pulse, 1f, pulse);
+            if (!ring.activeSelf) ring.SetActive(true);
+        }
+
+        /// <summary>Snap indicators: ring A on the start joint (or the hovered joint), ring B on the snapped end.</summary>
+        private void UpdateSnapRings()
+        {
+            if (!Application.isPlaying) return;
+            bool wallMode = IsPlacing && _activeEntry != null && WallLineLayout.IsWallId(_activeEntry.buildingId);
+            bool lineUp = _wallDragging || _chainActive;
+            bool showA = wallMode && (lineUp ? _wallStartSnapped : _cursorSnapped);
+            Vector3 a = lineUp ? _wallStart : _cursorSnapPoint;
+            bool showB = wallMode && lineUp && _wallEndSnapped && _wallPieces.Count > 0;
+            Vector3 b = Vector3.zero;
+            if (showB)
+            {
+                float segLen = FootprintLength(_activeEntry);
+                float gateLen = _wallGateEntry != null ? FootprintLength(_wallGateEntry) : segLen;
+                WallLineLayout.LineEnds(_wallPieces, _wallYaw, segLen, gateLen, out _, out b);
+            }
+            PlaceRing(ref _snapRingA, "WallSnapRing_Start", showA, a);
+            PlaceRing(ref _snapRingB, "WallSnapRing_End", showB, b);
         }
 
         private bool CanAffordLocal(ResourceBag cost)
@@ -948,6 +1148,11 @@ namespace Emberfront.Gameplay
 
         private void HandleWallInput(Mouse mouse, bool overUi)
         {
+            if (_chainActive && !_wallDragging)
+            {
+                HandleWallChainInput(mouse, overUi);
+                return;
+            }
             var phase = _wallDragging ? WallDragPhase.Dragging : _wallSwallowRelease ? WallDragPhase.CancelledHeld : WallDragPhase.Idle;
             bool left = mouse.leftButton.wasPressedThisFrame;
             if (phase == WallDragPhase.Idle && overUi) return;
@@ -964,6 +1169,68 @@ namespace Emberfront.Gameplay
 
         private bool _wallSwallowRelease;   // a cancelled drag's left button is still down: ignore it until released
 
+        public enum WallChainClick { None, Commit, End }
+
+        /// <summary>
+        /// TASKS 7.36 pure rule for a Shift polyline click: right click ends the chain; a left click on the last corner
+        /// (double click / zero-length line) ends it; any other left click commits the rubber-band line to the cursor.
+        /// </summary>
+        public static WallChainClick DecideChainClick(bool pointerOverUi, bool leftPressed, bool rightPressed, Vector3 anchor, Vector3 cursor)
+        {
+            if (pointerOverUi) return WallChainClick.None;
+            if (rightPressed) return WallChainClick.End;
+            if (!leftPressed) return WallChainClick.None;
+            return WallLineLayout.SameJoint(anchor, cursor) ? WallChainClick.End : WallChainClick.Commit;
+        }
+
+        /// <summary>Shift polyline: the line rubber-bands from the last corner; each left click lays it and starts the next.</summary>
+        private void HandleWallChainInput(Mouse mouse, bool overUi)
+        {
+            if (_wallSwallowRelease)
+            {
+                if (!mouse.leftButton.isPressed) _wallSwallowRelease = false;
+                UpdateWallDrag(_currentPlacementPosition);
+                return;
+            }
+            UpdateWallDrag(_currentPlacementPosition);
+            switch (DecideChainClick(overUi, mouse.leftButton.wasPressedThisFrame, mouse.rightButton.wasPressedThisFrame, _chainAnchor, _currentPlacementPosition))
+            {
+                case WallChainClick.End:
+                    CancelPlacement();
+                    break;
+                case WallChainClick.Commit:
+                    CommitWallLine(true);
+                    _wallSwallowRelease = mouse.leftButton.isPressed;   // this press is spent: its release must not start a drag
+                    break;
+            }
+        }
+
+        /// <summary>TASKS 7.36: starts a Shift polyline at anchor (the end of the line just committed).</summary>
+        public void BeginWallChain(Vector3 anchor, Vector3 origin)
+        {
+            if (_activeEntry == null) return;
+            _chainActive = true;
+            _chainAnchor = anchor;
+            if (!_chainHasOrigin) { _chainOrigin = origin; _chainHasOrigin = true; }
+            _wallGateEntry = ResolveWallGateEntry();
+        }
+
+        /// <summary>Drops the Shift polyline (its ghosts too); placement mode itself is left to the caller.</summary>
+        public void EndWallChain()
+        {
+            bool was = _chainActive;
+            _chainActive = false;
+            _chainHasOrigin = false;
+            if (was && !_wallDragging) EndWallDrag();
+        }
+
+        private BuildingPlacementEntry ResolveWallGateEntry()
+        {
+            var gate = FindEntry("wall_door");
+            // the line's own walls meet the gate's "requires: wall" (TASKS 5.2: the first wall line gets a gate too)
+            return gate != null && !GatePrereqMissingOnWall(PlayerState.Local, gate.buildingId, out _, out _) ? gate : null;
+        }
+
         /// <summary>Drops the whole wall line (no placement, ghosts gone) but stays in wall mode; the held button is ignored until released.</summary>
         public void CancelWallDrag(bool leftStillHeld)
         {
@@ -976,19 +1243,27 @@ namespace Emberfront.Gameplay
         public void BeginWallDrag(Vector3 start)
         {
             if (_activeEntry == null) return;
+            if (_chainActive) EndWallChain();   // a fresh drag replaces a waiting polyline
             _wallDragging = true;
-            _wallStart = start;
-            var gate = FindEntry("wall_door");
-            // the line's own walls meet the gate's "requires: wall" (TASKS 5.2: the first wall line gets a gate too)
-            _wallGateEntry = gate != null && !GatePrereqMissingOnWall(PlayerState.Local, gate.buildingId, out _, out _) ? gate : null;
+            // TASKS 7.36: a press near an own wall end / gate post / tower starts the line exactly on that joint
+            _wallStartSnapped = TrySnapWallPoint(start, GameAuthority.LocalSlot, out var snapped);
+            _wallStart = _wallStartSnapped ? snapped : start;
+            _wallGateEntry = ResolveWallGateEntry();
             UpdateWallDrag(start);
         }
 
         /// <summary>Re-lays the pieces from the drag start to end, checks each spot and the running price, recolours the ghosts.</summary>
         public void UpdateWallDrag(Vector3 end)
         {
-            if (!_wallDragging || _activeEntry == null) return;
+            if ((!_wallDragging && !_chainActive) || _activeEntry == null) return;
             if (_ghostInstance != null) _ghostInstance.SetActive(false);
+            if (_chainActive && !_wallDragging) { _wallStart = _chainAnchor; _wallStartSnapped = true; }
+
+            // TASKS 7.36: the end snaps onto another own joint (never back onto the line's own start)
+            Vector3 endSnap = end;
+            _wallEndSnapped = !WallLineLayout.SameJoint(end, _wallStart)
+                              && TrySnapWallPoint(end, GameAuthority.LocalSlot, out endSnap, _wallStart);
+            if (_wallEndSnapped) end = endSnap;
 
             // real prefab lengths (not the catalog grid size) so the gate and its neighbours touch: no gap, no overlap
             float segLen = FootprintLength(_activeEntry);
@@ -997,8 +1272,17 @@ namespace Emberfront.Gameplay
             var rotation = Quaternion.Euler(0f, _wallYaw, 0f);
 
             _wallPieces.Clear();
-            _wallPieces.AddRange(WallLineLayout.Layout(_wallStart, end, segLen, gateLen, _wallGateEntry != null, CurrentYAngle));
+            _wallPieces.AddRange(WallLineLayout.LayoutFor(_wallStart, end, segLen, gateLen, _wallGateEntry != null,
+                _wallStartSnapped, _wallEndSnapped, _chainActive, CurrentYAngle));
             var terrain = Terrain.activeTerrain;
+
+            // pieces touching an own joint (corner / T / tower) may overlap that neighbour: same rule as the host
+            HashSet<Building> neighbours = null;
+            if (Application.isPlaying && _wallPieces.Count > 0)
+            {
+                WallLineLayout.LineEnds(_wallPieces, _wallYaw, segLen, gateLen, out var ls, out var le);
+                neighbours = JointNeighbours(GameAuthority.LocalSlot, ls, le);
+            }
             _wallValid.Clear();
             for (int i = 0; i < _wallPieces.Count; i++)
             {
@@ -1007,7 +1291,7 @@ namespace Emberfront.Gameplay
                 var size = piece.IsGate ? _wallGateEntry.size : _activeEntry.size;
                 // same rules as the host's PlaceOne: explored ground + free footprint (prereq: gate offered only if met)
                 bool ok = CommandExecutor.GroundExploredBy(GameAuthority.LocalSlot, piece.Position)
-                          && (!Application.isPlaying || IsSpotFree(piece.Position, size, rotation));
+                          && (!Application.isPlaying || IsSpotFree(piece.Position, size, rotation, neighbours));
                 _wallValid.Add(ok);
             }
 
@@ -1061,6 +1345,7 @@ namespace Emberfront.Gameplay
         private void EndWallDrag()
         {
             _wallDragging = false;
+            _wallStartSnapped = _wallEndSnapped = false;
             _wallPieces.Clear();
             _wallValid.Clear();
             _wallTake.Clear();
@@ -1080,7 +1365,13 @@ namespace Emberfront.Gameplay
         /// </summary>
         public void CommitWallLine(bool shiftHeld)
         {
-            if (!_wallDragging || _activeEntry == null) { EndWallDrag(); return; }
+            if ((!_wallDragging && !_chainActive) || _activeEntry == null) { EndWallDrag(); return; }
+
+            // TASKS 7.36: where this run really ends (the next Shift corner starts there) and whether it closes a loop
+            float segLenC = FootprintLength(_activeEntry);
+            float gateLenC = _wallGateEntry != null ? FootprintLength(_wallGateEntry) : segLenC;
+            WallLineLayout.LineEnds(_wallPieces, _wallYaw, segLenC, gateLenC, out var runStart, out var runEnd);
+            bool closesLoop = _chainHasOrigin && _wallEndSnapped && WallLineLayout.SameJoint(runEnd, _chainOrigin);
 
             var wallEntry = _activeEntry;
             var gateEntry = _wallGateEntry;
@@ -1139,7 +1430,13 @@ namespace Emberfront.Gameplay
             }
 
             EndWallDrag();
-            if (KeepPlacingAfterConfirm(shiftHeld, placedAny)) _shiftChain = true;
+            if (KeepPlacingAfterConfirm(shiftHeld, placedAny))
+            {
+                _shiftChain = true;
+                // Shift polyline: the next line rubber-bands from this run's end; closing the loop finishes the chain
+                if (closesLoop) EndWallChain();
+                else BeginWallChain(runEnd, runStart);
+            }
             else CancelPlacement();
         }
 
@@ -1479,23 +1776,25 @@ namespace Emberfront.Gameplay
         /// <summary>Turkish readout of the current wall drag, e.g. "Sur: 6/7 parça (+ kapı) | 40 Taş".</summary>
         public string WallDragSummary()
         {
-            if (!_wallDragging) return null;
+            if ((!_wallDragging && !_chainActive) || _wallPieces.Count == 0) return null;
             bool gatePlaced = false;
             foreach (int i in _wallTake) if (_wallPieces[i].IsGate) gatePlaced = true;
             string text = $"Sur: {_wallTake.Count}/{_wallPieces.Count} parça{(gatePlaced ? " (+ kapı)" : "")} | {BuildingCostLookup.Format(_wallTakeCost)}";
             if (_wallTake.Count < _wallPieces.Count) text += "  (kırmızılar konmaz)";
+            if (_wallStartSnapped || _wallEndSnapped) text += "  (bağlandı)";
+            if (_chainActive) text += "  [Sol Tık] köşe  [Sağ Tık] bitir";
             return text;
         }
 
         private void DrawWallDragLabel()
         {
-            if (!_wallDragging || Event.current == null || Event.current.type != EventType.Repaint) return;
+            if ((!_wallDragging && !_chainActive) || Event.current == null || Event.current.type != EventType.Repaint) return;
             var mouse = Mouse.current;
             if (mouse == null) return;
             string text = WallDragSummary();
             if (string.IsNullOrEmpty(text)) return;
             Vector2 m = mouse.position.ReadValue();
-            var rect = new Rect(m.x + 18f, Screen.height - m.y + 12f, 300f, 24f);
+            var rect = new Rect(m.x + 18f, Screen.height - m.y + 12f, _chainActive ? 480f : 360f, 24f);
             rect.x = Mathf.Clamp(rect.x, 4f, Mathf.Max(4f, Screen.width - rect.width - 4f));
             if (rect.x > m.x - 4f && m.x + 18f + rect.width > Screen.width - 4f) rect.x = Mathf.Max(4f, m.x - 18f - rect.width);   // flip left of the cursor instead of covering it
             rect.y = Mathf.Clamp(rect.y, 4f, Mathf.Max(4f, Screen.height - rect.height - 4f));
@@ -1510,6 +1809,8 @@ namespace Emberfront.Gameplay
         private void OnDestroy()
         {
             EndWallDrag();
+            if (_snapRingA != null) Destroy(_snapRingA);
+            if (_snapRingB != null) Destroy(_snapRingB);
             if (Instance == this) Instance = null;
         }
 

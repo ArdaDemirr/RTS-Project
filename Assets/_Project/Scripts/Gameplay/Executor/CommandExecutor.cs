@@ -315,7 +315,11 @@ namespace Emberfront.Gameplay
             int placed = 0;
             CommandResult firstFail = default;
             bool failed = false;
-            var lineSoFar = new List<Building>();   // neighbours of this line touch by design: not an obstacle
+            // neighbours of this line touch by design: not an obstacle. TASKS 7.36: so do the own walls / gate posts /
+            // towers sharing a joint with the run's outer ends (a snapped corner, T or tower), rebuilt from the command
+            var lineSoFar = BuildingPlacementManager.Instance != null
+                ? BuildingPlacementManager.Instance.JointNeighboursOfLine(c.Issuer, c.DefIds, c.Positions, c.Yaw)
+                : new HashSet<Building>();
             for (int i = 0; i < n; i++)
             {
                 bool gateOnWall = lineHasWall && WallGate.IsGateId(c.DefIds[i]);

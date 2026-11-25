@@ -184,8 +184,9 @@
   - Karar (Can): 48×48 kalsın (1080p'de net, tıklanan noktayı kapatmıyor).
 - [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
   - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
-- [ ] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:**
+- [x] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:** (Can)
   - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
+  - Yapıldı: 2.5 m içinde kendi duvar ucuna/kapı direğine/kuleye snap (sarı halka + "(bağlandı)"), ortak köşe direği, Shift ile çok köşeli zincir ve döngü kapatma; çok oyunculu BuildLine üzerinden.
 
 ---
 
@@ -227,6 +228,9 @@
   - Çağ II modeli inşaat sırasında batırılmış görselin altına eklendiği için duvar bitince ~2.5 m havada kalıyordu; `BuildingAgeVisuals` artık modeli bitmiş konuma göre yerleştiriyor.
 - [x] **8.14. 90 sn Oyun Fragmanı (Can):**
   - Unity Recorder ile sinematik çekimler (`Assets/_Project/Scripts/Trailer`), Remotion ile kurgu (`tools/trailer/remotion`), müzik vuruşlarına göre kesim; video repoda değil (Masaüstü/EmberfrontTrailer).
+
+- [x] **8.15. Minimap Yeniden Tasarımı (Can):**
+  - Altın kenarlı koyu madalyon çerçeve + N rozeti, oyun alanının kuşbakışı görüntüsü, sis katmanları, takım renkli ikonlar, kamera yamuğu, nabız atan uyarı halkaları.
 
 ---
 
