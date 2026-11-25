@@ -48,6 +48,9 @@ namespace Emberfront.UI.AiCommander
 
         RectTransform _rt;
         TMP_FontAsset _font;
+        Sprite _panelBgSprite;
+        Sprite _buttonSprite;
+        Sprite _barSprite;
         TMP_InputField _input;
         Button _sendBtn, _cancelBtn, _toggleTabBtn;
         TextMeshProUGUI _statusTxt, _hintTxt, _toggleTabArrow;
@@ -102,7 +105,8 @@ namespace Emberfront.UI.AiCommander
             _rt = (RectTransform)transform;
             var hud = TacticalHUDController.Instance;
             var anyText = hud != null ? hud.GetComponentInChildren<TMP_Text>(true) : null;
-            _font = anyText != null ? anyText.font : TMP_Settings.defaultFontAsset;
+            _font = HudTypography.DefaultFont != null ? HudTypography.DefaultFont : (anyText != null ? anyText.font : TMP_Settings.defaultFontAsset);
+            ResolveHudSprites(hud);
             _client = new AiGatewayClient();
             BuildUi();
             BuildHint(hud);
@@ -110,6 +114,44 @@ namespace Emberfront.UI.AiCommander
             _slide = 0f;
             Apply();
             RebuildContent();
+        }
+
+        void ResolveHudSprites(TacticalHUDController hud)
+        {
+            if (hud != null)
+            {
+                var imgs = hud.GetComponentsInChildren<Image>(true);
+                for (int i = 0; i < imgs.Length; i++)
+                {
+                    var sp = imgs[i].sprite;
+                    if (sp == null) continue;
+                    if (_panelBgSprite == null && sp.name == "mid_background") _panelBgSprite = sp;
+                    else if (_buttonSprite == null && sp.name == "button2") _buttonSprite = sp;
+                    else if (_barSprite == null && sp.name == "name_bar2") _barSprite = sp;
+                    if (_panelBgSprite != null && _buttonSprite != null && _barSprite != null) break;
+                }
+            }
+#if UNITY_EDITOR
+            if (_panelBgSprite == null) _panelBgSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/mid_background.png");
+            if (_buttonSprite == null) _buttonSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/button2.png");
+            if (_barSprite == null) _barSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Gui_parts/name_bar2.png");
+#endif
+        }
+
+        void StylePanelPlate(Image img)
+        {
+            if (img == null) return;
+            if (_panelBgSprite != null)
+            {
+                img.sprite = _panelBgSprite;
+                img.type = Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 2.0f;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.color = BgColor;
+            }
         }
 
         void OnDestroy()
@@ -544,8 +586,8 @@ namespace Emberfront.UI.AiCommander
 
             if (rep != null)
             {
-                var apply = MakeButton(_content, rep.IsValid ? "UYGULA" : "GEÇERLİ OLANLARI UYGULA", new Color(0.18f, 0.5f, 0.2f));
-                apply.gameObject.AddComponent<LayoutElement>().preferredHeight = 38;
+                var apply = MakeButton(_content, rep.IsValid ? "UYGULA" : "GEÇERLİ OLANLARI UYGULA", new Color(0.55f, 0.16f, 0.14f));
+                apply.gameObject.AddComponent<LayoutElement>().preferredHeight = 46;
                 apply.interactable = rep.SchemaOk && anyOk;
                 apply.onClick.AddListener(OnLayaApply);
             }
@@ -858,19 +900,35 @@ namespace Emberfront.UI.AiCommander
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
             img.color = Color.white;
+            Color normalTint = color;
+            if (_buttonSprite != null)
+            {
+                img.sprite = _buttonSprite;
+                img.type = Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 1.6f;
+                // Keep button2.png vibrant crimson-red (not muddy dark brown)
+                float maxCh = Mathf.Max(color.r, Mathf.Max(color.g, color.b));
+                if (color.b > color.r * 1.2f && color.b > color.g * 1.1f)
+                    normalTint = new Color(0.85f, 0.96f, 1.25f, 1f);      // steel blue (Neden?)
+                else if (maxCh < 0.22f)
+                    normalTint = new Color(0.95f, 0.88f, 0.85f, 1f);      // toggle arrow tab
+                else
+                    normalTint = new Color(1.45f, 0.68f, 0.64f, 1f);      // rich medieval crimson (Gönder / Uygula / Onayla / X / İptal)
+            }
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             var cb = btn.colors;
-            cb.normalColor = color;
-            cb.highlightedColor = color * 1.25f;
-            cb.pressedColor = color * 0.8f;
-            cb.selectedColor = color;
-            cb.disabledColor = new Color(0.25f, 0.25f, 0.25f, 0.8f);
+            cb.normalColor = normalTint;
+            cb.highlightedColor = new Color(Mathf.Min(1.65f, normalTint.r * 1.18f), Mathf.Min(1.35f, normalTint.g * 1.18f), Mathf.Min(1.35f, normalTint.b * 1.18f), 1f);
+            cb.pressedColor = normalTint * 0.78f;
+            cb.selectedColor = normalTint;
+            cb.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.65f);
             cb.colorMultiplier = 1f;
             btn.colors = cb;
-            var t = NewText(go.transform, "Txt", 15, Color.white, FontStyles.Bold);
-            Stretch((RectTransform)t.transform, 0, 0, 0, 0);
+            var t = NewText(go.transform, "Txt", 13.5f, new Color(1f, 0.96f, 0.88f, 1f), FontStyles.Bold);
+            Stretch((RectTransform)t.transform, 14, 7, 14, 7);
             t.alignment = TextAlignmentOptions.Center;
+            t.extraPadding = true;
             t.text = label;
             return btn;
         }
@@ -901,7 +959,7 @@ namespace Emberfront.UI.AiCommander
             _rt.sizeDelta = new Vector2(Width, -(TopMargin + BottomMargin));
             _rt.anchoredPosition = new Vector2(Width, (BottomMargin - TopMargin) * 0.5f);
             var bg = gameObject.AddComponent<Image>();
-            bg.color = BgColor;
+            StylePanelPlate(bg);
 
             // Collapsible arrow tab docked on the left outer edge of the panel (always visible on right edge when closed)
             _toggleTabBtn = MakeButton(transform, "<", new Color(0.14f, 0.12f, 0.10f, 0.96f));
@@ -911,7 +969,7 @@ namespace Emberfront.UI.AiCommander
             tabRt.anchorMax = new Vector2(0f, 1f);
             tabRt.pivot = new Vector2(1f, 1f);
             tabRt.anchoredPosition = new Vector2(0f, -10f);
-            tabRt.sizeDelta = new Vector2(28f, 68f);
+            tabRt.sizeDelta = new Vector2(30f, 68f);
             _toggleTabArrow = _toggleTabBtn.GetComponentInChildren<TextMeshProUGUI>(true);
             if (_toggleTabArrow != null)
             {
@@ -927,10 +985,10 @@ namespace Emberfront.UI.AiCommander
             pfRt.anchorMin = new Vector2(0f, 1f);
             pfRt.anchorMax = new Vector2(0f, 1f);
             pfRt.pivot = new Vector2(0f, 1f);
-            pfRt.anchoredPosition = new Vector2(8f, -6f);
+            pfRt.anchoredPosition = new Vector2(10f, -8f);
             pfRt.sizeDelta = new Vector2(PortraitWidth, PortraitHeight);
             var pfImg = portFrame.GetComponent<Image>();
-            pfImg.color = new Color(0.32f, 0.27f, 0.18f, 0.95f);
+            pfImg.color = new Color(0.55f, 0.45f, 0.25f, 0.95f);
             pfImg.raycastTarget = false;
 
             var portGo = new GameObject("SoldierPortraitRaw", typeof(RectTransform), typeof(RawImage));
@@ -942,23 +1000,34 @@ namespace Emberfront.UI.AiCommander
 
             // Top-right header strip (no "AI KOMUTAN" title — only "[K] kapat" + X button)
             var title = NewText(transform, "Title", 13, Dim, FontStyles.Normal);
-            Strip(title.rectTransform, 6, 26, HeaderLeft, 48);
+            Strip(title.rectTransform, 8, 26, HeaderLeft + 4f, 50);
             title.text = "[K] kapat";
             title.alignment = TextAlignmentOptions.MidlineLeft;
             title.textWrappingMode = TextWrappingModes.NoWrap;
 
             var closeBtn = MakeButton(transform, "X", new Color(0.35f, 0.15f, 0.12f));
-            FixedRight((RectTransform)closeBtn.transform, 6, 26, 8, 32);
+            FixedRight((RectTransform)closeBtn.transform, 8, 28, 10, 34);
             closeBtn.onClick.AddListener(() => { _open = false; UpdateToggleArrowGlyph(); });
 
-            // Compact question input row right next to the 3D soldier portrait
+            // Compact question input row right next to the 3D soldier portrait (medieval dark framed bar)
             var inGo = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
             inGo.transform.SetParent(transform, false);
-            Strip((RectTransform)inGo.transform, 38, 36, HeaderLeft, 100);
-            inGo.GetComponent<Image>().color = new Color(0.16f, 0.15f, 0.13f, 1f);
+            Strip((RectTransform)inGo.transform, 40, 40, HeaderLeft + 4f, 114);
+            var inImg = inGo.GetComponent<Image>();
+            if (_barSprite != null)
+            {
+                inImg.sprite = _barSprite;
+                inImg.type = Image.Type.Sliced;
+                inImg.pixelsPerUnitMultiplier = 2.0f;
+                inImg.color = new Color(0.75f, 0.72f, 0.68f, 1f);
+            }
+            else
+            {
+                inImg.color = new Color(0.14f, 0.13f, 0.11f, 1f);
+            }
             var area = new GameObject("Area", typeof(RectTransform), typeof(RectMask2D));
             area.transform.SetParent(inGo.transform, false);
-            Stretch((RectTransform)area.transform, 8, 4, 8, 4);
+            Stretch((RectTransform)area.transform, 10, 4, 10, 4);
             var ph = NewText(area.transform, "Placeholder", 14, Dim, FontStyles.Italic);
             Stretch(ph.rectTransform, 0, 0, 0, 0);
             ph.text = "Sorunuzu yazın...";
@@ -976,15 +1045,15 @@ namespace Emberfront.UI.AiCommander
             _input.onDeselect.AddListener(_ => { _inputFocused = false; _inputFocusFrame = Time.frameCount; });
             _input.onSubmit.AddListener(OnSubmitText);
 
-            _sendBtn = MakeButton(transform, "GÖNDER", new Color(0.55f, 0.4f, 0.12f));
-            FixedRight((RectTransform)_sendBtn.transform, 38, 36, 8, 86);
+            _sendBtn = MakeButton(transform, "GÖNDER", new Color(0.55f, 0.16f, 0.14f));
+            FixedRight((RectTransform)_sendBtn.transform, 40, 40, 10, 98);
             _sendBtn.onClick.AddListener(OnSend);
 
             _statusTxt = NewText(transform, "Status", 13.5f, Yellow, FontStyles.Normal);
-            Strip(_statusTxt.rectTransform, 80, 28, HeaderLeft, 104);
+            Strip(_statusTxt.rectTransform, 86, 28, HeaderLeft + 4f, 114);
             _statusTxt.alignment = TextAlignmentOptions.MidlineLeft;
             _cancelBtn = MakeButton(transform, "İPTAL", new Color(0.5f, 0.2f, 0.15f));
-            FixedRight((RectTransform)_cancelBtn.transform, 80, 28, 8, 90);
+            FixedRight((RectTransform)_cancelBtn.transform, 86, 30, 10, 98);
             _cancelBtn.onClick.AddListener(OnCancel);
             _cancelBtn.gameObject.SetActive(false);
 
@@ -1048,7 +1117,7 @@ namespace Emberfront.UI.AiCommander
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = new Vector2(400f, 330f);
             rt.anchoredPosition = Vector2.zero;
-            _teachRoot.GetComponent<Image>().color = BgColor;
+            StylePanelPlate(_teachRoot.GetComponent<Image>());
             var v = _teachRoot.GetComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(14, 14, 12, 12);
             v.spacing = 8;

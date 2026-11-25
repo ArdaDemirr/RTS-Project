@@ -104,6 +104,21 @@ namespace Emberfront.UI.TacticalHUD
             ClearDefaultPlaceholderTexts();
             ApplyArrowGlyph();
             BuildPortraitStudio();
+            // TASKS 7.22: Unified into AiCommanderPanel — hide legacy bottom drawer visuals while keeping 3D studio alive
+            HideLegacyDrawerVisuals();
+        }
+
+        public void HideLegacyDrawerVisuals()
+        {
+            if (_hideGroup == null)
+            {
+                _hideGroup = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            }
+            _hideGroup.alpha = 0f;
+            _hideGroup.blocksRaycasts = false;
+            _hideGroup.interactable = false;
+            _isExpanded = false;
+            _slideProgress = 0f;
         }
 
         private void OnEnable()
@@ -173,20 +188,13 @@ namespace Emberfront.UI.TacticalHUD
 
         private CanvasGroup _hideGroup;
 
-        // The match-end window is IMGUI and draws under this uGUI overlay canvas: hide the advisor box while it is shown.
+        // The legacy bottom drawer is permanently hidden (7.22 unified into AiCommanderPanel); keep CanvasGroup hidden.
         private void UpdateHiddenWhenMatchOver()
         {
-            var m = Emberfront.Gameplay.MatchController.Instance;
-            bool over = m != null && m.IsOver;
-            if (_hideGroup == null)
-            {
-                if (!over) return;
-                _hideGroup = GetComponent<CanvasGroup>();
-                if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
-            }
-            _hideGroup.alpha = over ? 0f : 1f;
-            _hideGroup.blocksRaycasts = !over;
-            _hideGroup.interactable = !over;
+            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+            _hideGroup.alpha = 0f;
+            _hideGroup.blocksRaycasts = false;
+            _hideGroup.interactable = false;
         }
 
         private void Update()
