@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Emberfront.Core;
 using Emberfront.Gameplay;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,13 +12,14 @@ using Selectable = Emberfront.Gameplay.Selectable;
 namespace Emberfront.UI.TacticalHUD
 {
     /// <summary>
-    /// Circular RTS radar minimap framed with GUI Parts big_roundframe.
-    /// Employs a dedicated top-down orthographic camera rendering to a RenderTexture with full Fog of War.
-    /// Supports:
+    /// Emberfront minimap: a rounded-square medallion in the HUD language (charcoal plate, gold rim, brass rivets,
+    /// "N" compass badge) showing a top-down picture of the playfield captured once (and refreshed rarely) by an
+    /// orthographic camera, with the local player's fog of war, team-coloured outlined icons, the main camera's real
+    /// view trapezoid and pulsing alert rings.
     /// - Left-click/drag: camera panning
-    /// - Right-click: destination movement orders for selected units
-    /// - Tactical unit blips: friendly (green), selected (bright white), enemies (red), buildings (cyan/gold)
-    /// - Tactical path lines: draws current position -> destination for moving selected units
+    /// - Right-click: move order for the selected units
+    /// Styling is applied at runtime (play mode) on top of the HUDBuilder hierarchy, so scenes/prefabs are untouched.
+    /// All look-and-feel values are serialized below.
     /// </summary>
     [ExecuteAlways]
     public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler
@@ -24,25 +27,79 @@ namespace Emberfront.UI.TacticalHUD
         [Header("Minimap Setup")]
         [SerializeField] private RawImage mapDisplay;
         [SerializeField] private RectTransform viewFrustumRect;
+        [Tooltip("Fallback world window when neither the fog grid nor a Terrain is available.")]
         [SerializeField] private Vector2 mapMin = new Vector2(0f, 0f);
         [SerializeField] private Vector2 mapMax = new Vector2(384f, 384f);
-        [Tooltip("Play mode: seconds between minimap camera renders (it is disabled in between). Fog refreshes every 0.25 s; blips/paths stay per-frame UI.")]
-        [SerializeField] private float renderInterval = 0.25f;
+        [Tooltip("Camera pan target clamp (world XZ) when clicking the minimap.")]
+        [SerializeField] private Vector2 panClampMin = new Vector2(35f, 18f);
+        [SerializeField] private Vector2 panClampMax = new Vector2(349f, 336f);
+
+        [Header("Map Picture")]
+        [SerializeField] private int captureResolution = 1024;
+        [Tooltip("Seconds after start before the playfield picture is taken (map objects must exist).")]
+        [SerializeField] private float captureDelay = 0.6f;
+        [Tooltip("Re-take the picture every N seconds so felled forests disappear (0 = never).")]
+        [SerializeField] private float recaptureInterval = 90f;
+        [Tooltip("Multiplied over the captured picture: warm toy-table grade.")]
+        [SerializeField] private Color terrainTint = new Color(1.0f, 0.94f, 0.84f, 1f);
+        [Tooltip("Shown when the picture could not be captured.")]
+        [SerializeField] private Color fallbackFill = new Color(0.30f, 0.37f, 0.22f, 1f);
+        [SerializeField] private Color captureBackground = new Color(0.07f, 0.065f, 0.06f, 1f);
+
+        [Header("Fog Of War")]
+        [SerializeField] private float fogRefreshInterval = 0.25f;
+        [SerializeField] private Color fogUnexplored = new Color(0.075f, 0.065f, 0.055f, 0.97f);
+        [SerializeField] private Color fogExplored = new Color(0.17f, 0.155f, 0.14f, 0.58f);
+        [SerializeField] private Color fogVisible = new Color(0f, 0f, 0f, 0f);
+
+        [Header("Frame")]
+        [Tooltip("Map inset from the panel edge (sits just under the frame's inner lip).")]
+        [SerializeField] private float mapInset = 12f;
+        [SerializeField] private Color backingColor = new Color(0.06f, 0.055f, 0.05f, 1f);
+        [SerializeField] private Color vignetteColor = new Color(0.06f, 0.035f, 0.02f, 0.8f);
+        [SerializeField] private Color compassGold = new Color(0.95f, 0.80f, 0.45f, 1f);
+        [SerializeField] private bool showCompass = true;
+
+        [Header("Icons")]
+        [SerializeField] private float iconRefreshInterval = 0.1f;
+        [SerializeField] private float unitIconSize = 8f;
+        [SerializeField] private float selectedUnitIconSize = 10f;
+        [SerializeField] private float buildingIconSize = 10f;
+        [SerializeField] private float wallIconSize = 5f;
+        [SerializeField] private float townCenterIconSize = 16f;
+        [SerializeField] private float wonderIconSize = 17f;
+        [SerializeField] private float mineIconSize = 7f;
+        [SerializeField] private float treeIconSize = 4f;
+        [SerializeField] private float forageIconSize = 5f;
+        [Tooltip("Tree icons are redundant once the picture shows the forests (and there are thousands).")]
+        [SerializeField] private bool drawWoodWhenMapCaptured = false;
 
         [Header("Player & Entity Colors")]
-        [SerializeField] private Color p1Color = new Color(0.18f, 0.58f, 1.0f, 1.0f); // Toy Soldier Blue (P1)
-        [SerializeField] private Color p2Color = new Color(0.95f, 0.22f, 0.22f, 1.0f); // Toy Soldier Red (P2)
-        [SerializeField] private Color selectedColor = Color.white; // Gleaming white for all selected entities
-        [SerializeField] private Color goldColor = new Color(1.0f, 0.88f, 0.15f, 1.0f); // Yellow for Gold nodes
-        [SerializeField] private Color stoneColor = new Color(0.72f, 0.72f, 0.78f, 1.0f); // Light grey for Stone nodes
-        [SerializeField] private Color woodColor = new Color(0.12f, 0.45f, 0.15f, 1.0f); // Dark Green for Trees
-        [SerializeField] private Color animalColor = new Color(0.45f, 0.26f, 0.12f, 1.0f); // Dark Brown for Animal Herds
-        [SerializeField] private Color berryColor = new Color(0.85f, 0.35f, 0.20f, 1.0f); // Warm Red-Orange for Berry Bushes
+        [SerializeField] private Color p1Color = new Color(0.18f, 0.65f, 1.0f, 1.0f); // Toy Soldier Blue (P1), = HudFrameArt.P1Color
+        [SerializeField] private Color p2Color = new Color(1.0f, 0.22f, 0.22f, 1.0f); // Toy Soldier Red (P2), = HudFrameArt.P2Color
+        [SerializeField] private Color selectedColor = Color.white;
+        [SerializeField] private Color goldColor = new Color(1.0f, 0.84f, 0.25f, 1.0f);
+        [SerializeField] private Color stoneColor = new Color(0.78f, 0.78f, 0.82f, 1.0f);
+        [SerializeField] private Color woodColor = new Color(0.10f, 0.32f, 0.12f, 0.7f);
+        [SerializeField] private Color animalColor = new Color(0.62f, 0.42f, 0.24f, 1.0f);
+        [SerializeField] private Color berryColor = new Color(0.85f, 0.35f, 0.25f, 1.0f);
+
+        [Header("Camera View & Paths")]
+        [SerializeField] private Color frustumLineColor = new Color(1.0f, 0.93f, 0.70f, 0.95f);
+        [SerializeField] private float frustumLineWidth = 1.6f;
+        [SerializeField] private Color pathLineColor = new Color(1.0f, 0.90f, 0.60f, 0.75f);
+        [SerializeField] private Color destinationColor = new Color(1.0f, 0.82f, 0.35f, 1f);
+
+        [Header("Alert Pings")]
+        [SerializeField] private Color attackPingColor = new Color(1.0f, 0.22f, 0.16f, 1f);
+        [SerializeField] private Color workerPingColor = new Color(1.0f, 0.66f, 0.18f, 1f);
+        [SerializeField] private float pingMaxRadius = 30f;
 
         public Color P1Color { get => p1Color; set => p1Color = value; }
         public Color P2Color { get => p2Color; set => p2Color = value; }
         public Color SelectedColor { get => selectedColor; set => selectedColor = value; }
         public Color GoldColor { get => goldColor; set => goldColor = value; }
+        public Color StoneColor { get => stoneColor; set => stoneColor = value; }
         public Color WoodColor { get => woodColor; set => woodColor = value; }
         public Color AnimalColor { get => animalColor; set => animalColor = value; }
         public Color BerryColor { get => berryColor; set => berryColor = value; }
@@ -57,9 +114,9 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // What the radar shows: ground terrain, fog overlay (on Ground), units, buildings, resources; room and table on Default are culled
-        static readonly string[] MinimapLayers = { "Ground", "Unit", "Building", "ResourceNode", "MinimapOnly" };
-        private float _nextRenderTime;
+        // The picture shows ground (terrain + table top), trees/rocks/mines and minimap-only decor. Units and buildings
+        // are UI icons; the room/table on Default and the fog quad (hidden during capture) never reach the picture.
+        static readonly string[] MinimapLayers = { "Ground", "ResourceNode", "MinimapOnly" };
 
         public static MinimapUI Instance { get; private set; }
 
@@ -88,6 +145,7 @@ namespace Emberfront.UI.TacticalHUD
             public float StartTime;
             public float Duration = 2.2f;
             public bool IsActive;
+            public Color Tint = new Color(1f, 0.22f, 0.16f, 1f);
         }
 
         private readonly List<PingItem> _pingPool = new List<PingItem>();
@@ -96,12 +154,49 @@ namespace Emberfront.UI.TacticalHUD
         public IReadOnlyList<PingItem> ActivePings => _activePings;
 
         private static Sprite _ringSprite;
-        private static Sprite _dotSprite;
+
+        // world window shown by the map (square)
+        private Vector2 _worldMin;
+        private float _worldSide = 384f;
+        private float _groundY;
+        private Vector2 _cameraFitMin;
+        private float _cameraFitSide = -1f;
+
+        // play-mode styling / layers
+        private bool _styled;
+        private RawImage _fogImage;
+        private Texture2D _fogTexture;
+        private Color32[] _fogPixels;
+        private byte[] _fogLast;
+        private bool _fogForceFull;
+        private Image _vignette;
+        private MinimapFrustumGraphic _frustum;
+
+        // capture state
+        private bool _capturing;
+        private bool _terrainCaptured;
+        private float _nextCaptureTime = -1f;
+        private readonly List<Renderer> _captureRenderers = new List<Renderer>();
+        private readonly List<bool> _captureStates = new List<bool>();
+        private readonly List<Renderer> _rendererScratch = new List<Renderer>();
+        // resource meshes live on Default (with the room props): moved onto a minimap layer for the capture frame only
+        private readonly List<GameObject> _captureLayerObjects = new List<GameObject>();
+        private readonly List<int> _captureLayerStates = new List<int>();
+        private static readonly WaitForEndOfFrame EndOfFrame = new WaitForEndOfFrame();
+
+        private float _nextBlipUpdateTime;
+        private float _nextFogUpdateTime;
+        private Camera _mainCam;
+        private bool _containersInitialized;
+
+        /// <summary>True once the playfield picture has been captured (otherwise the flat fallback fill shows).</summary>
+        public bool HasTerrainPicture => _terrainCaptured;
 
         private void Awake()
         {
             if (Instance == null) Instance = this;
             _rectTransform = GetComponent<RectTransform>();
+            ResolveWorldBounds();
             EnsureMinimapCamera();
             EnsureMinimapContainers();
         }
@@ -112,16 +207,19 @@ namespace Emberfront.UI.TacticalHUD
             EnsureMinimapCamera();
             EnsureMinimapContainers();
             TacticalAlertService.OnAlertTriggered += HandleTacticalAlert;
+            if (Application.isPlaying) _nextCaptureTime = Time.unscaledTime + Mathf.Max(0f, captureDelay);
         }
 
         private void OnDisable()
         {
             TacticalAlertService.OnAlertTriggered -= HandleTacticalAlert;
+            // a capture cut short must never leave fogged resources force-shown
+            if (_capturing) EndCapture(false);
         }
 
         private void HandleTacticalAlert(Vector3 worldPos, AlertType type)
         {
-            TriggerAttackPing(worldPos);
+            TriggerPing(worldPos, type == AlertType.Worker ? workerPingColor : attackPingColor);
         }
 
         private void OnDestroy()
@@ -139,13 +237,16 @@ namespace Emberfront.UI.TacticalHUD
                 _minimapTexture.Release();
                 DestroyImmediate(_minimapTexture);
             }
+            if (_fogTexture != null)
+            {
+                if (_fogImage != null) _fogImage.texture = null;
+                DestroyImmediate(_fogTexture);
+            }
             if (_minimapCamera != null && Application.isPlaying)
             {
                 DestroyImmediate(_minimapCamera.gameObject);
             }
         }
-
-        private float _nextBlipUpdateTime;
 
         private void Update()
         {
@@ -154,39 +255,82 @@ namespace Emberfront.UI.TacticalHUD
                 EnsureMinimapCamera();
             }
 
-            UpdateFrustumIndicator();
-
             if (Application.isPlaying)
             {
-                UpdateRenderSchedule();
+                if (!_styled) ApplyMedallionStyle();
                 EnsureMinimapContainers();
 
-                if (Time.unscaledTime >= _nextBlipUpdateTime)
+                float now = Time.unscaledTime;
+                if (!_capturing && _nextCaptureTime >= 0f && now >= _nextCaptureTime)
                 {
-                    _nextBlipUpdateTime = Time.unscaledTime + 0.04f; // 25 Hz minimap refresh
+                    StartCoroutine(CaptureTerrainRoutine());
+                }
+                else if (_terrainCaptured && _minimapTexture != null && !_minimapTexture.IsCreated() && !_capturing)
+                {
+                    _terrainCaptured = false;   // render texture lost (device reset): show fallback and re-take
+                    ShowFallbackFill();
+                    _nextCaptureTime = now;
+                }
+
+                if (now >= _nextFogUpdateTime)
+                {
+                    _nextFogUpdateTime = now + Mathf.Max(0.05f, fogRefreshInterval);
+                    UpdateFogOverlay();
+                }
+
+                if (now >= _nextBlipUpdateTime)
+                {
+                    _nextBlipUpdateTime = now + Mathf.Max(0.02f, iconRefreshInterval);
+                    ResolveWorldBounds();
+                    if (!Mathf.Approximately(_cameraFitSide, _worldSide) || _cameraFitMin != _worldMin)
+                    {
+                        EnsureMinimapCamera();          // fog grid appeared after Awake: re-fit and re-take the picture
+                        if (!_capturing) _nextCaptureTime = now;
+                    }
                     UpdateBlips();
                     UpdatePathLines();
                 }
+
+                UpdateFrustumIndicator();
             }
 
             UpdatePings();
         }
 
-        // Perf (childroom profiling: every-frame minimap render cost ~5 ms GPU): the camera is enabled for exactly one
-        // frame per renderInterval; the render texture keeps the last image in between.
-        private void UpdateRenderSchedule()
+        // ── World window ───────────────────────────────────────────────
+
+        private void ResolveWorldBounds()
         {
-            if (_minimapCamera == null) return;
-            if (Time.unscaledTime >= _nextRenderTime)
+            Vector2 origin, size;
+            var vis = VisibilityService.Instance;
+            FogGrid grid = null;
+            if (vis != null)
             {
-                _nextRenderTime = Time.unscaledTime + Mathf.Max(0.02f, renderInterval);
-                _minimapCamera.enabled = true;    // renders at the end of this frame
+                grid = vis.GridOf(GameAuthority.LocalSlot);
+                if (grid == null) grid = vis.GridOf(PlayerSlot.P1);
             }
-            else if (_minimapCamera.enabled)
+            var terrain = Terrain.activeTerrain;
+            _groundY = terrain != null ? terrain.transform.position.y : 0f;
+
+            if (grid != null)
             {
-                _minimapCamera.enabled = false;
+                origin = grid.Origin;
+                size = new Vector2(grid.Width * grid.CellSize, grid.Height * grid.CellSize);
             }
+            else if (terrain != null && terrain.terrainData != null)
+            {
+                origin = new Vector2(terrain.transform.position.x, terrain.transform.position.z);
+                size = new Vector2(terrain.terrainData.size.x, terrain.terrainData.size.z);
+            }
+            else
+            {
+                origin = mapMin;
+                size = mapMax - mapMin;
+            }
+            MinimapMath.SquareBounds(origin, size, out _worldMin, out _worldSide);
         }
+
+        // ── Picture camera ────────────────────────────────────────────
 
         public void EnsureMinimapCamera()
         {
@@ -202,41 +346,58 @@ namespace Emberfront.UI.TacticalHUD
                 _minimapCamera = camGo.AddComponent<Camera>();
             }
 
-            float centerX = (mapMin.x + mapMax.x) * 0.5f;
-            float centerZ = (mapMin.y + mapMax.y) * 0.5f;
-            float sizeX = mapMax.x - mapMin.x;
-            float sizeZ = mapMax.y - mapMin.y;
-
-            camGo.transform.position = new Vector3(centerX, 250f, centerZ);
+            if (_cameraFitSide < 0f && _worldSide <= 0f) ResolveWorldBounds();
+            float half = _worldSide * 0.5f;
+            camGo.transform.position = new Vector3(_worldMin.x + half, _groundY + 250f, _worldMin.y + half);
             camGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _cameraFitMin = _worldMin;
+            _cameraFitSide = _worldSide;
 
             _minimapCamera.orthographic = true;
-            // Inscribe the 384x384 square map inside the circular radar:
-            // Radius from center to diagonal corner = sqrt(sizeX^2 + sizeZ^2) * 0.5f = ~271.5f.
-            float fitOrthoSize = Mathf.Sqrt(sizeX * sizeX + sizeZ * sizeZ) * 0.5f;
-            _minimapCamera.orthographicSize = Mathf.Ceil(fitOrthoSize);
+            _minimapCamera.orthographicSize = half;   // square window fills the square medallion
+            _minimapCamera.aspect = 1f;
             _minimapCamera.nearClipPlane = 1f;
             _minimapCamera.farClipPlane = 500f;
             _minimapCamera.clearFlags = CameraClearFlags.SolidColor;
-            _minimapCamera.backgroundColor = new Color(0.02f, 0.03f, 0.04f, 1f);
+            _minimapCamera.backgroundColor = captureBackground;
 
-            // Terrain, fog overlay (Default), table border, units, buildings, resources; no projectiles/ghosts/UI/water
             int mask = LayerMask.GetMask(MinimapLayers);
             _minimapCamera.cullingMask = mask != 0 ? mask : -1;
             DisableUrpShadows(_minimapCamera);
 
-            // 512x512 Render Texture
+            int res = Mathf.Clamp(captureResolution, 128, 2048);
+            if (_minimapTexture != null && _minimapTexture.width != res)
+            {
+                if (_minimapCamera.targetTexture == _minimapTexture) _minimapCamera.targetTexture = null;
+                if (mapDisplay != null && mapDisplay.texture == _minimapTexture) mapDisplay.texture = null;
+                _minimapTexture.Release();
+                DestroyImmediate(_minimapTexture);
+                _minimapTexture = null;
+                _terrainCaptured = false;
+            }
             if (_minimapTexture == null)
             {
-                _minimapTexture = new RenderTexture(512, 512, 16, RenderTextureFormat.ARGB32);
-                _minimapTexture.name = "RT_Minimap";
+                _minimapTexture = new RenderTexture(res, res, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "RT_Minimap",
+                    useMipMap = true,
+                    autoGenerateMips = true,
+                    filterMode = FilterMode.Trilinear,
+                    wrapMode = TextureWrapMode.Clamp
+                };
             }
 
             _minimapCamera.targetTexture = _minimapTexture;
 
-            if (mapDisplay != null)
+            if (Application.isPlaying)
             {
-                mapDisplay.texture = _minimapTexture;
+                // play mode: the camera renders only during a capture
+                if (!_capturing) _minimapCamera.enabled = false;
+                if (mapDisplay != null && !_terrainCaptured) ShowFallbackFill();
+            }
+            else if (mapDisplay != null)
+            {
+                mapDisplay.texture = _minimapTexture;   // edit mode preview
             }
         }
 
@@ -251,109 +412,368 @@ namespace Emberfront.UI.TacticalHUD
             if (prop != null && prop.CanWrite) prop.SetValue(data, false, null);
         }
 
-        private Camera _mainCam;
-        private bool _containersInitialized;
+        /// <summary>Re-take the playfield picture on the next frame (e.g. after big map changes).</summary>
+        public void RequestTerrainCapture()
+        {
+            if (Application.isPlaying) _nextCaptureTime = Time.unscaledTime;
+        }
+
+        private IEnumerator CaptureTerrainRoutine()
+        {
+            _capturing = true;
+            _nextCaptureTime = -1f;
+            bool ok = false;
+            try
+            {
+                if (_minimapCamera == null) EnsureMinimapCamera();
+                ok = _minimapCamera != null && _minimapTexture != null && mapDisplay != null;
+                if (ok)
+                {
+                    if (!_minimapTexture.IsCreated()) _minimapTexture.Create();
+                    BeginCapture();
+                    _minimapCamera.enabled = true;   // renders this frame into the render texture
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Minimap] picture capture failed: {e.Message}");
+                ok = false;
+            }
+
+            if (ok) yield return EndOfFrame;
+            EndCapture(ok);
+        }
+
+        // Fog hides trees/mines outside explored cells via forceRenderingOff; the picture is fog-agnostic, so those
+        // renderers are shown for the one capture frame and restored right after. The ground fog quad is hidden.
+        private void BeginCapture()
+        {
+            _captureRenderers.Clear();
+            _captureStates.Clear();
+            _captureLayerObjects.Clear();
+            _captureLayerStates.Clear();
+            int cullMask = _minimapCamera != null ? _minimapCamera.cullingMask : 0;
+            int captureLayer = LayerMask.NameToLayer("MinimapOnly");
+            if (captureLayer < 0) captureLayer = LayerMask.NameToLayer("ResourceNode");
+            if (captureLayer >= 0 && ((1 << captureLayer) & cullMask) == 0) captureLayer = -1;
+
+            var nodes = ResourceNode.AllNodes;
+            if (nodes != null)
+            {
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    var n = nodes[i];
+                    if (n == null) continue;
+                    n.GetComponentsInChildren(true, _rendererScratch);
+                    for (int r = 0; r < _rendererScratch.Count; r++)
+                    {
+                        var rend = _rendererScratch[r];
+                        if (rend == null) continue;
+                        var rgo = rend.gameObject;
+                        if (captureLayer >= 0 && rgo.activeInHierarchy && ((1 << rgo.layer) & cullMask) == 0)
+                        {
+                            _captureLayerObjects.Add(rgo);
+                            _captureLayerStates.Add(rgo.layer);
+                            rgo.layer = captureLayer;
+                        }
+                        if (!rend.forceRenderingOff) continue;
+                        _captureRenderers.Add(rend);
+                        _captureStates.Add(true);
+                        rend.forceRenderingOff = false;
+                    }
+                }
+                _rendererScratch.Clear();
+            }
+
+            var vis = VisibilityService.Instance;
+            if (vis != null)
+            {
+                var fogQuad = vis.transform.Find("FogOverlay");
+                if (fogQuad != null && fogQuad.TryGetComponent<Renderer>(out var fogR) && !fogR.forceRenderingOff)
+                {
+                    _captureRenderers.Add(fogR);
+                    _captureStates.Add(false);
+                    fogR.forceRenderingOff = true;
+                }
+            }
+        }
+
+        private void EndCapture(bool rendered)
+        {
+            for (int i = 0; i < _captureRenderers.Count; i++)
+            {
+                var r = _captureRenderers[i];
+                if (r != null) r.forceRenderingOff = _captureStates[i];
+            }
+            _captureRenderers.Clear();
+            _captureStates.Clear();
+            for (int i = 0; i < _captureLayerObjects.Count; i++)
+            {
+                var go = _captureLayerObjects[i];
+                if (go != null) go.layer = _captureLayerStates[i];
+            }
+            _captureLayerObjects.Clear();
+            _captureLayerStates.Clear();
+
+            if (_minimapCamera != null) _minimapCamera.enabled = false;
+            _capturing = false;
+
+            _terrainCaptured = rendered && _minimapTexture != null && _minimapTexture.IsCreated();
+            if (mapDisplay != null)
+            {
+                if (_terrainCaptured)
+                {
+                    mapDisplay.texture = _minimapTexture;
+                    mapDisplay.color = terrainTint;
+                    mapDisplay.uvRect = new Rect(0f, 0f, 1f, 1f);
+                }
+                else ShowFallbackFill();
+            }
+            if (Application.isPlaying && recaptureInterval > 0f) _nextCaptureTime = Time.unscaledTime + recaptureInterval;
+        }
+
+        private void ShowFallbackFill()
+        {
+            if (mapDisplay == null) return;
+            mapDisplay.texture = null;
+            mapDisplay.color = fallbackFill;
+        }
+
+        // ── Medallion styling (play mode, once) ────────────────────────
+
+        private void ApplyMedallionStyle()
+        {
+            _styled = true;
+            // the scene still serializes the pre-redesign palette: team colours follow the HUD's single source, and
+            // tree dots (only drawn without a picture) stay translucent
+            p1Color = HudFrameArt.P1Color;
+            p2Color = HudFrameArt.P2Color;
+            if (woodColor.a > 0.95f) woodColor.a = 0.7f;
+            if (mapDisplay == null) return;
+            if (_rectTransform == null) _rectTransform = GetComponent<RectTransform>();
+            if (_rectTransform == null) return;
+
+            Vector2 panel = _rectTransform.rect.size;
+            float side = Mathf.Min(panel.x, panel.y);
+            if (side <= 1f) side = 350f;
+            float inner = Mathf.Max(32f, side - 2f * mapInset);
+            var innerSize = new Vector2(inner, inner);
+
+            Transform maskT = mapDisplay.transform.parent;
+
+            // backing plate behind everything (also the click surface)
+            var backing = transform.Find("BlackBackingDisc");
+            if (backing != null && backing.TryGetComponent<Image>(out var backingImg))
+            {
+                backingImg.sprite = MinimapArt.MaskShape();
+                backingImg.type = Image.Type.Sliced;
+                backingImg.color = backingColor;
+            }
+
+            // rounded-square map window
+            if (maskT != null && maskT != transform)
+            {
+                if (maskT.TryGetComponent<Image>(out var maskImg))
+                {
+                    maskImg.sprite = MinimapArt.MaskShape();
+                    maskImg.type = Image.Type.Sliced;
+                }
+                if (maskT is RectTransform maskRt) { maskRt.sizeDelta = innerSize; maskRt.anchoredPosition = Vector2.zero; }
+            }
+            var mapRt = mapDisplay.rectTransform;
+            mapRt.sizeDelta = innerSize;
+            mapRt.anchoredPosition = Vector2.zero;
+            mapDisplay.raycastTarget = false;
+            if (!_terrainCaptured) ShowFallbackFill();
+
+            Transform layerParent = maskT != null ? maskT : transform;
+
+            // fog layer (RawImage over the map, positioned on the fog grid's world rect)
+            _fogImage = CreateLayer<RawImage>(layerParent, "FogLayer", innerSize);
+            _fogImage.enabled = false;
+
+            // inner shadow / vignette
+            _vignette = CreateLayer<Image>(layerParent, "Vignette", innerSize);
+            _vignette.sprite = MinimapArt.InnerShadow();
+            _vignette.type = Image.Type.Sliced;
+            _vignette.color = vignetteColor;
+
+            // camera view trapezoid replaces the old flat box
+            _frustum = CreateLayer<MinimapFrustumGraphic>(layerParent, "ViewTrapezoid", innerSize);
+            _frustum.color = frustumLineColor;
+            _frustum.LineWidth = frustumLineWidth;
+            if (viewFrustumRect != null) viewFrustumRect.gameObject.SetActive(false);
+
+            ResizeContainer(_pathsContainer, innerSize);
+            ResizeContainer(_blipsContainer, innerSize);
+            ResizeContainer(_pingsContainer, innerSize);
+
+            // frame on top
+            Image frameImg = null;
+            var frameT = transform.Find("RoundFrame");
+            if (frameT != null) frameT.TryGetComponent(out frameImg);
+            if (frameImg == null) frameImg = CreateLayer<Image>(transform, "RoundFrame", new Vector2(side, side));
+            frameImg.sprite = MinimapArt.Frame();
+            frameImg.type = Image.Type.Sliced;
+            frameImg.color = Color.white;
+            frameImg.raycastTarget = false;
+            frameImg.rectTransform.sizeDelta = new Vector2(side, side);
+            frameImg.rectTransform.anchoredPosition = Vector2.zero;
+            frameImg.transform.SetAsLastSibling();
+
+            if (showCompass) BuildCompass(side);
+            SortLayers();
+        }
+
+        private T CreateLayer<T>(Transform parent, string name, Vector2 size) where T : Graphic
+        {
+            var existing = parent.Find(name);
+            GameObject go = existing != null ? existing.gameObject : new GameObject(name, typeof(RectTransform));
+            if (existing == null) go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = size;
+            rt.localRotation = Quaternion.identity;
+            if (!go.TryGetComponent<T>(out var g)) g = go.AddComponent<T>();
+            g.raycastTarget = false;
+            return g;
+        }
+
+        private static void ResizeContainer(RectTransform rt, Vector2 size)
+        {
+            if (rt == null) return;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = Vector2.zero;
+        }
+
+        private void BuildCompass(float side)
+        {
+            float half = side * 0.5f;
+            const float band = 8.5f;   // centre of the frame's plate band
+
+            // "N" badge: Arda's plate + bronze slot rim
+            var badge = CreateLayer<Image>(transform, "CompassN", new Vector2(30f, 24f));
+            badge.sprite = HudFrameArt.Plate();
+            badge.type = Image.Type.Sliced;
+            badge.color = new Color(0.13f, 0.115f, 0.10f, 1f);
+            badge.rectTransform.anchoredPosition = new Vector2(0f, half - band);
+
+            var rim = CreateLayer<Image>(badge.transform, "Rim", new Vector2(30f, 24f));
+            rim.sprite = HudFrameArt.SlotFrame();
+            rim.type = Image.Type.Sliced;
+            rim.color = Color.white;
+
+            var textT = badge.transform.Find("Label");
+            TextMeshProUGUI tmp;
+            if (textT == null)
+            {
+                var tgo = new GameObject("Label", typeof(RectTransform));
+                tgo.transform.SetParent(badge.transform, false);
+                tmp = tgo.AddComponent<TextMeshProUGUI>();
+            }
+            else tmp = textT.GetComponent<TextMeshProUGUI>();
+            if (tmp != null)
+            {
+                var trt = tmp.rectTransform;
+                trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
+                HudTypography.ApplyToText(tmp);
+                tmp.text = "N";
+                tmp.fontSize = 14f;
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.color = compassGold;
+                tmp.raycastTarget = false;
+            }
+
+            // gold studs on the other cardinal points
+            var tickColor = new Color(compassGold.r * 0.9f, compassGold.g * 0.9f, compassGold.b * 0.9f, 1f);
+            PlaceTick("CompassE", new Vector2(half - band, 0f), tickColor);
+            PlaceTick("CompassS", new Vector2(0f, -half + band), tickColor);
+            PlaceTick("CompassW", new Vector2(-half + band, 0f), tickColor);
+        }
+
+        private void PlaceTick(string name, Vector2 pos, Color c)
+        {
+            var tick = CreateLayer<Image>(transform, name, new Vector2(9f, 9f));
+            tick.sprite = MinimapArt.Diamond();
+            tick.color = c;
+            tick.rectTransform.anchoredPosition = pos;
+        }
+
+        // ── Containers & layer order ──────────────────────────────────
 
         public void EnsureMinimapContainers()
         {
             if (_containersInitialized && _pathsContainer != null && _blipsContainer != null && _pingsContainer != null) return;
             Transform maskTrans = mapDisplay != null ? mapDisplay.transform.parent : transform;
-            if (_pathsContainer == null && maskTrans != null)
-            {
-                var p = maskTrans.Find("PathsContainer");
-                if (p == null)
-                {
-                    var go = new GameObject("PathsContainer", typeof(RectTransform), typeof(Canvas));
-                    go.transform.SetParent(maskTrans, false);
-                    var rt = go.GetComponent<RectTransform>();
-                    rt.anchorMin = new Vector2(0.5f, 0.5f);
-                    rt.anchorMax = new Vector2(0.5f, 0.5f);
-                    rt.pivot = new Vector2(0.5f, 0.5f);
-                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
-                    rt.anchoredPosition = Vector2.zero;
-                    _pathsContainer = rt;
-                }
-                else
-                {
-                    _pathsContainer = p.GetComponent<RectTransform>();
-                    if (_pathsContainer.GetComponent<Canvas>() == null) _pathsContainer.gameObject.AddComponent<Canvas>();
-                }
-            }
+            if (maskTrans == null) return;
+            Vector2 size = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
 
-            if (_blipsContainer == null && maskTrans != null)
-            {
-                var b = maskTrans.Find("BlipsContainer");
-                if (b == null)
-                {
-                    var go = new GameObject("BlipsContainer", typeof(RectTransform), typeof(Canvas));
-                    go.transform.SetParent(maskTrans, false);
-                    var rt = go.GetComponent<RectTransform>();
-                    rt.anchorMin = new Vector2(0.5f, 0.5f);
-                    rt.anchorMax = new Vector2(0.5f, 0.5f);
-                    rt.pivot = new Vector2(0.5f, 0.5f);
-                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
-                    rt.anchoredPosition = Vector2.zero;
-                    _blipsContainer = rt;
-                }
-                else
-                {
-                    _blipsContainer = b.GetComponent<RectTransform>();
-                    if (_blipsContainer.GetComponent<Canvas>() == null) _blipsContainer.gameObject.AddComponent<Canvas>();
-                }
-            }
+            if (_pathsContainer == null) _pathsContainer = FindOrCreateContainer(maskTrans, "PathsContainer", size);
+            if (_blipsContainer == null) _blipsContainer = FindOrCreateContainer(maskTrans, "BlipsContainer", size);
+            if (_pingsContainer == null) _pingsContainer = FindOrCreateContainer(maskTrans, "PingsContainer", size);
 
-            if (_pingsContainer == null && maskTrans != null)
-            {
-                var p = maskTrans.Find("PingsContainer");
-                if (p == null)
-                {
-                    var go = new GameObject("PingsContainer", typeof(RectTransform), typeof(Canvas));
-                    go.transform.SetParent(maskTrans, false);
-                    var rt = go.GetComponent<RectTransform>();
-                    rt.anchorMin = new Vector2(0.5f, 0.5f);
-                    rt.anchorMax = new Vector2(0.5f, 0.5f);
-                    rt.pivot = new Vector2(0.5f, 0.5f);
-                    rt.sizeDelta = mapDisplay != null ? mapDisplay.rectTransform.sizeDelta : new Vector2(350, 350);
-                    rt.anchoredPosition = Vector2.zero;
-                    _pingsContainer = rt;
-                }
-                else
-                {
-                    _pingsContainer = p.GetComponent<RectTransform>();
-                    if (_pingsContainer.GetComponent<Canvas>() == null) _pingsContainer.gameObject.AddComponent<Canvas>();
-                }
-            }
-
-            if (mapDisplay != null) mapDisplay.transform.SetAsFirstSibling();
-            if (_pathsContainer != null) _pathsContainer.SetSiblingIndex(1);
-            if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(2);
-            if (_pingsContainer != null) _pingsContainer.SetSiblingIndex(3);
-            if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
+            SortLayers();
             _containersInitialized = true;
         }
 
-        private void GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ)
+        private static RectTransform FindOrCreateContainer(Transform parent, string name, Vector2 size)
         {
-            float centerX = (mapMin.x + mapMax.x) * 0.5f;
-            float centerZ = (mapMin.y + mapMax.y) * 0.5f;
-            float camRadius = _minimapCamera != null ? _minimapCamera.orthographicSize : (Mathf.Max(mapMax.x - mapMin.x, mapMax.y - mapMin.y) * 0.7071f);
-            worldMinX = centerX - camRadius;
-            worldMaxX = centerX + camRadius;
-            worldMinZ = centerZ - camRadius;
-            worldMaxZ = centerZ + camRadius;
+            var t = parent.Find(name);
+            if (t == null)
+            {
+                var go = new GameObject(name, typeof(RectTransform), typeof(Canvas));
+                go.transform.SetParent(parent, false);
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = size;
+                rt.anchoredPosition = Vector2.zero;
+                return rt;
+            }
+            var existing = t.GetComponent<RectTransform>();
+            if (existing.GetComponent<Canvas>() == null) existing.gameObject.AddComponent<Canvas>();
+            return existing;
         }
+
+        // map -> fog -> vignette -> paths -> icons -> camera view -> pings (old frustum box stays last when present)
+        private void SortLayers()
+        {
+            int i = 0;
+            if (mapDisplay != null) mapDisplay.transform.SetSiblingIndex(i++);
+            if (_fogImage != null) _fogImage.transform.SetSiblingIndex(i++);
+            if (_vignette != null) _vignette.transform.SetSiblingIndex(i++);
+            if (_pathsContainer != null) _pathsContainer.SetSiblingIndex(i++);
+            if (_blipsContainer != null) _blipsContainer.SetSiblingIndex(i++);
+            if (_frustum != null) _frustum.transform.SetSiblingIndex(i++);
+            if (_pingsContainer != null) _pingsContainer.SetSiblingIndex(i++);
+            if (viewFrustumRect != null) viewFrustumRect.SetAsLastSibling();
+        }
+
+        // ── Mapping ───────────────────────────────────────────────────
 
         public Vector2 WorldToMinimapLocal(Vector3 worldPos)
         {
             if (mapDisplay == null) return Vector2.zero;
-            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
-            float normX = Mathf.InverseLerp(worldMinX, worldMaxX, worldPos.x);
-            float normY = Mathf.InverseLerp(worldMinZ, worldMaxZ, worldPos.z);
-            Rect rect = mapDisplay.rectTransform.rect;
-            float localX = Mathf.Lerp(rect.xMin, rect.xMax, normX);
-            float localY = Mathf.Lerp(rect.yMin, rect.yMax, normY);
-            return new Vector2(localX, localY);
+            return MinimapMath.WorldToLocal(worldPos, _worldMin, _worldSide, mapDisplay.rectTransform.rect);
         }
+
+        private bool TryMinimapPointToWorld(PointerEventData eventData, out Vector3 world)
+        {
+            world = default;
+            if (mapDisplay == null) return false;
+            var rt = mapDisplay.rectTransform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, eventData.position, eventData.pressEventCamera, out Vector2 local))
+                return false;
+            world = MinimapMath.LocalToWorld(local, rt.rect, _worldMin, _worldSide, _groundY);
+            world.x = Mathf.Clamp(world.x, panClampMin.x, panClampMax.x);
+            world.z = Mathf.Clamp(world.z, panClampMin.y, panClampMax.y);
+            return true;
+        }
+
+        // ── Interaction ───────────────────────────────────────────────
 
         public void OnPointerDown(PointerEventData eventData)
         {
@@ -379,55 +799,22 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        private RTSCameraController _camCtrl;
+
         private void PanCameraToMinimapPoint(PointerEventData eventData)
         {
-            if (mapDisplay == null) return;
-
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                mapDisplay.rectTransform,
-                eventData.position,
-                eventData.pressEventCamera,
-                out Vector2 localPoint);
-
-            Rect rect = mapDisplay.rectTransform.rect;
-            float normX = Mathf.Clamp01((localPoint.x - rect.xMin) / rect.width);
-            float normY = Mathf.Clamp01((localPoint.y - rect.yMin) / rect.height);
-
-            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
-            float worldX = Mathf.Lerp(worldMinX, worldMaxX, normX);
-            float worldZ = Mathf.Lerp(worldMinZ, worldMaxZ, normY);
-
-            worldX = Mathf.Clamp(worldX, 35f, 349f);
-            worldZ = Mathf.Clamp(worldZ, 18f, 336f);
-
-            var camCtrl = FindAnyObjectByType<RTSCameraController>();
-            if (camCtrl != null)
+            if (!TryMinimapPointToWorld(eventData, out var world)) return;
+            if (_camCtrl == null) _camCtrl = FindAnyObjectByType<RTSCameraController>();
+            if (_camCtrl != null)
             {
-                camCtrl.SetPositionInstant(new Vector3(worldX, camCtrl.transform.position.y, worldZ));
+                _camCtrl.SetPositionInstant(new Vector3(world.x, _camCtrl.transform.position.y, world.z));
             }
         }
 
         private void IssueDestinationOrderFromMinimap(PointerEventData eventData)
         {
-            if (mapDisplay == null) return;
-
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                mapDisplay.rectTransform,
-                eventData.position,
-                eventData.pressEventCamera,
-                out Vector2 localPoint);
-
-            Rect rect = mapDisplay.rectTransform.rect;
-            float normX = Mathf.Clamp01((localPoint.x - rect.xMin) / rect.width);
-            float normY = Mathf.Clamp01((localPoint.y - rect.yMin) / rect.height);
-
-            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
-            float worldX = Mathf.Lerp(worldMinX, worldMaxX, normX);
-            float worldZ = Mathf.Lerp(worldMinZ, worldMaxZ, normY);
-
-            worldX = Mathf.Clamp(worldX, 35f, 349f);
-            worldZ = Mathf.Clamp(worldZ, 18f, 336f);
-            Vector3 destination = new Vector3(worldX, 0f, worldZ);
+            if (!TryMinimapPointToWorld(eventData, out var world)) return;
+            Vector3 destination = new Vector3(world.x, 0f, world.z);
 
             if (SelectionManager.Instance != null && SelectionManager.Instance.SelectedCount > 0)
             {
@@ -435,55 +822,86 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        // ── Camera view trapezoid ─────────────────────────────────────
+
+        private static readonly Vector3[] ViewportCorners =
+        {
+            new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(1f, 1f, 0f), new Vector3(0f, 1f, 0f)
+        };
+        private readonly Vector2[] _trapezoid = new Vector2[4];
+
         private void UpdateFrustumIndicator()
         {
-            if (viewFrustumRect == null || mapDisplay == null) return;
-
-            if (_mainCam == null) _mainCam = Camera.main;
-            if (_mainCam == null) return;
-
-            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-            Ray centerRay = _mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            Vector3 groundFocalPoint = _mainCam.transform.position;
-            if (groundPlane.Raycast(centerRay, out float hitDist))
-            {
-                groundFocalPoint = centerRay.GetPoint(hitDist);
-            }
-
-            GetWorldBounds(out float worldMinX, out float worldMaxX, out float worldMinZ, out float worldMaxZ);
-            float normX = Mathf.InverseLerp(worldMinX, worldMaxX, groundFocalPoint.x);
-            float normY = Mathf.InverseLerp(worldMinZ, worldMaxZ, groundFocalPoint.z);
+            if (_frustum == null || mapDisplay == null) return;
+            if (_mainCam == null || !_mainCam.isActiveAndEnabled) _mainCam = Camera.main;
+            if (_mainCam == null) { _frustum.ClearCorners(); return; }
 
             Rect rect = mapDisplay.rectTransform.rect;
-            float localX = Mathf.Lerp(rect.xMin, rect.xMax, normX);
-            float localY = Mathf.Lerp(rect.yMin, rect.yMax, normY);
-
-            Vector2 targetPos = new Vector2(localX, localY);
-            float maxRadius = rect.width * 0.44f;
-            if (targetPos.magnitude > maxRadius)
+            float maxDist = _worldSide * 1.5f;
+            for (int i = 0; i < 4; i++)
             {
-                targetPos = targetPos.normalized * maxRadius;
+                Ray ray = _mainCam.ViewportPointToRay(ViewportCorners[i]);
+                Vector3 g = MinimapMath.ProjectToGround(ray, _groundY, maxDist);
+                _trapezoid[i] = MinimapMath.WorldToLocal(g, _worldMin, _worldSide, rect, false);   // mask clips the overflow
             }
-            viewFrustumRect.anchoredPosition = targetPos;
+            _frustum.SetCorners(_trapezoid[0], _trapezoid[1], _trapezoid[2], _trapezoid[3]);
+        }
 
-            Ray blRay = _mainCam.ViewportPointToRay(new Vector3(0.15f, 0.15f, 0f));
-            Ray trRay = _mainCam.ViewportPointToRay(new Vector3(0.85f, 0.85f, 0f));
-            if (groundPlane.Raycast(blRay, out float blDist) && groundPlane.Raycast(trRay, out float trDist))
+        // ── Fog overlay ───────────────────────────────────────────────
+
+        private void UpdateFogOverlay()
+        {
+            if (_fogImage == null || mapDisplay == null) return;
+            var vis = VisibilityService.Instance;
+            var grid = vis != null ? vis.GridOf(GameAuthority.LocalSlot) : null;
+            if (grid == null)
             {
-                Vector3 blPt = blRay.GetPoint(blDist);
-                Vector3 trPt = trRay.GetPoint(trDist);
-
-                float spanX = Mathf.Abs(trPt.x - blPt.x);
-                float spanZ = Mathf.Abs(trPt.z - blPt.z);
-                float viewSpan = (worldMaxX - worldMinX);
-
-                float boxW = Mathf.Clamp((spanX / viewSpan) * rect.width, 22f, 70f);
-                float boxH = Mathf.Clamp((spanZ / viewSpan) * rect.height, 16f, 50f);
-                viewFrustumRect.sizeDelta = new Vector2(boxW, boxH);
+                if (_fogImage.enabled) _fogImage.enabled = false;
+                return;
             }
+
+            int w = grid.Width, h = grid.Height;
+            if (_fogTexture == null || _fogTexture.width != w || _fogTexture.height != h)
+            {
+                if (_fogTexture != null) Destroy(_fogTexture);
+                _fogTexture = new Texture2D(w, h, TextureFormat.RGBA32, false)
+                {
+                    name = "MinimapFog",
+                    filterMode = FilterMode.Bilinear,   // soft fog edges
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.DontSave
+                };
+                _fogPixels = new Color32[w * h];
+                _fogLast = new byte[w * h];
+                _fogForceFull = true;
+                _fogImage.texture = _fogTexture;
+            }
+
+            bool changed = MinimapMath.FillFogPixels(grid.Raw, _fogPixels, _fogLast, fogUnexplored, fogExplored, fogVisible, _fogForceFull);
+            if (changed)
+            {
+                _fogTexture.SetPixels32(_fogPixels);
+                _fogTexture.Apply(false);
+            }
+            _fogForceFull = false;
+
+            // place the fog image over the grid's world rect
+            Rect rect = mapDisplay.rectTransform.rect;
+            Vector3 a = new Vector3(grid.Origin.x, 0f, grid.Origin.y);
+            Vector3 b = new Vector3(grid.Origin.x + w * grid.CellSize, 0f, grid.Origin.y + h * grid.CellSize);
+            Vector2 la = MinimapMath.WorldToLocal(a, _worldMin, _worldSide, rect, false);
+            Vector2 lb = MinimapMath.WorldToLocal(b, _worldMin, _worldSide, rect, false);
+            var frt = _fogImage.rectTransform;
+            Vector2 centre = (la + lb) * 0.5f, size = lb - la;
+            if ((frt.anchoredPosition - centre).sqrMagnitude > 0.01f) frt.anchoredPosition = centre;
+            if ((frt.sizeDelta - size).sqrMagnitude > 0.01f) frt.sizeDelta = size;
+            _fogImage.color = Color.white;
+            if (!_fogImage.enabled) _fogImage.enabled = true;
         }
 
         // ── Blips: Resources, Buildings, Units & Animals ──────────────────
+
+        private enum BuildingIcon : byte { Normal, TownCenter, Wonder, Wall }
 
         private Image GetBlip()
         {
@@ -514,6 +932,24 @@ namespace Emberfront.UI.TacticalHUD
             return imgComp;
         }
 
+        private Image PlaceBlip(Vector3 world, Sprite sprite, Color color, float size)
+        {
+            var blip = GetBlip();
+            blip.sprite = sprite;
+            blip.color = color;
+            var rt = blip.rectTransform;
+            Vector2 pos = WorldToMinimapLocal(world);
+            if ((rt.anchoredPosition - pos).sqrMagnitude > 0.0025f) rt.anchoredPosition = pos;
+            var sz = new Vector2(size, size);
+            if (rt.sizeDelta != sz) rt.sizeDelta = sz;
+            return blip;
+        }
+
+        private void BringToFront(Image blip)
+        {
+            if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
+        }
+
         private void BeginBlipUpdate()
         {
             _activeBlipCount = 0;
@@ -527,6 +963,42 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     _blipPool[i].gameObject.SetActive(false);
                 }
+            }
+        }
+
+        // Building kind is cached per instance: CanonicalBuildingId lower-cases a string on every call
+        private readonly Dictionary<Building, BuildingIcon> _iconKindCache = new Dictionary<Building, BuildingIcon>(new RefComparer());
+
+        private BuildingIcon IconKindOf(Building b)
+        {
+            if (_iconKindCache.TryGetValue(b, out var kind)) return kind;
+            string id = b.CanonicalBuildingId;
+            if (string.Equals(id, "town_center", StringComparison.OrdinalIgnoreCase)) kind = BuildingIcon.TownCenter;
+            else if (string.Equals(id, "wonder", StringComparison.OrdinalIgnoreCase)) kind = BuildingIcon.Wonder;
+            else if (string.Equals(id, "wall", StringComparison.OrdinalIgnoreCase)) kind = BuildingIcon.Wall;
+            else kind = BuildingIcon.Normal;
+            _iconKindCache[b] = kind;
+            return kind;
+        }
+
+        private static Sprite SpriteFor(BuildingIcon kind)
+        {
+            switch (kind)
+            {
+                case BuildingIcon.TownCenter: return MinimapArt.Keep();
+                case BuildingIcon.Wonder: return MinimapArt.Wonder();
+                default: return MinimapArt.Square();
+            }
+        }
+
+        private float SizeFor(BuildingIcon kind)
+        {
+            switch (kind)
+            {
+                case BuildingIcon.TownCenter: return townCenterIconSize;
+                case BuildingIcon.Wonder: return wonderIconSize;
+                case BuildingIcon.Wall: return wallIconSize;
+                default: return buildingIconSize;
             }
         }
 
@@ -555,14 +1027,14 @@ namespace Emberfront.UI.TacticalHUD
 
         public int RememberedBuildingCount => _rememberedBuildings.Count;
 
-        private void RememberBuilding(Building b)
+        private void RememberBuilding(Building b, BuildingIcon kind)
         {
             _rememberedBuildings[b] = new BuildingMemory
             {
                 Position = b.transform.position,
                 HalfExtents = VisibilityService.FootprintHalfExtents(b),
                 Owner = b.Owner,
-                IsTownCenter = string.Equals(b.CanonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase)
+                IsTownCenter = kind == BuildingIcon.TownCenter
             };
         }
 
@@ -583,12 +1055,10 @@ namespace Emberfront.UI.TacticalHUD
                     continue;
                 }
 
-                var blip = GetBlip();
-                blip.rectTransform.anchoredPosition = WorldToMinimapLocal(m.Position);
                 var c = Color.Lerp(GetPlayerColor(m.Owner), RememberedTint, 0.6f);
                 c.a = 0.75f;
-                blip.color = c;
-                blip.rectTransform.sizeDelta = m.IsTownCenter ? new Vector2(11f, 11f) : new Vector2(8.5f, 8.5f);
+                var kind = m.IsTownCenter ? BuildingIcon.TownCenter : BuildingIcon.Normal;
+                PlaceBlip(m.Position, SpriteFor(kind), c, SizeFor(kind) * 0.9f);
             }
             for (int i = 0; i < _forgetBuffer.Count; i++) _rememberedBuildings.Remove(_forgetBuffer[i]);
         }
@@ -603,8 +1073,9 @@ namespace Emberfront.UI.TacticalHUD
             var visService = VisibilityService.Instance;
             var fogGrid = visService != null ? visService.GridOf(localSlot) : null;
             bool hasSelection = selMgr == null || selMgr.SelectedCount > 0;
+            bool skipWood = _terrainCaptured && !drawWoodWhenMapCaptured;
 
-            // 1. Draw Resource Nodes (Trees = dark green, Gold = yellow, Stone = light grey, Carcass = dark brown, Berries = warm red)
+            // 1. Resources (subtle): gold/stone gems, trees as soft dots, berries/carcasses small
             var nodes = ResourceNode.AllNodes;
             if (nodes != null)
             {
@@ -618,48 +1089,24 @@ namespace Emberfront.UI.TacticalHUD
                     if (!isVisible) continue;
 
                     bool isSelected = hasSelection && (node.TryGetComponent<Selectable>(out var nSel) && nSel.IsSelected);
+                    var type = node.ResourceType;
+                    if (!isSelected && skipWood && type == ResourceType.Wood) continue;
 
-                    var blip = GetBlip();
-                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(pos);
-
-                    if (isSelected)
-                    {
-                        blip.color = selectedColor;
-                        blip.rectTransform.sizeDelta = new Vector2(9f, 9f);
-                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
-                    }
-                    else if (node.ResourceType == ResourceType.Gold)
-                    {
-                        blip.color = goldColor;
-                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
-                    }
-                    else if (node.ResourceType == ResourceType.Stone)
-                    {
-                        blip.color = stoneColor;
-                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
-                    }
-                    else if (node.ResourceType == ResourceType.Wood)
-                    {
-                        blip.color = woodColor;
-                        blip.rectTransform.sizeDelta = new Vector2(5.0f, 5.0f);
-                    }
-                    else if (node.NodeDefId == "food_carcass" || node.GetComponent<AnimalAI>() != null)
-                    {
-                        blip.color = animalColor;
-                        blip.rectTransform.sizeDelta = new Vector2(6f, 6f);
-                    }
-                    else
-                    {
-                        blip.color = berryColor;
-                        blip.rectTransform.sizeDelta = new Vector2(5.5f, 5.5f);
-                    }
+                    if (isSelected) BringToFront(PlaceBlip(pos, MinimapArt.Diamond(), selectedColor, mineIconSize + 2f));
+                    else if (type == ResourceType.Gold) PlaceBlip(pos, MinimapArt.Diamond(), goldColor, mineIconSize);
+                    else if (type == ResourceType.Stone) PlaceBlip(pos, MinimapArt.Diamond(), stoneColor, mineIconSize);
+                    else if (type == ResourceType.Wood) PlaceBlip(pos, MinimapArt.SoftDot(), woodColor, treeIconSize);
+                    else if (node.NodeDefId == "food_carcass" || node.TryGetComponent<AnimalAI>(out _))
+                        PlaceBlip(pos, MinimapArt.Dot(), animalColor, forageIconSize + 0.5f);
+                    else PlaceBlip(pos, MinimapArt.Dot(), berryColor, forageIconSize);
                 }
             }
 
-            // 2. Draw Buildings (Friendly = player color, Enemy = their player color, Selected = white)
+            // 2. Buildings: own always, enemy while visible (then remembered greyed); team colour, white when selected
             var buildings = Building.Active;
             if (buildings != null)
             {
+                if (_iconKindCache.Count > 2 * buildings.Count + 64) _iconKindCache.Clear();
                 for (int i = 0; i < buildings.Count; i++)
                 {
                     var b = buildings[i];
@@ -669,31 +1116,19 @@ namespace Emberfront.UI.TacticalHUD
                     bool isFriendly = b.Owner == localSlot;
                     bool isVisible = isFriendly || visService == null || visService.IsBuildingVisibleTo(localSlot, b);
                     if (!isVisible) continue;
-                    if (!isFriendly && fogGrid != null && (b.Owner == PlayerSlot.P1 || b.Owner == PlayerSlot.P2)) RememberBuilding(b);
+
+                    var kind = IconKindOf(b);
+                    if (!isFriendly && fogGrid != null && (b.Owner == PlayerSlot.P1 || b.Owner == PlayerSlot.P2)) RememberBuilding(b, kind);
 
                     bool isSelected = hasSelection && (b.TryGetComponent<Selectable>(out var bSel) && bSel.IsSelected);
-
-                    var blip = GetBlip();
-                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(b.transform.position);
-
-                    bool isTownCenter = string.Equals(b.CanonicalBuildingId, "town_center", StringComparison.OrdinalIgnoreCase);
-                    if (isSelected)
-                    {
-                        blip.color = selectedColor;
-                        blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(13f, 13f) : new Vector2(11f, 11f);
-                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
-                    }
-                    else
-                    {
-                        blip.color = GetPlayerColor(b.Owner);
-                        blip.rectTransform.sizeDelta = isTownCenter ? new Vector2(11f, 11f) : new Vector2(8.5f, 8.5f);
-                    }
+                    var blip = PlaceBlip(b.transform.position, SpriteFor(kind), isSelected ? selectedColor : GetPlayerColor(b.Owner), SizeFor(kind) + (isSelected ? 2f : 0f));
+                    if (isSelected) BringToFront(blip);
                 }
             }
 
             DrawRememberedBuildings(fogGrid);
 
-            // 3. Draw Units (Animals = dark brown, Friendly = player color, Enemy = their player color, Selected = white)
+            // 3. Units: own always, enemy/animals only while visible; outlined round dots
             var units = Unit.Active;
             if (units != null)
             {
@@ -702,7 +1137,7 @@ namespace Emberfront.UI.TacticalHUD
                     var u = units[i];
                     if (u == null || u.IsDead) continue;
 
-                    bool isAnimal = u.Role == UnitRole.Animal || u.GetComponent<AnimalAI>() != null;
+                    bool isAnimal = u.Role == UnitRole.Animal || u.TryGetComponent<AnimalAI>(out _);
                     bool isFriendly = !isAnimal && u.Owner == localSlot;
                     bool isVisible = isFriendly || visService == null || visService.IsVisibleTo(localSlot, u.transform.position);
                     if (!isVisible) continue;
@@ -710,25 +1145,9 @@ namespace Emberfront.UI.TacticalHUD
                     bool isSelected = hasSelection && ((u.Selectable != null && u.Selectable.IsSelected) ||
                                       (u.TryGetComponent<Selectable>(out var sComp) && sComp.IsSelected));
 
-                    var blip = GetBlip();
-                    blip.rectTransform.anchoredPosition = WorldToMinimapLocal(u.transform.position);
-
-                    if (isSelected)
-                    {
-                        blip.color = selectedColor;
-                        blip.rectTransform.sizeDelta = new Vector2(9.5f, 9.5f);
-                        if (blip.transform.GetSiblingIndex() < _activeBlipCount - 1) blip.transform.SetAsLastSibling();
-                    }
-                    else if (isAnimal)
-                    {
-                        blip.color = animalColor;
-                        blip.rectTransform.sizeDelta = new Vector2(6.5f, 6.5f);
-                    }
-                    else
-                    {
-                        blip.color = GetPlayerColor(u.Owner);
-                        blip.rectTransform.sizeDelta = new Vector2(7f, 7f);
-                    }
+                    if (isSelected) BringToFront(PlaceBlip(u.transform.position, MinimapArt.Dot(), selectedColor, selectedUnitIconSize));
+                    else if (isAnimal) PlaceBlip(u.transform.position, MinimapArt.Dot(), animalColor, forageIconSize + 0.5f);
+                    else PlaceBlip(u.transform.position, MinimapArt.Dot(), GetPlayerColor(u.Owner), unitIconSize);
                 }
             }
 
@@ -770,7 +1189,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             for (int i = 0; i < _linePool.Count; i++)
             {
-                _linePool[i].gameObject.SetActive(false);
+                if (_linePool[i] != null && _linePool[i].gameObject.activeSelf) _linePool[i].gameObject.SetActive(false);
             }
             _activeLineCount = 0;
             if (_destinationMarker != null) _destinationMarker.gameObject.SetActive(false);
@@ -790,8 +1209,7 @@ namespace Emberfront.UI.TacticalHUD
             {
                 var sel = selectedList[i];
                 if (sel == null) continue;
-                var u = sel.GetComponent<Unit>();
-                if (u == null || u.IsDead || u.Owner != GameAuthority.LocalSlot) continue;
+                if (!sel.TryGetComponent<Unit>(out var u) || u.IsDead || u.Owner != GameAuthority.LocalSlot) continue;
 
                 var mov = u.Movement;
                 if (mov != null)
@@ -814,17 +1232,17 @@ namespace Emberfront.UI.TacticalHUD
                         {
                             var lineImg = GetLine();
                             var rt = lineImg.rectTransform;
-                            rt.sizeDelta = new Vector2(dist, 2.5f);
+                            rt.sizeDelta = new Vector2(dist, 1.5f);
                             rt.anchoredPosition = localA + diff * 0.5f;
                             float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
                             rt.localRotation = Quaternion.Euler(0f, 0f, angle);
-                            lineImg.color = new Color(0.35f, 1.0f, 0.5f, 0.88f); // tactical neon green
+                            lineImg.color = pathLineColor;
                         }
                     }
                 }
             }
 
-            // Draw destination waypoint pin at the target
+            // destination waypoint gem
             if (lastDest.HasValue)
             {
                 if (_destinationMarker == null)
@@ -837,28 +1255,31 @@ namespace Emberfront.UI.TacticalHUD
                     rt.anchorMax = new Vector2(0.5f, 0.5f);
                     rt.pivot = new Vector2(0.5f, 0.5f);
                     rt.sizeDelta = new Vector2(9f, 9f);
-                    rt.localRotation = Quaternion.Euler(0f, 0f, 45f); // diamond shape
                     _destinationMarker = markerGo.GetComponent<Image>();
+                    _destinationMarker.sprite = MinimapArt.Diamond();
                     _destinationMarker.raycastTarget = false;
                 }
 
                 _destinationMarker.gameObject.SetActive(true);
                 _destinationMarker.rectTransform.anchoredPosition = WorldToMinimapLocal(lastDest.Value);
-                _destinationMarker.color = new Color(1.0f, 0.95f, 0.35f, 0.95f); // bright yellow diamond
+                _destinationMarker.color = destinationColor;
                 _destinationMarker.transform.SetAsLastSibling();
             }
         }
 
-        // ── Tactical Under Attack Pings (Expanding Radar Shockwaves) ──────
+        // ── Alert Pings (pulsing rings) ─────────────────────────────────
 
-        /// <summary>
-        /// Triggers an expanding tactical red shockwave ripple ping on the minimap at the given world coordinate.
-        /// </summary>
+        /// <summary>Expanding red rings on the minimap at the given world position (attack alert).</summary>
         public void TriggerAttackPing(Vector3 worldPos)
+        {
+            TriggerPing(worldPos, attackPingColor);
+        }
+
+        /// <summary>Expanding rings in the given colour; a ping near an active one refreshes it instead.</summary>
+        public void TriggerPing(Vector3 worldPos, Color tint)
         {
             EnsureMinimapContainers();
 
-            // 1. Proximity check: If an ongoing ping is already close (within 18m), refresh its ripple
             for (int i = 0; i < _activePings.Count; i++)
             {
                 var existing = _activePings[i];
@@ -866,16 +1287,17 @@ namespace Emberfront.UI.TacticalHUD
                 {
                     existing.StartTime = Application.isPlaying ? Time.time : 0f;
                     existing.WorldPos = worldPos;
+                    existing.Tint = tint;
                     UpdatePingVisual(existing, 0f);
                     return;
                 }
             }
 
-            // 2. Allocate or reuse from pool
             var ping = GetPingFromPool();
             ping.WorldPos = worldPos;
             ping.StartTime = Application.isPlaying ? Time.time : 0f;
-            ping.Duration = 2.2f;
+            ping.Duration = 3f;
+            ping.Tint = tint;
             ping.IsActive = true;
             ping.Root.SetActive(true);
             _activePings.Add(ping);
@@ -911,35 +1333,38 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
+        private const float PingWavePeriod = 0.9f;
+        private const float PingWaveGap = 0.3f;
+
         private void UpdatePingVisual(PingItem p, float elapsed)
         {
             if (p == null || p.RootRect == null) return;
 
-            Vector2 minimapLocal = WorldToMinimapLocal(p.WorldPos);
-            p.RootRect.anchoredPosition = minimapLocal;
+            p.RootRect.anchoredPosition = WorldToMinimapLocal(p.WorldPos);
+            Color tint = p.Tint;
 
-            // Epicenter core dot
             if (p.CenterDot != null)
             {
-                float dotAlpha = Mathf.Lerp(0.4f, 1.0f, Mathf.PingPong(elapsed * 9f, 1f));
-                p.CenterDot.color = new Color(1.0f, 0.2f, 0.2f, dotAlpha);
+                var c = tint;
+                c.a = Mathf.Lerp(0.45f, 1.0f, Mathf.PingPong(elapsed * 6f, 1f));
+                p.CenterDot.color = c;
             }
 
-            // 3 Concentric shockwave ripple rings
             for (int w = 0; w < p.Rings.Length; w++)
             {
                 var ring = p.Rings[w];
                 if (ring == null) continue;
 
-                float waveStart = w * 0.38f;
-                float waveElapsed = elapsed - waveStart;
-                if (waveElapsed >= 0f && waveElapsed <= 0.85f)
+                // staggered waves keep pulsing for the whole ping (they used to stop after 1.6 s of 2.2 s)
+                float waveElapsed = elapsed - w * PingWaveGap;
+                if (waveElapsed >= 0f && elapsed < p.Duration)
                 {
-                    float t = waveElapsed / 0.85f;
-                    float radius = Mathf.Lerp(6f, 44f, Mathf.Sqrt(t));
+                    float t = (waveElapsed % PingWavePeriod) / PingWavePeriod;
+                    float radius = Mathf.Lerp(4f, pingMaxRadius, Mathf.Sqrt(t));
                     ring.rectTransform.sizeDelta = new Vector2(radius * 2f, radius * 2f);
-                    float alpha = Mathf.Clamp01(1f - t);
-                    ring.color = new Color(1.0f, 0.15f, 0.15f, alpha * 0.9f);
+                    var c = tint;
+                    c.a = Mathf.Clamp01(1f - t) * 0.9f * Mathf.Clamp01((p.Duration - elapsed) / 0.6f);
+                    ring.color = c;
                     if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
                 }
                 else
@@ -969,26 +1394,26 @@ namespace Emberfront.UI.TacticalHUD
             rootRt.pivot = new Vector2(0.5f, 0.5f);
             rootRt.sizeDelta = new Vector2(50f, 50f);
 
-            // Center dot
+            // centre gem with dark outline
             var dotGo = new GameObject("CenterDot", typeof(RectTransform), typeof(Image));
             dotGo.transform.SetParent(pingGo.transform, false);
             var dotRt = dotGo.GetComponent<RectTransform>();
             dotRt.anchorMin = new Vector2(0.5f, 0.5f);
             dotRt.anchorMax = new Vector2(0.5f, 0.5f);
             dotRt.pivot = new Vector2(0.5f, 0.5f);
-            dotRt.sizeDelta = new Vector2(7f, 7f);
+            dotRt.sizeDelta = new Vector2(9f, 9f);
             var dotImg = dotGo.GetComponent<Image>();
-            dotImg.sprite = GetOrCreateDotSprite();
+            dotImg.sprite = MinimapArt.Diamond();
             dotImg.raycastTarget = false;
-            dotImg.color = new Color(1f, 0.2f, 0.2f, 1f);
+            dotImg.color = attackPingColor;
 
-            // 3 Concentric rings
             var rings = new Image[3];
             var ringSprite = GetOrCreateRingSprite();
             for (int w = 0; w < 3; w++)
             {
                 var ringGo = new GameObject($"Ring_{w}", typeof(RectTransform), typeof(Image));
                 ringGo.transform.SetParent(pingGo.transform, false);
+                ringGo.transform.SetAsFirstSibling();   // rings under the centre gem
                 var rRt = ringGo.GetComponent<RectTransform>();
                 rRt.anchorMin = new Vector2(0.5f, 0.5f);
                 rRt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1018,14 +1443,14 @@ namespace Emberfront.UI.TacticalHUD
             if (_ringSprite != null) return _ringSprite;
 
             int size = 64;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
             tex.name = "MinimapPingRing";
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
 
             float center = (size - 1) * 0.5f;
             float outerRadius = center - 1f;
-            float innerRadius = outerRadius * 0.70f;
+            float innerRadius = outerRadius * 0.80f;
             Color[] pixels = new Color[size * size];
 
             for (int y = 0; y < size; y++)
@@ -1045,39 +1470,9 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             tex.SetPixels(pixels);
-            tex.Apply();
+            tex.Apply(true);
             _ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
             return _ringSprite;
-        }
-
-        private static Sprite GetOrCreateDotSprite()
-        {
-            if (_dotSprite != null) return _dotSprite;
-
-            int size = 32;
-            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.name = "MinimapPingDot";
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
-
-            float center = (size - 1) * 0.5f;
-            float radius = center - 1f;
-            Color[] pixels = new Color[size * size];
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dist = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
-                    float alpha = Mathf.Clamp01((radius - dist) / 1.5f);
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
-                }
-            }
-
-            tex.SetPixels(pixels);
-            tex.Apply();
-            _dotSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-            return _dotSprite;
         }
     }
 }

@@ -97,6 +97,109 @@ namespace Emberfront.Gameplay
             return pieces;
         }
 
+        // ── TASKS 7.36 endpoint snap + joints ──────────────────────────────
+
+        /// <summary>How far (m) from an own wall end / gate post / tower the cursor snaps onto it (~1/3 wall segment).</summary>
+        public const float EndpointSnapRadius = 2.5f;
+        /// <summary>A line end this close (m, ground plane) to a snap point shares that joint (host + preview overlap rule).</summary>
+        public const float JointEpsilon = 0.35f;
+
+        /// <summary>The two ends of a wall piece (centre, yaw, long along local +X) on the ground plane.</summary>
+        public static void PieceEnds(Vector3 center, float yaw, float length, out Vector3 a, out Vector3 b)
+        {
+            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            a = center - dir * (length * 0.5f);
+            b = center + dir * (length * 0.5f);
+        }
+
+        /// <summary>Index of the snap point closest to point (ground plane) within radius, or -1.</summary>
+        public static int NearestSnap(Vector3 point, IReadOnlyList<Vector3> snapPoints, float radius)
+        {
+            if (snapPoints == null) return -1;
+            int best = -1;
+            float bestSq = radius * radius;
+            for (int i = 0; i < snapPoints.Count; i++)
+            {
+                float dx = snapPoints[i].x - point.x, dz = snapPoints[i].z - point.z;
+                float sq = dx * dx + dz * dz;
+                if (sq <= bestSq) { bestSq = sq; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>True when a and b are the same joint on the ground plane (within <see cref="JointEpsilon"/>).</summary>
+        public static bool SameJoint(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x, dz = a.z - b.z;
+            return dx * dx + dz * dz <= JointEpsilon * JointEpsilon;
+        }
+
+        /// <summary>
+        /// TASKS 7.36: pieces laid from start towards end with the first piece's end exactly ON start (a snapped joint:
+        /// it shares the existing post, no gap, no second pillar). Pieces keep their real length and touch end to end.
+        /// endFixed (the end is snapped too, e.g. closing a loop): the run is ceil'd to reach end and the last piece is
+        /// slid back so its far end lands exactly on end (one overlap inside the run, none at the joints).
+        /// Otherwise the count is rounded and the run ends where the pieces end (see <see cref="LineEnds"/>).
+        /// </summary>
+        public static List<WallPiece> LayoutAnchored(Vector3 start, Vector3 end, float segmentLength, float gateLength, bool allowGate, bool endFixed, float fallbackYaw = 0f)
+        {
+            var pieces = new List<WallPiece>();
+            if (segmentLength <= 0.01f) segmentLength = 1f;
+            if (gateLength <= 0.01f) gateLength = segmentLength;
+
+            Vector3 flat = end - start; flat.y = 0f;
+            float length = flat.magnitude;
+            float yaw = YawFor(start, end, fallbackYaw);
+            Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+
+            int count = endFixed
+                ? Mathf.CeilToInt(length / segmentLength - 0.02f)   // reach the fixed end (2% slack: no near-empty piece)
+                : Mathf.RoundToInt(length / segmentLength);
+            count = Mathf.Clamp(count, 1, MaxPieces);
+            int gateIndex = allowGate && count >= MinSegmentsForGate ? count / 2 : -1;
+
+            float along = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float len = i == gateIndex ? gateLength : segmentLength;
+                float centre = along + len * 0.5f;
+                if (endFixed && i == count - 1 && length > 0.001f) centre = length - len * 0.5f;   // slide the last piece onto end
+                if (endFixed && centre - len * 0.5f < 0f) centre = len * 0.5f;                       // never back past start
+                Vector3 p = start + dir * centre;
+                float t = length > 0.001f ? Mathf.Clamp01(centre / length) : 0f;
+                p.y = Mathf.Lerp(start.y, end.y, t);
+                pieces.Add(new WallPiece { Position = p, IsGate = i == gateIndex });
+                along += len;
+            }
+            return pieces;
+        }
+
+        /// <summary>Outer ends of a laid run (first piece's back end, last piece's front end) along yaw.</summary>
+        public static void LineEnds(IReadOnlyList<WallPiece> pieces, float yaw, float segmentLength, float gateLength, out Vector3 lineStart, out Vector3 lineEnd)
+        {
+            lineStart = lineEnd = Vector3.zero;
+            if (pieces == null || pieces.Count == 0) return;
+            var first = pieces[0];
+            var last = pieces[pieces.Count - 1];
+            PieceEnds(first.Position, yaw, first.IsGate ? gateLength : segmentLength, out lineStart, out _);
+            PieceEnds(last.Position, yaw, last.IsGate ? gateLength : segmentLength, out _, out lineEnd);
+        }
+
+        /// <summary>Use the anchored layout when an end is snapped or the line continues a Shift chain; else the centred drag.</summary>
+        public static List<WallPiece> LayoutFor(Vector3 start, Vector3 end, float segmentLength, float gateLength, bool allowGate,
+            bool startSnapped, bool endSnapped, bool chained, float fallbackYaw = 0f)
+        {
+            if (startSnapped || chained) return LayoutAnchored(start, end, segmentLength, gateLength, allowGate, endSnapped, fallbackYaw);
+            if (endSnapped)
+            {
+                // lay from the snapped end back to the press point, then flip into start->end order (same yaw)
+                var back = LayoutAnchored(end, start, segmentLength, gateLength, allowGate, false, fallbackYaw + 180f);
+                back.Reverse();
+                return back;
+            }
+            return Layout(start, end, segmentLength, gateLength, allowGate, fallbackYaw);
+        }
+
         /// <summary>How far (m) across a wall's long axis the cursor may be and still snap a gate onto it.</summary>
         public const float GateSnapTolerance = 2f;
 
