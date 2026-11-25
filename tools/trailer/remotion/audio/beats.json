@@ -1,0 +1,3009 @@
+{
+ "version": 1,
+ "music_file": "music_edit.wav",
+ "source_track": "Battle Theme 2 The Battle Begins.ogg (Fantasy Battle Music Free Pack)",
+ "duration": 90.0,
+ "sample_rate": 48000,
+ "bpm": 140.0,
+ "time_signature": "4/4",
+ "beat_s": 0.428571,
+ "bar_s": 1.714286,
+ "total_bars": 52.5,
+ "formula": "t(bar,beat) = bar*1.714286 + (beat-1)*0.428571 (bar 0-indexed, beat 1-4); bar 0 starts at t=0",
+ "frame_note": "140 BPM does not divide 30/60 fps evenly (beat = 12.857 frames @30). Use frame30/frame60 (rounded, max error 1/2 frame) or place cuts by seconds.",
+ "beats": [
+  {
+   "t": 0.0,
+   "bar": 0,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 0.4286,
+   "bar": 0,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 0.8571,
+   "bar": 0,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 1.2857,
+   "bar": 0,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 1.7143,
+   "bar": 1,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 2.1429,
+   "bar": 1,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 2.5714,
+   "bar": 1,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 3.0,
+   "bar": 1,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 3.4286,
+   "bar": 2,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 3.8571,
+   "bar": 2,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 4.2857,
+   "bar": 2,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 4.7143,
+   "bar": 2,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 5.1429,
+   "bar": 3,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 5.5714,
+   "bar": 3,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 6.0,
+   "bar": 3,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 6.4286,
+   "bar": 3,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 6.8571,
+   "bar": 4,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 7.2857,
+   "bar": 4,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 7.7143,
+   "bar": 4,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 8.1429,
+   "bar": 4,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 8.5714,
+   "bar": 5,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 9.0,
+   "bar": 5,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 9.4286,
+   "bar": 5,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 9.8571,
+   "bar": 5,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 10.2857,
+   "bar": 6,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 10.7143,
+   "bar": 6,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 11.1429,
+   "bar": 6,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 11.5714,
+   "bar": 6,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 12.0,
+   "bar": 7,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 12.4286,
+   "bar": 7,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 12.8571,
+   "bar": 7,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 13.2857,
+   "bar": 7,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 13.7143,
+   "bar": 8,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 14.1429,
+   "bar": 8,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 14.5714,
+   "bar": 8,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 15.0,
+   "bar": 8,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 15.4286,
+   "bar": 9,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 15.8571,
+   "bar": 9,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 16.2857,
+   "bar": 9,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 16.7143,
+   "bar": 9,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 17.1429,
+   "bar": 10,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 17.5714,
+   "bar": 10,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 18.0,
+   "bar": 10,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 18.4286,
+   "bar": 10,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 18.8571,
+   "bar": 11,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 19.2857,
+   "bar": 11,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 19.7143,
+   "bar": 11,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 20.1429,
+   "bar": 11,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 20.5714,
+   "bar": 12,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 21.0,
+   "bar": 12,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 21.4286,
+   "bar": 12,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 21.8571,
+   "bar": 12,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 22.2857,
+   "bar": 13,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 22.7143,
+   "bar": 13,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 23.1429,
+   "bar": 13,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 23.5714,
+   "bar": 13,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 24.0,
+   "bar": 14,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 24.4286,
+   "bar": 14,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 24.8571,
+   "bar": 14,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 25.2857,
+   "bar": 14,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 25.7143,
+   "bar": 15,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 26.1429,
+   "bar": 15,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 26.5714,
+   "bar": 15,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 27.0,
+   "bar": 15,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 27.4286,
+   "bar": 16,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 27.8571,
+   "bar": 16,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 28.2857,
+   "bar": 16,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 28.7143,
+   "bar": 16,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 29.1429,
+   "bar": 17,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 29.5714,
+   "bar": 17,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 30.0,
+   "bar": 17,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 30.4286,
+   "bar": 17,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 30.8571,
+   "bar": 18,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 31.2857,
+   "bar": 18,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 31.7143,
+   "bar": 18,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 32.1429,
+   "bar": 18,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 32.5714,
+   "bar": 19,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 33.0,
+   "bar": 19,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 33.4286,
+   "bar": 19,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 33.8571,
+   "bar": 19,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 34.2857,
+   "bar": 20,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 34.7143,
+   "bar": 20,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 35.1429,
+   "bar": 20,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 35.5714,
+   "bar": 20,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 36.0,
+   "bar": 21,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 36.4286,
+   "bar": 21,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 36.8571,
+   "bar": 21,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 37.2857,
+   "bar": 21,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 37.7143,
+   "bar": 22,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 38.1429,
+   "bar": 22,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 38.5714,
+   "bar": 22,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 39.0,
+   "bar": 22,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 39.4286,
+   "bar": 23,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 39.8571,
+   "bar": 23,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 40.2857,
+   "bar": 23,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 40.7143,
+   "bar": 23,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 41.1429,
+   "bar": 24,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 41.5714,
+   "bar": 24,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 42.0,
+   "bar": 24,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 42.4286,
+   "bar": 24,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 42.8571,
+   "bar": 25,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 43.2857,
+   "bar": 25,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 43.7143,
+   "bar": 25,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 44.1429,
+   "bar": 25,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 44.5714,
+   "bar": 26,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 45.0,
+   "bar": 26,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 45.4286,
+   "bar": 26,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 45.8571,
+   "bar": 26,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 46.2857,
+   "bar": 27,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 46.7143,
+   "bar": 27,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 47.1429,
+   "bar": 27,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 47.5714,
+   "bar": 27,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 48.0,
+   "bar": 28,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 48.4286,
+   "bar": 28,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 48.8571,
+   "bar": 28,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 49.2857,
+   "bar": 28,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 49.7143,
+   "bar": 29,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 50.1429,
+   "bar": 29,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 50.5714,
+   "bar": 29,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 51.0,
+   "bar": 29,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 51.4286,
+   "bar": 30,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 51.8571,
+   "bar": 30,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 52.2857,
+   "bar": 30,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 52.7143,
+   "bar": 30,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 53.1429,
+   "bar": 31,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 53.5714,
+   "bar": 31,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 54.0,
+   "bar": 31,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 54.4286,
+   "bar": 31,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 54.8571,
+   "bar": 32,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 55.2857,
+   "bar": 32,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 55.7143,
+   "bar": 32,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 56.1429,
+   "bar": 32,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 56.5714,
+   "bar": 33,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 57.0,
+   "bar": 33,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 57.4286,
+   "bar": 33,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 57.8571,
+   "bar": 33,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 58.2857,
+   "bar": 34,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 58.7143,
+   "bar": 34,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 59.1429,
+   "bar": 34,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 59.5714,
+   "bar": 34,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 60.0,
+   "bar": 35,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 60.4286,
+   "bar": 35,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 60.8571,
+   "bar": 35,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 61.2857,
+   "bar": 35,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 61.7143,
+   "bar": 36,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 62.1429,
+   "bar": 36,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 62.5714,
+   "bar": 36,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 63.0,
+   "bar": 36,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 63.4286,
+   "bar": 37,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 63.8571,
+   "bar": 37,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 64.2857,
+   "bar": 37,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 64.7143,
+   "bar": 37,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 65.1429,
+   "bar": 38,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 65.5714,
+   "bar": 38,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 66.0,
+   "bar": 38,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 66.4286,
+   "bar": 38,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 66.8571,
+   "bar": 39,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 67.2857,
+   "bar": 39,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 67.7143,
+   "bar": 39,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 68.1429,
+   "bar": 39,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 68.5714,
+   "bar": 40,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 69.0,
+   "bar": 40,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 69.4286,
+   "bar": 40,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 69.8571,
+   "bar": 40,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 70.2857,
+   "bar": 41,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 70.7143,
+   "bar": 41,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 71.1429,
+   "bar": 41,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 71.5714,
+   "bar": 41,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 72.0,
+   "bar": 42,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 72.4286,
+   "bar": 42,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 72.8571,
+   "bar": 42,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 73.2857,
+   "bar": 42,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 73.7143,
+   "bar": 43,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 74.1429,
+   "bar": 43,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 74.5714,
+   "bar": 43,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 75.0,
+   "bar": 43,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 75.4286,
+   "bar": 44,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 75.8571,
+   "bar": 44,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 76.2857,
+   "bar": 44,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 76.7143,
+   "bar": 44,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 77.1429,
+   "bar": 45,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 77.5714,
+   "bar": 45,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 78.0,
+   "bar": 45,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 78.4286,
+   "bar": 45,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 78.8571,
+   "bar": 46,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 79.2857,
+   "bar": 46,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 79.7143,
+   "bar": 46,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 80.1429,
+   "bar": 46,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 80.5714,
+   "bar": 47,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 81.0,
+   "bar": 47,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 81.4286,
+   "bar": 47,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 81.8571,
+   "bar": 47,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 82.2857,
+   "bar": 48,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 82.7143,
+   "bar": 48,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 83.1429,
+   "bar": 48,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 83.5714,
+   "bar": 48,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 84.0,
+   "bar": 49,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 84.4286,
+   "bar": 49,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 84.8571,
+   "bar": 49,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 85.2857,
+   "bar": 49,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 85.7143,
+   "bar": 50,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 86.1429,
+   "bar": 50,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 86.5714,
+   "bar": 50,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 87.0,
+   "bar": 50,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 87.4286,
+   "bar": 51,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 87.8571,
+   "bar": 51,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 88.2857,
+   "bar": 51,
+   "beat": 3,
+   "downbeat": false
+  },
+  {
+   "t": 88.7143,
+   "bar": 51,
+   "beat": 4,
+   "downbeat": false
+  },
+  {
+   "t": 89.1429,
+   "bar": 52,
+   "beat": 1,
+   "downbeat": true
+  },
+  {
+   "t": 89.5714,
+   "bar": 52,
+   "beat": 2,
+   "downbeat": false
+  },
+  {
+   "t": 90.0,
+   "bar": 52,
+   "beat": 3,
+   "downbeat": false
+  }
+ ],
+ "downbeats": [
+  0.0,
+  1.7143,
+  3.4286,
+  5.1429,
+  6.8571,
+  8.5714,
+  10.2857,
+  12.0,
+  13.7143,
+  15.4286,
+  17.1429,
+  18.8571,
+  20.5714,
+  22.2857,
+  24.0,
+  25.7143,
+  27.4286,
+  29.1429,
+  30.8571,
+  32.5714,
+  34.2857,
+  36.0,
+  37.7143,
+  39.4286,
+  41.1429,
+  42.8571,
+  44.5714,
+  46.2857,
+  48.0,
+  49.7143,
+  51.4286,
+  53.1429,
+  54.8571,
+  56.5714,
+  58.2857,
+  60.0,
+  61.7143,
+  63.4286,
+  65.1429,
+  66.8571,
+  68.5714,
+  70.2857,
+  72.0,
+  73.7143,
+  75.4286,
+  77.1429,
+  78.8571,
+  80.5714,
+  82.2857,
+  84.0,
+  85.7143,
+  87.4286,
+  89.1429
+ ],
+ "markers": [
+  {
+   "t": 3.4286,
+   "name": "LOGO_STING",
+   "kind": "hit",
+   "note": "title card slam; braam + sub boom + embers"
+  },
+  {
+   "t": 44.5714,
+   "name": "AI_SEGMENT_START",
+   "kind": "section",
+   "note": "ambience drops out; UI-driven"
+  },
+  {
+   "t": 48.0,
+   "name": "RISER_START",
+   "kind": "riser",
+   "note": "4-bar reverse riser begins (6.857 s)"
+  },
+  {
+   "t": 54.4286,
+   "name": "PRE_DROP_VACUUM",
+   "kind": "dip",
+   "note": "music muted for 1 beat (baked into music_edit.wav): hold/freeze/black"
+  },
+  {
+   "t": 54.8571,
+   "name": "DROP",
+   "kind": "hit",
+   "note": "battle erupts; music epic section starts; hard cut + flash"
+  },
+  {
+   "t": 72.0,
+   "name": "CLIMAX_START",
+   "kind": "section",
+   "note": "fastest cuts"
+  },
+  {
+   "t": 78.8571,
+   "name": "WONDER_START",
+   "kind": "section",
+   "note": "4-bar final riser starts; horn + fanfare"
+  },
+  {
+   "t": 85.2857,
+   "name": "FINAL_VACUUM",
+   "kind": "dip",
+   "note": "mute all game beds for 1 beat; white-out"
+  },
+  {
+   "t": 85.7143,
+   "name": "FINAL_HIT",
+   "kind": "hit",
+   "note": "logo slam; BRAAM baked into music_edit.wav + sub boom cue"
+  },
+  {
+   "t": 87.4286,
+   "name": "LOGO_BUTTON",
+   "kind": "hit",
+   "note": "tagline/platform reveal, soft ping"
+  },
+  {
+   "t": 87.5,
+   "name": "TAIL_FADE_START",
+   "kind": "fade",
+   "note": "music tail fades to silence at 90.0 s"
+  }
+ ],
+ "sections": [
+  {
+   "id": "cold_open",
+   "label": "Cold open (tension)",
+   "start": 0.0,
+   "end": 3.4286,
+   "start_bar": 0,
+   "end_bar": 2,
+   "bars": 2,
+   "onscreen": "Dark, quiet tabletop: dust, one ember, lone toy soldier. Slow push-ins, no UI.",
+   "cut_rhythm": "2 shots x 1 bar (1.71 s), slow camera moves",
+   "shots": 2,
+   "avg_shot_s": 1.714,
+   "recommended_shot_s": [
+    1.714
+   ]
+  },
+  {
+   "id": "logo_sting",
+   "label": "Logo sting",
+   "start": 3.4286,
+   "end": 5.1429,
+   "start_bar": 2,
+   "end_bar": 3,
+   "bars": 1,
+   "onscreen": "EMBERFRONT title card slams in exactly on the downbeat (3.43 s); embers/sparks burst.",
+   "cut_rhythm": "1 held shot, 1 bar (1.71 s)",
+   "shots": 1,
+   "avg_shot_s": 1.714,
+   "recommended_shot_s": [
+    1.714
+   ]
+  },
+  {
+   "id": "build_economy",
+   "label": "Build-up 1: economy and building",
+   "start": 5.1429,
+   "end": 18.8571,
+   "start_bar": 3,
+   "end_bar": 11,
+   "bars": 8,
+   "onscreen": "Workers chopping, mining, farms, buildings going up, resource counters ticking, build menu.",
+   "cut_rhythm": "1 shot per bar (1.71 s = 4 beats); allow one 2-bar shot for a hero building timelapse",
+   "shots": 8,
+   "avg_shot_s": 1.714,
+   "recommended_shot_s": [
+    1.714
+   ]
+  },
+  {
+   "id": "build_armies",
+   "label": "Build-up 2: armies and formations",
+   "start": 18.8571,
+   "end": 32.5714,
+   "start_bar": 11,
+   "end_bar": 19,
+   "bars": 8,
+   "onscreen": "Barracks output, units marching, formation boxes, cavalry; horn call opens it.",
+   "cut_rhythm": "bars 11-14: 1 bar (1.71 s); bars 15-18: 2 beats (0.86 s)",
+   "shots": 12,
+   "avg_shot_s": 1.143,
+   "recommended_shot_s": [
+    0.857,
+    1.714
+   ]
+  },
+  {
+   "id": "build_siege_tension",
+   "label": "Build-up 3: walls, gates, enemy approach",
+   "start": 32.5714,
+   "end": 44.5714,
+   "start_bar": 19,
+   "end_bar": 26,
+   "bars": 7,
+   "onscreen": "Walls and gates closing, torches lit, enemy horizon, counters tense. Sub pulses on every bar.",
+   "cut_rhythm": "bars 19-20: 1 bar; bars 21-25: 2 beats (0.86 s)",
+   "shots": 12,
+   "avg_shot_s": 1.0,
+   "recommended_shot_s": [
+    0.857,
+    1.714
+   ]
+  },
+  {
+   "id": "lift_ai",
+   "label": "Lift: AI Commander answers in 0.1 s",
+   "start": 44.5714,
+   "end": 54.8571,
+   "start_bar": 26,
+   "end_bar": 32,
+   "bars": 6,
+   "onscreen": "Commander panel: order typed, answer appears with the '0.1 s' stat; units obey instantly. Last beat = freeze/black vacuum.",
+   "cut_rhythm": "bars 26-29: 1 bar (UI-driven), bar 30: 2 beats, bar 31: 1 beat x3 then 1 beat vacuum hold (no cut on 4)",
+   "shots": 10,
+   "avg_shot_s": 1.029,
+   "recommended_shot_s": [
+    0.429,
+    0.857,
+    1.714
+   ]
+  },
+  {
+   "id": "drop_battle",
+   "label": "DROP: battle erupts",
+   "start": 54.8571,
+   "end": 72.0,
+   "start_bar": 32,
+   "end_bar": 42,
+   "bars": 10,
+   "onscreen": "Armies collide, fire arrows, collapsing walls, cavalry charge. Hard cut + flash on the downbeat at 54.86 s.",
+   "cut_rhythm": "bars 32-35: 2 beats (0.86 s); bars 36-41: 1 beat (0.43 s)",
+   "shots": 32,
+   "avg_shot_s": 0.536,
+   "recommended_shot_s": [
+    0.429,
+    0.857
+   ]
+  },
+  {
+   "id": "climax",
+   "label": "Climax: fastest cuts",
+   "start": 72.0,
+   "end": 78.8571,
+   "start_bar": 42,
+   "end_bar": 46,
+   "bars": 4,
+   "onscreen": "Best action only: fire, charges, explosions, last stands. Camera shake on downbeats.",
+   "cut_rhythm": "bars 42-43: 1 beat (0.43 s); bars 44-45: 1/2 beat (0.21 s) bursts",
+   "shots": 24,
+   "avg_shot_s": 0.286,
+   "recommended_shot_s": [
+    0.214,
+    0.429
+   ]
+  },
+  {
+   "id": "wonder_victory",
+   "label": "Wonder victory",
+   "start": 78.8571,
+   "end": 85.7143,
+   "start_bar": 46,
+   "end_bar": 50,
+   "bars": 4,
+   "onscreen": "Wonder construction completes, golden light, victory banner, units cheer; slow down and breathe. Beat 4 of bar 49 = white-out/vacuum.",
+   "cut_rhythm": "bars 46-47: 2 beats (0.86 s); bar 48: 1 bar; bar 49: 3-beat hold then vacuum",
+   "shots": 7,
+   "avg_shot_s": 0.98,
+   "recommended_shot_s": [
+    0.429,
+    0.857,
+    1.286,
+    1.714
+   ]
+  },
+  {
+   "id": "end_card",
+   "label": "Final hit, logo button, tail",
+   "start": 85.7143,
+   "end": 90.0,
+   "start_bar": 50,
+   "end_bar": 52.5,
+   "bars": 2.5,
+   "onscreen": "Game logo + tagline + platform/wishlist, ember particles; button on bar 51 (87.43 s); fade to black by 90.0 s.",
+   "cut_rhythm": "no cuts: hold ~4.3 s, one element reveal on 87.43 s",
+   "shots": 1,
+   "avg_shot_s": 4.286,
+   "recommended_shot_s": [
+    4.286
+   ]
+  }
+ ],
+ "cuts": [
+  {
+   "t": 0.0,
+   "section": "cold_open",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 0,
+   "beat": 1.0,
+   "bar_beat": "1.1",
+   "frame30": 0,
+   "frame60": 0,
+   "on_downbeat": true
+  },
+  {
+   "t": 1.7143,
+   "section": "cold_open",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 1,
+   "beat": 1.0,
+   "bar_beat": "2.1",
+   "frame30": 51,
+   "frame60": 103,
+   "on_downbeat": true
+  },
+  {
+   "t": 3.4286,
+   "section": "logo_sting",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 2,
+   "beat": 1.0,
+   "bar_beat": "3.1",
+   "frame30": 103,
+   "frame60": 206,
+   "on_downbeat": true
+  },
+  {
+   "t": 5.1429,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 3,
+   "beat": 1.0,
+   "bar_beat": "4.1",
+   "frame30": 154,
+   "frame60": 309,
+   "on_downbeat": true
+  },
+  {
+   "t": 6.8571,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 3,
+   "beat": 5.0,
+   "bar_beat": "4.5",
+   "frame30": 206,
+   "frame60": 411,
+   "on_downbeat": false
+  },
+  {
+   "t": 8.5714,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 4,
+   "beat": 5.0,
+   "bar_beat": "5.5",
+   "frame30": 257,
+   "frame60": 514,
+   "on_downbeat": false
+  },
+  {
+   "t": 10.2857,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 5,
+   "beat": 5.0,
+   "bar_beat": "6.5",
+   "frame30": 309,
+   "frame60": 617,
+   "on_downbeat": false
+  },
+  {
+   "t": 12.0,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 7,
+   "beat": 1.0,
+   "bar_beat": "8.1",
+   "frame30": 360,
+   "frame60": 720,
+   "on_downbeat": true
+  },
+  {
+   "t": 13.7143,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 8,
+   "beat": 1.0,
+   "bar_beat": "9.1",
+   "frame30": 411,
+   "frame60": 823,
+   "on_downbeat": true
+  },
+  {
+   "t": 15.4286,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 9,
+   "beat": 1.0,
+   "bar_beat": "10.1",
+   "frame30": 463,
+   "frame60": 926,
+   "on_downbeat": true
+  },
+  {
+   "t": 17.1429,
+   "section": "build_economy",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 10,
+   "beat": 1.0,
+   "bar_beat": "11.1",
+   "frame30": 514,
+   "frame60": 1029,
+   "on_downbeat": true
+  },
+  {
+   "t": 18.8571,
+   "section": "build_armies",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 10,
+   "beat": 5.0,
+   "bar_beat": "11.5",
+   "frame30": 566,
+   "frame60": 1131,
+   "on_downbeat": false
+  },
+  {
+   "t": 20.5714,
+   "section": "build_armies",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 11,
+   "beat": 5.0,
+   "bar_beat": "12.5",
+   "frame30": 617,
+   "frame60": 1234,
+   "on_downbeat": false
+  },
+  {
+   "t": 22.2857,
+   "section": "build_armies",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 12,
+   "beat": 5.0,
+   "bar_beat": "13.5",
+   "frame30": 669,
+   "frame60": 1337,
+   "on_downbeat": false
+  },
+  {
+   "t": 24.0,
+   "section": "build_armies",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 14,
+   "beat": 1.0,
+   "bar_beat": "15.1",
+   "frame30": 720,
+   "frame60": 1440,
+   "on_downbeat": true
+  },
+  {
+   "t": 25.7143,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 15,
+   "beat": 1.0,
+   "bar_beat": "16.1",
+   "frame30": 771,
+   "frame60": 1543,
+   "on_downbeat": true
+  },
+  {
+   "t": 26.5714,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 15,
+   "beat": 3.0,
+   "bar_beat": "16.3",
+   "frame30": 797,
+   "frame60": 1594,
+   "on_downbeat": false
+  },
+  {
+   "t": 27.4286,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 16,
+   "beat": 1.0,
+   "bar_beat": "17.1",
+   "frame30": 823,
+   "frame60": 1646,
+   "on_downbeat": true
+  },
+  {
+   "t": 28.2857,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 16,
+   "beat": 3.0,
+   "bar_beat": "17.3",
+   "frame30": 849,
+   "frame60": 1697,
+   "on_downbeat": false
+  },
+  {
+   "t": 29.1429,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 17,
+   "beat": 1.0,
+   "bar_beat": "18.1",
+   "frame30": 874,
+   "frame60": 1749,
+   "on_downbeat": true
+  },
+  {
+   "t": 30.0,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 17,
+   "beat": 3.0,
+   "bar_beat": "18.3",
+   "frame30": 900,
+   "frame60": 1800,
+   "on_downbeat": false
+  },
+  {
+   "t": 30.8571,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 17,
+   "beat": 5.0,
+   "bar_beat": "18.5",
+   "frame30": 926,
+   "frame60": 1851,
+   "on_downbeat": false
+  },
+  {
+   "t": 31.7143,
+   "section": "build_armies",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 18,
+   "beat": 3.0,
+   "bar_beat": "19.3",
+   "frame30": 951,
+   "frame60": 1903,
+   "on_downbeat": false
+  },
+  {
+   "t": 32.5714,
+   "section": "build_siege_tension",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 18,
+   "beat": 5.0,
+   "bar_beat": "19.5",
+   "frame30": 977,
+   "frame60": 1954,
+   "on_downbeat": false
+  },
+  {
+   "t": 34.2857,
+   "section": "build_siege_tension",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 19,
+   "beat": 5.0,
+   "bar_beat": "20.5",
+   "frame30": 1029,
+   "frame60": 2057,
+   "on_downbeat": false
+  },
+  {
+   "t": 36.0,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 21,
+   "beat": 1.0,
+   "bar_beat": "22.1",
+   "frame30": 1080,
+   "frame60": 2160,
+   "on_downbeat": true
+  },
+  {
+   "t": 36.8571,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 21,
+   "beat": 3.0,
+   "bar_beat": "22.3",
+   "frame30": 1106,
+   "frame60": 2211,
+   "on_downbeat": false
+  },
+  {
+   "t": 37.7143,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 22,
+   "beat": 1.0,
+   "bar_beat": "23.1",
+   "frame30": 1131,
+   "frame60": 2263,
+   "on_downbeat": true
+  },
+  {
+   "t": 38.5714,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 22,
+   "beat": 3.0,
+   "bar_beat": "23.3",
+   "frame30": 1157,
+   "frame60": 2314,
+   "on_downbeat": false
+  },
+  {
+   "t": 39.4286,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 23,
+   "beat": 1.0,
+   "bar_beat": "24.1",
+   "frame30": 1183,
+   "frame60": 2366,
+   "on_downbeat": true
+  },
+  {
+   "t": 40.2857,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 23,
+   "beat": 3.0,
+   "bar_beat": "24.3",
+   "frame30": 1209,
+   "frame60": 2417,
+   "on_downbeat": false
+  },
+  {
+   "t": 41.1429,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 24,
+   "beat": 1.0,
+   "bar_beat": "25.1",
+   "frame30": 1234,
+   "frame60": 2469,
+   "on_downbeat": true
+  },
+  {
+   "t": 42.0,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 24,
+   "beat": 3.0,
+   "bar_beat": "25.3",
+   "frame30": 1260,
+   "frame60": 2520,
+   "on_downbeat": false
+  },
+  {
+   "t": 42.8571,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 24,
+   "beat": 5.0,
+   "bar_beat": "25.5",
+   "frame30": 1286,
+   "frame60": 2571,
+   "on_downbeat": false
+  },
+  {
+   "t": 43.7143,
+   "section": "build_siege_tension",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 25,
+   "beat": 3.0,
+   "bar_beat": "26.3",
+   "frame30": 1311,
+   "frame60": 2623,
+   "on_downbeat": false
+  },
+  {
+   "t": 44.5714,
+   "section": "lift_ai",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 25,
+   "beat": 5.0,
+   "bar_beat": "26.5",
+   "frame30": 1337,
+   "frame60": 2674,
+   "on_downbeat": false
+  },
+  {
+   "t": 46.2857,
+   "section": "lift_ai",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 26,
+   "beat": 5.0,
+   "bar_beat": "27.5",
+   "frame30": 1389,
+   "frame60": 2777,
+   "on_downbeat": false
+  },
+  {
+   "t": 48.0,
+   "section": "lift_ai",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 28,
+   "beat": 1.0,
+   "bar_beat": "29.1",
+   "frame30": 1440,
+   "frame60": 2880,
+   "on_downbeat": true
+  },
+  {
+   "t": 49.7143,
+   "section": "lift_ai",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 29,
+   "beat": 1.0,
+   "bar_beat": "30.1",
+   "frame30": 1491,
+   "frame60": 2983,
+   "on_downbeat": true
+  },
+  {
+   "t": 51.4286,
+   "section": "lift_ai",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 30,
+   "beat": 1.0,
+   "bar_beat": "31.1",
+   "frame30": 1543,
+   "frame60": 3086,
+   "on_downbeat": true
+  },
+  {
+   "t": 52.2857,
+   "section": "lift_ai",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 30,
+   "beat": 3.0,
+   "bar_beat": "31.3",
+   "frame30": 1569,
+   "frame60": 3137,
+   "on_downbeat": false
+  },
+  {
+   "t": 53.1429,
+   "section": "lift_ai",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 31,
+   "beat": 1.0,
+   "bar_beat": "32.1",
+   "frame30": 1594,
+   "frame60": 3189,
+   "on_downbeat": true
+  },
+  {
+   "t": 53.5714,
+   "section": "lift_ai",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 31,
+   "beat": 2.0,
+   "bar_beat": "32.2",
+   "frame30": 1607,
+   "frame60": 3214,
+   "on_downbeat": false
+  },
+  {
+   "t": 54.0,
+   "section": "lift_ai",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 31,
+   "beat": 3.0,
+   "bar_beat": "32.3",
+   "frame30": 1620,
+   "frame60": 3240,
+   "on_downbeat": false
+  },
+  {
+   "t": 54.4286,
+   "section": "lift_ai",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 31,
+   "beat": 4.0,
+   "bar_beat": "32.4",
+   "frame30": 1633,
+   "frame60": 3266,
+   "on_downbeat": false
+  },
+  {
+   "t": 54.8571,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 31,
+   "beat": 5.0,
+   "bar_beat": "32.5",
+   "frame30": 1646,
+   "frame60": 3291,
+   "on_downbeat": false
+  },
+  {
+   "t": 55.7143,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 32,
+   "beat": 3.0,
+   "bar_beat": "33.3",
+   "frame30": 1671,
+   "frame60": 3343,
+   "on_downbeat": false
+  },
+  {
+   "t": 56.5714,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 32,
+   "beat": 5.0,
+   "bar_beat": "33.5",
+   "frame30": 1697,
+   "frame60": 3394,
+   "on_downbeat": false
+  },
+  {
+   "t": 57.4286,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 33,
+   "beat": 3.0,
+   "bar_beat": "34.3",
+   "frame30": 1723,
+   "frame60": 3446,
+   "on_downbeat": false
+  },
+  {
+   "t": 58.2857,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 33,
+   "beat": 5.0,
+   "bar_beat": "34.5",
+   "frame30": 1749,
+   "frame60": 3497,
+   "on_downbeat": false
+  },
+  {
+   "t": 59.1429,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 34,
+   "beat": 3.0,
+   "bar_beat": "35.3",
+   "frame30": 1774,
+   "frame60": 3549,
+   "on_downbeat": false
+  },
+  {
+   "t": 60.0,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 35,
+   "beat": 1.0,
+   "bar_beat": "36.1",
+   "frame30": 1800,
+   "frame60": 3600,
+   "on_downbeat": true
+  },
+  {
+   "t": 60.8571,
+   "section": "drop_battle",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 35,
+   "beat": 3.0,
+   "bar_beat": "36.3",
+   "frame30": 1826,
+   "frame60": 3651,
+   "on_downbeat": false
+  },
+  {
+   "t": 61.7143,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 36,
+   "beat": 1.0,
+   "bar_beat": "37.1",
+   "frame30": 1851,
+   "frame60": 3703,
+   "on_downbeat": true
+  },
+  {
+   "t": 62.1429,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 36,
+   "beat": 2.0,
+   "bar_beat": "37.2",
+   "frame30": 1864,
+   "frame60": 3729,
+   "on_downbeat": false
+  },
+  {
+   "t": 62.5714,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 36,
+   "beat": 3.0,
+   "bar_beat": "37.3",
+   "frame30": 1877,
+   "frame60": 3754,
+   "on_downbeat": false
+  },
+  {
+   "t": 63.0,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 36,
+   "beat": 4.0,
+   "bar_beat": "37.4",
+   "frame30": 1890,
+   "frame60": 3780,
+   "on_downbeat": false
+  },
+  {
+   "t": 63.4286,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 37,
+   "beat": 1.0,
+   "bar_beat": "38.1",
+   "frame30": 1903,
+   "frame60": 3806,
+   "on_downbeat": true
+  },
+  {
+   "t": 63.8571,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 37,
+   "beat": 2.0,
+   "bar_beat": "38.2",
+   "frame30": 1916,
+   "frame60": 3831,
+   "on_downbeat": false
+  },
+  {
+   "t": 64.2857,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 37,
+   "beat": 3.0,
+   "bar_beat": "38.3",
+   "frame30": 1929,
+   "frame60": 3857,
+   "on_downbeat": false
+  },
+  {
+   "t": 64.7143,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 37,
+   "beat": 4.0,
+   "bar_beat": "38.4",
+   "frame30": 1941,
+   "frame60": 3883,
+   "on_downbeat": false
+  },
+  {
+   "t": 65.1429,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 38,
+   "beat": 1.0,
+   "bar_beat": "39.1",
+   "frame30": 1954,
+   "frame60": 3909,
+   "on_downbeat": true
+  },
+  {
+   "t": 65.5714,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 38,
+   "beat": 2.0,
+   "bar_beat": "39.2",
+   "frame30": 1967,
+   "frame60": 3934,
+   "on_downbeat": false
+  },
+  {
+   "t": 66.0,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 38,
+   "beat": 3.0,
+   "bar_beat": "39.3",
+   "frame30": 1980,
+   "frame60": 3960,
+   "on_downbeat": false
+  },
+  {
+   "t": 66.4286,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 38,
+   "beat": 4.0,
+   "bar_beat": "39.4",
+   "frame30": 1993,
+   "frame60": 3986,
+   "on_downbeat": false
+  },
+  {
+   "t": 66.8571,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 38,
+   "beat": 5.0,
+   "bar_beat": "39.5",
+   "frame30": 2006,
+   "frame60": 4011,
+   "on_downbeat": false
+  },
+  {
+   "t": 67.2857,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 39,
+   "beat": 2.0,
+   "bar_beat": "40.2",
+   "frame30": 2019,
+   "frame60": 4037,
+   "on_downbeat": false
+  },
+  {
+   "t": 67.7143,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 39,
+   "beat": 3.0,
+   "bar_beat": "40.3",
+   "frame30": 2031,
+   "frame60": 4063,
+   "on_downbeat": false
+  },
+  {
+   "t": 68.1429,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 39,
+   "beat": 4.0,
+   "bar_beat": "40.4",
+   "frame30": 2044,
+   "frame60": 4089,
+   "on_downbeat": false
+  },
+  {
+   "t": 68.5714,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 39,
+   "beat": 5.0,
+   "bar_beat": "40.5",
+   "frame30": 2057,
+   "frame60": 4114,
+   "on_downbeat": false
+  },
+  {
+   "t": 69.0,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 40,
+   "beat": 2.0,
+   "bar_beat": "41.2",
+   "frame30": 2070,
+   "frame60": 4140,
+   "on_downbeat": false
+  },
+  {
+   "t": 69.4286,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 40,
+   "beat": 3.0,
+   "bar_beat": "41.3",
+   "frame30": 2083,
+   "frame60": 4166,
+   "on_downbeat": false
+  },
+  {
+   "t": 69.8571,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 40,
+   "beat": 4.0,
+   "bar_beat": "41.4",
+   "frame30": 2096,
+   "frame60": 4191,
+   "on_downbeat": false
+  },
+  {
+   "t": 70.2857,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 40,
+   "beat": 5.0,
+   "bar_beat": "41.5",
+   "frame30": 2109,
+   "frame60": 4217,
+   "on_downbeat": false
+  },
+  {
+   "t": 70.7143,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 41,
+   "beat": 2.0,
+   "bar_beat": "42.2",
+   "frame30": 2121,
+   "frame60": 4243,
+   "on_downbeat": false
+  },
+  {
+   "t": 71.1429,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 41,
+   "beat": 3.0,
+   "bar_beat": "42.3",
+   "frame30": 2134,
+   "frame60": 4269,
+   "on_downbeat": false
+  },
+  {
+   "t": 71.5714,
+   "section": "drop_battle",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 41,
+   "beat": 4.0,
+   "bar_beat": "42.4",
+   "frame30": 2147,
+   "frame60": 4294,
+   "on_downbeat": false
+  },
+  {
+   "t": 72.0,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 42,
+   "beat": 1.0,
+   "bar_beat": "43.1",
+   "frame30": 2160,
+   "frame60": 4320,
+   "on_downbeat": true
+  },
+  {
+   "t": 72.4286,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 42,
+   "beat": 2.0,
+   "bar_beat": "43.2",
+   "frame30": 2173,
+   "frame60": 4346,
+   "on_downbeat": false
+  },
+  {
+   "t": 72.8571,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 42,
+   "beat": 3.0,
+   "bar_beat": "43.3",
+   "frame30": 2186,
+   "frame60": 4371,
+   "on_downbeat": false
+  },
+  {
+   "t": 73.2857,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 42,
+   "beat": 4.0,
+   "bar_beat": "43.4",
+   "frame30": 2199,
+   "frame60": 4397,
+   "on_downbeat": false
+  },
+  {
+   "t": 73.7143,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 43,
+   "beat": 1.0,
+   "bar_beat": "44.1",
+   "frame30": 2211,
+   "frame60": 4423,
+   "on_downbeat": true
+  },
+  {
+   "t": 74.1429,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 43,
+   "beat": 2.0,
+   "bar_beat": "44.2",
+   "frame30": 2224,
+   "frame60": 4449,
+   "on_downbeat": false
+  },
+  {
+   "t": 74.5714,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 43,
+   "beat": 3.0,
+   "bar_beat": "44.3",
+   "frame30": 2237,
+   "frame60": 4474,
+   "on_downbeat": false
+  },
+  {
+   "t": 75.0,
+   "section": "climax",
+   "shot_beats": 1,
+   "shot_s": 0.4286,
+   "bar": 43,
+   "beat": 4.0,
+   "bar_beat": "44.4",
+   "frame30": 2250,
+   "frame60": 4500,
+   "on_downbeat": false
+  },
+  {
+   "t": 75.4286,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 1.0,
+   "bar_beat": "45.1",
+   "frame30": 2263,
+   "frame60": 4526,
+   "on_downbeat": true
+  },
+  {
+   "t": 75.6429,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 1.5,
+   "bar_beat": "45.1.5",
+   "frame30": 2269,
+   "frame60": 4539,
+   "on_downbeat": false
+  },
+  {
+   "t": 75.8571,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 2.0,
+   "bar_beat": "45.2",
+   "frame30": 2276,
+   "frame60": 4551,
+   "on_downbeat": false
+  },
+  {
+   "t": 76.0714,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 2.5,
+   "bar_beat": "45.2.5",
+   "frame30": 2282,
+   "frame60": 4564,
+   "on_downbeat": false
+  },
+  {
+   "t": 76.2857,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 3.0,
+   "bar_beat": "45.3",
+   "frame30": 2289,
+   "frame60": 4577,
+   "on_downbeat": false
+  },
+  {
+   "t": 76.5,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 3.5,
+   "bar_beat": "45.3.5",
+   "frame30": 2295,
+   "frame60": 4590,
+   "on_downbeat": false
+  },
+  {
+   "t": 76.7143,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 4.0,
+   "bar_beat": "45.4",
+   "frame30": 2301,
+   "frame60": 4603,
+   "on_downbeat": false
+  },
+  {
+   "t": 76.9286,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 44,
+   "beat": 4.5,
+   "bar_beat": "45.4.5",
+   "frame30": 2308,
+   "frame60": 4616,
+   "on_downbeat": false
+  },
+  {
+   "t": 77.1429,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 1.0,
+   "bar_beat": "46.1",
+   "frame30": 2314,
+   "frame60": 4629,
+   "on_downbeat": true
+  },
+  {
+   "t": 77.3571,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 1.5,
+   "bar_beat": "46.1.5",
+   "frame30": 2321,
+   "frame60": 4641,
+   "on_downbeat": false
+  },
+  {
+   "t": 77.5714,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 2.0,
+   "bar_beat": "46.2",
+   "frame30": 2327,
+   "frame60": 4654,
+   "on_downbeat": false
+  },
+  {
+   "t": 77.7857,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 2.5,
+   "bar_beat": "46.2.5",
+   "frame30": 2334,
+   "frame60": 4667,
+   "on_downbeat": false
+  },
+  {
+   "t": 78.0,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 3.0,
+   "bar_beat": "46.3",
+   "frame30": 2340,
+   "frame60": 4680,
+   "on_downbeat": false
+  },
+  {
+   "t": 78.2143,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 3.5,
+   "bar_beat": "46.3.5",
+   "frame30": 2346,
+   "frame60": 4693,
+   "on_downbeat": false
+  },
+  {
+   "t": 78.4286,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 4.0,
+   "bar_beat": "46.4",
+   "frame30": 2353,
+   "frame60": 4706,
+   "on_downbeat": false
+  },
+  {
+   "t": 78.6429,
+   "section": "climax",
+   "shot_beats": 0.5,
+   "shot_s": 0.2143,
+   "bar": 45,
+   "beat": 4.5,
+   "bar_beat": "46.4.5",
+   "frame30": 2359,
+   "frame60": 4719,
+   "on_downbeat": false
+  },
+  {
+   "t": 78.8571,
+   "section": "wonder_victory",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 45,
+   "beat": 5.0,
+   "bar_beat": "46.5",
+   "frame30": 2366,
+   "frame60": 4731,
+   "on_downbeat": false
+  },
+  {
+   "t": 79.7143,
+   "section": "wonder_victory",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 46,
+   "beat": 3.0,
+   "bar_beat": "47.3",
+   "frame30": 2391,
+   "frame60": 4783,
+   "on_downbeat": false
+  },
+  {
+   "t": 80.5714,
+   "section": "wonder_victory",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 46,
+   "beat": 5.0,
+   "bar_beat": "47.5",
+   "frame30": 2417,
+   "frame60": 4834,
+   "on_downbeat": false
+  },
+  {
+   "t": 81.4286,
+   "section": "wonder_victory",
+   "shot_beats": 2,
+   "shot_s": 0.8571,
+   "bar": 47,
+   "beat": 3.0,
+   "bar_beat": "48.3",
+   "frame30": 2443,
+   "frame60": 4886,
+   "on_downbeat": false
+  },
+  {
+   "t": 82.2857,
+   "section": "wonder_victory",
+   "shot_beats": 4,
+   "shot_s": 1.7143,
+   "bar": 47,
+   "beat": 5.0,
+   "bar_beat": "48.5",
+   "frame30": 2469,
+   "frame60": 4937,
+   "on_downbeat": false
+  },
+  {
+   "t": 84.0,
+   "section": "wonder_victory",
+   "shot_beats": 3,
+   "shot_s": 1.2857,
+   "bar": 49,
+   "beat": 1.0,
+   "bar_beat": "50.1",
+   "frame30": 2520,
+   "frame60": 5040,
+   "on_downbeat": true
+  },
+  {
+   "t": 85.2857,
+   "section": "wonder_victory",
+   "shot_beats": 3,
+   "shot_s": 0.4286,
+   "bar": 49,
+   "beat": 4.0,
+   "bar_beat": "50.4",
+   "frame30": 2559,
+   "frame60": 5117,
+   "on_downbeat": false
+  },
+  {
+   "t": 85.7143,
+   "section": "end_card",
+   "shot_beats": 10.5,
+   "shot_s": 4.2857,
+   "bar": 50,
+   "beat": 1.0,
+   "bar_beat": "51.1",
+   "frame30": 2571,
+   "frame60": 5143,
+   "on_downbeat": true
+  }
+ ],
+ "music_source_map": [
+  {
+   "out_start": 0.0,
+   "out_end": 85.7143,
+   "src_start": 137.188,
+   "src_end": 222.902,
+   "note": "contiguous: source bars 80-129 (calm -> 2nd epic section) mapped to out bars 0-49; epic section starts at src 192.045 = out 54.857"
+  },
+  {
+   "out_start": 85.7143,
+   "out_end": 90.0,
+   "src_start": 233.188,
+   "note": "source bar 136 (natural ring-out of the track) + baked BRAAM final hit"
+  }
+ ],
+ "music_edit_notes": [
+  "bars 0-1 low-passed (450 Hz) & -12..-5 dB swell into the logo hit",
+  "slow +3.5 dB build bars 2-31",
+  "1-beat muted vacuum at 54.43-54.857 (last beat of bar 31)",
+  "+1.5 dB lift bars 42-46",
+  "final BRAAM hit baked at 85.714",
+  "fade-out 87.5-90.0"
+ ],
+ "tracks_analysed": [
+  {
+   "name": "Battle Theme 1 To Victory",
+   "duration_s": 184.8,
+   "bpm_librosa": 99.4,
+   "energy_note": "flat -22 dB; no calm->epic contrast; long",
+   "chosen": false
+  },
+  {
+   "name": "Battle Theme 2 The Battle Begins",
+   "duration_s": 246.9,
+   "bpm_librosa": 140.0,
+   "energy_note": "calm bed -24 dB (0-75 s, 117-192 s) then two 'epic' sections (75-116 s, 192-233 s) at -17..-20 dB with a natural ring-out ending; 4-bar phrase grid; librosa first guessed 136, fine fit gives 139.99 BPM",
+   "chosen": true
+  },
+  {
+   "name": "Battle Theme 3 Forward!",
+   "duration_s": 107.1,
+   "bpm_librosa": 99.4,
+   "energy_note": "flat -20 dB; no arc",
+   "chosen": false
+  },
+  {
+   "name": "Battle Theme 4 Boss Battle",
+   "duration_s": 79.4,
+   "bpm_librosa": 123.0,
+   "energy_note": "steady rise -22 -> -17 dB but never calm; ends abruptly, only 79 s",
+   "chosen": false
+  },
+  {
+   "name": "Bonus Theme 1 Tribal Victory",
+   "duration_s": 88.5,
+   "bpm_librosa": 143.6,
+   "energy_note": "peak 30-40 s then collapses; percussion-driven, little melody",
+   "chosen": false
+  },
+  {
+   "name": "Bonus Theme 2 The Northmen March to War",
+   "duration_s": 76.0,
+   "bpm_librosa": 117.5,
+   "energy_note": "march, gradual build, 76 s",
+   "chosen": false
+  },
+  {
+   "name": "Bonus Theme 3 Evil Alchemy",
+   "duration_s": 48.0,
+   "bpm_librosa": 117.5,
+   "energy_note": "short, dark",
+   "chosen": false
+  },
+  {
+   "name": "Loop 1 Tension",
+   "duration_s": 38.4,
+   "bpm_librosa": 136.0,
+   "energy_note": "tense loop, flat -20 dB; same tempo family as Theme 2 (usable as alt cold-open bed)",
+   "chosen": false
+  },
+  {
+   "name": "Loop 2 Primal Combat",
+   "duration_s": 46.5,
+   "bpm_librosa": 112.3,
+   "energy_note": "flat loop",
+   "chosen": false
+  },
+  {
+   "name": "Loop 3 Arcane Duel",
+   "duration_s": 29.5,
+   "bpm_librosa": 129.2,
+   "energy_note": "short loop",
+   "chosen": false
+  },
+  {
+   "name": "At the Gates (Update 1.1)",
+   "duration_s": 149.3,
+   "bpm_librosa": 152.0,
+   "energy_note": "-20 dB steady with one dip at 84-96 s",
+   "chosen": false
+  },
+  {
+   "name": "Blood and Steel Loop (Update 1.1)",
+   "duration_s": 67.2,
+   "bpm_librosa": 99.4,
+   "energy_note": "flat loop",
+   "chosen": false
+  },
+  {
+   "name": "First Blood Loop (Update 1.1)",
+   "duration_s": 38.4,
+   "bpm_librosa": 99.4,
+   "energy_note": "flat loop",
+   "chosen": false
+  },
+  {
+   "name": "Primal Bonus Theme (Update 1.1)",
+   "duration_s": 52.4,
+   "bpm_librosa": 161.5,
+   "energy_note": "short, peak 30-50 s",
+   "chosen": false
+  }
+ ]
+}

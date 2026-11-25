@@ -1,0 +1,364 @@
+EMBERFRONT RTS - THIRD-PARTY ASSETS AND CREDITS
+================================================
+Generated 2026-11-25 from branch feat/trailer.
+
+How "used" was decided: an asset counts as used if it is reachable by GUID from
+Assets/_Project/Scenes/map_childroom.unity or from Assets/_Project/Resources/**
+(RuntimeAssetCatalog, UnitPrefabCatalog, UiSpriteCatalog, SoundEffectCatalog,
+MusicCatalog, AmbienceCatalog, cursors, fonts) through prefabs, materials,
+controllers and animations, or is loaded by code. Packs that are in the repo
+but not reachable are listed under "Not used in the build".
+
+Entry format: Name - Author - License - Link - Used for - Repo path
+"link not confirmed" means the official page could not be verified; no link is guessed.
+
+Repo root for all paths: RTS-Project/
+
+
+------------------------------------------------------------
+1. 3D MODELS AND ANIMATIONS
+------------------------------------------------------------
+
+Name: KayKit Medieval Hexagon Pack 1.0 (FREE)
+Author: Kay Lousberg (KayKit)
+License: CC0 1.0 (credit "Kay Lousberg, www.kaylousberg.com" is appreciated, not required)
+Link: https://kaylousberg.itch.io/kaykit-medieval-hexagon
+Used for: Player buildings (barracks, archery range, castle, church, blacksmith, market, mine, lumbermill, windmill, towers, houses) and construction-stage/destroyed models
+Repo path: Assets/ThirdParty/KayKit_Medieval_Hexagon_Pack_1.0_FREE/ ; prefabs in Assets/_Project/Prefabs/Final Prefabs/Buildings/
+
+Name: KayKit Adventurers Character Pack 2.0 (FREE)
+Author: Kay Lousberg (KayKit)
+License: CC0 1.0 (credit not required)
+Link: https://kaylousberg.itch.io/ (pack page not individually confirmed; author store)
+Used for: Barbarian, Mage, Ranger, Rogue and hooded Rogue (the Rogue_Hooded model is also the peasant worker) units
+Repo path: Assets/ThirdParty/KayKit_Adventurers_2.0_FREE/ ; Assets/_Project/Prefabs/Units/Adventurers/, Units/Peasants/
+
+Name: KayKit Character Animations 1.1
+Author: Kay Lousberg (KayKit)
+License: CC0 1.0 (credit not required)
+Link: https://kaylousberg.itch.io/ (pack page not individually confirmed; author store)
+Used for: Rig_Medium melee, ranged, general, movement and tool animation clips for the adventurer units
+Repo path: Assets/ThirdParty/KayKit_Character_Animations_1.1/
+
+Name: Ultimate Fantasy RTS
+Author: Quaternius
+License: CC0 1.0 (License.txt in the pack)
+Link: https://quaternius.com (pack page not confirmed; a Blender Community listing exists at https://bazaar.blendernation.com/listing/ultimate-fantasy-rts/)
+Used for: Gold and stone resource nodes, pine tree resource, walls, wall gates, farm field stages, wonder building
+Repo path: Assets/ThirdParty/Ultimate Fantasy RTS/ ; Assets/_Project/Prefabs/Final Prefabs/Nature/, Buildings/
+
+Name: Stylized Nature MegaKit (Standard, free)
+Author: Quaternius
+License: CC0 1.0 (License_Standard.txt)
+Link: https://quaternius.com/packs/stylizednaturemegakit.html (also https://quaternius.itch.io/stylized-nature-megakit)
+Used for: Common trees 1-5 and pine trees 1-5 on the map (wood nodes)
+Repo path: Assets/ThirdParty/Stylized Nature MegaKit[Standard]/ ; Assets/_Project/Prefabs/Final Prefabs/Nature/trees/
+
+Name: Medieval Village Pack (only Bell_Tower and Stable are used)
+Author: Quaternius
+License: CC0 1.0 (License.txt)
+Link: link not confirmed (https://quaternius.com lists medieval packs; exact pack page not verified)
+Used for: Town hall / bell tower and stable building models
+Repo path: Assets/ThirdParty/Medieval Village Pack/
+
+Name: Ultimate Animated Animals (only Alpaca, Bull, Cow, Deer, Stag are used)
+Author: Quaternius
+License: CC0 1.0 (License.txt)
+Link: https://quaternius.itch.io/lowpoly-animated-animals (closest confirmed Quaternius animated-animals page; exact "Ultimate" pack page not confirmed)
+Used for: Huntable and neutral animals
+Repo path: Assets/ThirdParty/Ultimate Animated Animals/ ; Assets/_Project/Prefabs/Units/Animals/
+
+Name: Human Animations FREE (Basic Motions 2.4, Melee 2.0, Archer 2.0, Soldier 2.0, Crafting 2.2) + HumanM model and crafting tools
+Author: Kevin Iglesias
+License: Standard Unity Asset Store EULA / Fab Standard License (royalty-free, commercial use allowed, no resale, attribution not required; keviniglesias.com/#license)
+Link: https://kevdev.itch.io/basic-motions-free (Basic Motions FREE); Unity store: https://assetstore.unity.com/packages/3d/animations/basic-motions-free-154271 ; other FREE packs on the same author page (https://kevdev.itch.io)
+Used for: Toy-soldier and worker animations (idle, walk, run, melee, bow, rifle, damage, death, gathering, hammering, mining) and Axe/Hammer/Pickaxe tool models
+Repo path: Assets/ThirdParty/Animations/Human Animations/ ; Assets/_Project/Art/Animations/ToySoldiers/
+
+Name: Plastic Toy Soldiers Army Pack (Classic Green Edition) - team-made
+Author: Emberfront team (modelled in Blender via Blender MCP and an AI assistant; see its README.md). Uses the Imphenzia "PixPal" low-poly palette texture (ImphenziaPixPal_BaseColor.png).
+License: Own work. The Imphenzia PixPal palette license/link was not verified: link not confirmed (Imphenzia, https://www.imphenzia.com)
+Link: not applicable (project asset)
+Used for: All green/red/blue toy soldiers, toy horses, weapons and helmets (swordsman, spearman, archer, rifleman, mounted variants, worker)
+Repo path: Assets/ThirdParty/army pack/ ; Assets/_Project/Prefabs/Final Prefabs/Units/
+
+Name: Low-Poly Home Set (VNB-Leo)
+Author: VNB-Leo (Agus V. Leonel)
+License: itch.io page lists Creative Commons Attribution 4.0 (CREDIT REQUIRED); no resale of the models. Unity store page: free.
+Link: https://vnbp.itch.io/low-poly-home-set ; https://assetstore.unity.com/packages/3d/props/low-poly-home-set-340-models-vnb-377244
+Used for: Child's room furniture and set dressing in map_childroom scene
+Repo path: Assets/VNB - Home Set/
+
+Name: Low-Poly Objects Pack
+Author: publisher not confirmed
+License: Standard Unity Asset Store EULA (free listing)
+Link: https://assetstore.unity.com/packages/3d/props/low-poly-objects-pack-241890 (matches the "30 low-poly objects with colliders" description; exact item match not verified)
+Used for: Toy-room props (backpack, dice, hat, headphones, piggy bank, soccer boot) in the scene
+Repo path: Assets/Low-Poly_Objects_Pack/
+
+Name: Wooden Toy Pack
+Author: not confirmed
+License: not confirmed
+Link: link not confirmed (no matching store page found)
+Used for: Wooden toys placed in the child's room scene
+Repo path: Assets/Wooden Toy Pack/
+
+
+------------------------------------------------------------
+2. TEXTURES / VFX
+------------------------------------------------------------
+
+Name: Unity Particle Pack - only its bundled TextMeshPro essentials (LiberationSans SDF) are referenced
+Author: Unity Technologies
+License: Unity Companion License / Unity Asset Store EULA
+Link: https://assetstore.unity.com/packages/p/particle-pack-127325
+Used for: Fallback HUD font asset (LiberationSans SDF) referenced by HUDBuilder; the particle effects themselves are not referenced
+Repo path: Assets/ThirdParty/VFX/UnityTechnologies/ParticlePack/
+
+Name: Toy-soldier colour palette textures, selection beam / god ray / soft particle textures, selection and X-ray shaders
+Author: Emberfront team (project-made)
+License: Own work
+Link: not applicable
+Used for: Team colours, selection effects, soft particles
+Repo path: Assets/_Project/Art/Textures/ToySoldier_PixPal_*.png, T_CivGodRay_Soft.png ; Assets/_Project/Art/VFX/T_SoftParticle.png ; Assets/_Project/Art/Shaders/
+
+
+------------------------------------------------------------
+3. UI (ICONS, CURSORS, FONTS)
+------------------------------------------------------------
+
+Name: Roboto (HUD TMP SDF font "EmberfrontUI_Roboto SDF")
+Author: Christian Robertson / Google
+License: Apache License 2.0
+Link: https://fonts.google.com/specimen/Roboto
+Used for: Main in-game HUD text
+Repo path: Assets/_Project/Resources/Fonts/EmberfrontUI_Roboto SDF.asset
+
+Name: Liberation Sans (TMP default SDF font)
+Author: Red Hat / Liberation Fonts project
+License: SIL Open Font License 1.1
+Link: https://github.com/liberationfonts/liberation-fonts
+Used for: Fallback TMP font
+Repo path: Assets/ThirdParty/VFX/UnityTechnologies/ParticlePack/TextMesh Pro/
+
+Name: Fantasy cursor set ("Cursors 64" / "Cursors 256", G_* gold variants)
+Author: not confirmed (Unity Asset Store cursor pack; several "Fantasy RPG Cursors" packs exist, none verified as this one)
+License: not confirmed
+Link: link not confirmed
+Used for: Mouse cursors (Resources/Cursors: basic, attack, hand, move, shoot, etc.; 84 sprites reachable)
+Repo path: Assets/_Project/Art/UI/Cursors/ ; Assets/_Project/Resources/Cursors/ (duplicate source in Assets/ThirdParty/ui/Cursors/)
+
+Name: GUI parts (frames, buttons, bars, backgrounds, warrior silhouettes)
+Author: not confirmed
+License: not confirmed
+Link: link not confirmed
+Used for: HUD panels, buttons, HP bar frames
+Repo path: Assets/_Project/Art/UI/Gui_parts/ (unused duplicate in Assets/ThirdParty/ui/GUI_Parts/)
+
+Icon sets: building icons, resource icons, features icons, unit icons
+Author / License / Link: see section 9 "Needs attention" - provenance unverified, several look copied from Age of Empires games.
+Used for: Action grid, top bar, info card, tooltips
+Repo path: Assets/_Project/Art/UI/building icons|resource icons|features icons|unit icons/
+
+
+------------------------------------------------------------
+4. AUDIO (MUSIC, SFX, AMBIENCE)
+------------------------------------------------------------
+
+Name: Fantasy Battle Music Free Pack
+Author: probably Tyler Cunningham (inferred from the publisher's related-pack list; not confirmed)
+License: not confirmed (publisher's sibling free packs ask for credit; check before release)
+Link: link not confirmed
+Used for: In-game music (14 tracks referenced by MusicCatalog) and the trailer music (Battle Theme 2 "The Battle Begins")
+Repo path: Assets/_Project/Audio/Music/Fantasy Battle Music Free Pack/ (source copy in Assets/ThirdParty/Sound/)
+
+Name: Free Fantasy SFX Pack By TomMusic
+Author: TomMusic
+License: royalty-free for commercial and non-commercial use, credit optional but appreciated, no redistribution or resale
+Link: https://tommusic.itch.io/free-fantasy-200-sfx-pack
+Used for: UI, building, worker, combat and footstep sound effects (about 128 clips referenced)
+Repo path: Assets/_Project/Audio/SFX/Free Fantasy SFX Pack By TomMusic/
+
+Name: Middle Age - Medieval Action Sound FX Pack (shipped as "Medieval Action - FX Pack 2.0")
+Author: mariobastos
+License: Standard Unity Asset Store EULA
+Link: https://assetstore.unity.com/packages/audio/sound-fx/middle-age-medieval-action-sound-fx-pack-54030
+Used for: Arrows, bow, horses, battle and forest ambience, animal sounds
+Repo path: Assets/_Project/Audio/SFX/Medieval Action - FX Pack 2.0/
+
+Name: Weapons of Choice FREE
+Author: Komposite Sound (kompositesound.fr)
+License: Standard Unity Asset Store EULA
+Link: https://assetstore.unity.com/packages/audio/sound-fx/weapons/weapons-of-choice-free-101807
+Used for: Rifle shot, shell and ricochet sounds
+Repo path: Assets/_Project/Audio/SFX/Weapons of Choice FREE - Komposite Sound/
+
+Name: Voices - Essentials
+Author: publisher not confirmed (a free 61.5 MB "Voices - Essentials" listing exists on the Unity Asset Store)
+License: Standard Unity Asset Store EULA (assumed)
+Link: link not confirmed
+Used for: Unit voice lines (about 128 clips referenced)
+Repo path: Assets/_Project/Audio/SFX/Voices - Essentials/
+
+Name: Nature - Essentials
+Author: not confirmed
+License: not confirmed
+Link: link not confirmed
+Used for: Ambience loops (forest birds, wind, night, etc.; 6 clips referenced)
+Repo path: Assets/_Project/Audio/SFX/Nature - Essentials/
+
+Name: Trailer sound design (designed/ clips)
+Author: Emberfront team (generated by scripts); trailer also reuses the repo clips above
+License: Own work, plus the licenses of the packs above
+Link: not applicable
+Used for: Trailer mix
+Repo path: tools/trailer/remotion/audio/
+
+
+------------------------------------------------------------
+5. UNITY PACKAGES AND NETWORKING
+------------------------------------------------------------
+
+Name: Photon Fusion (Fusion 2 SDK, Photon Realtime, Photon Libs, Fusion Menu) - also supplies the Oswald and Roboto TTFs used by the trailer script
+Author: Exit Games (Photon Engine)
+License: Photon Engine SDK terms (free tier, CCU limits apply; Fusion SDK license in Assets/Photon)
+Link: https://www.photonengine.com/fusion
+Used for: Host/client multiplayer (Emberfront.Network assembly)
+Repo path: Assets/Photon/
+
+Name: Unity MCP (com.coplaydev.unity-mcp)
+Author: Coplay (CoplayDev)
+License: see repository (not verified here)
+Link: https://github.com/CoplayDev/unity-mcp
+Used for: Editor-side AI tooling bridge (Packages/manifest.json)
+Repo path: Packages/manifest.json
+
+Name: Unity packages: Universal Render Pipeline 17.6.0, Input System 1.20.0, AI Navigation 2.0.14 (NavMesh), UGUI 2.6.0 (includes TextMesh Pro), Timeline 6.6.0, Recorder 5.1.8 (trailer capture), Newtonsoft Json 3.2.1, Test Framework 1.8.0
+Author: Unity Technologies
+License: Unity Companion License / Unity package licenses
+Link: https://docs.unity3d.com/Manual/pack-safe.html (package docs index; each package at https://docs.unity3d.com/Packages/<name>@<version>)
+Used for: Rendering, input, navigation, UI, cinematics, recording, JSON, tests
+Repo path: Packages/manifest.json
+
+Name: Unity Engine 6
+Author: Unity Technologies
+License: Unity Personal/Education terms (per the team's licence)
+Link: https://unity.com
+Used for: Game engine
+Repo path: ProjectSettings/
+
+
+------------------------------------------------------------
+6. AI / ML STACK (ai/)
+------------------------------------------------------------
+
+Name: Ollama with llama3.1:8b (local LLM) and llama3.2:3b (tested alternative)
+Author: Ollama / Meta (Llama 3.1 and 3.2)
+License: Ollama MIT; Llama 3.1 / 3.2 Community License
+Link: https://ollama.com ; https://ollama.com/library/llama3.1
+Used for: Offline AI commander answers (fallback to Groq)
+Repo path: ai/README.md, ai/agent/
+
+Name: Groq API with openai/gpt-oss-20b
+Author: Groq (service) / OpenAI (open-weight model)
+License: Groq API terms; gpt-oss is Apache 2.0
+Link: https://groq.com ; https://huggingface.co/openai/gpt-oss-20b
+Used for: Primary fast LLM for the AI commander (free tier)
+Repo path: ai/gateway/, ai/agent/
+
+Name: nomic-embed-text
+Author: Nomic AI
+License: Apache 2.0
+Link: https://ollama.com/library/nomic-embed-text
+Used for: Dense embeddings in the RAG retriever (hybrid with BM25)
+Repo path: ai/rag/
+
+Name: PyTorch (optional "laya" extra, CPU build)
+Author: PyTorch Foundation / Meta
+License: BSD-3-Clause
+Link: https://pytorch.org ; https://pypi.org/project/torch/
+Used for: Laya move-policy model (ai/laya/laya.pt)
+Repo path: ai/pyproject.toml, ai/laya/
+
+Name: Python dependencies from ai/pyproject.toml: mcp (MCP Python SDK), FastAPI, Uvicorn, httpx, pydantic, jsonschema, python-dotenv, rank-bm25 (pytest and pytest-asyncio for dev)
+Author: Anthropic/MCP project, Sebastian Ramirez and community, Encode, Pydantic, Julian Berman, Saurabh Kumar, Dorian Brown and others
+License: mostly MIT / BSD (see each package)
+Link: https://pypi.org/project/mcp/ ; https://pypi.org/project/fastapi/ ; https://pypi.org/project/uvicorn/ ; https://pypi.org/project/httpx/ ; https://pypi.org/project/pydantic/ ; https://pypi.org/project/jsonschema/ ; https://pypi.org/project/python-dotenv/ ; https://pypi.org/project/rank-bm25/
+Used for: MCP tool server, HTTP gateway, retrieval and plan validation
+Repo path: ai/pyproject.toml
+
+
+------------------------------------------------------------
+7. TRAILER TOOLS
+------------------------------------------------------------
+
+Name: Remotion 4.0.547 (@remotion/cli, effects, google-fonts, media, transitions) with React 19
+Author: Remotion
+License: Remotion License (free for individuals and small companies; company license needed above its thresholds - verify at remotion.dev/license)
+Link: https://www.remotion.dev
+Used for: Trailer v3 composition
+Repo path: tools/trailer/remotion/
+
+Name: Cinzel, Cinzel Decorative, Inter (Google Fonts, loaded through @remotion/google-fonts)
+Author: Natanael Gama (Cinzel); Rasmus Andersson (Inter)
+License: SIL Open Font License 1.1
+Link: https://fonts.google.com/specimen/Cinzel ; https://fonts.google.com/specimen/Inter
+Used for: Trailer titles and body text
+Repo path: tools/trailer/remotion/src/kit/theme.ts
+
+Name: Oswald and Roboto TTF (from the Photon Fusion folder)
+Author: Vernon Adams / Google (Oswald); Christian Robertson (Roboto)
+License: SIL OFL 1.1 (Oswald); Apache 2.0 (Roboto)
+Link: https://fonts.google.com/specimen/Oswald ; https://fonts.google.com/specimen/Roboto
+Used for: Title and subtitle cards in the Python/ffmpeg trailer edit
+Repo path: tools/trailer/trailer.json
+
+Name: ffmpeg via imageio-ffmpeg; Unity Recorder for capture
+Author: FFmpeg project; imageio contributors; Unity Technologies
+License: LGPL/GPL (ffmpeg build) ; BSD-2 (imageio-ffmpeg)
+Link: https://ffmpeg.org ; https://pypi.org/project/imageio-ffmpeg/
+Used for: Encoding and mixing the trailer
+Repo path: tools/trailer/build_trailer.py
+
+
+------------------------------------------------------------
+8. NOT USED IN THE BUILD (in the repo but unreachable from the scene or catalogs)
+------------------------------------------------------------
+- KayKit Forest Nature Pack 1.0 FREE (Kay Lousberg, CC0) - https://kaylousberg.itch.io/ - Assets/ThirdParty/KayKit_Forest_Nature_Pack_1.0_FREE/ (prefab copies exist but nothing references them)
+- KayKit Resource Bits 1.0 FREE (Kay Lousberg, CC0) - Assets/ThirdParty/KayKit_ResourceBits_1.0_FREE/
+- KayKit Skeletons 1.1 FREE (Kay Lousberg, CC0) - Assets/ThirdParty/KayKit_Skeletons_1.1_FREE/
+- Modular Character Outfits - Fantasy [Standard] (Quaternius, CC0) - Assets/ThirdParty/Modular Character Outfits - Fantasy[Standard]/
+- Textured Stylized Trees (Quaternius, CC0) - Assets/ThirdParty/Textured Stylized Trees/
+- Ultimate Stylized Nature (Quaternius, CC0) - Assets/ThirdParty/Ultimate Stylized Nature/
+- Crafting Mecanim Animation Pack FREE (author not confirmed) - Assets/ThirdParty/Animations/Crafting Mecanim Animation Pack FREE/
+- Unity Particle Pack effects (Unity Technologies) - only its TMP font is referenced
+- ThirdParty/Sound/* and ThirdParty/ui/* (duplicate source copies of the Audio and UI assets actually used from Assets/_Project)
+- Terrain texture sets in Assets/_Project/Art/Textures (cracked_mud, dry, grass, rocky, sand, snow ... named like Poly Haven 2k textures, probably CC0 from https://polyhaven.com; source not verified; terrain layers are not referenced by the current scene)
+- Photon FusionDemos, extra Photon samples
+- Unity packages in the manifest not used by gameplay code (Visual Scripting, Vector Graphics, etc.)
+If the repo is submitted, these folders could be removed to keep the credit list short.
+
+
+------------------------------------------------------------
+9. NEEDS ATTENTION
+------------------------------------------------------------
+
+A. Age of Empires material (copyrighted game content - not free to redistribute)
+ - Assets/_Project/Art/UI/features icons/ (hunting_dogs, steel_traps, gang_saw, log_flume, placer_mines, amalgamation, great_coat, blunderbuss, stone_chisels, blast_mining, wheelbarrow, etc.): TASKS.md 7.18.1 says these are the original technology icons taken from the Age of Empires III wiki. Used for: market and economy tech buttons in the action grid. The image hunting_dogs.png shows the AoE3 gold frame. Owner: Microsoft / Xbox Game Studios / World's Edge / Ensemble Studios.
+ - Assets/_Project/Art/UI/resource icons/ (food_aoe2, gold_aoe2, wood_aoe2, population_aoe2, age_1..age_4 and crest icons): file names and look (for example a raw meat food icon) match Age of Empires II/III art. Used for: top bar resource counters and age display.
+ - Assets/_Project/Art/UI/building icons/ (town_center, castle, barracks, market, etc. with red/blue flag artwork) and Assets/_Project/Art/UI/features icons/ stat and stance icons: painted game-style art whose source is not recorded; the Town Center icon (clock tower with red and blue flags) looks like commercial game art. Used for: build menu and info card. Source must be checked.
+ - Assets/_Project/Art/UI/unit icons/ (e.g. swordsman.png is a glowing-sword icon): source not recorded; looks like icons from a commercial game. Used for: unit production buttons.
+ Recommendation: replace with CC0 icons (for example Kenney game-icons, game-icons.net CC BY 3.0) or AI-free original art before any public release; for a class demo, disclose them as placeholders from the Age of Empires series.
+ - TASKS.md (7.24) plans to take stats from the Age of Empires Wiki: game values are not copyrightable but the wording and icons are.
+
+B. Credit-required license
+ - Low-Poly Home Set by VNB-Leo is CC BY 4.0 on itch.io: the credit line in this file must be shown with the game (credits screen or README).
+
+C. Unverified provenance (license unknown)
+ - Cursor set, GUI parts set, Wooden Toy Pack, Voices - Essentials, Nature - Essentials, Fantasy Battle Music Free Pack (see section 3 and 4). The Unity store listings are free, but the exact publisher and licence text should be checked before distribution. The Fantasy Battle Music publisher's other free packs require a credit.
+
+D. Redistribution
+ - Paid or EULA packs (Kevin Iglesias, Komposite Sound, mariobastos, TomMusic, Photon) must not be re-published in a public repository as raw files; the Standard Asset Store EULA forbids redistributing the source assets. CC0 packs (KayKit, Quaternius) are safe.
+
+E. AI-assisted content
+ - The Army Pack models were produced with Blender MCP and an AI assistant (its README says so). Disclose this if the course requires it.

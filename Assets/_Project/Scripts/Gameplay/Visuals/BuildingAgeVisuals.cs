@@ -164,7 +164,10 @@ namespace Emberfront.Gameplay
             inst.transform.localPosition = sourceToInstantiate.transform.localPosition;
             inst.transform.localRotation = sourceToInstantiate.transform.localRotation;
             inst.transform.localScale = sourceToInstantiate.transform.localScale;
-            inst.transform.SetParent(visualRoot, true);
+            // A wall/gate site keeps "Visual" sunk below ground while it rises: attach against its finished (rest) pose,
+            // or the new model keeps today's world height and floats by the sink depth once the wall is done.
+            var site = GetComponent<ConstructionSite>();
+            AttachUnderVisual(inst.transform, visualRoot, site != null ? site.RestVisualLocalPosition : visualRoot.localPosition);
             inst.layer = visualRoot.gameObject.layer;
             inst.SetActive(true);
 
@@ -181,6 +184,15 @@ namespace Emberfront.Gameplay
 
             _dynamicVisualInstance = inst;
             return true;
+        }
+
+        /// <summary>Parents model under visualRoot as if visualRoot stood at restLocalPos (its current offset is kept).</summary>
+        public static void AttachUnderVisual(Transform model, Transform visualRoot, Vector3 restLocalPos)
+        {
+            Vector3 current = visualRoot.localPosition;
+            visualRoot.localPosition = restLocalPos;
+            model.SetParent(visualRoot, true);
+            visualRoot.localPosition = current;
         }
 
         private static void StripNonVisualComponents(GameObject root)

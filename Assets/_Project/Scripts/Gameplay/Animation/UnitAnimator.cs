@@ -137,6 +137,9 @@ namespace Emberfront.Gameplay
             {
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                // Toy horse clips drive only the Blender IK controls; solve leg IK at runtime (else spiky stretched legs).
+                if (animator.GetComponent<MountLegIK>() == null && MountLegIK.HasIkRig(animator.transform))
+                    animator.gameObject.AddComponent<MountLegIK>();
             }
             if (mountAnimator == null)
             {
