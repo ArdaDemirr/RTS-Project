@@ -23,6 +23,21 @@ namespace Emberfront.Network.Lobby
             _controller = GetComponent<LobbyController>();
         }
 
+        private void OnEnable()
+        {
+            LobbyToggleBus.ToggleRequested += HandleExternalToggle;
+        }
+
+        private void OnDisable()
+        {
+            LobbyToggleBus.ToggleRequested -= HandleExternalToggle;
+        }
+
+        private void HandleExternalToggle()
+        {
+            _open = !_open;
+        }
+
         private void Start()
         {
             if (NetworkBootstrap.Instance != null)
@@ -79,10 +94,15 @@ namespace Emberfront.Network.Lobby
 
             if (!_open)
             {
-                if (GUI.Button(new Rect(20, PanelTop, 120, 26), "Çok Oyunculu")) _open = true;   
+                if (!LobbyToggleBus.TopBarButtonHosted)
+                {
+                    if (GUI.Button(new Rect(20, PanelTop, 120, 26), "Çok Oyunculu")) _open = true;
+                }
                 return;
             }
-            GUILayout.BeginArea(new Rect(20, PanelTop, 320, 290), GUI.skin.box);
+            float panelX = LobbyToggleBus.TopBarButtonHosted ? Mathf.Max(20f, Screen.width - 700f) : 20f;
+            float panelY = LobbyToggleBus.TopBarButtonHosted ? 68f : PanelTop;
+            GUILayout.BeginArea(new Rect(panelX, panelY, 320, 290), GUI.skin.box);
             if (GUILayout.Button("Gizle", GUILayout.Width(60))) _open = false;
             GUILayout.Label("<b>Emberfront - Çok Oyunculu Lobi</b>", GUI.skin.label);
             GUILayout.Space(8);

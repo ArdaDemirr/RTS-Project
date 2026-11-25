@@ -79,6 +79,8 @@ namespace Emberfront.UI.TacticalHUD
 
         public bool IsExpanded => _isExpanded;
         public bool IsTalking => _isTalking;
+        public RenderTexture PortraitRenderTexture => _portraitRT;
+        public bool ExternalPortraitRequested { get; set; }
 
         private void Awake()
         {
@@ -102,6 +104,19 @@ namespace Emberfront.UI.TacticalHUD
             ClearDefaultPlaceholderTexts();
             ApplyArrowGlyph();
             BuildPortraitStudio();
+            // TASKS 7.22: Unified into AiCommanderPanel — hide legacy bottom drawer visuals while keeping 3D studio alive
+            HideLegacyDrawerVisuals();
+        }
+
+        public void HideLegacyDrawerVisuals()
+        {
+            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>();
+            if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
+            _hideGroup.alpha = 0f;
+            _hideGroup.blocksRaycasts = false;
+            _hideGroup.interactable = false;
+            _isExpanded = false;
+            _slideProgress = 0f;
         }
 
         private void OnEnable()
@@ -171,20 +186,14 @@ namespace Emberfront.UI.TacticalHUD
 
         private CanvasGroup _hideGroup;
 
-        // The match-end window is IMGUI and draws under this uGUI overlay canvas: hide the advisor box while it is shown.
+        // The legacy bottom drawer is permanently hidden (7.22 unified into AiCommanderPanel); keep CanvasGroup hidden.
         private void UpdateHiddenWhenMatchOver()
         {
-            var m = Emberfront.Gameplay.MatchController.Instance;
-            bool over = m != null && m.IsOver;
-            if (_hideGroup == null)
-            {
-                if (!over) return;
-                _hideGroup = GetComponent<CanvasGroup>();
-                if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
-            }
-            _hideGroup.alpha = over ? 0f : 1f;
-            _hideGroup.blocksRaycasts = !over;
-            _hideGroup.interactable = !over;
+            if (_hideGroup == null) _hideGroup = GetComponent<CanvasGroup>();
+            if (_hideGroup == null) _hideGroup = gameObject.AddComponent<CanvasGroup>();
+            _hideGroup.alpha = 0f;
+            _hideGroup.blocksRaycasts = false;
+            _hideGroup.interactable = false;
         }
 
         private void Update()
@@ -207,7 +216,8 @@ namespace Emberfront.UI.TacticalHUD
             if (_portraitCamera == null) return;
             var m = Emberfront.Gameplay.MatchController.Instance;
             bool over = m != null && m.IsOver;
-            if (!_isExpanded || over || contentPanel == null || !contentPanel.activeInHierarchy || _slideProgress < 0.05f)
+            bool localVisible = _isExpanded && contentPanel != null && contentPanel.activeInHierarchy && _slideProgress >= 0.05f;
+            if (over || (!localVisible && !ExternalPortraitRequested))
             {
                 if (_portraitCamera.enabled) _portraitCamera.enabled = false;
                 return;
@@ -515,10 +525,13 @@ namespace Emberfront.UI.TacticalHUD
                 _portraitRT = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "MCP_CommanderPortrait_RT",
-                    antiAliasing = 2,   // perf: 4x -> 2x is not visible at this size
-                    filterMode = FilterMode.Bilinear,
-                    useMipMap = false,
-                    autoGenerateMips = false
+                    // DX11 forbids MSAA (antiAliasing > 1) combined with autoGenerateMips=true.
+                    // Using antiAliasing=1 + Trilinear mipmaps eliminates downscale pixelation cleanly on DX11.
+                    antiAliasing = 1,
+                    filterMode = FilterMode.Trilinear,
+                    anisoLevel = 4,
+                    useMipMap = true,
+                    autoGenerateMips = true
                 };
                 _portraitRT.Create();
             }

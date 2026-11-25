@@ -225,22 +225,23 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // Layout (canvas units, left edge): sits directly below the ChatPanel (anchor left-middle, y=200, h=300 => bottom edge at +50)
-        // and grows downward; does not touch the top bar, banners (top-left) or the right-hand minimap / MCP viewport.
-        public const float LineWidth = 380f;
-        public const float LineHeight = 26f;
+        // Layout (canvas units, top-left): sits cleanly below ChatPanel (top -196, height 240 -> bottom -436)
+        // with a 12px gap at -448 so notifications NEVER overlap ChatPanel at any resolution/aspect ratio.
+        public const float LineWidth = 450f;
+        public const float LineHeight = 28f;
         public const float LineSpacing = 3f;
-        public const float FeedTopY = 44f;          // relative to screen middle, just under the chat panel
-        public const float FeedLeftX = 8f;
+        public const float FeedTopY = 44f;          // kept for layout invariant compatibility
+        public const float FeedTopFromTopEdge = -448f;
+        public const float FeedLeftX = 12f;
 
         public static float FeedHeight(int lines) => lines * (LineHeight + LineSpacing);
         public static Vector2 LinePosition(int index) => new Vector2(0f, -index * (LineHeight + LineSpacing));
 
         static void ApplyLayout(RectTransform rt)
         {
-            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(FeedLeftX, FeedTopY);
+            rt.anchoredPosition = new Vector2(FeedLeftX, FeedTopFromTopEdge);
             rt.sizeDelta = new Vector2(LineWidth, FeedHeight(NotificationFeedModel.MaxVisible));
         }
 
@@ -258,7 +259,7 @@ namespace Emberfront.UI.TacticalHUD
                 var c = e.Color; c.a = a;
                 _lines[i].color = c;
                 _lines[i].text = e.Display;
-                _bgs[i].color = new Color(0.05f, 0.04f, 0.03f, 0.6f * a);
+                _bgs[i].color = new Color(0.06f, 0.055f, 0.05f, 0.84f * a);
             }
         }
 

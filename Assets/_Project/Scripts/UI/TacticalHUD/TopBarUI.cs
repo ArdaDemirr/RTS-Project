@@ -66,6 +66,67 @@ namespace Emberfront.UI.TacticalHUD
         private Button _surrenderBtn;
         private TextMeshProUGUI _surrenderTxt;
         private float _surrenderArmedUntil;
+        private Button _multiplayerTopBtn;
+
+        private void BuildMultiplayerTopButton()
+        {
+            if (_multiplayerTopBtn != null) return;
+            var existing = transform.Find("MultiplayerTopBtn");
+            if (existing != null)
+            {
+                _multiplayerTopBtn = existing.GetComponent<Button>();
+                return;
+            }
+
+            var go = new GameObject("MultiplayerTopBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
+            // Docked right to the left of [AI: K] (which sits at -440, width 96 -> left edge -536)
+            rt.anchoredPosition = new Vector2(-544f, 0f);
+            rt.sizeDelta = new Vector2(132f, 34f);
+
+            var img = go.GetComponent<Image>();
+            var menuBtnTr = transform.Find("MenuBtn");
+            var menuImg = menuBtnTr != null ? menuBtnTr.GetComponent<Image>() : null;
+            if (menuImg != null && menuImg.sprite != null)
+            {
+                img.sprite = menuImg.sprite;
+                img.type = Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 1.6f;
+                img.color = Color.white;
+            }
+            else
+            {
+                img.color = new Color(0.24f, 0.22f, 0.20f, 0.96f);
+            }
+
+            _multiplayerTopBtn = go.GetComponent<Button>();
+            _multiplayerTopBtn.targetGraphic = img;
+            var cb = _multiplayerTopBtn.colors;
+            cb.normalColor = new Color(1.10f, 1.02f, 0.96f, 1f);
+            cb.highlightedColor = new Color(1.30f, 1.20f, 1.12f, 1f);
+            cb.pressedColor = new Color(0.80f, 0.74f, 0.70f, 1f);
+            _multiplayerTopBtn.colors = cb;
+            _multiplayerTopBtn.onClick.AddListener(LobbyToggleBus.RequestToggle);
+
+            var tgo = new GameObject("Txt", typeof(RectTransform));
+            tgo.transform.SetParent(go.transform, false);
+            var trt = (RectTransform)tgo.transform;
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(8f, 2f); trt.offsetMax = new Vector2(-8f, -2f);
+            var txt = tgo.AddComponent<TextMeshProUGUI>();
+            txt.font = HudTypography.DefaultFont != null ? HudTypography.DefaultFont : (timerText != null ? timerText.font : null);
+            txt.fontSize = 13.5f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.color = new Color(1f, 0.96f, 0.88f, 1f);
+            txt.extraPadding = true;
+            txt.raycastTarget = false;
+            txt.text = "Çok Oyunculu";
+
+            LobbyToggleBus.TopBarButtonHosted = true;
+        }
 
         private void BuildSurrenderButton()
         {
@@ -109,6 +170,7 @@ namespace Emberfront.UI.TacticalHUD
         private void UpdateSurrenderButton()
         {
             if (_surrenderBtn == null) BuildSurrenderButton();
+            if (_multiplayerTopBtn == null) BuildMultiplayerTopButton();
             var m = MatchController.Instance;
             bool over = m != null && m.IsOver;
             if (_surrenderBtn.gameObject.activeSelf == over) _surrenderBtn.gameObject.SetActive(!over);

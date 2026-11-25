@@ -156,8 +156,8 @@
   - `WorkerCountersBootstrap` devre dışı bırakılarak alttaki eski renkli işçi sayacı kutuları (`0 0 0 0 Boşta 8/8`) kaldırıldı; TopBar içi canlı işçi sayımı (`TopBarUI.TallyLiveWorkers`) ve `WorkerCounts` yardımcıları korundu.
 - [x] **7.21. Kaynak Hover Tooltip Boyut ve Yazı İyileştirmesi (Arda):**
   - `MiniTooltipUI` kart boyutları (`DefaultCardWidth = 300`, `MinCardHeight = 52`, `maxW = 340`, `minW = 240`, padding `14/10`), başlık (`19pt`) ve açıklama (`15.5pt`) yazı boyutları büyütüldü; açıklama genişliği de hesaplamaya dahil edilerek sıkışma giderildi.
-- [ ] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
-  - Bizim 3D viewport'lu asker/danışman panelinin, Can'ın yaptığı soldan sağa açılan panelin içine yerleştirilerek iki panelin tek çatı altında birleştirilmesi.
+- [x] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
+  - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması (Arda):**
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
 - [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi & AoE Wiki Stat Güncellemesi (Arda):**
