@@ -369,14 +369,19 @@ namespace Emberfront.Gameplay
                 transform.rotation = Quaternion.Euler(0f, _targetRotationY, 0f);
             }
 
-            // 5. Handle Zooming (Scroll wheel)
+            // 5. Handle Zooming (Scroll wheel) — skip when pointer is over HUD/scroll panels (e.g. AiCommanderPanel)
             if (mouse != null)
             {
                 float scrollRaw = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scrollRaw) > 0.01f)
                 {
-                    float scrollDir = Mathf.Sign(scrollRaw);
-                    ApplyZoom(scrollDir);
+                    var es = UnityEngine.EventSystems.EventSystem.current;
+                    bool overUi = es != null && es.IsPointerOverGameObject();
+                    if (!overUi)
+                    {
+                        float scrollDir = Mathf.Sign(scrollRaw);
+                        ApplyZoom(scrollDir);
+                    }
                 }
             }
 
