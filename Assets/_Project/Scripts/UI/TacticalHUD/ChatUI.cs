@@ -45,12 +45,122 @@ namespace Emberfront.UI.TacticalHUD
                 logText.text = string.Empty;
             }
 
+            EnsureChatLayoutAndStyle();
+
             // Hidden by default; visible only when action/message occurs or Enter is pressed
             if (canvasGroup != null)
             {
                 canvasGroup.alpha = 0f;
                 canvasGroup.blocksRaycasts = false;
                 canvasGroup.interactable = false;
+            }
+        }
+
+        public const float ChatPanelTopY = -196f;   // 8px cleanly below TopBar (60) + TopBarBanners (128) = 188
+        public const float ChatPanelWidth = 450f;
+        public const float ChatPanelHeight = 240f;
+
+        private void EnsureChatLayoutAndStyle()
+        {
+            if (transform is RectTransform rt)
+            {
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(12f, ChatPanelTopY);
+                rt.sizeDelta = new Vector2(ChatPanelWidth, ChatPanelHeight);
+            }
+
+            // More opaque dark backing for crisp readability
+            var midBg = transform.Find("MidBackground")?.GetComponent<Image>();
+            if (midBg != null)
+            {
+                midBg.color = new Color(0.11f, 0.10f, 0.12f, 0.94f);
+            }
+            var rootImg = GetComponent<Image>();
+            if (rootImg != null)
+            {
+                rootImg.color = new Color(0.11f, 0.10f, 0.12f, 0.94f);
+            }
+
+            // Crisp header
+            var headerTr = transform.Find("Header");
+            if (headerTr != null)
+            {
+                var hrt = headerTr as RectTransform;
+                if (hrt != null)
+                {
+                    hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 1f);
+                    hrt.anchoredPosition = new Vector2(16f, -10f);
+                    hrt.sizeDelta = new Vector2(ChatPanelWidth - 32f, 26f);
+                }
+                var hTmp = headerTr.GetComponent<TextMeshProUGUI>();
+                if (hTmp != null)
+                {
+                    HudTypography.ApplyToText(hTmp);
+                    hTmp.fontSize = 15.5f;
+                    hTmp.fontStyle = FontStyles.Bold;
+                    hTmp.color = new Color(1f, 0.90f, 0.42f, 1f);
+                }
+            }
+
+            // Log area & readable log text
+            var logArea = transform.Find("LogArea") as RectTransform;
+            if (logArea != null)
+            {
+                logArea.anchorMin = Vector2.zero;
+                logArea.anchorMax = Vector2.one;
+                logArea.offsetMin = new Vector2(16f, 52f);
+                logArea.offsetMax = new Vector2(-16f, -40f);
+            }
+            if (logText != null)
+            {
+                HudTypography.ApplyToText(logText);
+                logText.fontSize = 15f;
+                logText.color = new Color(0.96f, 0.95f, 0.92f, 1f);
+                logText.textWrappingMode = TextWrappingModes.Normal;
+                var lrt = logText.rectTransform;
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = Vector2.one;
+                lrt.offsetMin = Vector2.zero;
+                lrt.offsetMax = Vector2.zero;
+            }
+
+            // Input field stretched cleanly across bottom
+            if (inputField != null)
+            {
+                var irt = inputField.transform as RectTransform;
+                if (irt != null)
+                {
+                    irt.anchorMin = new Vector2(0.5f, 0f);
+                    irt.anchorMax = new Vector2(0.5f, 0f);
+                    irt.pivot = new Vector2(0.5f, 0f);
+                    irt.anchoredPosition = new Vector2(0f, 12f);
+                    irt.sizeDelta = new Vector2(ChatPanelWidth - 30f, 34f);
+                }
+                var inImg = inputField.GetComponent<Image>();
+                if (inImg != null)
+                {
+                    inImg.color = new Color(0.08f, 0.08f, 0.10f, 0.95f);
+                }
+                if (inputField.textComponent is TextMeshProUGUI inTxt)
+                {
+                    HudTypography.ApplyToText(inTxt);
+                    inTxt.fontSize = 14.5f;
+                    inTxt.color = Color.white;
+                    var trt = inTxt.rectTransform;
+                    trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+                    trt.offsetMin = new Vector2(10f, 2f); trt.offsetMax = new Vector2(-10f, -2f);
+                }
+                if (inputField.placeholder is TextMeshProUGUI phTxt)
+                {
+                    HudTypography.ApplyToText(phTxt);
+                    phTxt.fontSize = 14.5f;
+                    phTxt.color = new Color(0.76f, 0.74f, 0.70f, 0.95f);
+                    var prt = phTxt.rectTransform;
+                    prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one;
+                    prt.offsetMin = new Vector2(10f, 2f); prt.offsetMax = new Vector2(-10f, -2f);
+                }
             }
         }
 
