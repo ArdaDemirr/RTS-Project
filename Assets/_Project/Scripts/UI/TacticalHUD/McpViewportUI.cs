@@ -79,6 +79,8 @@ namespace Emberfront.UI.TacticalHUD
 
         public bool IsExpanded => _isExpanded;
         public bool IsTalking => _isTalking;
+        public RenderTexture PortraitRenderTexture => _portraitRT;
+        public bool ExternalPortraitRequested { get; set; }
 
         private void Awake()
         {
@@ -207,7 +209,8 @@ namespace Emberfront.UI.TacticalHUD
             if (_portraitCamera == null) return;
             var m = Emberfront.Gameplay.MatchController.Instance;
             bool over = m != null && m.IsOver;
-            if (!_isExpanded || over || contentPanel == null || !contentPanel.activeInHierarchy || _slideProgress < 0.05f)
+            bool localVisible = _isExpanded && contentPanel != null && contentPanel.activeInHierarchy && _slideProgress >= 0.05f;
+            if (over || (!localVisible && !ExternalPortraitRequested))
             {
                 if (_portraitCamera.enabled) _portraitCamera.enabled = false;
                 return;
@@ -515,10 +518,11 @@ namespace Emberfront.UI.TacticalHUD
                 _portraitRT = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32)
                 {
                     name = "MCP_CommanderPortrait_RT",
-                    antiAliasing = 2,   // perf: 4x -> 2x is not visible at this size
-                    filterMode = FilterMode.Bilinear,
-                    useMipMap = false,
-                    autoGenerateMips = false
+                    antiAliasing = 4,
+                    filterMode = FilterMode.Trilinear,
+                    anisoLevel = 4,
+                    useMipMap = true,
+                    autoGenerateMips = true
                 };
                 _portraitRT.Create();
             }

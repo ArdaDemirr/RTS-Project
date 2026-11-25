@@ -24,9 +24,12 @@ namespace Emberfront.UI.AiCommander
     /// </summary>
     public class AiCommanderPanel : MonoBehaviour
     {
-        const float Width = 540f;
-        const float TopMargin = 50f;      // below the top bar
-        const float BottomMargin = 470f;  // keeps the panel above the minimap / portrait strip / bottom HUD; content scrolls
+        const float Width = 620f;
+        const float TopMargin = 60f;      // flush below 60px TopBar
+        const float BottomMargin = 462f;  // extends slightly down while staying safely above GlobalQueueUI (top @ 456px)
+        const float PortraitWidth = 176f;
+        const float PortraitHeight = 132f;
+        const float HeaderLeft = PortraitWidth + 18f; // 8px margin + 176px portrait + 10px gap
 
         static readonly Color BgColor = new Color(0.08f, 0.07f, 0.06f, 0.96f);
         static readonly Color Gold = new Color(0.90f, 0.70f, 0.30f);
@@ -46,8 +49,9 @@ namespace Emberfront.UI.AiCommander
         RectTransform _rt;
         TMP_FontAsset _font;
         TMP_InputField _input;
-        Button _sendBtn, _cancelBtn;
-        TextMeshProUGUI _statusTxt, _hintTxt;
+        Button _sendBtn, _cancelBtn, _toggleTabBtn;
+        TextMeshProUGUI _statusTxt, _hintTxt, _toggleTabArrow;
+        RawImage _portraitView;
         RectTransform _content;
         ScrollRect _scroll;
 
@@ -161,6 +165,22 @@ namespace Emberfront.UI.AiCommander
             }
 
             if (_hintTxt != null) _hintTxt.color = _open ? Gold : Dim;
+            SyncSoldierPortrait();
+        }
+
+        void SyncSoldierPortrait()
+        {
+            var hud = TacticalHUDController.Instance;
+            var mcp = hud != null ? hud.McpViewport : null;
+            if (mcp == null) return;
+
+            bool needsRender = _open || _slide > 0.01f;
+            mcp.ExternalPortraitRequested = needsRender;
+            if (needsRender && _portraitView != null && _portraitView.texture != mcp.PortraitRenderTexture && mcp.PortraitRenderTexture != null)
+            {
+                _portraitView.texture = mcp.PortraitRenderTexture;
+                _portraitView.color = Color.white;
+            }
         }
 
         static bool IsTypingSomewhere()
@@ -177,19 +197,41 @@ namespace Emberfront.UI.AiCommander
             _open = !_open;
             if (_open) _rt.SetAsLastSibling();
             else if (_input != null) { _input.DeactivateInputField(); _inputFocused = false; }
+            UpdateToggleArrowGlyph();
+        }
+
+        void UpdateToggleArrowGlyph()
+        {
+            if (_toggleTabArrow != null)
+            {
+                _toggleTabArrow.text = _open ? ">" : "<";
+            }
         }
 
         void Apply()
         {
             float t = 1f - Mathf.Pow(1f - _slide, 3f);
-            _rt.anchoredPosition = new Vector2((1f - t) * (Width + 20f), (BottomMargin - TopMargin) * 0.5f);
+            _rt.anchoredPosition = new Vector2((1f - t) * Width, (BottomMargin - TopMargin) * 0.5f);
             bool vis = _slide > 0.001f;
             foreach (Transform c in transform)
-                if (c.gameObject != null && c.gameObject.activeSelf != vis && (c != _cancelBtn.transform)) c.gameObject.SetActive(vis);
-            if (!vis) _cancelBtn.gameObject.SetActive(false);
-            else _cancelBtn.gameObject.SetActive(_busy);
+            {
+                if (c == null) continue;
+                if (_toggleTabBtn != null && c == _toggleTabBtn.transform)
+                {
+                    if (!c.gameObject.activeSelf) c.gameObject.SetActive(true);
+                    continue;
+                }
+                if (_cancelBtn != null && c == _cancelBtn.transform) continue;
+                if (c.gameObject.activeSelf != vis) c.gameObject.SetActive(vis);
+            }
+            if (_cancelBtn != null)
+            {
+                if (!vis) _cancelBtn.gameObject.SetActive(false);
+                else _cancelBtn.gameObject.SetActive(_busy);
+            }
             var img = GetComponent<Image>();
             if (img != null) img.raycastTarget = vis;
+            UpdateToggleArrowGlyph();
         }
 
         // ── asking ─────────────────────────────────────────────────────────
@@ -423,6 +465,26 @@ namespace Emberfront.UI.AiCommander
             return string.IsNullOrWhiteSpace(message) ? tr : $"{tr} <size=85%>({message})</size>";
         }
 
+        static string HeadKeyForAction(AiAction action)
+        {
+            if (action == null || string.IsNullOrEmpty(action.action_type)) return LayaHeads.Army;
+            switch (action.action_type)
+            {
+                case "TRAIN_UNIT":
+                case "BUILD_STRUCTURE":
+                case "RESEARCH_TECH":
+                case "UPGRADE_AGE":
+                    return LayaHeads.Production;
+                case "GATHER_RESOURCE":
+                case "GARRISON_UNITS":
+                case "UNGARRISON_UNITS":
+                case "ASSIST_CONSTRUCTION":
+                    return LayaHeads.Workers;
+                default:
+                    return LayaHeads.Army;
+            }
+        }
+
         void BuildLayaCard()
         {
             var l = _laya;
@@ -431,25 +493,57 @@ namespace Emberfront.UI.AiCommander
             double sec = Math.Max(0.1, l.Ms / 1000.0);
             Header($"Laya · {sec.ToString("0.0", CultureInfo.InvariantCulture)} sn");
             if (!sure) Line(_llmWaiting ? "Laya emin değil — LLM düşünüyor…" : "Laya emin değil — ayrıntılı LLM önerisi aşağıda.", 14, _llmWaiting ? Yellow : Dim);
+
+            var rep = (_layaPending && _layaReport != null) ? _layaReport : null;
+            bool anyOk = false;
+            var shownErrorCodes = new HashSet<string>();
+
             foreach (var key in HeadKeys)
             {
                 string reason = l.Reason(key);
-                string r = string.IsNullOrWhiteSpace(reason) ? "" : $"\n    <size=85%><color=#B5AE9E>{reason}</color></size>";
-                Line($"<b>{LayaHeads.HeadTitle(key)}:</b> {LayaHeads.Label(l.Head(key))}{r}", 15, main);
+                var sb = new StringBuilder();
+                sb.Append($"<b>{LayaHeads.HeadTitle(key)}:</b> {LayaHeads.Label(l.Head(key))}");
+                if (!string.IsNullOrWhiteSpace(reason))
+                {
+                    sb.Append($"\n    <size=85%><color=#B5AE9E>{reason}</color></size>");
+                }
+
+                // Inline matching validation status right under its own head (no duplicate list below)
+                if (rep != null)
+                {
+                    foreach (var a in rep.Actions)
+                    {
+                        if (HeadKeyForAction(a.Action) != key) continue;
+                        if (a.Ok)
+                        {
+                            anyOk = true;
+                            sb.Append("\n    <size=85%><color=#73E673>[OK] Uygulanabilir</color></size>");
+                        }
+                        else
+                        {
+                            if (!string.IsNullOrEmpty(a.ErrorCode)) shownErrorCodes.Add(a.ErrorCode);
+                            sb.Append($"\n    <size=85%><color=#FF6659>[X] {TrReason(a.ErrorCode, a.Message)}</color></size>");
+                        }
+                    }
+                }
+
+                Line(sb.ToString(), 15, main);
             }
+
+            if (rep != null)
+            {
+                // Show plan-level issues only if not already explained by an inline action error
+                foreach (var i in rep.PlanIssues)
+                {
+                    if (!string.IsNullOrEmpty(i.Code) && shownErrorCodes.Contains(i.Code)) continue;
+                    Line($"[X] {TrReason(i.Code, i.Message)}", 13, Red);
+                }
+            }
+
             Line($"güven: {l.Confidence * 100:0}%   yenilik: {l.Novelty * 100:0}%", 13, Dim);
 
-            if (_layaPending && _layaReport != null)
+            if (rep != null)
             {
-                var rep = _layaReport;
-                foreach (var i in rep.PlanIssues) Line($"[X] {TrReason(i.Code, i.Message)}", 13, Red);
-                bool anyOk = false;
-                foreach (var a in rep.Actions)
-                {
-                    string what = a.Action != null ? a.Action.ToString() : "?";
-                    if (a.Ok) { anyOk = true; Line($"<color=#73E673>[OK]</color> {what}", 13, Color.white); }
-                    else Line($"<color=#FF6659>[X]</color> {what}\n    <color=#FF6659>{TrReason(a.ErrorCode, a.Message)}</color>", 13, Color.white);
-                }
                 var apply = MakeButton(_content, rep.IsValid ? "UYGULA" : "GEÇERLİ OLANLARI UYGULA", new Color(0.18f, 0.5f, 0.2f));
                 apply.gameObject.AddComponent<LayoutElement>().preferredHeight = 38;
                 apply.interactable = rep.SchemaOk && anyOk;
@@ -805,31 +899,71 @@ namespace Emberfront.UI.AiCommander
         {
             _rt.anchorMin = new Vector2(1, 0); _rt.anchorMax = new Vector2(1, 1); _rt.pivot = new Vector2(1, 0.5f);
             _rt.sizeDelta = new Vector2(Width, -(TopMargin + BottomMargin));
-            _rt.anchoredPosition = new Vector2(Width + 20f, (BottomMargin - TopMargin) * 0.5f);
+            _rt.anchoredPosition = new Vector2(Width, (BottomMargin - TopMargin) * 0.5f);
             var bg = gameObject.AddComponent<Image>();
             bg.color = BgColor;
 
-            var title = NewText(transform, "Title", 20, Gold, FontStyles.Bold);
-            Strip(title.rectTransform, 6, 30, 12, 50);
-            title.text = "AI KOMUTAN   <size=60%><color=#B5AE9E>[K] kapat</color></size>";
-            title.enableAutoSizing = true; title.fontSizeMin = 12f; title.fontSizeMax = 20f; title.textWrappingMode = TextWrappingModes.NoWrap;
+            // Collapsible arrow tab docked on the left outer edge of the panel (always visible on right edge when closed)
+            _toggleTabBtn = MakeButton(transform, "<", new Color(0.14f, 0.12f, 0.10f, 0.96f));
+            _toggleTabBtn.gameObject.name = "ToggleArrowTab";
+            var tabRt = (RectTransform)_toggleTabBtn.transform;
+            tabRt.anchorMin = new Vector2(0f, 1f);
+            tabRt.anchorMax = new Vector2(0f, 1f);
+            tabRt.pivot = new Vector2(1f, 1f);
+            tabRt.anchoredPosition = new Vector2(0f, -10f);
+            tabRt.sizeDelta = new Vector2(28f, 68f);
+            _toggleTabArrow = _toggleTabBtn.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (_toggleTabArrow != null)
+            {
+                _toggleTabArrow.fontSize = 20f;
+                _toggleTabArrow.color = Gold;
+            }
+            _toggleTabBtn.onClick.AddListener(Toggle);
+
+            // Top-left 3D Soldier Portrait Viewport (live RenderTexture shared from McpViewportUI)
+            var portFrame = new GameObject("SoldierPortraitFrame", typeof(RectTransform), typeof(Image));
+            portFrame.transform.SetParent(transform, false);
+            var pfRt = (RectTransform)portFrame.transform;
+            pfRt.anchorMin = new Vector2(0f, 1f);
+            pfRt.anchorMax = new Vector2(0f, 1f);
+            pfRt.pivot = new Vector2(0f, 1f);
+            pfRt.anchoredPosition = new Vector2(8f, -6f);
+            pfRt.sizeDelta = new Vector2(PortraitWidth, PortraitHeight);
+            var pfImg = portFrame.GetComponent<Image>();
+            pfImg.color = new Color(0.32f, 0.27f, 0.18f, 0.95f);
+            pfImg.raycastTarget = false;
+
+            var portGo = new GameObject("SoldierPortraitRaw", typeof(RectTransform), typeof(RawImage));
+            portGo.transform.SetParent(portFrame.transform, false);
+            Stretch((RectTransform)portGo.transform, 2f, 2f, 2f, 2f);
+            _portraitView = portGo.GetComponent<RawImage>();
+            _portraitView.color = new Color(0.12f, 0.14f, 0.12f, 1f);
+            _portraitView.raycastTarget = false;
+
+            // Top-right header strip (no "AI KOMUTAN" title — only "[K] kapat" + X button)
+            var title = NewText(transform, "Title", 13, Dim, FontStyles.Normal);
+            Strip(title.rectTransform, 6, 26, HeaderLeft, 48);
+            title.text = "[K] kapat";
+            title.alignment = TextAlignmentOptions.MidlineLeft;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
 
             var closeBtn = MakeButton(transform, "X", new Color(0.35f, 0.15f, 0.12f));
-            FixedRight((RectTransform)closeBtn.transform, 6, 30, 8, 36);
-            closeBtn.onClick.AddListener(() => _open = false);
+            FixedRight((RectTransform)closeBtn.transform, 6, 26, 8, 32);
+            closeBtn.onClick.AddListener(() => { _open = false; UpdateToggleArrowGlyph(); });
 
+            // Compact question input row right next to the 3D soldier portrait
             var inGo = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
             inGo.transform.SetParent(transform, false);
-            Strip((RectTransform)inGo.transform, 44, 40, 8, 100);
+            Strip((RectTransform)inGo.transform, 38, 36, HeaderLeft, 100);
             inGo.GetComponent<Image>().color = new Color(0.16f, 0.15f, 0.13f, 1f);
             var area = new GameObject("Area", typeof(RectTransform), typeof(RectMask2D));
             area.transform.SetParent(inGo.transform, false);
             Stretch((RectTransform)area.transform, 8, 4, 8, 4);
-            var ph = NewText(area.transform, "Placeholder", 15, Dim, FontStyles.Italic);
+            var ph = NewText(area.transform, "Placeholder", 14, Dim, FontStyles.Italic);
             Stretch(ph.rectTransform, 0, 0, 0, 0);
             ph.text = "Sorunuzu yazın...";
             ph.alignment = TextAlignmentOptions.MidlineLeft;
-            var tx = NewText(area.transform, "Text", 15, Color.white, FontStyles.Normal);
+            var tx = NewText(area.transform, "Text", 14, Color.white, FontStyles.Normal);
             Stretch(tx.rectTransform, 0, 0, 0, 0);
             tx.alignment = TextAlignmentOptions.MidlineLeft;
             _input = inGo.GetComponent<TMP_InputField>();
@@ -843,20 +977,20 @@ namespace Emberfront.UI.AiCommander
             _input.onSubmit.AddListener(OnSubmitText);
 
             _sendBtn = MakeButton(transform, "GÖNDER", new Color(0.55f, 0.4f, 0.12f));
-            FixedRight((RectTransform)_sendBtn.transform, 44, 40, 8, 86);
+            FixedRight((RectTransform)_sendBtn.transform, 38, 36, 8, 86);
             _sendBtn.onClick.AddListener(OnSend);
 
-            _statusTxt = NewText(transform, "Status", 14, Yellow, FontStyles.Normal);
-            Strip(_statusTxt.rectTransform, 90, 28, 12, 110);
+            _statusTxt = NewText(transform, "Status", 13.5f, Yellow, FontStyles.Normal);
+            Strip(_statusTxt.rectTransform, 80, 28, HeaderLeft, 104);
             _statusTxt.alignment = TextAlignmentOptions.MidlineLeft;
             _cancelBtn = MakeButton(transform, "İPTAL", new Color(0.5f, 0.2f, 0.15f));
-            FixedRight((RectTransform)_cancelBtn.transform, 90, 28, 8, 90);
+            FixedRight((RectTransform)_cancelBtn.transform, 80, 28, 8, 90);
             _cancelBtn.onClick.AddListener(OnCancel);
             _cancelBtn.gameObject.SetActive(false);
 
             var sv = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
             sv.transform.SetParent(transform, false);
-            Stretch((RectTransform)sv.transform, 8, 8, 8, 122);
+            Stretch((RectTransform)sv.transform, 8, 8, 8, 144);
             var vp = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
             vp.transform.SetParent(sv.transform, false);
             Stretch((RectTransform)vp.transform, 0, 0, 0, 0);
