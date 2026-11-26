@@ -25,6 +25,7 @@ namespace Emberfront.Gameplay
         private Transform _ringTransform;
         private bool _usingVfxPrefab;
         private bool _isPersistentBeacon;
+        private float _scaleMultiplier = 1f;
         private Vector3 _destination;
         private readonly List<Unit> _trackedUnits = new List<Unit>();
         private float _arrivalRadius = 2.5f;
@@ -33,7 +34,7 @@ namespace Emberfront.Gameplay
         /// <summary>Number of ring meshes in the ping (outer + inner ripple, or VFX children).</summary>
         public int RingCount => transform.childCount;
 
-        public static GroundMarker Spawn(Vector3 position, Color? color = null)
+        public static GroundMarker Spawn(Vector3 position, Color? color = null, float scaleMultiplier = 1f)
         {
             var go = new GameObject("GroundMarker_Ping");
             // Slightly above ground to prevent z-fighting
@@ -44,6 +45,7 @@ namespace Emberfront.Gameplay
             {
                 marker.markerColor = color.Value;
             }
+            marker._scaleMultiplier = Mathf.Max(0.4f, scaleMultiplier);
             marker.EnsureBuilt();   // idempotent; also covers contexts where Awake has not run (EditMode)
             return marker;
         }
@@ -99,28 +101,47 @@ namespace Emberfront.Gameplay
                 duration = _isPersistentBeacon ? MaxBeaconLifetime : 0.95f;
 
                 bool isAttackRed = !_isPersistentBeacon && markerColor.r > 0.7f && markerColor.g < 0.4f;
-                Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : MoveGoldColor;
+                // Keep golden-yellow for move beacons; preserve vivid HDR red/green/cyan/gold for target clicks
+                Color boldRingTint;
+                if (_isPersistentBeacon)
+                {
+                    boldRingTint = new Color(1.6f, 1.40f, 0.20f, 1.0f);
+                }
+                else if (isAttackRed)
+                {
+                    boldRingTint = new Color(1.9f, 0.24f, 0.18f, 1.0f);
+                }
+                else
+                {
+                    boldRingTint = new Color(
+                        Mathf.Clamp(markerColor.r * 1.65f, 0.15f, 1.8f),
+                        Mathf.Clamp(markerColor.g * 1.65f, 0.15f, 1.8f),
+                        Mathf.Clamp(markerColor.b * 1.65f, 0.15f, 1.8f),
+                        1.0f);
+                }
 
-                // 1. Tight, bold expanding ground shockwave ring (2 layered rings for punchy visibility on grass)
+                // 1. Tight, bold expanding ground shockwave ring (scaled up for buildings/units/nodes so never hidden inside meshes)
                 if (cat.moveMarkerRingPrefab != null)
                 {
-                    Color boldRingTint = isAttackRed
-                        ? new Color(1.6f, 0.28f, 0.22f, 1.0f)
-                        : new Color(1.6f, 1.40f, 0.20f, 1.0f);
-
-                    float[] ringScales = { 0.60f, 0.48f };
+                    float[] ringScales = _isPersistentBeacon
+                        ? new[] { 0.60f, 0.48f }
+                        : new[] { 0.68f * _scaleMultiplier, 0.56f * _scaleMultiplier, 0.44f * _scaleMultiplier };
                     for (int rIdx = 0; rIdx < ringScales.Length; rIdx++)
                     {
                         var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
-                        ring.name = rIdx == 0 ? "MoveRing_VFX" : "MoveRingInner_VFX";
-                        ring.transform.localPosition = new Vector3(0f, 0.14f + rIdx * 0.02f, 0f);
+                        ring.name = rIdx == 0 ? "MoveRing_VFX" : $"MoveRingInner_{rIdx}_VFX";
+                        ring.transform.localPosition = new Vector3(0f, 0.16f + rIdx * 0.02f, 0f);
                         ring.transform.localScale = Vector3.one * ringScales[rIdx];
                         foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
                         {
                             var main = ps.main;
                             main.startColor = boldRingTint;
-                            main.simulationSpeed = 1.35f;
+                            main.simulationSpeed = _isPersistentBeacon ? 1.35f : 1.15f;
                             main.loop = false;
+                        }
+                        foreach (var r in ring.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                        {
+                            r.sortingFudge = -2f;
                         }
                         if (_isPersistentBeacon) Destroy(ring, 1.1f);
                     }
