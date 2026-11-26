@@ -22,10 +22,12 @@ namespace Emberfront.Gameplay
 
         [Header("Master Settings")]
         [Range(0f, 1f)]
-        [SerializeField] private float masterVolume = 0.75f;
+        [SerializeField] private float masterVolume = 1.0f;
         [SerializeField] private bool voiceEnabled = true;
 
         [Header("Cooldowns (Seconds)")]
+        [SerializeField] private float selectCooldown = 0.35f;
+        [SerializeField] private float commandCooldown = 0.35f;
         [SerializeField] private float attackCooldown = 0.35f;
         [SerializeField] private float hitCooldown = 0.12f;
         [SerializeField] private float deathCooldown = 0.15f;
@@ -34,6 +36,8 @@ namespace Emberfront.Gameplay
         private int _poolIndex = 0;
         private const int PoolSize = 6;
 
+        private float _lastSelectTime = -999f;
+        private float _lastCommandTime = -999f;
         private float _lastAttackTime = -999f;
         private float _lastHitTime = -999f;
         private float _lastDeathTime = -999f;
@@ -134,8 +138,22 @@ namespace Emberfront.Gameplay
 
         public void PlaySelectionVoice(Unit unit = null)
         {
-            // Human voice lines for selection are reserved for custom developer voiceovers (Arda).
-            // Only trigger gentle horse snort if a cavalry unit is selected.
+            if (!voiceEnabled) return;
+
+            if (unit != null && Time.unscaledTime - _lastSelectTime >= selectCooldown)
+            {
+                var voiceCatalog = UnitVoiceCatalog.Instance;
+                if (voiceCatalog != null)
+                {
+                    var clip = voiceCatalog.GetRandomClip(unit.UnitId, UnitVoiceCategory.Select);
+                    if (clip != null)
+                    {
+                        _lastSelectTime = Time.unscaledTime;
+                        PlayClip(clip, 1.0f);
+                    }
+                }
+            }
+
             if (unit != null && CavalryAudioService.IsCavalry(unit) && Random.value < 0.35f)
             {
                 if (CavalryAudioService.Instance != null)
@@ -147,22 +165,139 @@ namespace Emberfront.Gameplay
 
         private void HandleCommandResult(GameCommand cmd, CommandResult result)
         {
-            if (cmd == null || cmd.Issuer != GameAuthority.LocalSlot || !result.Ok) return;
+            if (!voiceEnabled || cmd == null || cmd.Issuer != GameAuthority.LocalSlot || !result.Ok) return;
 
-            var catalog = SoundEffectCatalog.Instance;
-            if (catalog == null) return;
+            var voiceCatalog = UnitVoiceCatalog.Instance;
+            Unit speaker = ResolveSpeakerUnit(cmd);
+            string unitId = speaker != null ? speaker.UnitId : "worker";
 
-            // Movement and selection voices are reserved for custom voice recordings.
-            // Attack war cries (naralar) are active for aggressive combat response:
-            if (cmd.Type == CommandType.Attack)
+            switch (cmd.Type)
             {
-                if (Time.time - _lastAttackTime >= attackCooldown)
+                case CommandType.Move:
+                    if (voiceCatalog != null && Time.unscaledTime - _lastCommandTime >= commandCooldown)
+                    {
+                        var moveClip = voiceCatalog.GetRandomClip(unitId, UnitVoiceCategory.Move);
+                        if (moveClip != null)
+                        {
+                            _lastCommandTime = Time.unscaledTime;
+                            PlayClip(moveClip, 1.0f);
+                        }
+                    }
+                    break;
+
+                case CommandType.Attack:
+                    if (Time.unscaledTime - _lastAttackTime >= attackCooldown)
+                    {
+                        _lastAttackTime = Time.unscaledTime;
+                        AudioClip atkClip = voiceCatalog != null ? voiceCatalog.GetRandomClip(unitId, UnitVoiceCategory.Attack) : null;
+                        if (atkClip == null && SoundEffectCatalog.Instance != null)
+                        {
+                            atkClip = SoundEffectCatalog.Instance.GetRandomMaleAttack();
+                        }
+                        PlayClip(atkClip, 0.98f);
+                    }
+                    break;
+
+                case CommandType.Gather:
+                    if (voiceCatalog != null && Time.unscaledTime - _lastCommandTime >= commandCooldown)
+                    {
+                        var gatherCat = ResolveGatherCategory(cmd as GatherCommand);
+                        var gatherClip = voiceCatalog.GetRandomClip(unitId, gatherCat);
+                        if (gatherClip != null)
+                        {
+                            _lastCommandTime = Time.unscaledTime;
+                            PlayClip(gatherClip, 0.95f);
+                        }
+                    }
+                    break;
+
+                case CommandType.Build:
+                case CommandType.BuildLine:
+                    if (voiceCatalog != null && Time.unscaledTime - _lastCommandTime >= commandCooldown)
+                    {
+                        var buildClip = voiceCatalog.GetRandomClip(unitId, UnitVoiceCategory.Build);
+                        if (buildClip != null)
+                        {
+                            _lastCommandTime = Time.unscaledTime;
+                            PlayClip(buildClip, 0.95f);
+                        }
+                    }
+                    break;
+
+                case CommandType.Repair:
+                    if (voiceCatalog != null && Time.unscaledTime - _lastCommandTime >= commandCooldown)
+                    {
+                        var repairCat = ResolveRepairCategory(cmd as RepairCommand);
+                        var repairClip = voiceCatalog.GetRandomClip(unitId, repairCat);
+                        if (repairClip != null)
+                        {
+                            _lastCommandTime = Time.unscaledTime;
+                            PlayClip(repairClip, 0.95f);
+                        }
+                    }
+                    break;
+            }
+        }
+
+        private static Unit ResolveSpeakerUnit(GameCommand cmd)
+        {
+            Emberfront.Core.EntityId[] ids = null;
+            if (cmd is MoveCommand mc) ids = mc.Units;
+            else if (cmd is AttackCommand ac) ids = ac.Units;
+            else if (cmd is GatherCommand gc) ids = gc.Workers;
+            else if (cmd is BuildCommand bc) ids = bc.Workers;
+            else if (cmd is BuildLineCommand blc) ids = blc.Workers;
+            else if (cmd is RepairCommand rc) ids = rc.Workers;
+
+            if (ids != null && ids.Length > 0)
+            {
+                for (int i = 0; i < ids.Length; i++)
                 {
-                    _lastAttackTime = Time.time;
-                    AudioClip clip = catalog.GetRandomMaleAttack();
-                    PlayClip(clip, 0.95f);
+                    var u = EntityRegistry.Resolve<Unit>(ids[i]);
+                    if (u != null && IsHumanUnit(u))
+                    {
+                        return u;
+                    }
                 }
             }
+
+            var selMgr = SelectionManager.Instance;
+            if (selMgr != null && selMgr.PrimarySelected != null && selMgr.PrimarySelected.TryGetComponent<Unit>(out var primary) && IsHumanUnit(primary))
+            {
+                return primary;
+            }
+            return null;
+        }
+
+        private static UnitVoiceCategory ResolveGatherCategory(GatherCommand gc)
+        {
+            if (gc == null) return UnitVoiceCategory.Move;
+            ResourceNode node = EntityRegistry.Resolve<ResourceNode>(gc.Node);
+            if (node == null)
+            {
+                var b = EntityRegistry.Resolve<Building>(gc.Node);
+                if (b != null)
+                {
+                    node = b.GetComponentInChildren<ResourceNode>();
+                }
+            }
+            if (node == null) return UnitVoiceCategory.Move;
+
+            if (node.ResourceType == ResourceType.Wood) return UnitVoiceCategory.GatherWood;
+            if (node.ResourceType == ResourceType.Gold || node.ResourceType == ResourceType.Stone) return UnitVoiceCategory.GatherMine;
+            if (node.IsFarmField) return UnitVoiceCategory.GatherFarm;
+            if (node.NodeDefId == "food_carcass" || node.GetComponent<AnimalAI>() != null) return UnitVoiceCategory.GatherHunt;
+            return UnitVoiceCategory.GatherFarm;
+        }
+
+        private static UnitVoiceCategory ResolveRepairCategory(RepairCommand rc)
+        {
+            if (rc != null)
+            {
+                var b = EntityRegistry.Resolve<Building>(rc.Building);
+                if (b != null) return b.IsConstructed ? UnitVoiceCategory.Repair : UnitVoiceCategory.Build;
+            }
+            return UnitVoiceCategory.Repair;
         }
 
         private void HandleUnitDamaged(Unit victim, int damage, Unit attacker)

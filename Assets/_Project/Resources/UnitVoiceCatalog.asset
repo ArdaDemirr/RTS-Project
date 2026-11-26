@@ -1,0 +1,380 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6aaa4179ecf97294bbf3f99f90b757c2, type: 3}
+  m_Name: UnitVoiceCatalog
+  m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.UnitVoiceCatalog
+  unitSets:
+  - unitId: worker
+    selectClips:
+    - {fileID: 8300000, guid: 794b54ae303ad1948b95c1169fb5e639, type: 3}
+    - {fileID: 8300000, guid: 9ce2e421f2365c94aab51ddb5850cc93, type: 3}
+    - {fileID: 8300000, guid: 73048a2f46d729a408db1e3c05ec13cb, type: 3}
+    - {fileID: 8300000, guid: 273772ce821dde34089348fa80bb4b50, type: 3}
+    - {fileID: 8300000, guid: d790ae4dd81d1b14fbbb2a3e8d1b14b7, type: 3}
+    - {fileID: 8300000, guid: 44b1a2b4bbda5c44da9a168d10df8cee, type: 3}
+    - {fileID: 8300000, guid: 184677faab55cd24396e0c99d63483a5, type: 3}
+    - {fileID: 8300000, guid: 477b1d935c5685f4aa71726346d2c648, type: 3}
+    - {fileID: 8300000, guid: 99aa8d004a1fb684fb4bc48103affd6d, type: 3}
+    - {fileID: 8300000, guid: f62ea7826e17e274e8a4c8b19ed3001c, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: 721f73bf184fe864c807ab21aff5d08f, type: 3}
+    - {fileID: 8300000, guid: cf3b3ff47e1748c43a10f92c52510695, type: 3}
+    - {fileID: 8300000, guid: a0189de9fbfccb343abf23db62a0db0e, type: 3}
+    - {fileID: 8300000, guid: b696fe3966703a14e96d57f4dc1f8ad9, type: 3}
+    - {fileID: 8300000, guid: 9ff4cdb1bd0bc6f41a28b2c542d54d29, type: 3}
+    - {fileID: 8300000, guid: 3b3820a414482d347bcb082b27f9a32c, type: 3}
+    - {fileID: 8300000, guid: 0e102fcf0dc29d0459a9b81a7806f1d9, type: 3}
+    - {fileID: 8300000, guid: 860c1a0c77b02884b9a383b5c22dafda, type: 3}
+    - {fileID: 8300000, guid: afa12419bce38c34ba70c5bfb9167016, type: 3}
+    - {fileID: 8300000, guid: 9583b257283342a41bbf6c45cbf82554, type: 3}
+    - {fileID: 8300000, guid: 5dece87d3679c4e47b978e8072da19aa, type: 3}
+    - {fileID: 8300000, guid: e63bfe11d68783543854d10c02ad073f, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: f892e59e072fa8844b348426f5934e5e, type: 3}
+    gatherWoodClips:
+    - {fileID: 8300000, guid: 3b640f2243aff4149a7fcd32e281da40, type: 3}
+    gatherMineClips:
+    - {fileID: 8300000, guid: 68505da0f051fde4d87b0a56d4f3fd42, type: 3}
+    gatherHuntClips:
+    - {fileID: 8300000, guid: a497ee78172a987498da5c5aea9def21, type: 3}
+    gatherFarmClips:
+    - {fileID: 8300000, guid: 589103fbe184c5845a0fb06d9ad01e52, type: 3}
+    buildClips:
+    - {fileID: 8300000, guid: a9cd6e1304a55a347ae2d8e452ff6227, type: 3}
+    repairClips:
+    - {fileID: 8300000, guid: 2be05097871104548a8fdd7b92538b15, type: 3}
+  - unitId: spearman
+    selectClips:
+    - {fileID: 8300000, guid: 3cd605fa1e49bc24ab188be2698051ad, type: 3}
+    - {fileID: 8300000, guid: cebd06d2fde9eef4f8f31c41e1c95727, type: 3}
+    - {fileID: 8300000, guid: 80e892fe4e2fa2e40aa2c4ce5ba8be92, type: 3}
+    - {fileID: 8300000, guid: d56fdd95b1501d0419f99425ef0f397a, type: 3}
+    - {fileID: 8300000, guid: 86bebf565893bc34380c2a2017b5f43a, type: 3}
+    - {fileID: 8300000, guid: f1e55884838fda84a8f82becbb3b1693, type: 3}
+    - {fileID: 8300000, guid: e910f8ee4b34db6419cb023ad66a9628, type: 3}
+    - {fileID: 8300000, guid: 6cfb61335a721f847bbc2b46c8cedda6, type: 3}
+    - {fileID: 8300000, guid: 072b55171e2b90f45a0e73a9ef4126a0, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: e7138278b44217b4aa535c25971e27e7, type: 3}
+    - {fileID: 8300000, guid: 6ff61586a68237d438f5e44990052932, type: 3}
+    - {fileID: 8300000, guid: 6d1de1bb20fc7d24f9b6dca36af0f525, type: 3}
+    - {fileID: 8300000, guid: ff0b6e4d0bb53164cb555f0fc49a89a6, type: 3}
+    - {fileID: 8300000, guid: 508b52b669d6e55499fc0ff94165437b, type: 3}
+    - {fileID: 8300000, guid: 9e13bdfd3c05d4d4db6d1488af48ddbd, type: 3}
+    - {fileID: 8300000, guid: 94b37f52c68c9fb42871e16fa0bdbd16, type: 3}
+    - {fileID: 8300000, guid: 6d618988b790a9a44bbd45001a0c3a49, type: 3}
+    - {fileID: 8300000, guid: 38fc15ec239d20f4a97837998cea1215, type: 3}
+    - {fileID: 8300000, guid: 7327e105de7875641bff1f5650c6abb1, type: 3}
+    - {fileID: 8300000, guid: 28eaf9ae6b0a09343a825e878e1c7c02, type: 3}
+    - {fileID: 8300000, guid: 5d7ec9e02e95d994a8bd3466c79c393d, type: 3}
+    - {fileID: 8300000, guid: 024abab013aa0c9498deb3dce57033fd, type: 3}
+    - {fileID: 8300000, guid: 1fd2f9dfb8b6e8547a28020aad2a7494, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: e5f515be0fd33524fae8135d22c7b6ed, type: 3}
+    - {fileID: 8300000, guid: 84a0be8ee78f2c34b83cff2725fef5d8, type: 3}
+    - {fileID: 8300000, guid: cce87968ccfb3244cbed875657bbcc6a, type: 3}
+    - {fileID: 8300000, guid: 110321476608a4c40a6ab459d0b23ea5, type: 3}
+    - {fileID: 8300000, guid: dc0321b31123b2042a403eb48e154245, type: 3}
+    - {fileID: 8300000, guid: ee02c791a904c934f934957a2df81779, type: 3}
+    - {fileID: 8300000, guid: 7283a34dec6fcff41bd55f037c95666f, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: swordsman
+    selectClips:
+    - {fileID: 8300000, guid: 6d8594ad908019f4cb27f022eb274885, type: 3}
+    - {fileID: 8300000, guid: 6745b92d323bcdf49ae93e6b8f64fe51, type: 3}
+    - {fileID: 8300000, guid: e6dcb6cc720e462468aa3bcc936da222, type: 3}
+    - {fileID: 8300000, guid: b8a318ad4e957264aafc026aa7ddfceb, type: 3}
+    - {fileID: 8300000, guid: bc563a09d00dff44d94a0542a38da684, type: 3}
+    - {fileID: 8300000, guid: b11aeafa86f06954fa07d6b566b3e5ff, type: 3}
+    - {fileID: 8300000, guid: c8ba9fabd12dae44382fe35298b9533f, type: 3}
+    - {fileID: 8300000, guid: 62826da2464d26a4cadb20fb92db8c35, type: 3}
+    - {fileID: 8300000, guid: 991c73805b4e7134fbce8c6db09d172e, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: eeeca5d93f26cb84293f9b9e79a385db, type: 3}
+    - {fileID: 8300000, guid: a73c873622239ac40a9ca1d0e6c40ab7, type: 3}
+    - {fileID: 8300000, guid: f9ebed4ddfb549948b3bc21ef9c4b00c, type: 3}
+    - {fileID: 8300000, guid: c965e5724efbca8469001149fc6e12e9, type: 3}
+    - {fileID: 8300000, guid: 6e2403d07607d3b41ac7e3f5d68e794d, type: 3}
+    - {fileID: 8300000, guid: 7f653aa080b6f30418688fc5efd6ff7b, type: 3}
+    - {fileID: 8300000, guid: ebfda8e83f92fbe48833a46cf04201f6, type: 3}
+    - {fileID: 8300000, guid: d06d69178b1b350448c93eef4f983963, type: 3}
+    - {fileID: 8300000, guid: 25d87de8723ee9d48afeb0dd0ed83684, type: 3}
+    - {fileID: 8300000, guid: 383ef80d8982c7b4e980cecc4ff47343, type: 3}
+    - {fileID: 8300000, guid: 464f01ce8ff0ee74ab7a388579ca869d, type: 3}
+    - {fileID: 8300000, guid: 5fdb9d1f80eb5ed4798ab3768c4f04b8, type: 3}
+    - {fileID: 8300000, guid: d416326218dd0db4d8bbe7e08dc0dd3f, type: 3}
+    - {fileID: 8300000, guid: a78ae0cdf0cfa6040bce5f44e2e23f75, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: 08282538adae01b44849666c680ab369, type: 3}
+    - {fileID: 8300000, guid: 9fb7db91a60b431408ae4709e60b2014, type: 3}
+    - {fileID: 8300000, guid: 3c8eae3b5df358f47bb9934dd01c353d, type: 3}
+    - {fileID: 8300000, guid: 7c82c036ff20ff04a8e613f5677e332b, type: 3}
+    - {fileID: 8300000, guid: 86e8c77c6f818e649bd794bd9a01d13f, type: 3}
+    - {fileID: 8300000, guid: 16005b577cc4a4048866d4719a624787, type: 3}
+    - {fileID: 8300000, guid: 4ac68c97e3c05e64daaa010719e82477, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: archer
+    selectClips:
+    - {fileID: 8300000, guid: b91803e46f6ab364d9280af054a65729, type: 3}
+    - {fileID: 8300000, guid: 93b6d2b9976f6f34a892647e90401fb1, type: 3}
+    - {fileID: 8300000, guid: 73b937bf2636f22438185bf3529e52bc, type: 3}
+    - {fileID: 8300000, guid: f57cde4482b497346bcd049a22eaebd9, type: 3}
+    - {fileID: 8300000, guid: 1a0359b2626aec04a92b35020b67d080, type: 3}
+    - {fileID: 8300000, guid: 081cf33a8eacdfd489097b48c2d6f214, type: 3}
+    - {fileID: 8300000, guid: 829c579322870e942b452ddd842a4564, type: 3}
+    - {fileID: 8300000, guid: e44759b7fa5b05f4b856d6abdb7e4246, type: 3}
+    - {fileID: 8300000, guid: 278b6ed5a168e8d4a91d230b2cbb7570, type: 3}
+    - {fileID: 8300000, guid: a2ffb1758dbf07747b31cb67a008b1c6, type: 3}
+    - {fileID: 8300000, guid: 99c4d5f6f7e705041be41ef4e151e164, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: 0d9a0ca0cb4b1474ca084f14490fb89f, type: 3}
+    - {fileID: 8300000, guid: 0dc7d08de8c1f264f819a4c9eb512206, type: 3}
+    - {fileID: 8300000, guid: 5c985ec29e1b14b41a3643c683775ac1, type: 3}
+    - {fileID: 8300000, guid: e06bf42076616cf4b9b76a11f7e3d885, type: 3}
+    - {fileID: 8300000, guid: 19a8ae33ee532ae4f83f6a3bfb5bdfb8, type: 3}
+    - {fileID: 8300000, guid: 11c927676ec908a48b2e296750cb459b, type: 3}
+    - {fileID: 8300000, guid: 8f53e4562e6f15545badce78d6949b78, type: 3}
+    - {fileID: 8300000, guid: 1b37254e7bdc13846b9112f8bf524b71, type: 3}
+    - {fileID: 8300000, guid: a5c8344d334a6774e83a5cd0697aad88, type: 3}
+    - {fileID: 8300000, guid: 0152df07cd8cd8644852655687659763, type: 3}
+    - {fileID: 8300000, guid: b950f78a24f52e44f9719e0377d2a20d, type: 3}
+    - {fileID: 8300000, guid: bf5094e890bd63b43ba2fc060d5e801e, type: 3}
+    - {fileID: 8300000, guid: 1cdc687d305ebfc47b544d972bd426e0, type: 3}
+    - {fileID: 8300000, guid: 6731384cfeda1dc46a1eae7c371ee67d, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: 799b594cc8f024b47a5fc520284467b6, type: 3}
+    - {fileID: 8300000, guid: a58d61e1e287611469055bbeab73e7d7, type: 3}
+    - {fileID: 8300000, guid: a4467f5ee1e9ff54f842aa6ded067aef, type: 3}
+    - {fileID: 8300000, guid: 3fa8ba5c2266f63468fca7be5cabe9e5, type: 3}
+    - {fileID: 8300000, guid: 02177679b7b8fa44c92968829cc0cb89, type: 3}
+    - {fileID: 8300000, guid: 1bc4286e74d090440a0ebf553fc7eedd, type: 3}
+    - {fileID: 8300000, guid: 5359b15b4d8ef7549b2392726561fb31, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: rifleman
+    selectClips:
+    - {fileID: 8300000, guid: ee456316ffc0f5f4aa8cb0c44ebfcdb7, type: 3}
+    - {fileID: 8300000, guid: 13f2fd33b84ce974bacc03a56769564f, type: 3}
+    - {fileID: 8300000, guid: 768e9849c28f71e4582f4f06760159ff, type: 3}
+    - {fileID: 8300000, guid: 7d1a2a94e928d504eab4d7188e1c50d7, type: 3}
+    - {fileID: 8300000, guid: 8abe32732493e7b40b86fd8068c067db, type: 3}
+    - {fileID: 8300000, guid: a01bf618615e2a943a1d089117dc5284, type: 3}
+    - {fileID: 8300000, guid: 9a500d392abf5304bb92a669f6b5fecf, type: 3}
+    - {fileID: 8300000, guid: 616d38b8490de7a48af5c4ba468df5c3, type: 3}
+    - {fileID: 8300000, guid: 11dfcb1ebb3bce24ab5395b7e6282798, type: 3}
+    - {fileID: 8300000, guid: cd50ebb605c94374492386820d7104f2, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: a0f53e77d639ce246ae42aa9d76d4010, type: 3}
+    - {fileID: 8300000, guid: 74e2facc35fb7ea49852b9e11582dfbe, type: 3}
+    - {fileID: 8300000, guid: c271b3a2483207345a6e17e7be36242a, type: 3}
+    - {fileID: 8300000, guid: 49aeb83e84c87924c9be867a0be89783, type: 3}
+    - {fileID: 8300000, guid: d6950084e5eac014c93b19682613989c, type: 3}
+    - {fileID: 8300000, guid: 964a6469ae7e33c47833058a9f62d24d, type: 3}
+    - {fileID: 8300000, guid: e41e03716ce7e4049b4655ef23af541d, type: 3}
+    - {fileID: 8300000, guid: 0e0e094ac570c7d4c8eea047cfb9e1e3, type: 3}
+    - {fileID: 8300000, guid: 63b96e88f943c954d8122947dd24e058, type: 3}
+    - {fileID: 8300000, guid: 980c688517e143442b2de115d52b74ac, type: 3}
+    - {fileID: 8300000, guid: 786a3d8ca5959e14ba547a0f932720c9, type: 3}
+    - {fileID: 8300000, guid: 124abf3dccf397249a00237572106e2a, type: 3}
+    - {fileID: 8300000, guid: bc1142a510867734a96df841d49b21e1, type: 3}
+    - {fileID: 8300000, guid: 55229eec8dff7cb4aa15588cf3066188, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: 0854ce38becdd314eb42eadff6b93296, type: 3}
+    - {fileID: 8300000, guid: 0145a8b717315f84e866d4ff86439725, type: 3}
+    - {fileID: 8300000, guid: f589df5e97c736a4fb358e7a50ba4dce, type: 3}
+    - {fileID: 8300000, guid: 8b448d2e03111504db98d82a2819862e, type: 3}
+    - {fileID: 8300000, guid: 3943229ae52383f4780f82bf6b6da928, type: 3}
+    - {fileID: 8300000, guid: 47719166e461ffb41aa37ac1f368b64b, type: 3}
+    - {fileID: 8300000, guid: 106da36f001222349b1ec1ae7cebc8d5, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: cavalry
+    selectClips:
+    - {fileID: 8300000, guid: adb8c7a46e19b0748a76f12cd12eaa13, type: 3}
+    - {fileID: 8300000, guid: a2d81a19d2987c3468444b697d2418ab, type: 3}
+    - {fileID: 8300000, guid: 2d351ffcd4dcf234b8a5c0ee03133416, type: 3}
+    - {fileID: 8300000, guid: 5ede424f28e75984cb4c38b4e86d6611, type: 3}
+    - {fileID: 8300000, guid: 67e8526181358d44c97b69eface56ebf, type: 3}
+    - {fileID: 8300000, guid: 8a412d1d8e0f9f640a80dda420f306f3, type: 3}
+    - {fileID: 8300000, guid: a43796e3dc377dd4e9e26c18e8eb8ce0, type: 3}
+    - {fileID: 8300000, guid: 2ebec36b019dc5e45831b72d6895ea5a, type: 3}
+    - {fileID: 8300000, guid: 1f170600ec519c74e855d58b8f6d2e7e, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: 0852140f1a461db41ad0412693b22fc9, type: 3}
+    - {fileID: 8300000, guid: c1ff0dba2f134b84384aad9a77c9e464, type: 3}
+    - {fileID: 8300000, guid: 55f41500f1165ca459fca32eec200a9f, type: 3}
+    - {fileID: 8300000, guid: 1d2ae4707721ad24daa4b39e9103077e, type: 3}
+    - {fileID: 8300000, guid: 4ca2c8922bbe41246a5ca8f21831a18f, type: 3}
+    - {fileID: 8300000, guid: d7c37ea6f1bb85344ab4bbef5d5c6f14, type: 3}
+    - {fileID: 8300000, guid: 3d2f5b68c9e7d3044b39bc2ee346ead1, type: 3}
+    - {fileID: 8300000, guid: 9b5caca68da6ce5489088e0d281cb8e5, type: 3}
+    - {fileID: 8300000, guid: 0715661cf3a339f43a1cd735ccf17b5c, type: 3}
+    - {fileID: 8300000, guid: cd707d7818e16894fbcd104218e83652, type: 3}
+    - {fileID: 8300000, guid: 2791f9929a1ddab4484d6f6afbfc8db8, type: 3}
+    - {fileID: 8300000, guid: 9e8e6586d4bd2e1408fd370c3bec0b09, type: 3}
+    - {fileID: 8300000, guid: 9d859f8b26eba554ca244b2c103d3a34, type: 3}
+    - {fileID: 8300000, guid: fc5d9efc96ba20c4b9169d6d5657a95a, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: 4985fc2dfa19f8f44b5f6102ff672e82, type: 3}
+    - {fileID: 8300000, guid: 362edb2d313453b4d948b4925dd9ef6f, type: 3}
+    - {fileID: 8300000, guid: 4b2abe2015d588940ac5f07d0e1b762a, type: 3}
+    - {fileID: 8300000, guid: abab1df87ba3b144d8ca6425fc206789, type: 3}
+    - {fileID: 8300000, guid: 779866258cc8a87429c3c1523d63cb0c, type: 3}
+    - {fileID: 8300000, guid: 241754f531fbec643a2e3f0b9f4cfde1, type: 3}
+    - {fileID: 8300000, guid: da8fd6be062d0f747a5070f8c19650bd, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: knight
+    selectClips:
+    - {fileID: 8300000, guid: 04ee1093851609f4baa8069d51152043, type: 3}
+    - {fileID: 8300000, guid: c958746b0ad357e44bf2124eede9dd2d, type: 3}
+    - {fileID: 8300000, guid: dcadb884f1c21e84ea2af02f9a3b8a49, type: 3}
+    - {fileID: 8300000, guid: d7c0012758e49be4bbff344ce9644526, type: 3}
+    - {fileID: 8300000, guid: 18b30f61ccbc22a4ca5ee33f40e69548, type: 3}
+    - {fileID: 8300000, guid: 918b589769c6d66498403bf7bb902403, type: 3}
+    - {fileID: 8300000, guid: ecc50fd5fb51ce243b4f7ee58dd7fb41, type: 3}
+    - {fileID: 8300000, guid: 73dbcaae7475df14e8fdc60a21921ef2, type: 3}
+    - {fileID: 8300000, guid: 41c808697fa2bf34eb2d1935312b4064, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: c501d6b6665bfd64f9dd97d38780fee1, type: 3}
+    - {fileID: 8300000, guid: b0dbe19461b50034da77aeb4e0c03d59, type: 3}
+    - {fileID: 8300000, guid: e28aa029b51301946928356b99c2360a, type: 3}
+    - {fileID: 8300000, guid: 13bec28adbb41ad4cacc0725157ab2d7, type: 3}
+    - {fileID: 8300000, guid: a974725a65090274a813144788ffd25f, type: 3}
+    - {fileID: 8300000, guid: d4094ce38c4d5a241a1ca4506b382e56, type: 3}
+    - {fileID: 8300000, guid: 7f0c6963ab3eb734ab9b0f1e074c3a81, type: 3}
+    - {fileID: 8300000, guid: 6985095f11c1e274b86944df0df54b6e, type: 3}
+    - {fileID: 8300000, guid: 69390cfd0c4173d4a880f7ad7132153e, type: 3}
+    - {fileID: 8300000, guid: 917df1bdabb8d07479e702f4a7d88aad, type: 3}
+    - {fileID: 8300000, guid: f4fa022fa0697524c96ef03de7fe7b2c, type: 3}
+    - {fileID: 8300000, guid: c6daa06d1cb939d4e9d5df0e1e755f85, type: 3}
+    - {fileID: 8300000, guid: 61bb0ee5086b64d4bb26df6225917839, type: 3}
+    - {fileID: 8300000, guid: 0f572533648f7484992a1911cba3066f, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: 2a01c30083a07fb458bcfe83f4ddd830, type: 3}
+    - {fileID: 8300000, guid: 2e8d4b565186b4b409918f04912880b0, type: 3}
+    - {fileID: 8300000, guid: 4d71d718344ab4947a04834abc83d08d, type: 3}
+    - {fileID: 8300000, guid: 3e47045ce6380564db37af7729c5a9ff, type: 3}
+    - {fileID: 8300000, guid: 39615b6739fd6a247b401d11b4d074a0, type: 3}
+    - {fileID: 8300000, guid: 803fa8ad1303fe94eac5dcd7193fda5e, type: 3}
+    - {fileID: 8300000, guid: fbc93ffde931ad14da8c3c4334c48892, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: horse_archer
+    selectClips:
+    - {fileID: 8300000, guid: 8b667bd3ac399dd428f389b1c70a0e7b, type: 3}
+    - {fileID: 8300000, guid: eda04cdd7090cc241b21c35401cf7646, type: 3}
+    - {fileID: 8300000, guid: 69ccf3d5043451a4e9eafa4080ce007f, type: 3}
+    - {fileID: 8300000, guid: cdeae5d1082f5824aae7de3cfc76736a, type: 3}
+    - {fileID: 8300000, guid: be4240fdc6901364d95daaa1c4a6fe34, type: 3}
+    - {fileID: 8300000, guid: c43a2b0b67d68a84baa330294a72d1a0, type: 3}
+    - {fileID: 8300000, guid: 3d2a34e81f2caa2498df4bb1a435c6b2, type: 3}
+    - {fileID: 8300000, guid: cb8a3b3e81038b74a8414dff159b8db1, type: 3}
+    - {fileID: 8300000, guid: 5cf6229092610f04daffc920bd8105f1, type: 3}
+    - {fileID: 8300000, guid: 82e2678e1a74b4f49800b5b432b3098b, type: 3}
+    - {fileID: 8300000, guid: 1774ec785410c0240a060144d192d1fc, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: d54ef4d7eb2d0754a98768a88c6fb3e2, type: 3}
+    - {fileID: 8300000, guid: 12b90f35a7fd6764fb3e48eab24f4958, type: 3}
+    - {fileID: 8300000, guid: 6e940e05e863e3840996416aa1915469, type: 3}
+    - {fileID: 8300000, guid: 24add98754398474ba89b6f0e183c676, type: 3}
+    - {fileID: 8300000, guid: acd09fd83b90a82489257bb6ae890c97, type: 3}
+    - {fileID: 8300000, guid: 8c77dc1965121054b9c0216ffb93132c, type: 3}
+    - {fileID: 8300000, guid: 2e28d57bfa873324ca899c651bc10da9, type: 3}
+    - {fileID: 8300000, guid: f1ec299ec812e5648b3e8cdb903569d2, type: 3}
+    - {fileID: 8300000, guid: 02d8ff658d9e3674d815611b8e9c7c9b, type: 3}
+    - {fileID: 8300000, guid: 5e4960208ceaad4449b37e2715f9267d, type: 3}
+    - {fileID: 8300000, guid: 549ce13b6a9e5ec4ca16c6301be05e18, type: 3}
+    - {fileID: 8300000, guid: 86a2be1b44a8b664f8f36f519eafe18d, type: 3}
+    - {fileID: 8300000, guid: a89ea9d0a5c8cf7448df00dd23178bc9, type: 3}
+    - {fileID: 8300000, guid: 5ffe21908c84ea74c82b86adc9673c55, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: c8fbe13dc9b74284786721908c70a072, type: 3}
+    - {fileID: 8300000, guid: db636b037226a27449bd456749fc0aab, type: 3}
+    - {fileID: 8300000, guid: 8011153009a957946bc22181a49154c6, type: 3}
+    - {fileID: 8300000, guid: 19ab09144e674c847a8ce7208a5f3f49, type: 3}
+    - {fileID: 8300000, guid: e212761021c2ae642bf0f182f1d60d76, type: 3}
+    - {fileID: 8300000, guid: d60cd1fa9a1b9e34091989e209676ca1, type: 3}
+    - {fileID: 8300000, guid: da08043dfbb0aa04c802447c5be995cf, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
+  - unitId: horse_rifleman
+    selectClips:
+    - {fileID: 8300000, guid: e6e73b361418b4945bb923a7857dd012, type: 3}
+    - {fileID: 8300000, guid: dc8079446c2d0a148b4e75b176bc5adc, type: 3}
+    - {fileID: 8300000, guid: 929efc452d746f5479e6c0b90d55970c, type: 3}
+    - {fileID: 8300000, guid: 452c1138c9c99034ca05aaf96a0fe9cd, type: 3}
+    - {fileID: 8300000, guid: 32a46f941deff164ea938b34b3858535, type: 3}
+    - {fileID: 8300000, guid: c8dd44f4ea462ed498079ba193a3e5f5, type: 3}
+    - {fileID: 8300000, guid: 7508f6b08a79fac45a7f401dc076472b, type: 3}
+    - {fileID: 8300000, guid: 1750863737fcea14f83981d08af501e7, type: 3}
+    - {fileID: 8300000, guid: 7f19f81058dbfca448ef23cc91e058d4, type: 3}
+    - {fileID: 8300000, guid: c99003e7c301c784580235648a62e272, type: 3}
+    moveClips:
+    - {fileID: 8300000, guid: ddb612c2987de9a439308d3adf8d58b4, type: 3}
+    - {fileID: 8300000, guid: 2c247021599a9e04cbf174ecc0d181ad, type: 3}
+    - {fileID: 8300000, guid: 7255b1f51b6bbc848b1d9b4749b11466, type: 3}
+    - {fileID: 8300000, guid: 6002b26cb56839046bedb5e16a02171d, type: 3}
+    - {fileID: 8300000, guid: 6a0f06f6c4700b544b20e98a870e33e0, type: 3}
+    - {fileID: 8300000, guid: 87bf42f11ac6032408b5284296fe8c2a, type: 3}
+    - {fileID: 8300000, guid: 299c8e6f118fad744902e2b70f9d6236, type: 3}
+    - {fileID: 8300000, guid: 7541960c3c870284da1a531a23d19fa8, type: 3}
+    - {fileID: 8300000, guid: b1b71281abcd7ce4a95ac4e7aa7e0ea3, type: 3}
+    - {fileID: 8300000, guid: 97413754c03fdfc4b8a73c0906998dea, type: 3}
+    - {fileID: 8300000, guid: 2bf932d363899a842a7b552fc737e99e, type: 3}
+    - {fileID: 8300000, guid: 71b05e55775635c4692d232c0ce4d0c3, type: 3}
+    - {fileID: 8300000, guid: 01778107f0b814743ba0468add070b83, type: 3}
+    - {fileID: 8300000, guid: d472bdc904bc33449935615bd38b3fb4, type: 3}
+    attackClips:
+    - {fileID: 8300000, guid: a975e70c3237d2f478369dae0c4b2bf0, type: 3}
+    - {fileID: 8300000, guid: 1ea06d2591d32ef41a04c626af4b1bdc, type: 3}
+    - {fileID: 8300000, guid: 728a350056c668047ac24b999b09617e, type: 3}
+    - {fileID: 8300000, guid: 38b720a9306a0cf4398356f0a3b63b55, type: 3}
+    - {fileID: 8300000, guid: 2e33a1310a49aeb4e900b585818155ae, type: 3}
+    - {fileID: 8300000, guid: 97cde70e2685e1d4fb16c1a64318adaf, type: 3}
+    - {fileID: 8300000, guid: 0411c605e18f4c14b8e0df5ed32e5a6a, type: 3}
+    gatherWoodClips: []
+    gatherMineClips: []
+    gatherHuntClips: []
+    gatherFarmClips: []
+    buildClips: []
+    repairClips: []
