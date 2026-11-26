@@ -38,13 +38,15 @@ namespace Emberfront.Editor
                 return;
             }
 
-            cat.fireSmallPrefab = Load<GameObject>("Assets/_Project/Art/VFX/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Small.prefab");
-            cat.fireMediumPrefab = Load<GameObject>("Assets/_Project/Art/VFX/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Medium.prefab");
-            cat.fireBigPrefab = Load<GameObject>("Assets/_Project/Art/VFX/Vefects/Free Fire VFX URP/Particles/VFX_Fire_01_Big.prefab");
-            cat.fireFloorPrefab = Load<GameObject>("Assets/_Project/Art/VFX/Vefects/Free Fire VFX URP/Particles/VFX_Fire_Floor_01.prefab");
+            // Use FreeQuickEffectsVol1 URP-upgraded prefabs (100% Unity 6 URP compatible, zero shader errors)
+            var flames = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Flames_01.prefab");
+            cat.fireSmallPrefab = flames;
+            cat.fireMediumPrefab = flames;
+            cat.fireBigPrefab = flames;
+            cat.fireFloorPrefab = flames;
 
             cat.smokePlumePrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Smoke_01.prefab");
-            cat.destructionSparksPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Sparks_01.prefab");
+            cat.destructionSparksPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Explosion_01.prefab");
             cat.moveMarkerRingPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Shockwave_01.prefab");
             cat.rallyPointBeamPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_LootDrop_01.prefab");
 

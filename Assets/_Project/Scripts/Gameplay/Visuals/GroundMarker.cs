@@ -47,17 +47,20 @@ namespace Emberfront.Gameplay
             if (Application.isPlaying && cat != null && cat.moveMarkerRingPrefab != null)
             {
                 _usingVfxPrefab = true;
-                duration = 0.90f;
+                duration = 0.95f;
                 var vfx = Instantiate(cat.moveMarkerRingPrefab, transform, false);
                 vfx.name = "MoveRing_VFX";
                 vfx.transform.localPosition = Vector3.zero;
-                vfx.transform.localScale = Vector3.one * 0.55f;
+                vfx.transform.localScale = Vector3.one * 1.85f;
 
-                // Tint the shockwave ring to the order color (green=move, red=attack, yellow=rally/build)
+                // Bright golden-yellow for standard move orders (green blends into grass); keep red for attack orders
+                bool isAttackRed = markerColor.r > 0.7f && markerColor.g < 0.4f;
+                Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : new Color(1.0f, 0.88f, 0.16f, 1.0f);
+
                 foreach (var ps in vfx.GetComponentsInChildren<ParticleSystem>(true))
                 {
                     var main = ps.main;
-                    main.startColor = markerColor;
+                    main.startColor = ringTint;
                     main.loop = false;
                 }
                 return;

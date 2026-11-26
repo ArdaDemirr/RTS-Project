@@ -189,8 +189,8 @@ namespace Emberfront.Gameplay
             {
                 var beam = Instantiate(cat.rallyPointBeamPrefab, _flag.transform, false);
                 beam.name = "RallyBeam_VFX";
-                beam.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-                beam.transform.localScale = Vector3.one * 0.78f;
+                beam.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+                beam.transform.localScale = Vector3.one * 2.2f;
                 foreach (var c in beam.GetComponentsInChildren<Collider>(true)) SafeDestroy(c);
             }
             else

@@ -208,7 +208,8 @@ namespace Emberfront.Gameplay
 
             var fireInst = Instantiate(firePrefab, root.transform, false);
             fireInst.transform.localPosition = Vector3.zero;
-            fireInst.transform.localScale = Vector3.one * (scale * 0.72f);
+            float tierMult = tier <= 0 ? 0.95f : (tier == 1 ? 1.25f : 1.55f);
+            fireInst.transform.localScale = Vector3.one * (scale * tierMult);
             StripPrefabAudioAndLights(fireInst);
 
             if (cat.smokePlumePrefab != null)
@@ -216,7 +217,7 @@ namespace Emberfront.Gameplay
                 var smokeInst = Instantiate(cat.smokePlumePrefab, root.transform, false);
                 smokeInst.name = FireFxStyle.SmokeChildName;
                 smokeInst.transform.localPosition = new Vector3(0f, 0.35f * scale, 0f);
-                smokeInst.transform.localScale = Vector3.one * (scale * 0.65f);
+                smokeInst.transform.localScale = Vector3.one * (scale * tierMult * 0.95f);
                 StripPrefabAudioAndLights(smokeInst);
             }
 
@@ -341,12 +342,12 @@ namespace Emberfront.Gameplay
             float footprint = Mathf.Max(sizeInTiles.x, sizeInTiles.y);
             float sc = Mathf.Clamp(footprint / 4.0f, 0.75f, 2.2f);
 
-            // 1. Immediate collapse sound + thick masking smoke cloud + sparks
+            // 1. Immediate collapse sound + explosion + thick masking smoke cloud
             PlayCollapseAudio(pos, sc);
             SpawnCollapseMaskCloud(pos, sc);
 
-            // Brief pause while thick smoke envelops the intact building so the swap to ruins is completely hidden
-            yield return new WaitForSeconds(0.24f);
+            // Wait 0.45s while the explosion and dense billowing smoke completely mask the intact building -> ruins swap
+            yield return new WaitForSeconds(0.45f);
 
             if (_visualRoot != null) _visualRoot.gameObject.SetActive(false);
             PlayDestructionVisuals(pos, rot, sizeInTiles, owner, alreadyPlayedBurst: true);
@@ -385,9 +386,9 @@ namespace Emberfront.Gameplay
 
         private static void SpawnCollapseMaskCloud(Vector3 position, float sc)
         {
-            // Heavy dark smoke puffs enveloping the building footprint to mask the model transition
-            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * (1.2f * sc), 2.1f * sc, Mathf.Clamp(Mathf.RoundToInt(22 * sc), 16, 36)));
-            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * (0.5f * sc), 1.7f * sc, Mathf.Clamp(Mathf.RoundToInt(16 * sc), 12, 28)));
+            // Heavy dark smoke billows enveloping the entire building footprint to completely mask the model swap
+            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * (1.2f * sc), 2.8f * sc, Mathf.Clamp(Mathf.RoundToInt(32 * sc), 24, 48)));
+            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * (0.5f * sc), 2.3f * sc, Mathf.Clamp(Mathf.RoundToInt(24 * sc), 18, 36)));
 
             var cat = RuntimeAssetCatalog.Instance;
             if (cat != null && Application.isPlaying)
@@ -396,24 +397,24 @@ namespace Emberfront.Gameplay
                 {
                     var burstRoot = new GameObject("CollapseSmokeBurst_VFX");
                     burstRoot.transform.position = position;
-                    for (int i = 0; i < 3; i++)
+                    for (int i = 0; i < 4; i++)
                     {
-                        float ang = i * 120f * Mathf.Deg2Rad;
+                        float ang = i * 90f * Mathf.Deg2Rad;
                         var plume = Instantiate(cat.smokePlumePrefab, burstRoot.transform, false);
-                        plume.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.9f * sc, 0.25f, Mathf.Sin(ang) * 0.9f * sc);
-                        plume.transform.localScale = Vector3.one * (1.35f * sc);
+                        plume.transform.localPosition = new Vector3(Mathf.Cos(ang) * 0.95f * sc, 0.25f, Mathf.Sin(ang) * 0.95f * sc);
+                        plume.transform.localScale = Vector3.one * (1.85f * sc);
                         StripPrefabAudioAndLights(plume);
                     }
-                    // Stop emitting after 1.8s so this burst is short-lived while ruin smoke takes over
-                    burstRoot.AddComponent<ShortBurstStopper>().Begin(1.8f, 4.5f);
+                    // Keep dense collapse smoke emitting for 3.5s so the transition is totally seamless
+                    burstRoot.AddComponent<ShortBurstStopper>().Begin(3.5f, 7.0f);
                 }
 
                 if (cat.destructionSparksPrefab != null)
                 {
-                    var sparks = Instantiate(cat.destructionSparksPrefab, position + Vector3.up * (1.0f * sc), Quaternion.identity);
-                    sparks.transform.localScale = Vector3.one * (1.15f * sc);
-                    StripPrefabAudioAndLights(sparks);
-                    Destroy(sparks, 3.0f);
+                    var boom = Instantiate(cat.destructionSparksPrefab, position + Vector3.up * (1.1f * sc), Quaternion.identity);
+                    boom.transform.localScale = Vector3.one * (1.85f * sc);
+                    StripPrefabAudioAndLights(boom);
+                    Destroy(boom, 4.0f);
                 }
             }
         }
@@ -499,18 +500,18 @@ namespace Emberfront.Gameplay
             var root = new GameObject("BurningRuin_VFX");
             root.transform.position = position;
 
-            float avg = Mathf.Max(2.0f, (sizeInTiles.x + sizeInTiles.y) * 0.5f);
-            int points = Mathf.Clamp(Mathf.RoundToInt(avg * 0.7f), 2, 5);
+            float avg = Mathf.Max(2.2f, (sizeInTiles.x + sizeInTiles.y) * 0.5f);
+            int points = Mathf.Clamp(Mathf.RoundToInt(avg * 1.1f), 4, 6);
             for (int i = 0; i < points; i++)
             {
                 float ang = i * (360f / points) * Mathf.Deg2Rad;
-                float rad = Random.Range(0.35f, avg * 0.32f);
+                float rad = i == 0 ? 0.1f : Random.Range(0.45f, avg * 0.36f);
                 CreatePackFireWithSmoke(
                     root.transform,
-                    new Vector3(Mathf.Cos(ang) * rad, 0.1f, Mathf.Sin(ang) * rad),
-                    Random.Range(0.95f, 1.35f) * Mathf.Min(sc, 1.6f),
-                    tier: 1,
-                    useFloorFire: i % 2 == 0);
+                    new Vector3(Mathf.Cos(ang) * rad, 0.15f, Mathf.Sin(ang) * rad),
+                    Random.Range(1.25f, 1.65f) * Mathf.Min(sc, 1.7f),
+                    tier: i == 0 ? 2 : 1,
+                    useFloorFire: false);
             }
 
             AudioSource src = null;
