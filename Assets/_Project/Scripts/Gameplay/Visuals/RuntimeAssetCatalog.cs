@@ -27,6 +27,22 @@ namespace Emberfront.Gameplay
         [Header("UI")]
         public Sprite nameBarSprite;
 
+        [Header("VFX (7.14 Fire/Smoke/Destruction & 7.35 Move/Rally)")]
+        public GameObject fireSmallPrefab;
+        public GameObject fireMediumPrefab;
+        public GameObject fireBigPrefab;
+        public GameObject fireFloorPrefab;
+        public GameObject smokePlumePrefab;
+        public GameObject destructionSparksPrefab;
+        public GameObject moveMarkerRingPrefab;
+        public GameObject rallyPointBeamPrefab;
+
+        [Header("Building Destruction & Fire Audio")]
+        public AudioClip buildingCollapseClip;
+        public AudioClip buildingCollapseClipAlt;
+        public AudioClip fireLoopMediumClip;
+        public AudioClip fireLoopBigClip;
+
         static RuntimeAssetCatalog _instance;
         static bool _warned;
 
