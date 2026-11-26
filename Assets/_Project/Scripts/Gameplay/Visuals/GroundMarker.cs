@@ -99,18 +99,20 @@ namespace Emberfront.Gameplay
                 bool isAttackRed = !_isPersistentBeacon && markerColor.r > 0.7f && markerColor.g < 0.4f;
                 Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : MoveGoldColor;
 
-                // 1. Expanding ground shockwave ring (one-shot pulse)
+                // 1. Tight, crisp expanding ground shockwave ring (one-shot pulse)
                 if (cat.moveMarkerRingPrefab != null)
                 {
                     var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
                     ring.name = "MoveRing_VFX";
-                    ring.transform.localPosition = new Vector3(0f, 0.06f, 0f);
-                    ring.transform.localScale = Vector3.one * 1.9f;
+                    ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                    ring.transform.localScale = Vector3.one * 1.0f;
                     foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
                     {
                         var main = ps.main;
                         main.startColor = ringTint;
                         main.loop = false;
+                        ps.Clear();
+                        ps.Play();
                     }
                     if (_isPersistentBeacon) Destroy(ring, 1.3f);
                 }
@@ -120,15 +122,18 @@ namespace Emberfront.Gameplay
                 {
                     var beam = Instantiate(cat.rallyPointBeamPrefab, transform, false);
                     beam.name = "MoveBeaconBeam_VFX";
-                    // Lift cleanly above terrain so camera-facing flare quads never clip into the ground
-                    beam.transform.localPosition = new Vector3(0f, 0.42f, 0f);
-                    // Narrower X/Z & taller Y for a crisp, concentrated tactical waypoint beam
-                    beam.transform.localScale = new Vector3(0.95f, 2.0f, 0.95f);
+                    // Lift cleanly above terrain & fog overlay (0.12) so bottom flare never clips into ground
+                    beam.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+                    // Bold, concentrated tall vertical beam clearly visible from RTS camera height
+                    beam.transform.localScale = new Vector3(1.55f, 2.6f, 1.55f);
                     foreach (var ps in beam.GetComponentsInChildren<ParticleSystem>(true))
                     {
                         var main = ps.main;
+                        main.startDelay = 0f;
                         main.startColor = MoveGoldColor;
                         main.loop = true;
+                        ps.Clear();
+                        ps.Play();
                     }
                     foreach (var r in beam.GetComponentsInChildren<ParticleSystemRenderer>(true))
                     {
