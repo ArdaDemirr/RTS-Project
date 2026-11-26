@@ -410,11 +410,8 @@ namespace Emberfront.Gameplay.Map
             Undo.RegisterCreatedObjectUndo(baseRoot, $"Create {baseName}");
 #endif
 
-            // Town Center
-            Vector3 mapCenter = targetTerrain.transform.position + new Vector3(targetTerrain.terrainData.size.x * 0.5f, 0, targetTerrain.terrainData.size.z * 0.5f);
-            Vector3 lookDir = (mapCenter - center).normalized;
-            lookDir.y = 0;
-            Quaternion tcRot = lookDir != Vector3.zero ? Quaternion.LookRotation(lookDir) : Quaternion.Euler(0, -45f, 0);
+            // Town Center — match BuildingPlacementManager's isometric -45 deg front-right angle
+            Quaternion tcRot = Quaternion.Euler(0f, -45f, 0f);
 
             GameObject tcInstance = InstantiateEntity(townCenterPrefab, center, tcRot, baseRoot.transform);
             if (tcInstance != null)
