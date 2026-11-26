@@ -17,21 +17,21 @@ namespace Emberfront.UI.TacticalHUD
     /// </summary>
     public class ProductionQueueUI : MonoBehaviour
     {
-        public const int MaxSlots = 5;
-        const float SlotSize = 60f;
-        const float Gap = 14f;
-        const float Pad = 14f;
-        const float PanelLeftX = 10f;
-        const float PanelBottomY = 304f;
-        const float PanelWidth = 480f;
-        const float PanelHeight = 76f;
+        public const int MaxSlots = 6;
+        const float SlotSize = 62f;
+        const float Gap = 16f;
+        const float PanelLeftX = 0f;
+        const float PanelBottomY = 314f;
+        const float PanelWidth = 500f;
+        const float PanelHeight = 80f;
+        const float Pad = (PanelWidth - (MaxSlots * SlotSize + (MaxSlots - 1) * Gap)) * 0.5f; // 24px symmetric left & right
 
-        [Header("Slot References (Max 5 Slots)")]
-        [SerializeField] private GameObject[] slotContainers = new GameObject[5];
-        [SerializeField] private Button[] slotButtons = new Button[5];
-        [SerializeField] private Image[] slotIcons = new Image[5];
-        [SerializeField] private TextMeshProUGUI[] slotCountTexts = new TextMeshProUGUI[5];
-        [SerializeField] private Image[] slotProgressBars = new Image[5];
+        [Header("Slot References (Max 6 Slots)")]
+        [SerializeField] private GameObject[] slotContainers = new GameObject[6];
+        [SerializeField] private Button[] slotButtons = new Button[6];
+        [SerializeField] private Image[] slotIcons = new Image[6];
+        [SerializeField] private TextMeshProUGUI[] slotCountTexts = new TextMeshProUGUI[6];
+        [SerializeField] private Image[] slotProgressBars = new Image[6];
 
         [Header("Header Text")]
         [SerializeField] private TextMeshProUGUI queueTitleText;
@@ -54,14 +54,73 @@ namespace Emberfront.UI.TacticalHUD
         private void Awake()
         {
             HideTitleTexts();
-            for (int i = 0; i < 5; i++)
+            EnsureSlotCapacity();
+            for (int i = 0; i < slotButtons.Length; i++)
             {
                 int index = i;
                 if (slotButtons[i] != null)
                 {
+                    slotButtons[i].onClick.RemoveAllListeners();
                     slotButtons[i].onClick.AddListener(() => OnSlotClicked(index));
                 }
             }
+        }
+
+        private void EnsureSlotCapacity()
+        {
+            if (slotContainers == null) slotContainers = new GameObject[MaxSlots];
+            if (slotContainers.Length < MaxSlots) Array.Resize(ref slotContainers, MaxSlots);
+            if (slotButtons == null || slotButtons.Length < MaxSlots) Array.Resize(ref slotButtons, MaxSlots);
+            if (slotIcons == null || slotIcons.Length < MaxSlots) Array.Resize(ref slotIcons, MaxSlots);
+            if (slotCountTexts == null || slotCountTexts.Length < MaxSlots) Array.Resize(ref slotCountTexts, MaxSlots);
+            if (slotProgressBars == null || slotProgressBars.Length < MaxSlots) Array.Resize(ref slotProgressBars, MaxSlots);
+
+            GameObject template = null;
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                if (slotContainers[i] != null) { template = slotContainers[i]; break; }
+            }
+            if (template == null) return;
+
+            for (int i = 0; i < MaxSlots; i++)
+            {
+                if (slotContainers[i] != null) continue;
+                var clone = Instantiate(template, template.transform.parent, false);
+                clone.name = $"Slot{i}";
+                slotContainers[i] = clone;
+                slotButtons[i] = clone.GetComponent<Button>();
+                slotIcons[i] = clone.GetComponent<Image>();
+                slotCountTexts[i] = clone.GetComponentInChildren<TextMeshProUGUI>(true);
+                slotProgressBars[i] = null;
+
+                int captured = i;
+                if (slotButtons[i] != null)
+                {
+                    slotButtons[i].onClick.RemoveAllListeners();
+                    slotButtons[i].onClick.AddListener(() => OnSlotClicked(captured));
+                }
+            }
+        }
+
+        private Sprite ResolveMidBackgroundSprite()
+        {
+            var mb = transform.Find("MidBackground");
+            if (mb != null && mb.TryGetComponent<Image>(out var mbImg) && mbImg.sprite != null)
+                return mbImg.sprite;
+
+            if (transform.parent != null)
+            {
+                var ag = transform.parent.Find("ActionGridPanel/MidBackground");
+                if (ag != null && ag.TryGetComponent<Image>(out var agImg) && agImg.sprite != null)
+                    return agImg.sprite;
+            }
+
+            var sprites = Resources.FindObjectsOfTypeAll<Sprite>();
+            for (int i = 0; i < sprites.Length; i++)
+            {
+                if (sprites[i] != null && sprites[i].name == "mid_background") return sprites[i];
+            }
+            return null;
         }
 
         private void OnEnable()
@@ -74,8 +133,6 @@ namespace Emberfront.UI.TacticalHUD
             if (queueTitleText != null) queueTitleText.gameObject.SetActive(false);
             var qt = transform.Find("QueueTitle");
             if (qt != null) qt.gameObject.SetActive(false);
-            var mb = transform.Find("MidBackground");
-            if (mb != null) mb.gameObject.SetActive(false);
 
             // Also search all child text elements for legacy "Üretim Sırası" text and deactivate
             var allTexts = GetComponentsInChildren<TextMeshProUGUI>(true);
@@ -162,7 +219,9 @@ namespace Emberfront.UI.TacticalHUD
 
             HideTitleTexts();
 
-            // Align flush with ActionGridPanel's visual left/right edges (x=10..490), thin gap above it (y=304), slightly taller (76px)
+            EnsureSlotCapacity();
+
+            // Match ActionGridPanel's exact x=0, width=500, and mid_background (-12/+12) frame for zero color diff & zero edge overhang
             if (TryGetComponent<RectTransform>(out var panelRt))
             {
                 panelRt.anchorMin = Vector2.zero;
@@ -171,17 +230,42 @@ namespace Emberfront.UI.TacticalHUD
                 panelRt.anchoredPosition = new Vector2(PanelLeftX, PanelBottomY);
                 panelRt.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             }
-            var panelBg = GetComponent<Image>() ?? gameObject.AddComponent<Image>();
-            if (panelBg != null)
+
+            // Disable plain fallback Image/Outline on root; render exact same MidBackground plate as ActionGridPanel
+            if (TryGetComponent<Image>(out var rootBg)) rootBg.enabled = false;
+            if (TryGetComponent<Outline>(out var oldOutline)) oldOutline.enabled = false;
+
+            var mbTr = transform.Find("MidBackground");
+            Image mbImg = mbTr != null ? mbTr.GetComponent<Image>() : null;
+            if (mbImg == null)
             {
-                panelBg.enabled = true;
-                panelBg.sprite = null;
-                panelBg.type = Image.Type.Simple;
-                panelBg.color = new Color(0.075f, 0.072f, 0.082f, 0.95f);
+                var mbGo = new GameObject("MidBackground", typeof(RectTransform), typeof(Image));
+                mbGo.transform.SetParent(transform, false);
+                mbGo.transform.SetAsFirstSibling();
+                mbImg = mbGo.GetComponent<Image>();
             }
-            var outline = GetComponent<Outline>() ?? gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.28f, 0.24f, 0.18f, 0.90f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            mbImg.gameObject.SetActive(true);
+            mbImg.transform.SetAsFirstSibling();
+            var mbRt = mbImg.rectTransform;
+            mbRt.anchorMin = Vector2.zero;
+            mbRt.anchorMax = Vector2.one;
+            mbRt.offsetMin = new Vector2(-12f, -12f);
+            mbRt.offsetMax = new Vector2(12f, 12f);
+            var midSprite = ResolveMidBackgroundSprite();
+            if (midSprite != null)
+            {
+                mbImg.sprite = midSprite;
+                mbImg.type = Image.Type.Sliced;
+                mbImg.pixelsPerUnitMultiplier = 2.0f;
+                mbImg.color = Color.white;
+            }
+            else
+            {
+                mbImg.sprite = null;
+                mbImg.type = Image.Type.Simple;
+                mbImg.color = TopBarUI.ActionPanelDarkColor;
+            }
+            mbImg.raycastTarget = true;
 
             var items = _boundQueue.Queue;
             int total = items.Count;
