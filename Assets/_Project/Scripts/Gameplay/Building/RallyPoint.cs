@@ -184,12 +184,24 @@ namespace Emberfront.Gameplay
 
             _flag = new GameObject("RallyPointFlag_" + name);   // world root: not scaled/hidden with the building model
 
-            MakePart(PrimitiveType.Cylinder, "Pole", _flag.transform, _poleMat, Vector3.up * 1f, new Vector3(0.12f, 1f, 0.12f));
-            MakePart(PrimitiveType.Sphere, "Knob", _flag.transform, _poleMat, Vector3.up * 2.05f, Vector3.one * 0.2f);
-            // Toy banner: team-coloured cloth with a small white shield emblem, hanging off the top of the pole
-            _cloth = MakePart(PrimitiveType.Cube, "Banner", _flag.transform, _teamMat, new Vector3(0.55f, 1.65f, 0f), new Vector3(1.0f, 0.65f, 0.05f));
-            MakePart(PrimitiveType.Cylinder, "Emblem", _cloth, _poleMat, new Vector3(0f, 0f, -0.6f), new Vector3(0.35f, 0.5f, 0.4f))
-                .localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var cat = RuntimeAssetCatalog.Instance;
+            if (Application.isPlaying && cat != null && cat.rallyPointBeamPrefab != null)
+            {
+                var beam = Instantiate(cat.rallyPointBeamPrefab, _flag.transform, false);
+                beam.name = "RallyBeam_VFX";
+                beam.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+                beam.transform.localScale = Vector3.one * 0.78f;
+                foreach (var c in beam.GetComponentsInChildren<Collider>(true)) SafeDestroy(c);
+            }
+            else
+            {
+                MakePart(PrimitiveType.Cylinder, "Pole", _flag.transform, _poleMat, Vector3.up * 1f, new Vector3(0.12f, 1f, 0.12f));
+                MakePart(PrimitiveType.Sphere, "Knob", _flag.transform, _poleMat, Vector3.up * 2.05f, Vector3.one * 0.2f);
+                // Toy banner: team-coloured cloth with a small white shield emblem, hanging off the top of the pole
+                _cloth = MakePart(PrimitiveType.Cube, "Banner", _flag.transform, _teamMat, new Vector3(0.55f, 1.65f, 0f), new Vector3(1.0f, 0.65f, 0.05f));
+                MakePart(PrimitiveType.Cylinder, "Emblem", _cloth, _poleMat, new Vector3(0f, 0f, -0.6f), new Vector3(0.35f, 0.5f, 0.4f))
+                    .localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
 
             for (int i = 0; i < MaxDashes; i++)
             {

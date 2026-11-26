@@ -17,15 +17,16 @@ namespace Emberfront.Gameplay
         private Material _ringMaterial;
         private MeshRenderer _renderer;
         private Transform _ringTransform;
+        private bool _usingVfxPrefab;
 
-        /// <summary>Number of ring meshes in the ping (outer + inner ripple).</summary>
+        /// <summary>Number of ring meshes in the ping (outer + inner ripple, or VFX child).</summary>
         public int RingCount => transform.childCount;
 
         public static GroundMarker Spawn(Vector3 position, Color? color = null)
         {
             var go = new GameObject("GroundMarker_Ping");
             // Slightly above ground to prevent z-fighting
-            go.transform.position = position + new Vector3(0, 0.05f, 0);
+            go.transform.position = position + new Vector3(0, 0.08f, 0);
 
             var marker = go.AddComponent<GroundMarker>();
             if (color.HasValue)
@@ -40,7 +41,29 @@ namespace Emberfront.Gameplay
 
         private void EnsureBuilt()
         {
-            if (_ringMaterial == null) BuildMarkerMesh();
+            if (_usingVfxPrefab || _ringMaterial != null) return;
+
+            var cat = RuntimeAssetCatalog.Instance;
+            if (Application.isPlaying && cat != null && cat.moveMarkerRingPrefab != null)
+            {
+                _usingVfxPrefab = true;
+                duration = 0.90f;
+                var vfx = Instantiate(cat.moveMarkerRingPrefab, transform, false);
+                vfx.name = "MoveRing_VFX";
+                vfx.transform.localPosition = Vector3.zero;
+                vfx.transform.localScale = Vector3.one * 0.55f;
+
+                // Tint the shockwave ring to the order color (green=move, red=attack, yellow=rally/build)
+                foreach (var ps in vfx.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = ps.main;
+                    main.startColor = markerColor;
+                    main.loop = false;
+                }
+                return;
+            }
+
+            BuildMarkerMesh();
         }
 
         private void Update()
@@ -53,6 +76,8 @@ namespace Emberfront.Gameplay
                 Destroy(gameObject);
                 return;
             }
+
+            if (_usingVfxPrefab) return;
 
             // Expand scale outward
             float currentScale = Mathf.Lerp(startScale, endScale, Mathf.Sqrt(t));
