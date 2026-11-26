@@ -2097,7 +2097,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 4672
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 2097729550}
+  m_TargetTexture: {fileID: 2053865026}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -11125,19 +11125,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.99843305
+      value: 0.9238795
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.05595945
+      value: -0.38268346
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -11919,19 +11919,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.271712
+      value: 0.9238795
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.9623786
+      value: -0.38268346
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1340900742445866450, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -42563,7 +42563,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 2097729550}
+  m_Texture: {fileID: 2053865026}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -109282,6 +109282,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2116482849724497778, guid: e2593dee78d12af4c92cdfe2d0f3b169, type: 3}
   m_PrefabInstance: {fileID: 2052105961}
   m_PrefabAsset: {fileID: 0}
+--- !u!84 &2053865026
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 1024
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 1
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 2
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &2053963349
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -111774,43 +111811,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!84 &2097729550
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 1024
-  m_Height: 1024
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 94
-  m_ColorFormat: 4
-  m_MipMap: 1
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 2
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1001 &2098629532
 PrefabInstance:
   m_ObjectHideFlags: 0
