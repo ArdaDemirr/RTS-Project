@@ -187,6 +187,8 @@
 - [x] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:** (Can)
   - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
   - Yapıldı: 2.5 m içinde kendi duvar ucuna/kapı direğine/kuleye snap (sarı halka + "(bağlandı)"), ortak köşe direği, Shift ile çok köşeli zincir ve döngü kapatma; çok oyunculu BuildLine üzerinden.
+- [ ] **7.37. Tarla (Farm) ve Duvar (Wall) Yıkım / Enkaz Görsellerinin Özelleştirilmesi (Arda):**
+  - Tarlalar ve duvarlar şu an yıkıldığında genel bina enkazı (`building_destroyed.prefab`) bırakıyor; tarla ve duvarlar için kendi yapılarına uygun yıkım/enkaz görseli ve efektiyle değiştirilecek.
 
 ---
 
