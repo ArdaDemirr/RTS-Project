@@ -99,8 +99,8 @@
 ### 🎨 7. Görsel Cila & Oyuncak Savaşları Teması
 - [ ] **7.6. Masa & Oyuncak Materyalleri (Toy Shader / Material):** — İPTAL (takım kararı, yapılmayacak)
   - Binalara ve çevreye askerlerdeki parlak plastik / boyalı ahşap maket oyuncak dokusunun uyarlanması.
-- [ ] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune) (Can'a Sorulacak):**
-  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek. *(Not: Can bir sonraki kez listeyi sorduğunda mevcut ses/müzik ayarı iyi mi kötü mü diye sorulacak; iyi derse listeden çıkarılacak.)*
+- [x] **7.8. Dinamik Müzik ve Ambiyans İnce Ayarı (Fine-tune):**
+  - Dinamik müzik geçişleri ve ortam ambiyans sesleri oyun içi testlerle finetune edilecek. *(Can onayladı (2026-11-26): mevcut ses/müzik ayarı iyi, ek ince ayar gerekmiyor.)*
 - [x] **7.9. Birim ve Hayvan Ölüm Sonrası Kayma/Takip Düzeltmesi & Yerde Kalma Süresi:** (Can)
   - Birimler (askerler ve hayvanlar dahil) ölüp ölüm animasyonuna/durumuna geçtiklerinde kısa bir süre yatay olarak hareket etmeye veya hedefi takip etmeye devam ediyor; öldükleri anda hareket ve rotasyon takibi tamamen durdurulacak.
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
