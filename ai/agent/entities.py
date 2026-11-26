@@ -65,13 +65,24 @@ def verb_kind(word: str, next_word: str = "") -> str | None:
     return None
 
 
+_AMBIGUOUS = ("cikar", "cikart")  # "çıkar" also means "draw up / take out" ("program çıkar", "plan çıkar")
+
+
+def _is_order_here(words: list[str], i: int) -> bool:
+    """An order needs a game object (unit, building, tech, resource) before the verb. Only the ambiguous verbs
+    ("çıkar") are checked: "iki okçu çıkar" is an order, "bana bir program çıkar" is not."""
+    if not fold(words[i]).startswith(_AMBIGUOUS):
+        return True
+    return any(_known_anywhere(w) for w in words[max(0, i - 4):i] if not _skip(w, True))
+
+
 def order_verbs(question: str) -> list[tuple[str, str]]:
     """[(verb as written, kind)] for every order verb in the question ("3 okçu bas" -> [("bas", "unit")])."""
     words = _WORD.findall(question or "")
     out = []
     for i, w in enumerate(words):
         k = verb_kind(w, words[i + 1] if i + 1 < len(words) else "")
-        if k:
+        if k and _is_order_here(words, i):
             out.append((w, k))
     return out
 
@@ -173,7 +184,7 @@ def unknown_entities(question: str) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     for i, f in enumerate(folded):
         kind = verb_kind(words[i], words[i + 1] if i + 1 < len(words) else "")
-        if kind is None or kind == "move":
+        if kind is None or kind == "move" or not _is_order_here(words, i):
             continue
         if f in _EN_VERBS:
             if any(w in _EN_WH for w in folded[max(0, i - 6):i]):

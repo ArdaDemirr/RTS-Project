@@ -65,7 +65,7 @@ def test_laya_teach_then_decide(client, laya):  # noqa: F811
 def test_laya_teach_illegal_is_422(client, laya):  # noqa: F811
     r = client.post("/v1/laya/teach", headers=AUTH,
                     json={"snapshot": fx("enemy_army_destroyed"), "heads": {"production": "TRAIN_ARCHER"}})
-    assert r.status_code == 422 and "not allowed" in r.json()["detail"]
+    assert r.status_code == 422 and "izin verilmiyor" in r.json()["detail"]
 
 
 def test_laya_unavailable_is_503(client, monkeypatch):  # noqa: F811

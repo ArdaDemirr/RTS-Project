@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Emberfront.Core;
 using Emberfront.Network.Chat;
 using Emberfront.Network.Commands;
@@ -81,8 +82,7 @@ namespace Emberfront.Network.Bootstrap
         private void RequestStart(bool host, string sessionName)
         {
             if (State == NetworkState.Connecting || State == NetworkState.Connected) return;
-            if (_started) { SessionEndNotice.Show("Bağlantı kapandı", "Yeni bir oturum için lobiye dön."); return; }
-            s_pendingHost = host;
+            s_pendingHost = host;   // a spent runner (failed/ended session) is replaced by the reload below
             s_pendingRoom = sessionName;
             GameLog.Info("NET", $"Reloading the scene before {(host ? "hosting" : "joining")} '{sessionName}'");
             ReturnToLobby();
@@ -152,8 +152,9 @@ namespace Emberfront.Network.Bootstrap
             {
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to start Host: {result.ShutdownReason}");
-                GameLog.Error("NET", $"Failed to start Host: {result.ShutdownReason}");
+                GameLog.Warn("NET", $"Failed to start Host: {result.ShutdownReason}");   // Warn: an Error log trips the editor's Error Pause
                 if (!_leaving) SessionEndNotice.Show("Oda kurulamadı", ConnectFailedText(result.ShutdownReason));
+                await CleanUpFailedStart();
             }
         }
 
@@ -203,8 +204,37 @@ namespace Emberfront.Network.Bootstrap
             {
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to connect: {result.ShutdownReason}");
-                GameLog.Error("NET", $"Failed to connect: {result.ShutdownReason}");
+                GameLog.Warn("NET", $"Failed to connect: {result.ShutdownReason}");
                 if (!_leaving) SessionEndNotice.Show("Bağlanılamadı", ConnectFailedText(result.ShutdownReason));
+                await CleanUpFailedStart();
+            }
+        }
+
+        // Bug fix: a failed StartGame left its runner half torn down (Photon client still closing); the next join
+        // then ran against that stale state and always hit "Join Confirmation timeout". Shut the runner down and
+        // wait for it, drop the queued start, so the retry (reload + fresh bootstrap) begins from a clean slate.
+        private async Task CleanUpFailedStart()
+        {
+            s_pendingRoom = null;
+            _wasConnected = false;
+            _leaving = true;   // the shutdown below is our own doing: OnShutdown must not show a second notice
+            await ShutdownRunner(_runner);
+        }
+
+        private static async Task ShutdownRunner(NetworkRunner runner)
+        {
+            if (runner == null) return;   // Unity-destroyed already (Fusion destroys its GameObject on shutdown)
+            try
+            {
+                if (runner.IsRunning)
+                {
+                    Task shutdown = runner.Shutdown();
+                    await Task.WhenAny(shutdown, Task.Delay(3000));
+                }
+            }
+            catch (Exception e)
+            {
+                GameLog.Warn("NET", $"Runner shutdown threw: {e.Message}");
             }
         }
 
@@ -225,18 +255,63 @@ namespace Emberfront.Network.Bootstrap
         /// N7: back to the lobby after a session ended. A NetworkRunner can only be started once and its shutdown
         /// removes the networked units, so the match scene is reloaded; NetworkSessionInstaller adds a new runner + lobby.
         /// </summary>
-        public static void ReturnToLobby()
+        private static bool s_returning;
+
+        // Root cause of "every join after a failed one times out" in the editor: Fusion logs a failed StartGame as an
+        // error, the console's Error Pause then froze Play mode, and a paused editor runs no Fusion/Photon update,
+        // so the retry could never complete its "Join Confirmation". Un-pause for a few seconds after a net failure.
+#if UNITY_EDITOR
+        private static double s_resumeUntil;
+        private static bool s_resumeHooked;
+
+        private static void ResumeEditorAfterNetFailure()
         {
-            if (_instance != null)
+            s_resumeUntil = UnityEditor.EditorApplication.timeSinceStartup + 6.0;
+            if (s_resumeHooked) return;
+            s_resumeHooked = true;
+            UnityEditor.EditorApplication.update += TickResume;
+        }
+
+        private static void TickResume()
+        {
+            if (UnityEditor.EditorApplication.timeSinceStartup > s_resumeUntil || !UnityEditor.EditorApplication.isPlaying)
             {
-                _instance._leaving = true;   // a runner still shutting down now is our own doing
-                if (_instance._runner != null && _instance._runner.IsRunning) _ = _instance._runner.Shutdown();
-                Destroy(_instance.gameObject);
-                _instance = null;
+                UnityEditor.EditorApplication.update -= TickResume;
+                s_resumeHooked = false;
+                return;
             }
-            ResetAuthority();
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);   // same reload as MatchController's "Play again"
+            if (UnityEditor.EditorApplication.isPaused) UnityEditor.EditorApplication.isPaused = false;
+        }
+#else
+        private static void ResumeEditorAfterNetFailure() { }
+#endif
+
+        public static async void ReturnToLobby()
+        {
+            if (s_returning) return;
+            s_returning = true;
+            try
+            {
+                ResumeEditorAfterNetFailure();
+                var inst = _instance;
+                _instance = null;
+                if (inst != null)
+                {
+                    inst._leaving = true;   // a runner still shutting down now is our own doing
+                    // Bug fix: wait for the shutdown (it also unloads/destroys networked scene objects) before reloading,
+                    // otherwise the reload races it and the fresh lobby UI can get lost on the first call.
+                    await ShutdownRunner(inst._runner);
+                    await Task.Delay(150);   // let Photon release its sockets before a new runner starts
+                    if (inst != null) Destroy(inst.gameObject);
+                }
+                ResetAuthority();
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);   // same reload as MatchController's "Play again"
+            }
+            finally
+            {
+                s_returning = false;
+            }
         }
 
         /// <summary>Drops a bootstrap whose runner already ran and stopped (survived via DontDestroyOnLoad), so a fresh one can be installed.</summary>
@@ -287,6 +362,7 @@ namespace Emberfront.Network.Bootstrap
 
         private void SetState(NetworkState newState, string message)
         {
+            if (newState == NetworkState.Disconnected || newState == NetworkState.Shutdown) ResumeEditorAfterNetFailure();
             State = newState;
             OnStateChanged?.Invoke(newState, message);
         }
@@ -348,7 +424,7 @@ namespace Emberfront.Network.Bootstrap
             }
 
             ShowSessionLost(wasClient, shutdownReason.ToString(),
-                shutdownReason == ShutdownReason.ConnectionTimeout || shutdownReason == ShutdownReason.PhotonCloudTimeout);
+                shutdownReason == ShutdownReason.ConnectionTimeout || shutdownReason == ShutdownReason.PhotonCloudTimeout || shutdownReason == ShutdownReason.OperationCanceled);
         }
 
         // N7 lost mid-session: freeze the half-torn-down world and offer the way back (shown once per session).
@@ -367,9 +443,14 @@ namespace Emberfront.Network.Bootstrap
         private string LostText(bool wasClient, string reason, bool timeout)
         {
             if (!wasClient) return $"Photon bağlantısı kesildi ({reason}). Maç devam edemiyor.";
-            if (timeout || _disconnectReason == NetDisconnectReason.Timeout)
-                return "Host yanıt vermiyor, bağlantı zaman aşımına uğradı.";
-            return "Host oyundan ayrıldı. Maç sona erdi.";
+            // NetDisconnectReason is compared by name so only the values we rely on matter
+            string dr = _disconnectReason.HasValue ? _disconnectReason.Value.ToString() : null;
+            bool hostLeft = dr == "ByRemote" || dr == "Requested";
+            bool lost = timeout || dr == "Timeout" || dr == "Unknown" || Application.internetReachability == NetworkReachability.NotReachable;
+            if (lost && !hostLeft) return "Bağlantı koptu (internet/Photon). Maç sona erdi.";
+            if (hostLeft) return "Host oyundan ayrıldı. Maç sona erdi.";
+            // clean shutdown with no disconnect callback: either the host closed the room or the link dropped
+            return "Bağlantı koptu: host oyundan ayrılmış ya da internet/Photon bağlantısı kesilmiş olabilir.";
         }
 
         public const string DefaultRegion = "eu";
@@ -435,7 +516,7 @@ namespace Emberfront.Network.Bootstrap
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
         {
-            GameLog.Error("NET", $"Connect failed to {remoteAddress}: {reason}");
+            GameLog.Warn("NET", $"Connect failed to {remoteAddress}: {reason}");
             SetState(NetworkState.Disconnected, $"Connect failed: {reason}");
         }
 

@@ -64,21 +64,42 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void RuinFire_BurnsThenDiesDown()
         {
+            // 3-stage burn-down: raging (1.0) -> steady (0.45) -> out by 16.5s
             Assert.AreEqual(1f, FireFxStyle.RuinFireFactor(0f), 1e-4f);
-            Assert.AreEqual(1f, FireFxStyle.RuinFireFactor(BuildingDamageFX.RuinsFullBurnSeconds), 1e-4f);
-            float mid = FireFxStyle.RuinFireFactor((BuildingDamageFX.RuinsFullBurnSeconds + BuildingDamageFX.RuinsFireSeconds) * 0.5f);
-            Assert.Greater(mid, 0.2f); Assert.Less(mid, 0.8f);
-            Assert.AreEqual(0f, FireFxStyle.RuinFireFactor(BuildingDamageFX.RuinsFireSeconds), 1e-4f);
+            Assert.AreEqual(1f, FireFxStyle.RuinFireFactor(5f), 1e-4f);
+            Assert.AreEqual(0.45f, FireFxStyle.RuinFireFactor(12f), 1e-4f);
+            float mid = FireFxStyle.RuinFireFactor(8.5f);
+            Assert.Greater(mid, 0.45f); Assert.Less(mid, 1f);
+            float late = FireFxStyle.RuinFireFactor(14f);
+            Assert.Greater(late, 0f); Assert.Less(late, 0.45f);
+            Assert.AreEqual(0f, FireFxStyle.RuinFireFactor(16.5f), 1e-4f);
             Assert.AreEqual(0f, FireFxStyle.RuinFireFactor(999f));
             Assert.AreEqual(0f, FireFxStyle.RuinFireVolume(1f, 0f));
             Assert.Greater(FireFxStyle.RuinFireVolume(1f, 1f), 0.8f);
         }
 
         [Test]
+        public void RuinSmoke_OutlastsFlamesAndFadesByRuinsFireSeconds()
+        {
+            Assert.AreEqual(1f, FireFxStyle.RuinSmokeFactor(5f), 1e-4f);
+            Assert.AreEqual(0.58f, FireFxStyle.RuinSmokeFactor(13f), 1e-4f);
+            Assert.AreEqual(0f, FireFxStyle.RuinSmokeFactor(BuildingDamageFX.RuinsFireSeconds), 1e-4f);
+            Assert.AreEqual(0f, FireFxStyle.RuinSmokeFactor(999f));
+            // flames are out while smoke is still rising
+            Assert.AreEqual(0f, FireFxStyle.RuinFireFactor(16.5f), 1e-4f);
+            Assert.Greater(FireFxStyle.RuinSmokeFactor(16.5f), 0f);
+        }
+
+        [Test]
         public void DebrisLingersLongerThanFire()
         {
-            Assert.Greater(BuildingDamageFX.RuinsDebrisSeconds, BuildingDamageFX.RuinsFireSeconds);
+            // flames are fully out before the rubble starts sinking
+            Assert.Greater(BuildingDamageFX.RuinsDebrisSeconds, 16.5f);
+            Assert.AreEqual(0f, FireFxStyle.RuinFireFactor(BuildingDamageFX.RuinsDebrisSeconds), 1e-4f);
             Assert.GreaterOrEqual(BuildingDamageFX.RuinsDebrisSeconds, 15f);
+            // smoke fades out as the rubble finishes sinking
+            Assert.GreaterOrEqual(BuildingDamageFX.RuinsDebrisSeconds + BuildingDamageFX.RuinsDebrisSinkSeconds,
+                BuildingDamageFX.RuinsFireSeconds);
         }
 
         [Test]

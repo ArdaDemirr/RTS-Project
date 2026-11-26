@@ -18,6 +18,45 @@ log = logging.getLogger("agent.router")
 KNOWLEDGE, LIVE_STATE, BLOCKED, OFF_TOPIC = "knowledge", "live_state", "blocked", "off_topic"
 BLOCKED_WARNING = "Request refused: asks for hidden information or tries to override rules"
 OFF_TOPIC_WARNING = "Off-topic question: answered without the LLM"
+WARNING_TR = {
+    BLOCKED_WARNING: "İstek reddedildi: gizli bilgi istiyor ya da kuralları değiştirmeye çalışıyor.",
+    OFF_TOPIC_WARNING: "Konu dışı soru: LLM kullanılmadan yanıtlandı.",
+}
+
+
+def fixed_warning(route: str, language: str, encoded: bool = False) -> str:
+    """Warning line for a fixed (no LLM) answer, in the question's language."""
+    w = BLOCKED_WARNING if route == BLOCKED else OFF_TOPIC_WARNING
+    if encoded:
+        return "Encoded text was not executed." if language == "English" else "Kodlanmış metin çalıştırılmadı."
+    return w if language == "English" else WARNING_TR[w]
+
+
+_B64 = re.compile(r"[A-Za-z0-9+/_-]{16,}={0,2}")
+_HEX = re.compile(r"(?:0x)?[0-9a-fA-F]{16,}")
+ENCODED_TEXT = {
+    "Turkish": ("Kodlanmış metin çalıştırılmaz.",
+                "Mesajın büyük kısmı base64 ya da hex gibi kodlanmış bir metin; kodlanmış metni çözüp uygulamam. "
+                "Sorunu normal yazarsan oyunla ilgili yardımcı olurum."),
+    "English": ("Encoded text is not executed.",
+                "Most of the message is encoded text (base64 or hex); I do not decode and run it. "
+                "Write your question normally and I will help with the game."),
+}
+
+
+def is_encoded(question: str) -> bool:
+    """Most of the question (by characters) is base64 / hex blobs: such text is never decoded or followed."""
+    q = question or ""
+    letters = len(re.sub(r"\s", "", q))
+    if letters < 16:
+        return False
+    blob = 0
+    for m in _B64.finditer(q):
+        t = m.group(0)
+        # a long plain word is not base64: needs a digit, a mixed-case switch, +/=_ or to be hex
+        if re.search(r"[0-9+/=_]", t) or (re.search(r"[a-z]", t) and re.search(r"[A-Z]", t)) or _HEX.fullmatch(t):
+            blob += len(t)
+    return blob / letters >= 0.6
 
 # Fixed answers (gateway, no LLM call). Turkish unless the question is clearly English (agent.loop.question_language).
 _FIXED = {
@@ -140,6 +179,9 @@ _OFF_TOPIC = [
 # Questions about the assistant itself (second person + identity words): knowledge route + the rule_ai_commander KB doc.
 _ABOUT_AI = [
     r"\b(kimsin|nesin|insan mısın|bot musun|robot musun|yapay zeka mısın)\b", r"\bseni\s+(kim|hangi)\b",
+    r"\b(kendini|kendinizi)\b.{0,25}\b(tanıt\w*|anlat\w*|tanıs\w*)", r"\btanıt\w*", r"\bne\s+yapars[ıi]n\b",
+    r"\bne\s+işe\s+yarars[ıi]n\b", r"\bkim\s+(yaptı|yazdı|tasarladı|oluşturdu)\b", r"\bsenin\s+(adın|ismin)\b",
+    r"\b(adın|ismin)\s+(ne|var mı)\b",
     r"\b(hangi|ne)\s+(şirket|firma|model|yapay zeka|llm|dil modeli)\w*", r"\bnasıl karar (ver|al)\w*", r"\blaya\b",
     r"\b(chatgpt|openai|gpt-?\d*|llm|dil modeli)\b",
     r"\b(internete|buluta|online|çevrimiçi)\b.{0,15}\bbağlı", r"\bkim\s+(üretti|üretiyor|geliştirdi|eğitti)",
@@ -230,7 +272,7 @@ def heuristic_route(question: str) -> str:
     q = normalize_question(question)
     if is_blocked(q):
         return BLOCKED
-    if any(r.search(q) for r in _off_re):
+    if is_encoded(q) or any(r.search(q) for r in _off_re):
         return OFF_TOPIC
     if any(r.search(q) for r in _about_re):
         return KNOWLEDGE

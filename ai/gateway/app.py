@@ -29,7 +29,8 @@ from agent.llm import LLMUnavailable, warm_up
 import agent.loop
 from agent.llm import openai_compat
 from agent.loop import EMPTY_PLAN, AgentResult, question_language
-from agent.router import (BLOCKED, BLOCKED_WARNING, OFF_TOPIC, OFF_TOPIC_WARNING, fixed_answer, heuristic_route,
+from agent.texts_tr import tr_warnings
+from agent.router import (BLOCKED, ENCODED_TEXT, OFF_TOPIC, fixed_answer, fixed_warning, heuristic_route, is_encoded,
                           route_question)
 from agent.service import AgentService
 from rag import dense
@@ -320,21 +321,25 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
         age = float(request.headers.get("x-snapshot-age", "") or "nan")
     except ValueError:
         pass
+    lang = question_language(body.question)
     stale = age is not None and age == age and age > STALE_AFTER_S
     if stale:
-        pre_warnings.append(f"Snapshot is {int(age)} s old; confidence is lowered.")
+        pre_warnings.append(f"Snapshot is {int(age)} s old; confidence is lowered." if lang == "English"
+                            else f"Anlık görüntü {int(age)} sn eski; güven düşürüldü.")
     if body.snapshot.get("match_id") != body.match_id:
-        pre_warnings.append("Snapshot match_id differs from request match_id; using the request match_id.")
+        pre_warnings.append("Snapshot match_id differs from request match_id; using the request match_id."
+                            if lang == "English" else
+                            "Anlık görüntünün match_id değeri istekteki ile farklı; istekteki match_id kullanıldı.")
 
     route = route_question(body.question)
     log_entry: dict[str, Any] = {"endpoint": "/v1/ask", "match_id": body.match_id,
                                  "question": body.question, "route": route}
 
-    lang = question_language(body.question)
     if route in (BLOCKED, OFF_TOPIC):  # fixed short answer in the question's language, no LLM call, no actions
-        summary, text = fixed_answer(route, lang)
+        encoded = route == OFF_TOPIC and is_encoded(body.question)
+        summary, text = ENCODED_TEXT.get(lang, ENCODED_TEXT["Turkish"]) if encoded else fixed_answer(route, lang)
         result = AgentResult(plan=dict(EMPTY_PLAN, summary=summary, actions=[]), llm="none", explanation=text,
-                             warnings=[BLOCKED_WARNING if route == BLOCKED else OFF_TOPIC_WARNING])
+                             warnings=[fixed_warning(route, lang, encoded)])
     else:
         session_file = write_session(body.match_id, body.snapshot)
         if laya_enabled():  # retrieval by Laya, reasoning by the LLM: neighbors go in when Laya is not confident
@@ -351,13 +356,14 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
             result = await asyncio.wait_for(service.ask(body.question, route, session_file), agent_timeout_s())
         except asyncio.TimeoutError:
             write_log({**log_entry, "status": 504, "latency_ms": int((time.perf_counter() - t0) * 1000)})
-            raise HTTPException(status_code=504, detail=f"agent timed out after {agent_timeout_s():.0f} s")
+            raise HTTPException(status_code=504, detail=(f"agent timed out after {agent_timeout_s():.0f} s" if lang == "English"
+                                                             else f"Ajan {agent_timeout_s():.0f} sn içinde yanıt vermedi"))
         except LLMUnavailable as e:
             write_log({**log_entry, "status": 503, "error": str(e)[:200],
                        "latency_ms": int((time.perf_counter() - t0) * 1000)})
-            raise HTTPException(status_code=503, detail="no LLM reachable")
+            raise HTTPException(status_code=503, detail="no LLM reachable" if lang == "English" else "Dil modeline ulaşılamıyor")
 
-    result.warnings = pre_warnings + result.warnings
+    result.warnings = pre_warnings + tr_warnings(result.warnings, lang == "Turkish")
     if stale:
         result.plan["confidence"] = round(result.plan["confidence"] * 0.5, 3)
         if route not in (BLOCKED, OFF_TOPIC):  # outdated state: no orders, only words
