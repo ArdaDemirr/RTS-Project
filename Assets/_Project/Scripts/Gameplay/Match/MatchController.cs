@@ -15,6 +15,8 @@ namespace Emberfront.Gameplay
 
         public static MatchController Instance { get; private set; }
         public static bool SuppressLegacyOnGui = false;
+        public static bool NativeResultUiHosted = false;
+        public PlayerSlot LocalAtEnd => _localAtEnd;
 
         public bool IsOver { get; private set; }
         public PlayerSlot Winner { get; private set; } = PlayerSlot.None;
@@ -187,6 +189,7 @@ namespace Emberfront.Gameplay
                 }
                 return;
             }
+            if (NativeResultUiHosted) return;
 
             const float w = 360, h = 250;
             var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);

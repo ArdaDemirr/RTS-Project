@@ -512,6 +512,10 @@ namespace Emberfront.UI.TacticalHUD
         {
             if (_surrenderBtn == null) BuildSurrenderButton();
             if (_multiplayerTopBtn == null) BuildMultiplayerTopButton();
+            if (transform.parent != null && transform.parent.GetComponent<MatchResultOverlayUI>() == null)
+            {
+                transform.parent.gameObject.AddComponent<MatchResultOverlayUI>();
+            }
             var m = MatchController.Instance;
             bool over = m != null && m.IsOver;
             if (_surrenderBtn.gameObject.activeSelf == over) _surrenderBtn.gameObject.SetActive(!over);
