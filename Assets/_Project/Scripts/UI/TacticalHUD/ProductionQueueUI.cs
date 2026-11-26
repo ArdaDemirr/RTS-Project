@@ -220,12 +220,18 @@ namespace Emberfront.UI.TacticalHUD
 
             EnsureSlotCapacity();
 
-            // Mirror ActionGridPanel's exact horizontal bounds & MidBackground X-offsets so left/right edges align with 0px overhang
+            // Mirror ActionGridPanel's exact VISIBLE bounds.
+            // ActionGridPanel/MidBackground uses mid_background.png (2048x1024, alpha bbox 20..2023 x 20..1010) at ppu=2.0,
+            // which adds ~10px left, ~12px right, and ~10px top transparent margin around the visible dark plate.
+            const float midBgAlphaLeft = 10f;
+            const float midBgAlphaRight = 12f;
+            const float midBgAlphaTop = 10f;
+
             float panelLeftX = FallbackLeftX;
             float panelWidth = FallbackWidth;
             float panelBottomY = FallbackBottomY;
-            float mbOffsetLeft = 0f;
-            float mbOffsetRight = 0f;
+            float solidOffsetLeft = midBgAlphaLeft;
+            float solidOffsetRight = -midBgAlphaRight;
 
             if (transform.parent != null)
             {
@@ -235,20 +241,33 @@ namespace Emberfront.UI.TacticalHUD
                     panelLeftX = agTr.anchoredPosition.x;
                     panelWidth = agTr.sizeDelta.x;
                     float agTop = agTr.anchoredPosition.y + agTr.sizeDelta.y;
-                    float agVisualLeftGap = agTr.anchoredPosition.x;
+                    float agRawLeft = agTr.anchoredPosition.x;
+                    float agMbLeft = 0f;
+                    float agMbRight = 0f;
+                    bool agUsesMidSprite = false;
 
                     var agMbTr = agTr.Find("MidBackground") as RectTransform;
                     if (agMbTr != null)
                     {
-                        mbOffsetLeft = agMbTr.offsetMin.x;
-                        mbOffsetRight = agMbTr.offsetMax.x;
+                        agMbLeft = agMbTr.offsetMin.x;
+                        agMbRight = agMbTr.offsetMax.x;
                         agTop += agMbTr.offsetMax.y;
-                        agVisualLeftGap += agMbTr.offsetMin.x;
+                        agRawLeft += agMbLeft;
+                        var agMbImg = agMbTr.GetComponent<Image>();
+                        agUsesMidSprite = agMbImg != null && agMbImg.sprite != null;
                     }
 
-                    // Match the left-edge visual margin between ActionGridPanel and the queue bar
-                    float verticalGap = Mathf.Clamp(agVisualLeftGap > 2f ? agVisualLeftGap : 10f, 8f, 16f);
-                    panelBottomY = agTop + verticalGap;
+                    float alphaL = agUsesMidSprite ? midBgAlphaLeft : 0f;
+                    float alphaR = agUsesMidSprite ? midBgAlphaRight : 0f;
+                    float alphaT = agUsesMidSprite ? midBgAlphaTop : 0f;
+
+                    solidOffsetLeft = agMbLeft + alphaL;
+                    solidOffsetRight = agMbRight - alphaR;
+
+                    float agVisibleLeftGap = Mathf.Max(0f, agRawLeft + alphaL);
+                    float agVisibleTop = agTop - alphaT;
+                    float verticalGap = agVisibleLeftGap > 2f ? agVisibleLeftGap : 10f;
+                    panelBottomY = agVisibleTop + verticalGap;
                 }
             }
 
@@ -279,8 +298,8 @@ namespace Emberfront.UI.TacticalHUD
             var mbRt = mbImg.rectTransform;
             mbRt.anchorMin = Vector2.zero;
             mbRt.anchorMax = Vector2.one;
-            mbRt.offsetMin = new Vector2(mbOffsetLeft, 0f);
-            mbRt.offsetMax = new Vector2(mbOffsetRight, 0f);
+            mbRt.offsetMin = new Vector2(solidOffsetLeft, 0f);
+            mbRt.offsetMax = new Vector2(solidOffsetRight, 0f);
             mbImg.sprite = null;
             mbImg.type = Image.Type.Simple;
             mbImg.color = TopBarUI.ActionPanelDarkColor;
@@ -294,8 +313,8 @@ namespace Emberfront.UI.TacticalHUD
             var items = _boundQueue.Queue;
             int total = items.Count;
 
-            float visibleLeft = mbOffsetLeft;
-            float visibleWidth = panelWidth + mbOffsetRight - mbOffsetLeft;
+            float visibleLeft = solidOffsetLeft;
+            float visibleWidth = panelWidth + solidOffsetRight - solidOffsetLeft;
             float totalSlotsWidth = MaxSlots * SlotSize + (MaxSlots - 1) * Gap;
             float padX = visibleLeft + (visibleWidth - totalSlotsWidth) * 0.5f;
 
