@@ -26,16 +26,47 @@ namespace Emberfront.Network.Lobby
         private void OnEnable()
         {
             LobbyToggleBus.ToggleRequested += HandleExternalToggle;
+            LobbyToggleBus.HostRequested += HandleHostRequested;
+            LobbyToggleBus.JoinRequested += HandleJoinRequested;
+            LobbyToggleBus.LeaveRequested += HandleLeaveRequested;
         }
 
         private void OnDisable()
         {
             LobbyToggleBus.ToggleRequested -= HandleExternalToggle;
+            LobbyToggleBus.HostRequested -= HandleHostRequested;
+            LobbyToggleBus.JoinRequested -= HandleJoinRequested;
+            LobbyToggleBus.LeaveRequested -= HandleLeaveRequested;
         }
 
         private void HandleExternalToggle()
         {
             _open = !_open;
+        }
+
+        private void HandleHostRequested(string roomName)
+        {
+            _sessionInput = roomName;
+            if (_controller != null)
+            {
+                _controller.SessionName = roomName;
+                _controller.HostGame();
+            }
+        }
+
+        private void HandleJoinRequested(string roomName)
+        {
+            _sessionInput = roomName;
+            if (_controller != null)
+            {
+                _controller.SessionName = roomName;
+                _controller.JoinGame();
+            }
+        }
+
+        private void HandleLeaveRequested()
+        {
+            if (_controller != null) _controller.LeaveGame();
         }
 
         private void Start()
@@ -57,6 +88,7 @@ namespace Emberfront.Network.Lobby
         private void HandleStateChanged(NetworkState state, string message)
         {
             _statusMessage = $"[{StateLabel(state)}] {TranslateMessage(message)}";
+            LobbyToggleBus.StatusMessage = _statusMessage;
         }
 
         private static string StateLabel(NetworkState s) => s switch
@@ -85,9 +117,20 @@ namespace Emberfront.Network.Lobby
             return m;
         }
 
+        private void Update()
+        {
+            var net = NetworkBootstrap.Instance;
+            LobbyToggleBus.IsConnected = net != null && net.State == NetworkState.Connected;
+            LobbyToggleBus.IsConnecting = net != null && net.State == NetworkState.Connecting;
+            LobbyToggleBus.CurrentSessionName = net != null ? (net.CurrentSessionName ?? "") : "";
+            LobbyToggleBus.StatusMessage = _statusMessage;
+        }
+
         private void OnGUI()
         {
-            // Simple, immediate-mode lobby UI for testing connection
+            if (LobbyToggleBus.NativePanelHosted) return;
+
+            // Fallback immediate-mode lobby UI when TopBar uGUI dropdown is not present
             var net = NetworkBootstrap.Instance;
             bool inSession = net != null && (net.State == NetworkState.Connected || net.State == NetworkState.Connecting);
             if (_lastInSession != inSession) { _lastInSession = inSession; _open = false; }   // collapsed offline and while connected; the player opens it on click
