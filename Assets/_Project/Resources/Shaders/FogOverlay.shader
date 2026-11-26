@@ -53,17 +53,17 @@ Shader "Emberfront/FogOverlay"
                 half4 c4 = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv + float2( tx.x,  tx.y));
                 half4 col = c0 * 0.36 + (c1 + c2 + c3 + c4) * 0.16;
 
-                // Smooth S-curve feathering: makes the vision boundary naturally circular
+                // Smooth S-curve feathering: makes the vision boundary naturally circular (0.55 matches FogExplored alpha 140/255)
                 half a = col.a;
-                if (a > 0.001 && a < 0.46)
+                if (a > 0.001 && a < 0.54)
                 {
-                    half t = smoothstep(0.05, 0.95, a / 0.47);
-                    col.a = t * 0.47;
+                    half t = smoothstep(0.05, 0.95, a / 0.55);
+                    col.a = t * 0.55;
                 }
-                else if (a >= 0.46 && a < 0.99)
+                else if (a >= 0.54 && a < 0.99)
                 {
-                    half t = smoothstep(0.08, 0.92, (a - 0.47) / (1.0 - 0.47));
-                    col.a = 0.47 + t * (1.0 - 0.47);
+                    half t = smoothstep(0.08, 0.92, (a - 0.55) / (1.0 - 0.55));
+                    col.a = 0.55 + t * (1.0 - 0.55);
                 }
 
                 // Natural AoE3-style atmospheric rolling mist at the boundary

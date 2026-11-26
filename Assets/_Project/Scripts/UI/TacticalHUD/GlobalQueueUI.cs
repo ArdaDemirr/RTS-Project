@@ -20,9 +20,12 @@ namespace Emberfront.UI.TacticalHUD
     {
         public const int MaxSlots = 5;
         const float RefreshInterval = 0.15f;
-        const float SlotSize = 48f;
-        const float Gap = 8f;
-        const float Pad = 12f;
+        const float SlotSize = 52f;
+        const float Gap = 14f;
+        const float PanelHeight = 80f;
+        const float FallbackMinimapWidth = 350f;
+        const float FallbackMinimapTop = 350f;
+        const float VerticalGapFromMinimap = 16f;
 
         public class Entry
         {
@@ -173,14 +176,36 @@ namespace Emberfront.UI.TacticalHUD
 
             if (!_panel.gameObject.activeSelf) _panel.gameObject.SetActive(true);
 
-            _panel.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+            // Match MinimapPanel's exact width (flush to right edge x=0) and sit cleanly between Minimap and AiCommanderPanel
+            float panelWidth = FallbackMinimapWidth;
+            float panelBottomY = FallbackMinimapTop + VerticalGapFromMinimap;
+            var hud = TacticalHUDController.Instance;
+            if (hud != null)
+            {
+                var canvas = hud.GetComponentInParent<Canvas>();
+                var root = canvas != null ? canvas.rootCanvas.transform : hud.transform;
+                var minimapRt = root.Find("MinimapPanel") as RectTransform;
+                if (minimapRt != null)
+                {
+                    panelWidth = minimapRt.sizeDelta.x;
+                    panelBottomY = minimapRt.anchoredPosition.y + minimapRt.sizeDelta.y + VerticalGapFromMinimap;
+                }
+            }
+            _panel.anchoredPosition = new Vector2(0f, panelBottomY);
+            _panel.sizeDelta = new Vector2(panelWidth, PanelHeight);
+
+            float totalSlotsWidth = MaxSlots * SlotSize + (MaxSlots - 1) * Gap;
+            float padX = (panelWidth - totalSlotsWidth) * 0.5f;
+            float padY = (PanelHeight - SlotSize) * 0.5f;
 
             // Show all 5 slots inside the dark panel: filled (full brightness) or empty frames
             for (int i = 0; i < MaxSlots; i++)
             {
                 var s = _slots[i];
                 if (!s.Root.activeSelf) s.Root.SetActive(true);
-                ((RectTransform)s.Root.transform).anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
+                var srt = (RectTransform)s.Root.transform;
+                srt.anchoredPosition = new Vector2(padX + i * (SlotSize + Gap), padY);
+                srt.sizeDelta = new Vector2(SlotSize, SlotSize);
 
                 if (i < _entries.Count)
                 {
@@ -271,20 +296,26 @@ namespace Emberfront.UI.TacticalHUD
             tex.Apply();
             _white = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f));
 
-            var go = new GameObject("GlobalQueuePanel", typeof(RectTransform), typeof(Image));
+            var go = new GameObject("GlobalQueuePanel", typeof(RectTransform), typeof(Image), typeof(Outline));
             go.transform.SetParent(parent, false);
             _panel = (RectTransform)go.transform;
-            // Docked above Minimap (350x350) and MCP panel (340x386) at bottom-right
+            // Flush to right edge (x=0), matching MinimapPanel width (350px) and ProductionQueueUI height (80px),
+            // cleanly centered vertically between MinimapPanel (top 350) and AiCommanderPanel (bottom 462)
             _panel.anchorMin = new Vector2(1f, 0f);
             _panel.anchorMax = new Vector2(1f, 0f);
             _panel.pivot = new Vector2(1f, 0f);
-            _panel.anchoredPosition = new Vector2(-16f, 396f);
-            _panel.sizeDelta = new Vector2(296f, 60f);
+            _panel.anchoredPosition = new Vector2(0f, FallbackMinimapTop + VerticalGapFromMinimap);
+            _panel.sizeDelta = new Vector2(FallbackMinimapWidth, PanelHeight);
 
             var bg = go.GetComponent<Image>();
             bg.sprite = null;
-            bg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
+            bg.type = Image.Type.Simple;
+            bg.color = TopBarUI.ActionPanelDarkColor;
             bg.raycastTarget = true;
+
+            var outline = go.GetComponent<Outline>();
+            outline.effectColor = new Color(0.28f, 0.24f, 0.18f, 0.92f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
 
             _header = MakeText(_panel, "Header", 11, FontStyles.Bold, new Color(1f, 0.88f, 0.35f));
             _header.gameObject.SetActive(false); // Clean plain panel without title clutter

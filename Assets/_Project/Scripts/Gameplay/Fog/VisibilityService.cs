@@ -28,10 +28,10 @@ namespace Emberfront.Gameplay
         float _interval = 0.25f, _nextRefresh;
         Texture2D _fogTexture;
         Color32[] _pixels;
-        // Fog look (Arda's spec): unexplored = solid black, explored = light grey veil, visible = clear.
-        // Visible keeps the grey RGB (alpha 0) so bilinear edges fade grey -> clear instead of darkening.
-        static readonly Color32 FogVisible = new Color32(150, 150, 155, 0);
-        static readonly Color32 FogExplored = new Color32(150, 150, 155, 120);
+        // AoE-style dark shadow fog: unexplored = solid black, explored = deep dark shadow veil, visible = clear.
+        // Visible keeps the dark shadow RGB (alpha 0) so bilinear edges fade cleanly without a milky grey halo.
+        static readonly Color32 FogVisible = new Color32(10, 12, 16, 0);
+        static readonly Color32 FogExplored = new Color32(10, 12, 16, 140);
         static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
         /// <summary>Wildlife rule: a moving animal is drawn only while its current cell is Visible.</summary>

@@ -259,15 +259,16 @@ namespace Emberfront.Gameplay
             float targetBattleLoop = _combatIntensity * 0.28f;
             float targetBattleCrowd = _combatIntensity * 0.22f;
 
-            // 5. Forest ambient loops (enhanced woodland bed without crickets)
-            float targetForestAmbient = _currentTreeDensity * 0.24f * (1.0f - (_combatIntensity * 0.5f));
-            float targetForestDay = _currentTreeDensity * 0.22f * (1.0f - (_combatIntensity * 0.5f));
+            // 5. Forest ambient loops:
+            // NOTE: Forest ambient (loop).wav (Medieval Action FX Pack) is 86% 4-8.5kHz (6.2kHz peak) loud crickets/insects
+            // and 18x louder than the other beds — silenced per user request. Keep gentle windForest + forestBirds + forestDay.
+            float targetForestDay = _currentTreeDensity * 0.24f * (1.0f - (_combatIntensity * 0.5f));
 
             ApplySmoothVolume(_srcWindCalm, targetWindCalm * effectiveMaster);
             ApplySmoothVolume(_srcWindForest, targetWindForest * effectiveMaster);
             ApplySmoothVolume(_srcForestBirds, targetForestBirds * effectiveMaster);
             ApplySmoothVolume(_srcCicadas, 0.0f); // Crickets/cicadas silenced per user request
-            ApplySmoothVolume(_srcForestAmbient, targetForestAmbient * effectiveMaster);
+            ApplySmoothVolume(_srcForestAmbient, 0.0f); // Loud 6.2kHz cricket loop silenced per user request
             ApplySmoothVolume(_srcForestDay, targetForestDay * effectiveMaster);
             ApplySmoothVolume(_srcForestNight, 0.0f); // Night insect loop silenced per user request
             ApplySmoothVolume(_srcBattleLoop, targetBattleLoop * effectiveMaster);

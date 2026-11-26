@@ -2066,7 +2066,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.02, g: 0.03, b: 0.04, a: 1}
+  m_BackGroundColor: {r: 0.07, g: 0.065, b: 0.06, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -2091,13 +2091,13 @@ Camera:
   far clip plane: 500
   field of view: 60
   orthographic: 1
-  orthographic size: 272
+  orthographic size: 192
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 5056
+    m_Bits: 4672
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 595549584}
+  m_TargetTexture: {fileID: 2097729550}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -30771,43 +30771,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2774328569235091216, guid: 850350e086f86cb48b111d14030ddf1a, type: 3}
   m_PrefabInstance: {fileID: 595401209}
   m_PrefabAsset: {fileID: 0}
---- !u!84 &595549584
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 512
-  m_Height: 512
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 90
-  m_ColorFormat: 4
-  m_MipMap: 0
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 1
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1001 &596247976
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -42600,7 +42563,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 595549584}
+  m_Texture: {fileID: 2097729550}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -62545,6 +62508,8 @@ MonoBehaviour:
   enableEdgeScrolling: 1
   edgeTolerance: 30
   cornerTolerance: 90
+  uiEdgeTolerance: 14
+  uiCornerTolerance: 32
   allowOffscreenEdgeScroll: 1
   requireFocusForEdgeScroll: 0
   zoomSpeed: 4
@@ -78711,7 +78676,34 @@ MonoBehaviour:
   viewFrustumRect: {fileID: 984193088}
   mapMin: {x: 0, y: 0}
   mapMax: {x: 384, y: 384}
-  renderInterval: 0.25
+  panClampMin: {x: 35, y: 18}
+  panClampMax: {x: 349, y: 336}
+  captureResolution: 1024
+  captureDelay: 0.6
+  recaptureInterval: 90
+  terrainTint: {r: 1, g: 0.94, b: 0.84, a: 1}
+  fallbackFill: {r: 0.3, g: 0.37, b: 0.22, a: 1}
+  captureBackground: {r: 0.07, g: 0.065, b: 0.06, a: 1}
+  fogRefreshInterval: 0.25
+  fogUnexplored: {r: 0.075, g: 0.065, b: 0.055, a: 0.97}
+  fogExplored: {r: 0.17, g: 0.155, b: 0.14, a: 0.58}
+  fogVisible: {r: 0, g: 0, b: 0, a: 0}
+  mapInset: 12
+  backingColor: {r: 0.06, g: 0.055, b: 0.05, a: 1}
+  vignetteColor: {r: 0.06, g: 0.035, b: 0.02, a: 0.8}
+  compassGold: {r: 0.95, g: 0.8, b: 0.45, a: 1}
+  showCompass: 1
+  iconRefreshInterval: 0.1
+  unitIconSize: 8
+  selectedUnitIconSize: 10
+  buildingIconSize: 10
+  wallIconSize: 5
+  townCenterIconSize: 16
+  wonderIconSize: 17
+  mineIconSize: 7
+  treeIconSize: 4
+  forageIconSize: 5
+  drawWoodWhenMapCaptured: 0
   p1Color: {r: 0.18, g: 0.58, b: 1, a: 1}
   p2Color: {r: 0.95, g: 0.22, b: 0.22, a: 1}
   selectedColor: {r: 1, g: 1, b: 1, a: 1}
@@ -78720,6 +78712,13 @@ MonoBehaviour:
   woodColor: {r: 0.12, g: 0.45, b: 0.15, a: 1}
   animalColor: {r: 0.45, g: 0.26, b: 0.12, a: 1}
   berryColor: {r: 0.85, g: 0.35, b: 0.2, a: 1}
+  frustumLineColor: {r: 1, g: 0.93, b: 0.7, a: 0.95}
+  frustumLineWidth: 1.6
+  pathLineColor: {r: 1, g: 0.9, b: 0.6, a: 0.75}
+  destinationColor: {r: 1, g: 0.82, b: 0.35, a: 1}
+  attackPingColor: {r: 1, g: 0.22, b: 0.16, a: 1}
+  workerPingColor: {r: 1, g: 0.66, b: 0.18, a: 1}
+  pingMaxRadius: 30
 --- !u!224 &1471338572
 RectTransform:
   m_ObjectHideFlags: 0
@@ -111775,6 +111774,43 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!84 &2097729550
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 1024
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 1
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 2
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &2098629532
 PrefabInstance:
   m_ObjectHideFlags: 0

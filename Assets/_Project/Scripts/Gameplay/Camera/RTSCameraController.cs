@@ -60,6 +60,14 @@ namespace Emberfront.Gameplay
         [Range(20f, 250f)]
         [SerializeField] private float cornerTolerance = 90.0f;
 
+        [Tooltip("Outer-rim border thickness (px) for edge scrolling when pointer is over HUD panels")]
+        [Range(4f, 60f)]
+        [SerializeField] private float uiEdgeTolerance = 14.0f;
+
+        [Tooltip("Outer-rim corner size (px) for diagonal scrolling when pointer is over HUD panels")]
+        [Range(10f, 120f)]
+        [SerializeField] private float uiCornerTolerance = 32.0f;
+
         [Tooltip("Allow edge scrolling even when mouse is outside the game view boundaries (e.g. over taskbar, titlebar)")]
         [SerializeField] private bool allowOffscreenEdgeScroll = true;
 
@@ -529,6 +537,11 @@ namespace Emberfront.Gameplay
 
         public Vector2 ReadEdgeScrollForPosition(Vector2 mousePos, int screenW, int screenH)
         {
+            return ReadEdgeScrollForPosition(mousePos, screenW, screenH, edgeTolerance, cornerTolerance);
+        }
+
+        public Vector2 ReadEdgeScrollForPosition(Vector2 mousePos, int screenW, int screenH, float edgeTol, float cornerTol)
+        {
             // Builds: an unfocused window, or a cursor outside it (e.g. over the second game window while testing
             // multiplayer), must not pan, or the camera drifts off the map and only the sky is left on screen.
             bool editor = Application.isEditor;
@@ -546,15 +559,15 @@ namespace Emberfront.Gameplay
 
             Vector2 input = Vector2.zero;
 
-            bool isLeftEdge   = mousePos.x <= edgeTolerance;
-            bool isRightEdge  = mousePos.x >= screenW - edgeTolerance;
-            bool isBottomEdge = mousePos.y <= edgeTolerance;
-            bool isTopEdge    = mousePos.y >= screenH - edgeTolerance;
+            bool isLeftEdge   = mousePos.x <= edgeTol;
+            bool isRightEdge  = mousePos.x >= screenW - edgeTol;
+            bool isBottomEdge = mousePos.y <= edgeTol;
+            bool isTopEdge    = mousePos.y >= screenH - edgeTol;
 
-            bool isLeftCorner   = mousePos.x <= cornerTolerance;
-            bool isRightCorner  = mousePos.x >= screenW - cornerTolerance;
-            bool isBottomCorner = mousePos.y <= cornerTolerance;
-            bool isTopCorner    = mousePos.y >= screenH - cornerTolerance;
+            bool isLeftCorner   = mousePos.x <= cornerTol;
+            bool isRightCorner  = mousePos.x >= screenW - cornerTol;
+            bool isBottomCorner = mousePos.y <= cornerTol;
+            bool isTopCorner    = mousePos.y >= screenH - cornerTol;
 
             // 1. Diagonal corner scrolling
             if (isLeftCorner && isTopCorner)
@@ -591,10 +604,16 @@ namespace Emberfront.Gameplay
 
         private Vector2 ReadEdgeScroll(Mouse mouse)
         {
-            // pointer over HUD (top-bar buttons, panels): no edge-scroll
-            var es = UnityEngine.EventSystems.EventSystem.current;
-            if (es != null && es.IsPointerOverGameObject()) return Vector2.zero;
             Vector2 mousePos = mouse.position.ReadValue();
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            bool overUi = es != null && es.IsPointerOverGameObject();
+            if (overUi)
+            {
+                // Don't pan while dragging a minimap/scrollbar or interacting with a held mouse button on HUD
+                if (mouse.leftButton.isPressed || mouse.rightButton.isPressed) return Vector2.zero;
+                // Allow edge scrolling along the outer screen rim even over HUD panels (minimap, AI panel, bottom/top bars)
+                return ReadEdgeScrollForPosition(mousePos, Screen.width, Screen.height, uiEdgeTolerance, uiCornerTolerance);
+            }
             return ReadEdgeScrollForPosition(mousePos, Screen.width, Screen.height);
         }
 
