@@ -18,9 +18,13 @@ namespace Emberfront.UI.TacticalHUD
     public class ProductionQueueUI : MonoBehaviour
     {
         public const int MaxSlots = 5;
-        const float SlotSize = 48f;
-        const float Gap = 8f;
-        const float Pad = 12f;
+        const float SlotSize = 60f;
+        const float Gap = 14f;
+        const float Pad = 14f;
+        const float PanelLeftX = 10f;
+        const float PanelBottomY = 304f;
+        const float PanelWidth = 480f;
+        const float PanelHeight = 76f;
 
         [Header("Slot References (Max 5 Slots)")]
         [SerializeField] private GameObject[] slotContainers = new GameObject[5];
@@ -158,10 +162,14 @@ namespace Emberfront.UI.TacticalHUD
 
             HideTitleTexts();
 
-            // Enforce clean plain dark panel dimensions (296x60) and styling (matching GlobalQueueUI)
+            // Align flush with ActionGridPanel's visual left/right edges (x=10..490), thin gap above it (y=304), slightly taller (76px)
             if (TryGetComponent<RectTransform>(out var panelRt))
             {
-                panelRt.sizeDelta = new Vector2(Pad * 2f + MaxSlots * SlotSize + (MaxSlots - 1) * Gap, 60f);
+                panelRt.anchorMin = Vector2.zero;
+                panelRt.anchorMax = Vector2.zero;
+                panelRt.pivot = Vector2.zero;
+                panelRt.anchoredPosition = new Vector2(PanelLeftX, PanelBottomY);
+                panelRt.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             }
             var panelBg = GetComponent<Image>() ?? gameObject.AddComponent<Image>();
             if (panelBg != null)
@@ -169,8 +177,11 @@ namespace Emberfront.UI.TacticalHUD
                 panelBg.enabled = true;
                 panelBg.sprite = null;
                 panelBg.type = Image.Type.Simple;
-                panelBg.color = new Color(0.07f, 0.07f, 0.08f, 0.94f);
+                panelBg.color = new Color(0.075f, 0.072f, 0.082f, 0.95f);
             }
+            var outline = GetComponent<Outline>() ?? gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.28f, 0.24f, 0.18f, 0.90f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var items = _boundQueue.Queue;
             int total = items.Count;
@@ -183,7 +194,7 @@ namespace Emberfront.UI.TacticalHUD
                 container.SetActive(true);
                 var crt = (RectTransform)container.transform;
                 crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0f, 0f);
-                crt.anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), 6f);
+                crt.anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), (PanelHeight - SlotSize) * 0.5f);
                 crt.sizeDelta = new Vector2(SlotSize, SlotSize);
 
                 // Slot background image
