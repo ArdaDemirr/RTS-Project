@@ -68,6 +68,140 @@ namespace Emberfront.UI.TacticalHUD
         private float _surrenderArmedUntil;
         private Button _multiplayerTopBtn;
 
+        private Sprite ResolveTopBarButtonSprite()
+        {
+            var menuBtnTr = transform.Find("MenuBtn");
+            var menuImg = menuBtnTr != null ? menuBtnTr.GetComponent<Image>() : null;
+            if (menuImg != null && menuImg.sprite != null) return menuImg.sprite;
+
+            var sprites = Resources.FindObjectsOfTypeAll<Sprite>();
+            for (int i = 0; i < sprites.Length; i++)
+            {
+                if (sprites[i] != null && sprites[i].name == "button2") return sprites[i];
+            }
+            return null;
+        }
+
+        private static void StyleTopBarButton(Button btn, Image img, TextMeshProUGUI txt, Sprite sprite, Color normalTint, Color highlightTint, Color pressedTint)
+        {
+            if (img != null)
+            {
+                if (sprite != null)
+                {
+                    img.sprite = sprite;
+                    img.type = Image.Type.Sliced;
+                    img.pixelsPerUnitMultiplier = 2.2f;
+                    img.color = Color.white;
+                }
+                else
+                {
+                    img.color = new Color(0.55f, 0.14f, 0.14f, 0.96f);
+                }
+            }
+
+            if (btn != null)
+            {
+                if (img != null) btn.targetGraphic = img;
+                var cb = btn.colors;
+                cb.normalColor = normalTint;
+                cb.highlightedColor = highlightTint;
+                cb.pressedColor = pressedTint;
+                cb.selectedColor = normalTint;
+                btn.colors = cb;
+            }
+
+            if (txt != null)
+            {
+                if (HudTypography.DefaultFont != null) txt.font = HudTypography.DefaultFont;
+                txt.fontSize = 14.5f;
+                txt.fontStyle = FontStyles.Bold;
+                txt.alignment = TextAlignmentOptions.Center;
+                txt.color = new Color(1f, 0.96f, 0.88f, 1f);
+                txt.outlineWidth = 0.2f;
+                txt.outlineColor = new Color32(0, 0, 0, 220);
+                txt.extraPadding = true;
+                txt.textWrappingMode = TextWrappingModes.NoWrap;
+                txt.raycastTarget = false;
+            }
+        }
+
+        private void LayoutRightBarControls()
+        {
+            const float btnH = 44f;
+            const float gap = 10f;
+            const float rightPad = 12f;
+
+            const float menuW = 104f;
+            const float surrenderW = 124f;
+            const float mpW = 148f;
+            const float timerW = 86f;
+
+            float menuX = -rightPad;
+            float surrenderX = menuX - menuW - gap;
+            float mpX = surrenderX - surrenderW - gap;
+            float timerX = mpX - mpW - 14f;
+
+            Sprite btnSprite = ResolveTopBarButtonSprite();
+            Color normalCrimson = new Color(1.06f, 0.96f, 0.92f, 1f);
+            Color hiCrimson = new Color(1.26f, 1.14f, 1.08f, 1f);
+            Color pressCrimson = new Color(0.78f, 0.70f, 0.68f, 1f);
+
+            // 1. Menü (rightmost)
+            var menuTr = transform.Find("MenuBtn");
+            if (menuTr != null)
+            {
+                var mrt = (RectTransform)menuTr;
+                mrt.anchorMin = mrt.anchorMax = mrt.pivot = new Vector2(1f, 0.5f);
+                mrt.anchoredPosition = new Vector2(menuX, 0f);
+                mrt.sizeDelta = new Vector2(menuW, btnH);
+                var mTxt = menuTr.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (mTxt != null)
+                {
+                    var mtrt = mTxt.rectTransform;
+                    mtrt.anchorMin = Vector2.zero; mtrt.anchorMax = Vector2.one;
+                    mtrt.offsetMin = new Vector2(6f, 2f); mtrt.offsetMax = new Vector2(-6f, -2f);
+                }
+                StyleTopBarButton(menuTr.GetComponent<Button>(), menuTr.GetComponent<Image>(), mTxt, btnSprite, normalCrimson, hiCrimson, pressCrimson);
+            }
+
+            // 2. Teslim Ol (left of Menü, same UI crimson plate)
+            if (_surrenderBtn != null)
+            {
+                var srt = (RectTransform)_surrenderBtn.transform;
+                srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(1f, 0.5f);
+                srt.anchoredPosition = new Vector2(surrenderX, 0f);
+                srt.sizeDelta = new Vector2(surrenderW, btnH);
+                StyleTopBarButton(_surrenderBtn, _surrenderBtn.GetComponent<Image>(), _surrenderTxt, btnSprite,
+                    new Color(1.12f, 0.88f, 0.86f, 1f), new Color(1.32f, 1.02f, 0.98f, 1f), new Color(0.82f, 0.64f, 0.62f, 1f));
+            }
+
+            // 3. Çok Oyunculu (left of Teslim Ol)
+            if (_multiplayerTopBtn != null)
+            {
+                var mprt = (RectTransform)_multiplayerTopBtn.transform;
+                mprt.anchorMin = mprt.anchorMax = mprt.pivot = new Vector2(1f, 0.5f);
+                mprt.anchoredPosition = new Vector2(mpX, 0f);
+                mprt.sizeDelta = new Vector2(mpW, btnH);
+                var mpTxt = _multiplayerTopBtn.GetComponentInChildren<TextMeshProUGUI>(true);
+                StyleTopBarButton(_multiplayerTopBtn, _multiplayerTopBtn.GetComponent<Image>(), mpTxt, btnSprite, normalCrimson, hiCrimson, pressCrimson);
+            }
+
+            // 4. Oynama Süresi (left of Çok Oyunculu)
+            if (timerText != null)
+            {
+                var trt = timerText.rectTransform;
+                trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(1f, 0.5f);
+                trt.anchoredPosition = new Vector2(timerX, 0f);
+                trt.sizeDelta = new Vector2(timerW, 40f);
+                timerText.alignment = TextAlignmentOptions.MidlineRight;
+                timerText.fontSize = 18f;
+                timerText.fontStyle = FontStyles.Bold;
+                timerText.outlineWidth = 0.2f;
+                timerText.outlineColor = new Color32(0, 0, 0, 220);
+                timerText.textWrappingMode = TextWrappingModes.NoWrap;
+            }
+        }
+
         private void BuildMultiplayerTopButton()
         {
             if (_multiplayerTopBtn != null) return;
@@ -75,39 +209,14 @@ namespace Emberfront.UI.TacticalHUD
             if (existing != null)
             {
                 _multiplayerTopBtn = existing.GetComponent<Button>();
+                LayoutRightBarControls();
                 return;
             }
 
             var go = new GameObject("MultiplayerTopBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(transform, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
-            // Docked right to the left of [AI: K] (which sits at -440, width 96 -> left edge -536)
-            rt.anchoredPosition = new Vector2(-544f, 0f);
-            rt.sizeDelta = new Vector2(132f, 34f);
-
-            var img = go.GetComponent<Image>();
-            var menuBtnTr = transform.Find("MenuBtn");
-            var menuImg = menuBtnTr != null ? menuBtnTr.GetComponent<Image>() : null;
-            if (menuImg != null && menuImg.sprite != null)
-            {
-                img.sprite = menuImg.sprite;
-                img.type = Image.Type.Sliced;
-                img.pixelsPerUnitMultiplier = 1.6f;
-                img.color = Color.white;
-            }
-            else
-            {
-                img.color = new Color(0.24f, 0.22f, 0.20f, 0.96f);
-            }
 
             _multiplayerTopBtn = go.GetComponent<Button>();
-            _multiplayerTopBtn.targetGraphic = img;
-            var cb = _multiplayerTopBtn.colors;
-            cb.normalColor = new Color(1.10f, 1.02f, 0.96f, 1f);
-            cb.highlightedColor = new Color(1.30f, 1.20f, 1.12f, 1f);
-            cb.pressedColor = new Color(0.80f, 0.74f, 0.70f, 1f);
-            _multiplayerTopBtn.colors = cb;
             _multiplayerTopBtn.onClick.AddListener(LobbyToggleBus.RequestToggle);
 
             var tgo = new GameObject("Txt", typeof(RectTransform));
@@ -116,45 +225,29 @@ namespace Emberfront.UI.TacticalHUD
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
             trt.offsetMin = new Vector2(8f, 2f); trt.offsetMax = new Vector2(-8f, -2f);
             var txt = tgo.AddComponent<TextMeshProUGUI>();
-            txt.font = HudTypography.DefaultFont != null ? HudTypography.DefaultFont : (timerText != null ? timerText.font : null);
-            txt.fontSize = 13.5f;
-            txt.fontStyle = FontStyles.Bold;
-            txt.alignment = TextAlignmentOptions.Center;
-            txt.color = new Color(1f, 0.96f, 0.88f, 1f);
-            txt.extraPadding = true;
-            txt.raycastTarget = false;
             txt.text = "Çok Oyunculu";
 
             LobbyToggleBus.TopBarButtonHosted = true;
+            LayoutRightBarControls();
         }
 
         private void BuildSurrenderButton()
         {
             var go = new GameObject("SurrenderBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(transform, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0.5f);
-            rt.anchoredPosition = new Vector2(-320f, 0f);
-            rt.sizeDelta = new Vector2(114f, 36f);
-            var img = go.GetComponent<Image>();
-            img.color = new Color(0.6f, 0.15f, 0.15f, 0.95f);
             _surrenderBtn = go.GetComponent<Button>();
-            _surrenderBtn.targetGraphic = img;
             _surrenderBtn.onClick.AddListener(OnSurrenderClicked);
 
             var tgo = new GameObject("Txt", typeof(RectTransform));
             tgo.transform.SetParent(go.transform, false);
             var trt = (RectTransform)tgo.transform;
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
-            trt.offsetMin = trt.offsetMax = Vector2.zero;
+            trt.offsetMin = new Vector2(6f, 2f); trt.offsetMax = new Vector2(-6f, -2f);
             _surrenderTxt = tgo.AddComponent<TextMeshProUGUI>();
             if (timerText != null && timerText.font != null) _surrenderTxt.font = timerText.font;
-            _surrenderTxt.fontSize = 14f;
-            _surrenderTxt.fontStyle = FontStyles.Bold;
-            _surrenderTxt.alignment = TextAlignmentOptions.Center;
-            _surrenderTxt.color = Color.white;
-            _surrenderTxt.raycastTarget = false;
             _surrenderTxt.text = "Teslim Ol";
+
+            LayoutRightBarControls();
         }
 
         private void OnSurrenderClicked()

@@ -109,7 +109,7 @@ namespace Emberfront.UI.AiCommander
             ResolveHudSprites(hud);
             _client = new AiGatewayClient();
             BuildUi();
-            BuildHint(hud);
+            // [AI: K] TopBar hint text removed per UI polish request; K shortcut remains active in Update().
             BuildTeachPanel();
             _slide = 0f;
             Apply();
