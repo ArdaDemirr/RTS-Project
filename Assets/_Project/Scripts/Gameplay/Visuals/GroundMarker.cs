@@ -84,7 +84,9 @@ namespace Emberfront.Gameplay
             return marker;
         }
 
-        private void Awake() => EnsureBuilt();
+        // NOTE: Do NOT call EnsureBuilt() in Awake(), because AddComponent<GroundMarker>() runs Awake() synchronously
+        // BEFORE SpawnMoveBeacon() sets _isPersistentBeacon = true! Both Spawn() and SpawnMoveBeacon() call EnsureBuilt().
+        private void Start() => EnsureBuilt();
 
         private void EnsureBuilt()
         {
@@ -105,14 +107,12 @@ namespace Emberfront.Gameplay
                     var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
                     ring.name = "MoveRing_VFX";
                     ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
-                    ring.transform.localScale = Vector3.one * 1.0f;
+                    ring.transform.localScale = Vector3.one * 0.95f;
                     foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
                     {
                         var main = ps.main;
                         main.startColor = ringTint;
                         main.loop = false;
-                        ps.Clear();
-                        ps.Play();
                     }
                     if (_isPersistentBeacon) Destroy(ring, 1.3f);
                 }
@@ -123,17 +123,13 @@ namespace Emberfront.Gameplay
                     var beam = Instantiate(cat.rallyPointBeamPrefab, transform, false);
                     beam.name = "MoveBeaconBeam_VFX";
                     // Lift cleanly above terrain & fog overlay (0.12) so bottom flare never clips into ground
-                    beam.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+                    beam.transform.localPosition = new Vector3(0f, 0.38f, 0f);
                     // Bold, concentrated tall vertical beam clearly visible from RTS camera height
-                    beam.transform.localScale = new Vector3(1.55f, 2.6f, 1.55f);
+                    beam.transform.localScale = new Vector3(1.5f, 2.5f, 1.5f);
                     foreach (var ps in beam.GetComponentsInChildren<ParticleSystem>(true))
                     {
                         var main = ps.main;
-                        main.startDelay = 0f;
                         main.startColor = MoveGoldColor;
-                        main.loop = true;
-                        ps.Clear();
-                        ps.Play();
                     }
                     foreach (var r in beam.GetComponentsInChildren<ParticleSystemRenderer>(true))
                     {
