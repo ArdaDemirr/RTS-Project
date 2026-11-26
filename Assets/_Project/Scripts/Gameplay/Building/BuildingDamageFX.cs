@@ -269,9 +269,11 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
-            // smooth fade: the loop swells in as the fire grows and dies away when it goes out
+            // smooth fade + strict camera earshot gate so fire audio never leaks when panning away across the map
             if (_fireAudioSource == null || !_fireAudioSource.isPlaying) return;
-            _fireAudioSource.volume = FireFxStyle.StepVolume(_fireAudioSource.volume, _fireTargetVolume, Time.deltaTime);
+            bool inEarshot = SoundEffectCatalog.IsWithinEarshot(transform.position, FireFxStyle.FireEarshotRadius);
+            float effectiveTarget = inEarshot ? _fireTargetVolume : 0f;
+            _fireAudioSource.volume = FireFxStyle.StepVolume(_fireAudioSource.volume, effectiveTarget, Time.deltaTime);
             if (_fireTargetVolume <= 0f && _fireAudioSource.volume <= 0.001f) _fireAudioSource.Stop();
         }
 
@@ -356,32 +358,33 @@ namespace Emberfront.Gameplay
         private static void PlayCollapseAudio(Vector3 position, float sc)
         {
             if (!Application.isPlaying) return;
+            if (!SoundEffectCatalog.IsWithinEarshot(position, 90f)) return;
             var cat = RuntimeAssetCatalog.Instance;
-            AudioClip clip = null;
-            if (cat != null)
-            {
-                if (cat.buildingCollapseClip != null && cat.buildingCollapseClipAlt != null)
-                    clip = Random.value < 0.6f ? cat.buildingCollapseClip : cat.buildingCollapseClipAlt;
-                else
-                    clip = cat.buildingCollapseClip ?? cat.buildingCollapseClipAlt;
-            }
-            if (clip == null) return;
+            if (cat == null) return;
 
+            // Layer BOTH deep rock crumble + sharp structural crack so building collapse is unmistakably punchy
+            SpawnCollapseOneShot(cat.buildingCollapseClip, position, 1.0f, 0.84f);
+            SpawnCollapseOneShot(cat.buildingCollapseClipAlt, position, 0.95f, 0.96f);
+        }
+
+        private static void SpawnCollapseOneShot(AudioClip clip, Vector3 position, float volume, float pitch)
+        {
+            if (clip == null) return;
             var go = new GameObject("BuildingCollapse_SFX");
             go.transform.position = position;
             var src = go.AddComponent<AudioSource>();
             src.clip = clip;
             src.playOnAwake = false;
             src.loop = false;
-            src.spatialBlend = 0.35f;
+            src.spatialBlend = 0.25f;
             src.rolloffMode = AudioRolloffMode.Linear;
-            src.minDistance = 42f;
-            src.maxDistance = 140f;
+            src.minDistance = 45f;
+            src.maxDistance = 95f;
             src.dopplerLevel = 0f;
-            src.pitch = Random.Range(0.88f, 1.04f);
-            src.volume = Mathf.Clamp01(0.95f * Mathf.Clamp(0.85f + 0.15f * sc, 0.85f, 1.0f));
+            src.pitch = pitch * Random.Range(0.96f, 1.04f);
+            src.volume = Mathf.Clamp01(volume);
             src.Play();
-            Destroy(go, clip.length + 0.25f);
+            Destroy(go, clip.length + 0.35f);
         }
 
         private static void SpawnCollapseMaskCloud(Vector3 position, float sc)
@@ -587,18 +590,21 @@ namespace Emberfront.Gameplay
             {
                 if (_systems == null) return;
                 _age += Time.deltaTime;
-                float f = FireFxStyle.RuinFireFactor(_age);
+                // Stage 3 -> Stage 2 -> Stage 1 -> Extinguish gradual burn-down cycle
+                float fireF = FireFxStyle.RuinFireFactor(_age);
+                float smokeF = FireFxStyle.RuinSmokeFactor(_age);
                 for (int i = 0; i < _systems.Length; i++)
                 {
                     if (_systems[i] == null) continue;
                     var em = _systems[i].emission;
-                    // smoke outlasts the flames a little
-                    em.rateOverTime = _baseRate[i] * (_isSmoke[i] ? Mathf.Sqrt(f) : f);
+                    em.rateOverTime = _baseRate[i] * (_isSmoke[i] ? smokeF : fireF);
                 }
                 if (_audio != null)
                 {
-                    _audio.volume = FireFxStyle.RuinFireVolume(_scale, f);
-                    if (f <= 0f && _audio.isPlaying) _audio.Stop();
+                    bool inEarshot = SoundEffectCatalog.IsWithinEarshot(transform.position, FireFxStyle.FireEarshotRadius);
+                    float targetVol = inEarshot ? FireFxStyle.RuinFireVolume(_scale, fireF) : 0f;
+                    _audio.volume = FireFxStyle.StepVolume(_audio.volume, targetVol, Time.deltaTime);
+                    if (fireF <= 0f && _audio.volume <= 0.001f && _audio.isPlaying) _audio.Stop();
                 }
                 if (_age >= RuinsFireSeconds + RTSVfxUtility.SmokeLifetime + 0.5f) Destroy(gameObject);
             }
@@ -618,10 +624,11 @@ namespace Emberfront.Gameplay
         public const string SmokeChildName = "Smoke_Child";
         /// <summary>HP ratio at or below which the big fire loop plays; medium loop up to MediumFireRatio.</summary>
         public const float BigFireRatio = 0.35f, MediumFireRatio = 0.75f;
-        public const float MediumFireVolume = 0.92f, BigFireVolume = 1.0f;
-        public const float FadeVolumePerSecond = 1.2f;
-        // RTS camera sits 28-38m high: generous full-volume radius & moderate spatial blend so fire crackle is clearly heard
-        public const float FireMinDistance = 32f, FireMaxDistance = 115f, FireSpatialBlend = 0.50f;
+        public const float MediumFireVolume = 0.90f, BigFireVolume = 1.0f;
+        public const float FadeVolumePerSecond = 1.6f;
+        // Strict positional 3D falloff + camera earshot cutoff so distant fires are completely silent
+        public const float FireMinDistance = 16f, FireMaxDistance = 54f, FireSpatialBlend = 0.95f;
+        public const float FireEarshotRadius = 52f;
         public const float RuinBaseVolume = 1.0f;
 
         // warm, vivid flames
@@ -644,11 +651,48 @@ namespace Emberfront.Gameplay
         public static float StepVolume(float current, float target, float dt)
             => Mathf.MoveTowards(current, target, FadeVolumePerSecond * dt);
 
-        /// <summary>1 while fully burning, smoothly down to 0 at RuinsFireSeconds.</summary>
+        /// <summary>
+        /// Gradual 3-stage ruin fire burn-down:
+        /// - 0..5s: Stage 3 raging ruin (1.0)
+        /// - 5..12s: steps down to Stage 2 steady flames (1.0 -> 0.45)
+        /// - 12..16.5s: dies out smoothly to 0 (smoke outlasts flames via RuinSmokeFactor)
+        /// </summary>
         public static float RuinFireFactor(float age)
         {
-            float t = Mathf.InverseLerp(BuildingDamageFX.RuinsFullBurnSeconds, BuildingDamageFX.RuinsFireSeconds, age);
-            return 1f - Mathf.SmoothStep(0f, 1f, t);
+            if (age <= 5f) return 1f;
+            if (age <= 12f)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 12f, age));
+                return Mathf.Lerp(1f, 0.45f, t);
+            }
+            if (age <= 16.5f)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 16.5f, age));
+                return Mathf.Lerp(0.45f, 0f, t);
+            }
+            return 0f;
+        }
+
+        /// <summary>
+        /// Gradual 3-stage ruin smoke decay:
+        /// - 0..5s: Stage 3 dense dark smoke (1.0)
+        /// - 5..13s: steps down to Stage 2 steady dark smoke (1.0 -> 0.58)
+        /// - 13..20.5s: fades smoothly to 0 as the rubble sinks and vanishes
+        /// </summary>
+        public static float RuinSmokeFactor(float age)
+        {
+            if (age <= 5f) return 1f;
+            if (age <= 13f)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5f, 13f, age));
+                return Mathf.Lerp(1f, 0.58f, t);
+            }
+            if (age <= BuildingDamageFX.RuinsFireSeconds)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(13f, BuildingDamageFX.RuinsFireSeconds, age));
+                return Mathf.Lerp(0.58f, 0f, t);
+            }
+            return 0f;
         }
 
         public static float RuinFireVolume(float scale, float factor)

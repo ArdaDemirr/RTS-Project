@@ -1,14 +1,20 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Emberfront.Gameplay
 {
     /// <summary>
     /// Visual ping/waypoint spawned on the terrain when a right-click movement order is issued.
-    /// Features an expanding tactical pulse ring and smooth fade out.
+    /// - Standard pings: expanding shockwave ring.
+    /// - Right-click Move orders (SpawnMoveBeacon): hybrid shockwave ring + concentrated golden beacon beam
+    ///   that stays on the map until the ordered units arrive (or a new move order replaces it).
     /// </summary>
     public class GroundMarker : MonoBehaviour
     {
-        [SerializeField] private Color markerColor = new Color(0.2f, 1.0f, 0.5f, 0.85f); // Vibrant tactical green
+        private static readonly Color MoveGoldColor = new Color(1.0f, 0.88f, 0.16f, 1.0f);
+        private static GroundMarker _activeMoveBeacon;
+
+        [SerializeField] private Color markerColor = new Color(1.0f, 0.88f, 0.16f, 0.95f);
         [SerializeField] private float duration = 0.75f;
         [SerializeField] private float startScale = 0.3f;
         [SerializeField] private float endScale = 1.6f;
@@ -18,8 +24,13 @@ namespace Emberfront.Gameplay
         private MeshRenderer _renderer;
         private Transform _ringTransform;
         private bool _usingVfxPrefab;
+        private bool _isPersistentBeacon;
+        private Vector3 _destination;
+        private readonly List<Unit> _trackedUnits = new List<Unit>();
+        private float _arrivalRadius = 2.5f;
+        private const float MaxBeaconLifetime = 25f;
 
-        /// <summary>Number of ring meshes in the ping (outer + inner ripple, or VFX child).</summary>
+        /// <summary>Number of ring meshes in the ping (outer + inner ripple, or VFX children).</summary>
         public int RingCount => transform.childCount;
 
         public static GroundMarker Spawn(Vector3 position, Color? color = null)
@@ -37,6 +48,42 @@ namespace Emberfront.Gameplay
             return marker;
         }
 
+        /// <summary>
+        /// Hybrid right-click move marker: plays the golden shockwave ring AND plants a concentrated
+        /// golden beacon beam that remains visible until the ordered units reach the destination.
+        /// </summary>
+        public static GroundMarker SpawnMoveBeacon(Vector3 position, IReadOnlyList<Selectable> orderedUnits)
+        {
+            if (_activeMoveBeacon != null)
+            {
+                Destroy(_activeMoveBeacon.gameObject);
+                _activeMoveBeacon = null;
+            }
+
+            var go = new GameObject("GroundMarker_MoveBeacon");
+            go.transform.position = position + new Vector3(0, 0.08f, 0);
+
+            var marker = go.AddComponent<GroundMarker>();
+            marker.markerColor = MoveGoldColor;
+            marker._isPersistentBeacon = true;
+            marker._destination = position;
+
+            if (orderedUnits != null)
+            {
+                for (int i = 0; i < orderedUnits.Count; i++)
+                {
+                    if (orderedUnits[i] != null && orderedUnits[i].TryGetComponent<Unit>(out var u) && !u.IsDead)
+                    {
+                        marker._trackedUnits.Add(u);
+                    }
+                }
+            }
+            marker._arrivalRadius = Mathf.Clamp(2.2f + marker._trackedUnits.Count * 0.25f, 2.5f, 6.5f);
+            marker.EnsureBuilt();
+            _activeMoveBeacon = marker;
+            return marker;
+        }
+
         private void Awake() => EnsureBuilt();
 
         private void EnsureBuilt()
@@ -44,24 +91,49 @@ namespace Emberfront.Gameplay
             if (_usingVfxPrefab || _ringMaterial != null) return;
 
             var cat = RuntimeAssetCatalog.Instance;
-            if (Application.isPlaying && cat != null && cat.moveMarkerRingPrefab != null)
+            if (Application.isPlaying && cat != null && (cat.moveMarkerRingPrefab != null || cat.rallyPointBeamPrefab != null))
             {
                 _usingVfxPrefab = true;
-                duration = 0.95f;
-                var vfx = Instantiate(cat.moveMarkerRingPrefab, transform, false);
-                vfx.name = "MoveRing_VFX";
-                vfx.transform.localPosition = Vector3.zero;
-                vfx.transform.localScale = Vector3.one * 1.85f;
+                duration = _isPersistentBeacon ? MaxBeaconLifetime : 0.95f;
 
-                // Bright golden-yellow for standard move orders (green blends into grass); keep red for attack orders
-                bool isAttackRed = markerColor.r > 0.7f && markerColor.g < 0.4f;
-                Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : new Color(1.0f, 0.88f, 0.16f, 1.0f);
+                bool isAttackRed = !_isPersistentBeacon && markerColor.r > 0.7f && markerColor.g < 0.4f;
+                Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : MoveGoldColor;
 
-                foreach (var ps in vfx.GetComponentsInChildren<ParticleSystem>(true))
+                // 1. Expanding ground shockwave ring (one-shot pulse)
+                if (cat.moveMarkerRingPrefab != null)
                 {
-                    var main = ps.main;
-                    main.startColor = ringTint;
-                    main.loop = false;
+                    var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
+                    ring.name = "MoveRing_VFX";
+                    ring.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+                    ring.transform.localScale = Vector3.one * 1.9f;
+                    foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
+                    {
+                        var main = ps.main;
+                        main.startColor = ringTint;
+                        main.loop = false;
+                    }
+                    if (_isPersistentBeacon) Destroy(ring, 1.3f);
+                }
+
+                // 2. Concentrated persistent vertical beacon beam (only on right-click Move orders)
+                if (_isPersistentBeacon && cat.rallyPointBeamPrefab != null)
+                {
+                    var beam = Instantiate(cat.rallyPointBeamPrefab, transform, false);
+                    beam.name = "MoveBeaconBeam_VFX";
+                    // Lift cleanly above terrain so camera-facing flare quads never clip into the ground
+                    beam.transform.localPosition = new Vector3(0f, 0.42f, 0f);
+                    // Narrower X/Z & taller Y for a crisp, concentrated tactical waypoint beam
+                    beam.transform.localScale = new Vector3(0.95f, 2.0f, 0.95f);
+                    foreach (var ps in beam.GetComponentsInChildren<ParticleSystem>(true))
+                    {
+                        var main = ps.main;
+                        main.startColor = MoveGoldColor;
+                        main.loop = true;
+                    }
+                    foreach (var r in beam.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                    {
+                        r.sortingFudge = -2f;
+                    }
                 }
                 return;
             }
@@ -72,6 +144,17 @@ namespace Emberfront.Gameplay
         private void Update()
         {
             _elapsed += Time.deltaTime;
+
+            if (_isPersistentBeacon && _usingVfxPrefab)
+            {
+                if (_elapsed >= MaxBeaconLifetime || HaveTrackedUnitsArrived())
+                {
+                    if (_activeMoveBeacon == this) _activeMoveBeacon = null;
+                    Destroy(gameObject);
+                }
+                return;
+            }
+
             float t = _elapsed / duration;
 
             if (t >= 1.0f)
@@ -93,6 +176,41 @@ namespace Emberfront.Gameplay
                 c.a = Mathf.Lerp(markerColor.a, 0f, t * t);
                 _ringMaterial.color = c;
             }
+        }
+
+        private bool HaveTrackedUnitsArrived()
+        {
+            // Keep visible for at least 0.6s so short clicks always show clear feedback
+            if (_elapsed < 0.6f) return false;
+            if (_trackedUnits.Count == 0) return _elapsed >= 1.5f;
+
+            float radSq = _arrivalRadius * _arrivalRadius;
+            int aliveCount = 0;
+            int arrivedCount = 0;
+            bool anyStillMoving = false;
+
+            for (int i = 0; i < _trackedUnits.Count; i++)
+            {
+                var u = _trackedUnits[i];
+                if (u == null || u.IsDead) continue;
+                aliveCount++;
+
+                Vector3 d = u.transform.position - _destination;
+                d.y = 0f;
+                if (d.sqrMagnitude <= radSq)
+                {
+                    arrivedCount++;
+                }
+                else if (u.TryGetComponent<UnitMovement>(out var mov) && mov.IsMoving)
+                {
+                    anyStillMoving = true;
+                }
+            }
+
+            if (aliveCount == 0) return true;
+            if (arrivedCount >= aliveCount) return true;
+            if (!anyStillMoving && _elapsed >= 1.2f) return true;
+            return false;
         }
 
         private void BuildMarkerMesh()

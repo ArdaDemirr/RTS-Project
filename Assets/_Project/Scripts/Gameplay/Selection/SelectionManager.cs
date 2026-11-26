@@ -1557,8 +1557,8 @@ namespace Emberfront.Gameplay
                 _lastMoveTargetPos = targetPos;
                 _hasActiveMoveTarget = true;
 
-                // Spawn tactical feedback ground marker
-                GroundMarker.Spawn(targetPos, movePingColor);
+                // Spawn hybrid ring + persistent move beacon (stays until ordered units arrive)
+                GroundMarker.SpawnMoveBeacon(targetPos, controllableUnits);
 
                 // the executor cancels gather/build/attack tasks and lays out the formation; Shift appends a waypoint
                 SubmitMove(controllableUnits, targetPos, IsShiftHeld());
@@ -1591,7 +1591,7 @@ namespace Emberfront.Gameplay
             _lastMoveTargetPos = targetPos;
             _hasActiveMoveTarget = true;
 
-            GroundMarker.Spawn(targetPos, movePingColor);
+            GroundMarker.SpawnMoveBeacon(targetPos, controllableUnits);
             SubmitMove(controllableUnits, targetPos, IsShiftHeld());   // minimap Shift+right-click queues too
         }
 
