@@ -30,7 +30,11 @@ A cold llama3.1 load can take more than 30 s.
   LLM reachable; 504 agent timeout.
 - The `match_id` is sanitised (`[A-Za-z0-9_-]`, 64 chars) before it names the session file, which is written atomically.
 - Header `X-Snapshot-Age: <seconds>` above 10 adds the warning "Snapshot is N s old" and halves the confidence.
-- A blocked route answers immediately with an empty plan and a refusal warning. No LLM call, no tools.
+- A blocked or off_topic route answers immediately with a fixed short text in the question's language (Turkish unless
+  the question is clearly English), an empty plan and a warning. No LLM call, no tools. A whitespace-only question is 422.
+- `/v1/laya` adds `"route": "game" | "blocked" | "off_topic"` (same router patterns as `/v1/ask`; no question = `game`).
+  Unity shows the Laya card only for `game` (or when the field is missing).
+- The stale-snapshot note is Turkish for a Turkish question.
 
 ## curl example (Git Bash, from `ai/`)
     python -c "import json;print(json.dumps({'match_id':'RoomA-P1','question':'Enemy cavalry is in the east. Can I defend without delaying my Age II research?','snapshot':json.load(open('contracts/snapshot.example.json'))}))" > /tmp/ask.json

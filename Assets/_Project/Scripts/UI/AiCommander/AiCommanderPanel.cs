@@ -108,6 +108,7 @@ namespace Emberfront.UI.AiCommander
             _font = HudTypography.DefaultFont != null ? HudTypography.DefaultFont : (anyText != null ? anyText.font : TMP_Settings.defaultFontAsset);
             ResolveHudSprites(hud);
             _client = new AiGatewayClient();
+            CommandBus.OnResult += OnHostResult;
             BuildUi();
             // [AI: K] TopBar hint text removed per UI polish request; K shortcut remains active in Update().
             BuildTeachPanel();
@@ -154,8 +155,52 @@ namespace Emberfront.UI.AiCommander
             }
         }
 
+        // online client: actions sent but not yet answered; the host only sends rejections back (CommandBus.OnResult)
+        readonly List<(ActionExecution exec, List<(string text, Color color)> lines, int index, float sentAt)> _awaitHost =
+            new List<(ActionExecution, List<(string, Color)>, int, float)>();
+
+        // the host only answers rejections: quiet for this long means accepted
+        const float HostAckSeconds = 2.5f;
+
+        void ResolveAwaitedAsOk()
+        {
+            bool changed = false;
+            for (int i = _awaitHost.Count - 1; i >= 0; i--)
+            {
+                var e = _awaitHost[i];
+                if (Time.unscaledTime - e.sentAt < HostAckSeconds) continue;
+                _awaitHost.RemoveAt(i);
+                if (e.index < e.lines.Count && e.lines[e.index].text.StartsWith("[..]"))
+                {
+                    string what = e.exec.Action != null ? e.exec.Action.ToString() : "?";
+                    e.lines[e.index] = ($"[OK] {what}", Green);
+                    changed = true;
+                }
+            }
+            if (changed) RebuildContent();
+        }
+
+        void OnHostResult(GameCommand cmd, CommandResult result)
+        {
+            if (result.Ok || cmd == null || _awaitHost.Count == 0) return;
+            int hit = -1;
+            for (int i = 0; i < _awaitHost.Count && hit < 0; i++)
+                if (_awaitHost[i].exec.Commands.Contains(cmd)) hit = i;
+            // only commands of this AI plan match (never the player's own orders); a rejected split part is a copy and is not matched
+            if (hit < 0) return;
+            var e = _awaitHost[hit];
+            _awaitHost.RemoveAt(hit);
+            if (e.index < e.lines.Count && e.lines[e.index].text.StartsWith("[..]"))
+            {
+                string what = e.exec.Action != null ? e.exec.Action.ToString() : "?";
+                e.lines[e.index] = ($"[X] {what}: {TrReason(result.Code, result.Message)}", Red);
+                RebuildContent();
+            }
+        }
+
         void OnDestroy()
         {
+            CommandBus.OnResult -= OnHostResult;
             try { _cts?.Cancel(); } catch { /* ignore */ }
             try { _teachCts?.Cancel(); } catch { /* ignore */ }
             if (_hintTxt != null) Destroy(_hintTxt.gameObject);
@@ -166,6 +211,7 @@ namespace Emberfront.UI.AiCommander
 
         void Update()
         {
+            if (_awaitHost.Count > 0) ResolveAwaitedAsOk();
             bool fieldFocused = (_input != null && _input.isFocused) || (_teachNote != null && _teachNote.isFocused);
             if (_inputFocused && !fieldFocused && Time.frameCount - _inputFocusFrame > 2) _inputFocused = false;   // a hidden field never sends onDeselect
             if (fieldFocused) _inputFocusFrame = Time.frameCount;
@@ -412,6 +458,7 @@ namespace Emberfront.UI.AiCommander
 
         void ShowLaya(LayaResponse laya)
         {
+            if (laya == null || !laya.IsGameRoute) return;   // blocked / off_topic: no Laya card (the LLM answer still shows)
             _laya = laya;
             _layaResultLines.Clear();
             _layaReport = ValidatePlan(laya.Plan, laya.RawPlanJson);
@@ -461,10 +508,17 @@ namespace Emberfront.UI.AiCommander
             _layaResultLines.Clear();
             int rejected = exec.Actions.Count - exec.SubmittedCount;
             _layaResultLines.Add(($"Laya planı uygulandı: {exec.SubmittedCount}/{exec.Actions.Count} eylem gönderildi" + (rejected > 0 ? $", {rejected} eylem reddedildi." : "."), Gold));
+            _awaitHost.Clear();
             foreach (var a in exec.Actions)
             {
                 bool ok = a.Submitted && a.HostAccepted != false;
                 string what = a.Action != null ? a.Action.ToString() : "?";
+                if (ok && a.HostAccepted == null)   // online client: the host has not answered (only rejections come back)
+                {
+                    _awaitHost.Add((a, _layaResultLines, _layaResultLines.Count, Time.unscaledTime));
+                    _layaResultLines.Add(($"[..] {what}: gönderildi, host yanıtı bekleniyor", Gold));
+                    continue;
+                }
                 _layaResultLines.Add((ok ? $"[OK] {what}" : $"[X] {what}: {TrReason(a.ErrorCode, a.Message)}", ok ? Green : Red));
             }
             _layaPending = false;
@@ -674,10 +728,17 @@ namespace Emberfront.UI.AiCommander
 
             _resultLines.Clear();
             _resultLines.Add(($"Plan onaylandı: {exec.SubmittedCount}/{exec.Actions.Count} eylem gönderildi.", Gold));
+            _awaitHost.Clear();
             foreach (var a in exec.Actions)
             {
                 bool ok = a.Submitted && a.HostAccepted != false;
                 string what = a.Action != null ? a.Action.ToString() : "?";
+                if (ok && a.HostAccepted == null)   // online client: the host has not answered (only rejections come back)
+                {
+                    _awaitHost.Add((a, _resultLines, _resultLines.Count, Time.unscaledTime));
+                    _resultLines.Add(($"[..] {what}: gönderildi, host yanıtı bekleniyor", Gold));
+                    continue;
+                }
                 string txt = ok ? $"[OK] {what}" : $"[X] {what}: {a.ErrorCode} {a.Message}";
                 _resultLines.Add((txt, ok ? Green : Red));
             }

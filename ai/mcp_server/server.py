@@ -75,9 +75,11 @@ def _clamp(v: int, lo: int, hi: int) -> int:
 @mcp.tool()
 @logged
 def get_player_resources() -> dict:
-    """Own wood, food, gold, stone and population (current/cap)."""
+    """YOUR OWN wood, food, gold, stone and population (current/cap). Enemy resources are never visible."""
     s = load_snapshot()
-    return {**{r: 0 for r in RES}, **s["resources"], "population": s["population"]}
+    return {"own_resources": {**{r: 0 for r in RES}, **s["resources"]},
+            "own_population": s["population"],
+            "enemy_resources": "unknown: enemy resources, economy and hidden units are never visible (fog of war)"}
 
 
 @mcp.tool()

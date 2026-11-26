@@ -125,7 +125,7 @@ class Laya:
                 opt = ex["heads"].get(h)
                 if not opt or not legal.get(opt):
                     continue
-                w = SOURCE_WEIGHT.get(ex.get("source", "rule"), 1.0) * math.exp((s - 1.0) / TAU)
+                w = SOURCE_WEIGHT.get(ex.get("source", "rule"), 1.0) * ex.get("weight", 1.0) * math.exp((s - 1.0) / TAU)
                 votes[opt] = votes.get(opt, 0.0) + w
                 r = ex.get("reasons", {}).get(h) or ex.get("note", "")
                 if r and w > best_reason.get(opt, (-1, ""))[0]:
@@ -156,7 +156,7 @@ class Laya:
 
     # ------------------------------------------------------------ teach
     def teach(self, snap: dict[str, Any], heads: dict[str, Any], note: str = "", source: str = "human",
-              reasons: dict[str, str] | None = None, persist: bool = True) -> dict[str, Any]:
+              reasons: dict[str, str] | None = None, persist: bool = True, weight: float = 1.0) -> dict[str, Any]:
         """Validate (known option, legal now) and append; takes effect on the next decide()."""
         ctx = Ctx(snap)
         clean: dict[str, str | None] = {}
@@ -176,6 +176,8 @@ class Laya:
         if not any(clean.values()):
             raise TeachError("no head option given")
         ex = make_example(snap, clean, reasons or {h: note for h in clean if clean[h]}, source, note, ctx)
+        if weight != 1.0:
+            ex["weight"] = weight
         e = self.encoder.embed([ex["features"]])
         with self.lock:
             self.book = self.book + [ex]

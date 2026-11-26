@@ -12,9 +12,12 @@ phase is ENEMY_ARMY_DESTROYED or ARMY_ADVANTAGE (press the advantage instead).
 """
 from __future__ import annotations
 
+import json
+from functools import lru_cache
 from typing import Any
 
 from agent import semantic as S
+from agent.config import gamedata_dir
 
 HEADS: dict[str, tuple[str, ...]] = {
     "production": ("TRAIN_VILLAGER", "TRAIN_ARCHER", "TRAIN_SOLDIER", "BUILD_HOUSE", "BUILD_TOWER", "NONE"),
@@ -27,6 +30,31 @@ MILITARY_PRODUCTION = ("TRAIN_ARCHER", "TRAIN_SOLDIER")
 TRAIN_COUNT_MAX = 5
 FARM_FOOD_LOW = 150  # GATHER_FOOD becomes BUILD farm when there is no farm, food is below this ...
 FARM_AFTER_S = 180   # ... and the game is at least this old (early berries/animals assumed gone)
+
+
+@lru_cache(maxsize=4)
+def _costs(path: str) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for fn, key in (("units.json", "units"), ("buildings.json", "buildings")):
+        try:
+            with open(f"{path}/{fn}", encoding="utf-8-sig") as f:
+                for row in json.load(f)[key]:
+                    out[row["id"]] = {r: int(v) for r, v in (row.get("cost") or {}).items()}
+        except (OSError, ValueError, KeyError):
+            pass  # no game data: no affordability bound (the game validator still checks)
+    return out
+
+
+def unit_cost(def_id: str) -> dict[str, int]:
+    return _costs(str(gamedata_dir())).get(def_id, {})
+
+
+def affordable(def_id: str, resources: dict[str, Any]) -> int:
+    """How many of this unit/building the resources pay for (a free or unknown id: no bound)."""
+    cost = {r: c for r, c in unit_cost(def_id).items() if c > 0}
+    if not cost:
+        return TRAIN_COUNT_MAX
+    return max(0, min(int(resources.get(r, 0) or 0) // c for r, c in cost.items()))
 
 
 class Ctx:
@@ -43,29 +71,38 @@ class Ctx:
         self.construction = any(b.get("under_construction", 0) > 0 for b in snap.get("buildings") or [])
         pop = snap.get("population") or {}
         self.pop_room = max(0, pop.get("cap", 0) - pop.get("current", 0))
+        self.res = snap.get("resources") or {}
         self.enemy_cavalry = any(e.get("kind") == "unit" and e.get("def_id") in S.CAVALRY_IDS
                                  for e in snap.get("visible_enemies") or [])
         base = self.sem["base_zones"]
         self.base_zone = base[0] if base else None
 
 
+_TRAIN_UNIT = {"TRAIN_VILLAGER": S.WORKER, "TRAIN_ARCHER": "archer", "TRAIN_SOLDIER": "swordsman"}
+
+
+def _train_unit(option: str, ctx: Ctx) -> str:
+    return ("spearman" if ctx.enemy_cavalry else "swordsman") if option == "TRAIN_SOLDIER" else _TRAIN_UNIT[option]
+
+
+def train_count(unit: str, ctx: Ctx) -> int:
+    """Units to order: at most TRAIN_COUNT_MAX, the pop room and what the resources pay for (never 0 here)."""
+    return max(1, min(TRAIN_COUNT_MAX, ctx.pop_room, affordable(unit, ctx.res)))
+
+
 def to_action(head: str, option: str, ctx: Ctx, reason: str = "") -> dict[str, Any] | None:
     """One head choice -> one action_plan action (None = nothing to do)."""
     sem = ctx.sem
     reason = (reason or f"Laya {head}: {option}")[:250]
-    train = max(1, min(TRAIN_COUNT_MAX, ctx.pop_room))
     a: dict[str, Any] | None = None
-    if option == "TRAIN_VILLAGER":
-        a = {"action_type": "TRAIN_UNIT", "unit_type": S.WORKER, "count": train}
-    elif option == "TRAIN_ARCHER":
-        a = {"action_type": "TRAIN_UNIT", "unit_type": "archer", "count": train}
-    elif option == "TRAIN_SOLDIER":
-        a = {"action_type": "TRAIN_UNIT", "unit_type": "spearman" if ctx.enemy_cavalry else "swordsman", "count": train}
+    if option in _TRAIN_UNIT:
+        unit = _train_unit(option, ctx)
+        a = {"action_type": "TRAIN_UNIT", "unit_type": unit, "count": train_count(unit, ctx)}
     elif option in ("BUILD_HOUSE", "BUILD_TOWER"):
         a = {"action_type": "BUILD", "building_type": "house" if option == "BUILD_HOUSE" else "watch_tower"}
         if ctx.base_zone:
             a["target_zone"] = ctx.base_zone
-    elif option == "GATHER_FOOD" and not ctx.has_farm and ctx.workers > 0 and "town_center" in ctx.done             and (ctx.snap.get("resources") or {}).get("food", 0) < FARM_FOOD_LOW             and ctx.snap.get("game_time", 0) >= FARM_AFTER_S:
+    elif option == "GATHER_FOOD" and not ctx.has_farm and affordable("farm", ctx.res) > 0 and ctx.workers > 0 and "town_center" in ctx.done             and (ctx.snap.get("resources") or {}).get("food", 0) < FARM_FOOD_LOW             and ctx.snap.get("game_time", 0) >= FARM_AFTER_S:
         # no farm yet, food low and the early wild food is likely gone (the snapshot lists no food nodes): farm it
         a = {"action_type": "BUILD", "building_type": "farm"}
         if ctx.base_zone:
@@ -102,15 +139,16 @@ def to_action(head: str, option: str, ctx: Ctx, reason: str = "") -> dict[str, A
 def _precondition(head: str, option: str, ctx: Ctx) -> bool:
     if option in ("NONE", "HOLD"):
         return True
-    if option == "TRAIN_VILLAGER":
-        return "town_center" in ctx.done and ctx.pop_room > 0
-    if option == "TRAIN_ARCHER":
-        return "archery_range" in ctx.done and ctx.pop_room > 0
-    if option == "TRAIN_SOLDIER":
-        return "barracks" in ctx.done and ctx.pop_room > 0
+    if option in _TRAIN_UNIT:  # needs the building, pop room and money for at least one unit
+        need = {"TRAIN_VILLAGER": "town_center", "TRAIN_ARCHER": "archery_range", "TRAIN_SOLDIER": "barracks"}[option]
+        return need in ctx.done and ctx.pop_room > 0 and affordable(_train_unit(option, ctx), ctx.res) > 0
     if option in ("BUILD_HOUSE", "BUILD_TOWER") or head == "workers":
         if ctx.workers <= 0:
             return False
+        if option == "BUILD_HOUSE":
+            return affordable("house", ctx.res) > 0
+        if option == "BUILD_TOWER":
+            return affordable("watch_tower", ctx.res) > 0
         if option == "BUILD":
             return ctx.construction
         if option == "FLEE_TO_BASE":

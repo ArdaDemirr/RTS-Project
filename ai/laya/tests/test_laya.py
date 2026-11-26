@@ -113,7 +113,7 @@ def test_mask_beats_a_poisoned_memory(tmp_path):
 
 
 def test_teach_changes_next_decision_immediately(laya):
-    s = fx("poor_economy")
+    s = fx("under_attack")
     before = laya.decide(s)
     legal = legal_mask(Ctx(s))
     new = next(o for o in HEADS["production"] if legal["production"][o] and o != before["heads"]["production"])
@@ -250,7 +250,7 @@ def test_reasons_are_turkish_and_farm_fallback(laya):
     d = laya.decide(s)
     assert all(r and not any(w in r for w in ("the ", "build ", "gather ")) for r in d["reasons"].values())
     snap = copy.deepcopy(s)
-    snap["game_time"], snap["resources"]["food"] = 400, 10
+    snap["game_time"], snap["resources"]["food"], snap["resources"]["wood"] = 400, 10, 200  # farm costs 60 wood
     snap["buildings"] = [b for b in snap.get("buildings", []) if b["def_id"] != "farm"]
     snap["buildings"].append({"def_id": "town_center", "count": 1, "under_construction": 0})
     snap["own_army"] = [{"unit_id": "worker", "count": 5, "avg_hp_pct": 100, "zones": ["south_west"]}]
@@ -258,3 +258,54 @@ def test_reasons_are_turkish_and_farm_fallback(laya):
     assert a["action_type"] == "BUILD" and a["building_type"] == "farm"
     snap["buildings"].append({"def_id": "farm", "count": 1, "under_construction": 0})
     assert to_action("workers", "GATHER_FOOD", Ctx(snap))["action_type"] == "GATHER_RESOURCE"
+
+
+# ---------------------------------------------------------------- K2: affordability
+def _rich_snap(**res):
+    s = copy.deepcopy(fx("under_attack"))
+    s["resources"] = {"food": 0, "wood": 0, "gold": 0, "stone": 0, **res}
+    s["population"] = {"current": 10, "cap": 100}
+    s["recent_events"] = []
+    s["visible_enemies"] = []
+    return s
+
+
+def test_train_count_bounded_by_resources():
+    from laya.heads import affordable
+    s = _rich_snap(food=200)  # worker costs 50 food -> 4, not 5
+    ctx = Ctx(s)
+    a = to_action("production", "TRAIN_VILLAGER", ctx)
+    assert a["unit_type"] == "worker" and a["count"] == 4 == affordable("worker", s["resources"])
+    s["resources"]["food"] = 5000
+    assert to_action("production", "TRAIN_VILLAGER", Ctx(s))["count"] == 5  # the cap still applies
+    s["population"] = {"current": 98, "cap": 100}
+    assert to_action("production", "TRAIN_VILLAGER", Ctx(s))["count"] == 2  # pop room still applies
+
+
+def test_unaffordable_options_are_masked():
+    s = _rich_snap(food=40, wood=10, gold=0, stone=0)
+    m = legal_mask(Ctx(s))["production"]
+    assert not m["TRAIN_VILLAGER"] and not m["TRAIN_ARCHER"] and not m["TRAIN_SOLDIER"]
+    assert not m["BUILD_HOUSE"] and not m["BUILD_TOWER"] and m["NONE"]
+    s["resources"] = {"food": 50, "wood": 60, "gold": 0, "stone": 0}
+    m = legal_mask(Ctx(s))["production"]
+    assert m["TRAIN_VILLAGER"] and m["BUILD_HOUSE"] and not m["BUILD_TOWER"]  # tower needs 125 stone
+
+
+def test_laya_never_proposes_unaffordable_count(laya):
+    from laya.heads import affordable
+    bad = 0
+    for s in states.generate(300, seed=77):
+        for a in laya.decide(s)["plan"]["actions"]:
+            if a["action_type"] == "TRAIN_UNIT":
+                bad += a["count"] > affordable(a["unit_type"], s["resources"])
+            elif a["action_type"] == "BUILD":
+                bad += affordable(a["building_type"], s["resources"]) < 1
+    assert bad == 0
+
+
+def test_weak_states_taught(laya):
+    cav = laya.decide(fx("cavalry_north"))
+    assert cav["heads"]["army"] == "DEFEND_BASE" and cav["heads"]["production"] != "TRAIN_VILLAGER"
+    poor = laya.decide(fx("poor_economy"))
+    assert poor["heads"]["army"] == "HOLD" and poor["heads"]["production"] == "NONE"

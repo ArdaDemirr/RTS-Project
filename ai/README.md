@@ -31,7 +31,7 @@ API and wire format: `contracts/README.md`. Fast decision layer in front of the 
 | `GROQ_MAX_TOKENS` | `600` | cap per Groq answer (reasoning tokens included). Groq does not reserve it against the token budget. |
 | `GROQ_TIMEOUT_S` | `10` | httpx read timeout per Groq request (connect timeout 3 s). |
 | `GROQ_DEADLINE_S` | `4` | groq-first only: the whole Groq call must finish within this time (normal calls take 0.5-1 s, slowest seen ~4 s). Groq unreachable or silent costs one question at most ~4 s, then Ollama answers and Groq is skipped for 60 s. Measured: unreachable address 3.4 s, connection refused 2.3 s, no DNS 0.3 s, connected but silent 4.0 s (was 10.3 s). |
-| `GROQ_RESERVE_TOKENS` | `3000` | groq-first only: a question starts on Groq only if the per-minute token budget left (from the `x-ratelimit-*` headers, refilled linearly) is at least this; otherwise the whole question goes to Ollama, so a question is not switched half-way. |
+| `GROQ_RESERVE_TOKENS` | `5000` | groq-first only (covers a whole question: at most `GROQ_TOOL_ROUNDS` (default 2) Groq tool rounds, then a forced answer without tools, ~2k tokens per call; no coverage nudge on Groq): a question starts on Groq only if the per-minute token budget left (from the `x-ratelimit-*` headers, refilled linearly) is at least this; otherwise the whole question goes to Ollama, so a question is not switched half-way. |
 
 Rate limit handling in `groq-first` (free tier: 8k tokens/min, 1k requests/day for the gpt-oss and qwen models):
 every Groq answer's `x-ratelimit-remaining-tokens` / `-limit-tokens` headers are remembered. Before each Groq call

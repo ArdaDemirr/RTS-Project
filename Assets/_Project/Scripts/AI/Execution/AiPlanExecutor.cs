@@ -131,9 +131,13 @@ namespace Emberfront.AI.Execution
             CommandBus.OnResult += listener;
             try
             {
+                // online client: space the commands out (host rate limit); offline/host answers synchronously
+                bool paced = GameAuthority.IsOnline && !GameAuthority.IsAuthority;
+                if (paced) CommandPacerPump.Ensure();
                 foreach (var cmd in commands)
                 {
-                    CommandBus.Submit(cmd);
+                    if (paced) CommandPacerPump.Pacer.Enqueue(cmd);
+                    else CommandBus.Submit(cmd);
                     exec.Commands.Add(cmd);
                 }
             }
@@ -435,12 +439,6 @@ namespace Emberfront.AI.Execution
             return best;
         }
 
-        static bool IsIdle(Unit w)
-        {
-            var g = w.GetComponent<Gatherer>();
-            if (g != null && g.State != GatherState.Idle) return false;
-            var b = w.GetComponent<WorkerBuilder>();
-            return b == null || b.State == WorkerBuildState.Idle;
-        }
+        static bool IsIdle(Unit w) => !AiWorldQuery.IsWorkerBusy(w);
     }
 }

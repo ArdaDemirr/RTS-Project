@@ -249,10 +249,20 @@ namespace Emberfront.AI.Validation
         public static bool IsIdleWorker(Unit w)
         {
             if (w == null || w.IsDead || w.IsGarrisoned || !IsWorker(w)) return false;
+            return !IsWorkerBusy(w);
+        }
+
+        /// <summary>
+        /// Worker has an order. Online client: Gatherer/WorkerBuilder are off, so the host's replicated flag decides
+        /// (same rule as SelectionManager.GetIdleWorkers); otherwise the local components.
+        /// </summary>
+        public static bool IsWorkerBusy(Unit w)
+        {
+            if (w.TryGetComponent<ReplicatedWorkerBusy>(out var remote) && remote.HasValue) return remote.IsBusy;
             var g = w.GetComponent<Gatherer>();
-            if (g != null && g.State != GatherState.Idle) return false;
+            if (g != null && g.State != GatherState.Idle) return true;
             var b = w.GetComponent<WorkerBuilder>();
-            return b == null || b.State == WorkerBuildState.Idle;
+            return b != null && b.State != WorkerBuildState.Idle;
         }
 
         public static List<Unit> IdleWorkers(PlayerSlot slot)

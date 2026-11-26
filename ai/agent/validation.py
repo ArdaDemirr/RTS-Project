@@ -54,6 +54,7 @@ def resolve_id(value: Any, allowed: Iterable[str]) -> Any:
     if value in allowed:
         return value
     key = canonical_key(value)
+    key = re.sub(r"^(unit|building|tech)_", "", key) if key not in allowed else key  # a KB source_id ("tech_fletching")
     for v in _variants(key):
         if v in allowed:
             return v
