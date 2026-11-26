@@ -19,12 +19,11 @@ namespace Emberfront.UI.TacticalHUD
     {
         public const int MaxSlots = 6;
         const float SlotSize = 62f;
-        const float Gap = 16f;
-        const float PanelLeftX = 0f;
-        const float PanelBottomY = 314f;
-        const float PanelWidth = 500f;
+        const float Gap = 12f;
         const float PanelHeight = 80f;
-        const float Pad = (PanelWidth - (MaxSlots * SlotSize + (MaxSlots - 1) * Gap)) * 0.5f; // 24px symmetric left & right
+        const float FallbackLeftX = 0f;
+        const float FallbackBottomY = 310f;
+        const float FallbackWidth = 500f;
 
         [Header("Slot References (Max 6 Slots)")]
         [SerializeField] private GameObject[] slotContainers = new GameObject[6];
@@ -221,14 +220,45 @@ namespace Emberfront.UI.TacticalHUD
 
             EnsureSlotCapacity();
 
-            // Match ActionGridPanel's exact x=0, width=500, and mid_background (-12/+12) frame for zero color diff & zero edge overhang
+            // Mirror ActionGridPanel's exact horizontal bounds & MidBackground X-offsets so left/right edges align with 0px overhang
+            float panelLeftX = FallbackLeftX;
+            float panelWidth = FallbackWidth;
+            float panelBottomY = FallbackBottomY;
+            float mbOffsetLeft = 0f;
+            float mbOffsetRight = 0f;
+
+            if (transform.parent != null)
+            {
+                var agTr = transform.parent.Find("ActionGridPanel") as RectTransform;
+                if (agTr != null)
+                {
+                    panelLeftX = agTr.anchoredPosition.x;
+                    panelWidth = agTr.sizeDelta.x;
+                    float agTop = agTr.anchoredPosition.y + agTr.sizeDelta.y;
+                    float agVisualLeftGap = agTr.anchoredPosition.x;
+
+                    var agMbTr = agTr.Find("MidBackground") as RectTransform;
+                    if (agMbTr != null)
+                    {
+                        mbOffsetLeft = agMbTr.offsetMin.x;
+                        mbOffsetRight = agMbTr.offsetMax.x;
+                        agTop += agMbTr.offsetMax.y;
+                        agVisualLeftGap += agMbTr.offsetMin.x;
+                    }
+
+                    // Match the left-edge visual margin between ActionGridPanel and the queue bar
+                    float verticalGap = Mathf.Clamp(agVisualLeftGap > 2f ? agVisualLeftGap : 10f, 8f, 16f);
+                    panelBottomY = agTop + verticalGap;
+                }
+            }
+
             if (TryGetComponent<RectTransform>(out var panelRt))
             {
                 panelRt.anchorMin = Vector2.zero;
                 panelRt.anchorMax = Vector2.zero;
                 panelRt.pivot = Vector2.zero;
-                panelRt.anchoredPosition = new Vector2(PanelLeftX, PanelBottomY);
-                panelRt.sizeDelta = new Vector2(PanelWidth, PanelHeight);
+                panelRt.anchoredPosition = new Vector2(panelLeftX, panelBottomY);
+                panelRt.sizeDelta = new Vector2(panelWidth, PanelHeight);
             }
 
             // Disable plain fallback Image/Outline on root; render exact same MidBackground plate as ActionGridPanel
@@ -249,8 +279,8 @@ namespace Emberfront.UI.TacticalHUD
             var mbRt = mbImg.rectTransform;
             mbRt.anchorMin = Vector2.zero;
             mbRt.anchorMax = Vector2.one;
-            mbRt.offsetMin = new Vector2(-12f, -12f);
-            mbRt.offsetMax = new Vector2(12f, 12f);
+            mbRt.offsetMin = new Vector2(mbOffsetLeft, 0f);
+            mbRt.offsetMax = new Vector2(mbOffsetRight, 0f);
             var midSprite = ResolveMidBackgroundSprite();
             if (midSprite != null)
             {
@@ -270,6 +300,11 @@ namespace Emberfront.UI.TacticalHUD
             var items = _boundQueue.Queue;
             int total = items.Count;
 
+            float visibleLeft = mbOffsetLeft;
+            float visibleWidth = panelWidth + mbOffsetRight - mbOffsetLeft;
+            float totalSlotsWidth = MaxSlots * SlotSize + (MaxSlots - 1) * Gap;
+            float padX = visibleLeft + (visibleWidth - totalSlotsWidth) * 0.5f;
+
             for (int i = 0; i < MaxSlots; i++)
             {
                 var container = slotContainers[i];
@@ -278,7 +313,7 @@ namespace Emberfront.UI.TacticalHUD
                 container.SetActive(true);
                 var crt = (RectTransform)container.transform;
                 crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0f, 0f);
-                crt.anchoredPosition = new Vector2(Pad + i * (SlotSize + Gap), (PanelHeight - SlotSize) * 0.5f);
+                crt.anchoredPosition = new Vector2(padX + i * (SlotSize + Gap), (PanelHeight - SlotSize) * 0.5f);
                 crt.sizeDelta = new Vector2(SlotSize, SlotSize);
 
                 // Slot background image
