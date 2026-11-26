@@ -125,7 +125,7 @@ namespace Emberfront.Gameplay
                 {
                     float[] ringScales = _isPersistentBeacon
                         ? new[] { 0.60f, 0.48f }
-                        : new[] { 0.68f * _scaleMultiplier, 0.56f * _scaleMultiplier, 0.44f * _scaleMultiplier };
+                        : new[] { 0.60f * _scaleMultiplier, 0.50f * _scaleMultiplier, 0.42f * _scaleMultiplier };
                     for (int rIdx = 0; rIdx < ringScales.Length; rIdx++)
                     {
                         var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
@@ -136,7 +136,7 @@ namespace Emberfront.Gameplay
                         {
                             var main = ps.main;
                             main.startColor = boldRingTint;
-                            main.simulationSpeed = _isPersistentBeacon ? 1.35f : 1.15f;
+                            main.simulationSpeed = 1.40f;
                             main.loop = false;
                         }
                         foreach (var r in ring.GetComponentsInChildren<ParticleSystemRenderer>(true))

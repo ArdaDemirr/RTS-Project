@@ -1372,7 +1372,7 @@ namespace Emberfront.Gameplay
                         // workers build, other selected units escort the site (CommandExecutor.Repair)
                         CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, false), Building = EntityRegistry.IdOf(site.Building != null ? site.Building : site.GetComponent<Building>()) });
                         // Golden construction order marker
-                        GroundMarker.Spawn(site.transform.position, new Color(1.0f, 0.78f, 0.15f, 0.95f), 2.1f);
+                        GroundMarker.Spawn(site.transform.position, new Color(1.0f, 0.78f, 0.15f, 0.95f), 1.45f);
                         return;
                     }
                 }
@@ -1411,7 +1411,7 @@ namespace Emberfront.Gameplay
                                     Building = EntityRegistry.IdOf(buildingHit)
                                 });
                                 // Emerald green / gold resource deposit feedback marker
-                                float bScale = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.70f, 2.0f, 3.8f);
+                                float bScale = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.45f, 1.35f, 2.4f);
                                 GroundMarker.Spawn(buildingHit.transform.position, new Color(0.25f, 0.95f, 0.45f, 0.95f), bScale);
                                 return;
                             }
@@ -1424,7 +1424,7 @@ namespace Emberfront.Gameplay
                                 {
                                     CommandBus.Submit(new RepairCommand { Workers = UnitIds(controllableUnits, true), Building = EntityRegistry.IdOf(buildingHit) });
                                     // Cyan/blue repair order marker
-                                    float bScaleG = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.70f, 2.0f, 3.8f);
+                                    float bScaleG = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.45f, 1.35f, 2.4f);
                                     GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.85f, 1.0f, 0.95f), bScaleG);
                                     return;
                                 }
@@ -1443,7 +1443,7 @@ namespace Emberfront.Gameplay
                                         Node = EntityRegistry.IdOf(farmNode)
                                     });
                                     // Golden food harvesting feedback marker
-                                    float bScaleF = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.70f, 2.0f, 3.8f);
+                                    float bScaleF = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.45f, 1.35f, 2.4f);
                                     GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.85f, 0.2f, 0.95f), bScaleF);
                                     return;
                                 }
@@ -1463,7 +1463,7 @@ namespace Emberfront.Gameplay
                                         Building = EntityRegistry.IdOf(buildingHit)
                                     });
                                     // Cyan-teal shelter order marker
-                                    float bScaleD = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.70f, 2.0f, 3.8f);
+                                    float bScaleD = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.45f, 1.35f, 2.4f);
                                     GroundMarker.Spawn(buildingHit.transform.position, new Color(0.2f, 0.95f, 0.8f, 0.95f), bScaleD);
                                     return;
                                 }
@@ -1478,7 +1478,7 @@ namespace Emberfront.Gameplay
                         {
                             CommandBus.Submit(new AttackCommand { Units = attackers, Target = EntityRegistry.IdOf(buildingHit) });
                             // Red attack order marker
-                            float bScaleAtk = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.75f, 2.2f, 4.0f);
+                            float bScaleAtk = Mathf.Clamp(Mathf.Max(buildingHit.SizeInTiles.x, buildingHit.SizeInTiles.y) * 0.48f, 1.45f, 2.5f);
                             GroundMarker.Spawn(buildingHit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f), bScaleAtk);
                             return;
                         }
@@ -1524,7 +1524,7 @@ namespace Emberfront.Gameplay
                                           node.ResourceType == ResourceType.Food ? new Color(1.0f, 0.85f, 0.2f, 0.95f) :
                                           node.ResourceType == ResourceType.Stone ? new Color(0.75f, 0.75f, 0.8f, 0.95f) :
                                           new Color(1.0f, 0.65f, 0.1f, 0.95f);
-                        GroundMarker.Spawn(node.transform.position, nodeColor, 1.45f);
+                        GroundMarker.Spawn(node.transform.position, nodeColor, 0.95f);
                         return;
                     }
                 }
@@ -1548,7 +1548,7 @@ namespace Emberfront.Gameplay
                     if (anyAttackerAssigned)
                     {
                         CommandBus.Submit(new AttackCommand { Units = attackers, Target = EntityRegistry.IdOf(targetUnit) });
-                        GroundMarker.Spawn(targetUnit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f), 1.45f);
+                        GroundMarker.Spawn(targetUnit.transform.position, new Color(1.0f, 0.2f, 0.2f, 0.95f), 0.95f);
                         return;
                     }
                 }
