@@ -28,6 +28,15 @@ def load_situation(session_file: Path) -> dict[str, Any] | None:
         return None
 
 
+def load_snapshot(session_file: Path) -> dict[str, Any] | None:
+    """The raw session snapshot for the game-rule check of the plan; None if it cannot be read."""
+    try:
+        return json.loads(Path(session_file).read_text(encoding="utf-8-sig"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("snapshot unavailable for the rule check: %s", e)
+        return None
+
+
 class AgentService:
     def __init__(self, llm=None, pool: MCPPool | None = None):
         self.llm = llm or make_llm()
@@ -41,7 +50,7 @@ class AgentService:
     async def ask(self, question: str, route: str, session_file: Path) -> AgentResult:
         conn = await self.pool.get(session_file)
         result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1",
-                                 situation=load_situation(session_file))
+                                 situation=load_situation(session_file), snapshot=load_snapshot(session_file))
         if conn.tool_count is not None:
             self.mcp_tools = conn.tool_count
         return result

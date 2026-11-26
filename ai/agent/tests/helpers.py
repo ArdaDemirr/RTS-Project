@@ -10,7 +10,9 @@ TOOL_NAMES = ["get_player_resources", "get_army_status", "get_visible_enemies", 
               "get_strategic_situation"]
 
 DEFAULT_DATA: dict[str, Any] = {
-    "get_player_resources": {"wood": 320, "food": 410, "gold": 180, "population": {"current": 14, "cap": 20}},
+    "get_player_resources": {"own_resources": {"wood": 320, "food": 410, "gold": 180, "stone": 0},
+                             "own_population": {"current": 14, "cap": 20},
+                             "enemy_resources": "unknown: never visible (fog of war)"},
     "get_army_status": {"units": [{"unit_id": "archer", "count": 3, "avg_hp_pct": 87, "zones": ["east"]}],
                         "total_military": 3},
     "get_visible_enemies": {"enemies": [{"kind": "unit", "def_id": "cavalry", "count": 3, "zone": "east"}],

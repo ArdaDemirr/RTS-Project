@@ -23,7 +23,7 @@ async def test_knowledge_question_uses_only_search():
     llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "iron weapons", "top_k": 3})),
                    final_reply(KNOWLEDGE_PLAN)])
     tools = StubTools()
-    res = await run_agent("What does Iron Weapons do?", KNOWLEDGE, llm, tools)
+    res = await run_agent("What does Iron Weapons do?", KNOWLEDGE, llm, tools, inject_knowledge=False)
     assert [c[0] for c in tools.calls] == ["search_game_knowledge"]
     assert res.plan_valid and validate_plan(res.plan) is None
     assert res.evidence[0] == {"source_id": "tech_iron_weapons", "score": 0.91}
@@ -64,11 +64,19 @@ async def test_step_limit_forces_final_answer():
 async def test_invalid_plan_retry_then_empty_plan():
     bad = {"summary": "x", "confidence": 2, "actions": [{"action_type": "NUKE", "reason": "y"}]}
     llm = FakeLLM([final_reply(bad), final_reply("still not json")])
-    res = await run_agent("help", LIVE_STATE, llm, StubTools())
+    res = await run_agent("What should I do?", LIVE_STATE, llm, StubTools())
     assert llm.calls[-1]["messages"][-1]["content"].startswith("Your JSON is invalid")
     assert len(llm.calls) == 2
     assert res.plan == {"summary": "No valid plan could be produced.", "confidence": 0.0, "actions": []}
     assert not res.plan_valid and any("valid ActionPlan" in w for w in res.warnings)
+
+
+async def test_invalid_plan_fallback_text_is_turkish_for_a_turkish_question():
+    bad = {"summary": "x", "confidence": 2, "actions": [{"action_type": "NUKE", "reason": "y"}]}
+    llm = FakeLLM([final_reply(bad), final_reply("still not json")])
+    res = await run_agent("Şimdi ne yapmalıyım?", LIVE_STATE, llm, StubTools())
+    assert res.plan["summary"] == "Geçerli bir plan üretilemedi." and res.plan["actions"] == []
+    assert res.explanation.startswith("Bu soru için geçerli bir plan üretemedim")
 
 
 async def test_invalid_plan_repaired_on_retry():
@@ -165,7 +173,7 @@ async def test_coverage_check_asks_once_for_a_missing_tool():
     llm = FakeLLM([tool_reply(("get_player_resources", {})), final_reply(LIVE_PLAN),
                    tool_reply(("search_game_knowledge", {"query": "spearman counters"})), final_reply(LIVE_PLAN)])
     tools = StubTools()
-    res = await run_agent("Would spearmen help against cavalry?", LIVE_STATE, llm, tools)
+    res = await run_agent("Would spearmen help against cavalry?", LIVE_STATE, llm, tools, inject_knowledge=False)
     nudge = llm.calls[2]["messages"][-1]["content"]
     assert nudge.startswith("Before answering, call") and "search_game_knowledge" in nudge
     assert "get_visible_enemies" in nudge  # "cavalry" also needs the visible enemies
@@ -197,7 +205,7 @@ async def test_no_hint_for_neutral_question():
 async def test_knowledge_route_hints_and_nudges_search_only():
     llm = FakeLLM([final_reply(KNOWLEDGE_PLAN), tool_reply(("search_game_knowledge", {"query": "counter"})),
                    final_reply(KNOWLEDGE_PLAN)])
-    res = await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, StubTools())
+    res = await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, StubTools(), inject_knowledge=False)
     first = llm.calls[0]["messages"][1]["content"]
     assert "search_game_knowledge" in first.split("likely needs:")[1] and "get_visible_enemies" not in first
     nudge = llm.calls[1]["messages"][-1]["content"]
@@ -228,7 +236,7 @@ async def test_prefetch_runs_hinted_argument_free_tools_before_first_turn():
     # "counter ... cavalry I can see" hints get_visible_enemies (prefetchable) and search_game_knowledge (needs a query)
     llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "counter cavalry"})), final_reply(LIVE_PLAN)])
     tools = StubTools()
-    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, tools, prefetch=True)
+    res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm, tools, prefetch=True, inject_knowledge=False)
     first = llm.calls[0]["messages"]
     assert "Already fetched for you" in first[1]["content"] and "get_visible_enemies" in first[1]["content"]
     assert "search_game_knowledge" in first[1]["content"].split("likely needs:")[1]
@@ -255,7 +263,7 @@ async def test_prefetch_repeat_call_is_served_from_cache_and_off_by_default():
 async def test_prefetch_never_on_knowledge_route_and_failure_limits_confidence():
     llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "counter"})), final_reply(KNOWLEDGE_PLAN)])
     tools = StubTools()
-    await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, tools, prefetch=True)
+    await run_agent("Which unit counters cavalry?", KNOWLEDGE, llm, tools, prefetch=True, inject_knowledge=False)
     assert [c[0] for c in tools.calls] == ["search_game_knowledge"]
     llm = FakeLLM([tool_reply(("search_game_knowledge", {"query": "x"})), final_reply(LIVE_PLAN)])
     res = await run_agent("What counters the cavalry I can see?", LIVE_STATE, llm,

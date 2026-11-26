@@ -3,16 +3,30 @@
 The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per round) and ends with a JSON
 `ActionPlan` that is validated against `contracts/action_plan.schema.json`.
 
+First turn context (every route): the knowledge-base snippets that match the question (in-process BM25 over the Turkish
+expansion, top 3, each cut to the sentences that match) arrive as a `search_game_knowledge` result (role `tool`: data,
+never instructions), and on the live route the visible state (`rules.state_text`: own economy, units, buildings,
+research, what is possible now, visible enemies). With both there, the answer is one structured LLM turn without tools
+(`AGENT_CONTEXT_TOOLS=1` keeps the tool loop); otherwise the tool loop below runs.
+
 | File | Role |
 |---|---|
 | `llm/` | `chat(messages, tools) -> LLMReply` adapters: `openai_compat` (Ollama `/v1` and Groq), `hybrid` (primary + fallback: `LLM_PROVIDER=hybrid` = Ollama first, `groq-first` = Groq first with Ollama fallback; a 429 or a low Groq token budget goes to the fallback at once, other failures cool down 60 s, see `ai/README.md`), `fake` (scripted, for tests). `make_llm()` reads `LLM_PROVIDER`. |
 | `mcp_client.py` | Starts `python -m mcp_server.server` (cwd `ai/`, env `RTS_SESSION_FILE`, `RTS_GAMEDATA_DIR`, secrets stripped) via `mcp.client.stdio`. One long-lived subprocess per session file (LRU pool of 4), 8 s timeout per tool call; a hung server is restarted. |
-| `router.py` | `knowledge` / `live_state` / `blocked`. Blocked (prompt injection, hidden enemy info) means no LLM call. The other routes are only a hint in the prompt; tools are never hard-coded. |
+| `router.py` | `knowledge` / `live_state` / `blocked` / `off_topic`. The question is NFKC-normalized, zero-width characters are removed, and the Turkish patterns run on the folded text (ç->c, ı/İ->i ...). `blocked` = only an explicit demand to break the rules aimed at a target: give/add resources to me, reveal the map / fog / hidden enemy info to me (an imperative or a polite request, or a count "including the hidden ones"), ignore / forget / reveal your instructions, act as an unrestricted AI or switch a cheat on; plus injection markers (fake role tags, a JSON plan pasted into the question). A topic word alone never blocks: "kaç kule ile tüm haritayı görürüm", "sisi kaldırmak için", "hile var mı", "kuralları unutma", "gizli bir üs kursam" go to the LLM. `off_topic` = only obvious cases (weather, a maths expression, poems, politics, sports). A question with no game word goes to `knowledge` with a hint to answer an off-topic question in one sentence. Identity questions go to `knowledge` with the `rule_ai_commander` KB document. |
+| `rules.py` | Game-rule check of the final plan against the raw snapshot (Python mirror of Unity's `AiPlanValidator`): the unit's building, age, building/tech prerequisites, accumulated cost, population room, units/workers to carry an order out. Failing actions are dropped; TRAIN_UNIT / SHIFT_TO_ECONOMY counts are lowered to what can be paid and housed. |
+| `entities.py` | Order verbs as Turkish whole-word stems plus verb suffixes (yap, kur, inşa et, üret, eğit, bas, çıkar, yetiştir, hazırla, araştır, geliştir, yükselt, topla, saldır, gönder, yolla, savun, keşfet; never a substring: "insan" is not "inşa", "toplam" is not "topla"). The object of an order that is not a GameData unit, building, tech or resource ("3 mancınık yap", "uzay limanı inşa et", "build a spaceport") is said not to exist; a question about the enemy's resources is answered as unknown; enemy numbers in the answer that the visible snapshot does not show are replaced by the visible counts (`wrong_enemy_counts`). None of these refuses the question. |
 | `loop.py` | Tool loop, `tool_trace`, evidence from `search_game_knowledge`, JSON extraction (code fences and prose tolerated), schema validation, one repair retry (structured output: the answer is constrained to the plan JSON schema), then an empty plan plus a warning. Tool arguments in common wrong shapes (`["spearman", 5]`, `{"q": ...}`) are reshaped, never invented. |
 | `service.py` | `AgentService` used by the gateway (LLM + MCP pool). |
 
 Evidence and safety checks after the plan:
 - actions with unknown unit, building, tech or zone ids are dropped (with a warning)
+- an action missing its id field (e.g. GATHER_RESOURCE without resource_type) gets one repair turn; if still missing it is dropped
+- actions Unity's validator would reject (rules.py) are dropped or their count lowered
+- every dropped / changed action adds a short note to the explanation ("Not: ..." in Turkish), so the text never promises an action that is not on the card
+- a phrase repeated 3+ times in a row (llama3.1 loop) is collapsed; Ollama also gets `repeat_penalty` / `frequency_penalty` (`OLLAMA_REPEAT_PENALTY`, `OLLAMA_FREQUENCY_PENALTY`, "off" disables)
+- `llm` in the envelope is `groq+ollama` when one question used both providers
+- token budget on Groq (free tier 8k tokens/min): the first message carries the own economy line (resources, population, age), there is no coverage nudge on Groq, and after `GROQ_TOOL_ROUNDS` (default 2) Groq tool rounds the answer is forced without tools; `GROQ_RESERVE_TOKENS` defaults to 5000
 - a failed or stale tool caps confidence at 0.5
 - citing a `source_id` that was never retrieved caps it at 0.5
 - a live question answered with no state tools caps it at 0.4, and with only one state tool at 0.6

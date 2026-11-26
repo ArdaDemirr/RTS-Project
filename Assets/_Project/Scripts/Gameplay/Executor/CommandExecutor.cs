@@ -427,14 +427,26 @@ namespace Emberfront.Gameplay
             units = new List<Unit>();
             fail = default;
             if (ids == null || ids.Length == 0) { fail = CommandResult.Fail(ErrorCodes.InvalidCount, "no units"); return false; }
+            EntityId firstMissing = default;
+            bool anyMissing = false;
             foreach (var id in ids)
             {
                 var u = EntityRegistry.Resolve<Unit>(id);
-                if (u == null) { fail = CommandResult.Fail(ErrorCodes.EntityNotFound, $"unit {id.Value}"); return false; }
+                if (u == null)   // despawned since the order was issued: skipped like a dead one, the rest still runs
+                {
+                    if (!anyMissing) firstMissing = id;
+                    anyMissing = true;
+                    continue;
+                }
                 if (u.Owner != issuer) { fail = CommandResult.Fail(ErrorCodes.NotOwner, $"unit {id.Value}"); return false; }
                 if (!u.IsDead) units.Add(u);   // a unit that just died is skipped, the rest of the order still runs
             }
-            if (units.Count == 0) { fail = CommandResult.Fail(ErrorCodes.EntityDead, "all units dead"); return false; }
+            if (units.Count == 0)
+            {
+                fail = anyMissing ? CommandResult.Fail(ErrorCodes.EntityNotFound, $"unit {firstMissing.Value}")
+                                  : CommandResult.Fail(ErrorCodes.EntityDead, "all units dead");
+                return false;
+            }
             return true;
         }
 
@@ -486,6 +498,8 @@ namespace Emberfront.Gameplay
             if (c.Unit.Value != 0)
             {
                 var targetUnit = EntityRegistry.Resolve<Unit>(c.Unit);
+                // an unresolved id would make UngarrisonSingleUnit eject the last unit instead
+                if (targetUnit == null) return CommandResult.Fail(ErrorCodes.EntityNotFound, $"unit {c.Unit.Value}");
                 garrison.UngarrisonSingleUnit(targetUnit, backToWork: c.BackToWork);
             }
             else

@@ -54,7 +54,7 @@ namespace Emberfront.UI.TacticalHUD
         {
             var mc = MatchController.Instance;
             var owner = mc != null && !mc.IsOver ? mc.WonderOwner : PlayerSlot.None;
-            if (owner != _lastOwner) Announce(_lastOwner, owner);
+            if (owner != _lastOwner && !(mc != null && mc.IsOver)) Announce(_lastOwner, owner);   // wonder win ends the match: not a cancel
             _lastOwner = owner;
             if (_text == null) return;
             if (owner == PlayerSlot.None) { _text.text = ""; return; }

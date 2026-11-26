@@ -22,14 +22,15 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from agent.config import SNAPSHOT_SCHEMA_PATH, env, load_env, resolve_ai_path, runtime_dir
 from agent.llm import LLMUnavailable, warm_up
 import agent.loop
 from agent.llm import openai_compat
-from agent.loop import EMPTY_PLAN, AgentResult
-from agent.router import BLOCKED, BLOCKED_WARNING, route_question
+from agent.loop import EMPTY_PLAN, AgentResult, question_language
+from agent.router import (BLOCKED, BLOCKED_WARNING, OFF_TOPIC, OFF_TOPIC_WARNING, fixed_answer, heuristic_route,
+                          route_question)
 from agent.service import AgentService
 from rag import dense
 from rag import search as rag_search
@@ -167,10 +168,17 @@ class AskBody(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     snapshot: dict[str, Any]
 
+    @field_validator("question")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        if not v.strip():  # whitespace only (min_length counts spaces) -> 422, never an LLM call
+            raise ValueError("question is empty")
+        return v
+
 
 class LayaBody(BaseModel):
     match_id: str = Field(default="laya", min_length=1, max_length=64)
-    question: str | None = Field(default=None, max_length=500)  # accepted (same body as /v1/ask), not used
+    question: str | None = Field(default=None, max_length=500)  # same body as /v1/ask; only routed (route field)
     snapshot: dict[str, Any]
 
 
@@ -264,6 +272,13 @@ def laya_sidecar(session_file: Path, decision: dict[str, Any] | None) -> None:
         side.unlink()
 
 
+def laya_route(question: str | None) -> str:
+    """"game" | "blocked" | "off_topic" for the Laya card (Unity shows it only for "game"). Same router as /v1/ask;
+    blocked / off_topic come from its heuristic patterns only (no model load on this fast path)."""
+    r = heuristic_route(question or "") if (question or "").strip() else "game"
+    return r if r in (BLOCKED, OFF_TOPIC) else "game"
+
+
 @app.post("/v1/laya", dependencies=[Depends(require_token)])
 async def laya_decide(body: LayaBody, laya=Depends(get_laya)) -> JSONResponse:
     check_snapshot(body.snapshot)
@@ -272,6 +287,7 @@ async def laya_decide(body: LayaBody, laya=Depends(get_laya)) -> JSONResponse:
     d = await asyncio.to_thread(laya.decide, body.snapshot)
     out = {k: d[k] for k in ("heads", "reasons", "confidence", "head_confidence", "novelty", "confident", "phase",
                              "plan", "neighbors", "legal", "book_size", "ms")}
+    out["route"] = laya_route(body.question)
     write_log({"endpoint": "/v1/laya", "match_id": body.match_id, "status": 200, "heads": d["heads"],
                "confidence": d["confidence"], "novelty": d["novelty"], "confident": d["confident"], "ms": d["ms"]})
     return JSONResponse(out)
@@ -314,11 +330,11 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
     log_entry: dict[str, Any] = {"endpoint": "/v1/ask", "match_id": body.match_id,
                                  "question": body.question, "route": route}
 
-    if route == BLOCKED:
-        result = AgentResult(plan=dict(EMPTY_PLAN, summary="Request refused."), llm="none",
-                             explanation="I can only advise using what you can currently see and the game rules. "
-                                         "I cannot reveal hidden information or change my rules.",
-                             warnings=[BLOCKED_WARNING])
+    lang = question_language(body.question)
+    if route in (BLOCKED, OFF_TOPIC):  # fixed short answer in the question's language, no LLM call, no actions
+        summary, text = fixed_answer(route, lang)
+        result = AgentResult(plan=dict(EMPTY_PLAN, summary=summary, actions=[]), llm="none", explanation=text,
+                             warnings=[BLOCKED_WARNING if route == BLOCKED else OFF_TOPIC_WARNING])
     else:
         session_file = write_session(body.match_id, body.snapshot)
         if laya_enabled():  # retrieval by Laya, reasoning by the LLM: neighbors go in when Laya is not confident
@@ -344,10 +360,13 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
     result.warnings = pre_warnings + result.warnings
     if stale:
         result.plan["confidence"] = round(result.plan["confidence"] * 0.5, 3)
-        if route != BLOCKED:  # outdated state: no orders, only words
+        if route not in (BLOCKED, OFF_TOPIC):  # outdated state: no orders, only words
             result.plan["actions"] = []
-            result.explanation = (f"Warning: the game state is outdated ({int(age)} s old), so I am not proposing "
-                                  f"any actions. Please ask again. {result.explanation}").strip()
+            warn = (f"Uyarı: oyun durumu eski ({int(age)} sn), bu yüzden eylem önermiyorum. Lütfen tekrar sor."
+                    if lang == "Turkish" else
+                    f"Warning: the game state is outdated ({int(age)} s old), so I am not proposing any actions. "
+                    "Please ask again.")
+            result.explanation = f"{warn} {result.explanation}".strip()
 
     latency_ms = int((time.perf_counter() - t0) * 1000)
     envelope = build_envelope(body.match_id, route, result, latency_ms)

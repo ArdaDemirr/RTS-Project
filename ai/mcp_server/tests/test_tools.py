@@ -41,7 +41,9 @@ def test_strategic_situation_tool(monkeypatch):
 def test_resources(monkeypatch):
     use(monkeypatch, "cavalry_north.json")
     r = server.get_player_resources()
-    assert r == {"wood": 320, "food": 410, "gold": 180, "stone": 0, "population": {"current": 14, "cap": 20}}
+    assert r["own_resources"] == {"wood": 320, "food": 410, "gold": 180, "stone": 0}
+    assert r["own_population"] == {"current": 14, "cap": 20}
+    assert r["enemy_resources"].startswith("unknown")  # fog of war: the model must not read these as the enemy's
 
 
 def test_army_excludes_workers(monkeypatch):
@@ -123,7 +125,7 @@ def test_estimate_stone_building(monkeypatch, tmp_path):
     f = tmp_path / "s.json"
     f.write_text(json.dumps(snap), encoding="utf-8")
     monkeypatch.setenv("RTS_SESSION_FILE", str(f))
-    assert server.get_player_resources()["stone"] == 100
+    assert server.get_player_resources()["own_resources"]["stone"] == 100
     r = server.estimate_plan_cost([{"kind": "building", "id": "watch_tower"}])
     assert r["total"]["stone"] == 125 and r["available"]["stone"] == 100
     assert r["affordable"] is False and r["shortage"] == {"stone": 25}
@@ -202,10 +204,10 @@ def test_fresh_read_each_call(monkeypatch, tmp_path):
     data = json.loads((FIX / "poor_economy.json").read_text(encoding="utf-8"))
     f.write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setenv("RTS_SESSION_FILE", str(f))
-    assert server.get_player_resources()["wood"] == 10
+    assert server.get_player_resources()["own_resources"]["wood"] == 10
     data["resources"]["wood"] = 99
     f.write_text(json.dumps(data), encoding="utf-8")
-    assert server.get_player_resources()["wood"] == 99
+    assert server.get_player_resources()["own_resources"]["wood"] == 99
 
 
 def test_no_hidden_info(monkeypatch):

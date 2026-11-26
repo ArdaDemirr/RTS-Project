@@ -89,6 +89,11 @@ namespace Emberfront.AI.Gateway
         public readonly List<string> Neighbors = new List<string>();
         public ActionPlan Plan;
         public string RawPlanJson;
+        /// <summary>Optional gateway routing verdict: "game", "blocked" or "off_topic". Null = old gateway (treated as game).</summary>
+        public string Route;
+
+        /// <summary>The Laya card is for game questions only: route "game" or missing.</summary>
+        public bool IsGameRoute => string.IsNullOrEmpty(Route) || Route == "game";
 
         public bool HasActions => Plan != null && Plan.actions != null && Plan.actions.Count > 0;
 
@@ -109,6 +114,13 @@ namespace Emberfront.AI.Gateway
         {
             var root = JObject.Parse(json);
             var r = new LayaResponse();
+
+            var routeToken = root["route"];
+            if (routeToken != null && routeToken.Type == JTokenType.String)
+            {
+                string route = routeToken.Value<string>();
+                r.Route = string.IsNullOrWhiteSpace(route) ? null : route.Trim().ToLowerInvariant();
+            }
 
             if (root["heads"] is JObject heads)
             {

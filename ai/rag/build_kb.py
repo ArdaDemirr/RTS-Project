@@ -211,11 +211,42 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Town Center' (köylüleri binaya sok) is GARRISON worker into town_center; 'let them out and back to work' "
         "(tahliye et, işe dön) is UNGARRISON town_center with back_to_work true."))
 
-    docs["rule_ages"] = _doc("rule_ages", "rule", "Ages", (
-        "The game has two ages. Everyone starts in Age I. Age II is researched at the Town Center "
-        "(tech Age II: 300 food, 150 gold, needs a Barracks). Age II unlocks Swordsman, Knight, Rifleman, "
-        "Horse Archer and Dragoon production, and the Iron Weapons upgrade. It also adds Town Center HP "
-        "and vision."))
+    age2 = next(t for t in techs if t["id"] == "age_2")
+    age2_units = [names[x] for e in age2["effects"] if e["type"] == "unlock_units" for x in e["units"]]
+    age2_buildings = [b["name"] for b in buildings if b["age"] > 1]
+    age2_techs = [t["name"] for t in techs if t["requires_age"] > 1]
+    docs["rule_ages"] = _doc("rule_ages", "rule", "Ages and advancing to Age II (Çağ atlama, Çağ II)", (
+        "The game has two ages. Everyone starts in Age I. How to advance (age up): research the Age II technology "
+        f"at the {names[age2['researched_at']]}: it costs {_cost(age2['cost'])}, takes {age2['time']} s and needs a "
+        f"finished {_join(names[r] for r in age2['requires'])}. There is no other way to change age, and there is no "
+        "Age III.\n"
+        f"Age II unlocks the units {_join(age2_units)}, the buildings {_join(age2_buildings)} and the technologies "
+        f"{_join(age2_techs)}. It also adds Town Center HP and vision. Everything else is available in Age I.\n"
+        "Typical timing: get a Barracks, keep training workers, save the food and gold, then research Age II while "
+        "the army holds; advancing too early with no army leaves the base open to a rush."))
+
+    docs["rule_market"] = _doc("rule_market", "rule", "Market trade (Pazar, takas, alım satım)", (
+        "A finished Market lets the player trade food, wood and stone against gold, in bundles of 100. "
+        "Buy: pay gold, get 100 of the resource (starts at 120 gold). Sell: give 100 of the resource, get gold "
+        "(starts at 80 gold). Every buy raises that resource's prices by 5 and every sell lowers them by 5 "
+        "(buy price stays between 50 and 250, sell price between 25 and 200), so trading a lot gets expensive. "
+        "Gold itself cannot be bought or sold, and one resource cannot be swapped directly for another (food to "
+        "stone is two trades: sell food for gold, then buy stone with gold).\n"
+        "The Market (100 wood, Age I) also researches the economy upgrades: "
+        + _join(names[t] for t in next(b for b in buildings if b["id"] == "market")["researches"]) + ".\n"
+        "The trade is done by the player at the Market; the AI Commander can advise when to trade but has no "
+        "trade action."))
+
+    wall = next(b for b in buildings if b["id"] == "wall")
+    gate = next(b for b in buildings if b["id"] == "wall_door")
+    docs["rule_walls_gates"] = _doc("rule_walls_gates", "rule", "Walls and gates (Sur, Duvar, Kapı)", (
+        f"Walls ({_cost(wall['cost'])} per segment, {wall['hp']} HP) block movement for everyone. A Gate "
+        f"({_cost(gate['cost'])}, {gate['hp']} HP, needs a Wall) is built into a wall: it opens only for the owner's "
+        "units and stays closed and impassable for enemies. Walls and gates do not shoot; Swordsmen deal double "
+        "damage to buildings and are the usual answer to a wall. Use them to funnel attackers into Watch Tower or "
+        "Town Center fire and to protect workers.\n"
+        "Walls, gates and Town Centers are placed by the player; the AI Commander cannot build them (its BUILD "
+        "action covers the other buildings)."))
 
     docs["rule_victory"] = _doc("rule_victory", "rule", "Victory and defeat", (
         "A player wins when the enemy Town Center is destroyed. A player can also surrender "
@@ -223,6 +254,31 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"finishes, a {m['wonder_victory_seconds']} second countdown starts; if the Wonder survives the countdown, "
         "that player wins. Destroying the Wonder cancels the countdown. A disconnected player has a "
         f"{m['disconnect_grace_seconds']} second grace period to reconnect. Protect your Town Center."))
+
+    # Static (not from GameData): what the AI Commander itself is, so "Laya nedir?", "sen kimsin?",
+    # "hangi modeli kullanıyorsun?" and "nasıl karar veriyorsun?" get a correct, short answer.
+    docs["rule_ai_commander"] = _doc("rule_ai_commander", "rule",
+                                     "AI Commander: Laya and the LLM advisor (AI Komutanı, Laya, yapay zeka modeli)", (
+        "The Emberfront AI Commander (AI Komutanı) is the in-game strategy advisor of one player. It has two layers.\n"
+        "Laya is the fast decision layer (hızlı karar katmanı): a kNN (k nearest neighbours) memory of taught examples. "
+        "It turns the visible game state into 34 numbers, a small encoder makes an embedding, and the 7 closest taught "
+        "examples vote on three decisions (production, workers, army) in about 1 ms. The vote share is its confidence; "
+        "when the state is new and far from every example, Laya says it is not sure (emin değil) and passes the nearest "
+        "examples to the LLM. New examples can be taught during play.\n"
+        "The LLM advisor is a large language model (dil modeli): the local Llama 3.1 8B through Ollama, or the cloud "
+        "model gpt-oss-20b on Groq when it is configured. It reads the question, calls the game tools over MCP "
+        "(resources, army, visible enemies, technology, this knowledge base) and writes the answer and an action plan.\n"
+        "How it decides (nasıl karar verir): only from what the player can see now (fog of war) and the game rules in "
+        "this knowledge base. Every action is checked against the game rules (building, age, cost, population) before "
+        "it is shown, and the player approves or rejects it. It cannot add resources, remove the fog or change rules.\n"
+        "Architecture (mimari): Unity sends the fog-filtered snapshot of the match and the question to a local Python "
+        "gateway (FastAPI, bearer token). The gateway routes the question (game rules, live match, off-topic, or a "
+        "refused rule-breaking request), asks Laya, retrieves the matching rules from this knowledge base (BM25 plus "
+        "embeddings), and runs the LLM agent with the MCP game tools. The plan is checked against the game rules in "
+        "Python and again by Unity's validator before the player approves it.\n"
+        "What it can order: train units, build (not walls, gates or Town Centers), research, gather, garrison and "
+        "ungarrison, move or attack with the army, raid, scout, expand. It cannot trade at the Market or change unit "
+        "stances; the player does those."))
     return docs
 
 

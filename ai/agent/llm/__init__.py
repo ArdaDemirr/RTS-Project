@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
+
+import httpx
 
 from ..config import env
 from .base import ChatLLM, LLMRateLimited, LLMReply, LLMRequestRejected, LLMUnavailable, ToolCall
@@ -13,7 +16,11 @@ from .openai_compat import OpenAICompatLLM
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
-DEFAULT_RESERVE = 3000  # tokens one question takes from the Groq budget (gpt-oss-20b: ~2.7k, evaluation/results/answer-time.md)
+# Tokens a WHOLE question may take from the Groq budget (at most GROQ_TOOL_ROUNDS=2 tool rounds + the answer, ~2k each;
+# the own-economy line in the first message saves rounds). evaluation/results/adversarial.md:
+# a question starts on Groq only with this much left, so it runs entirely on Groq or entirely on Ollama.
+DEFAULT_RESERVE = 5000
+WARMUP_TIMEOUT_S = 90.0  # loading llama3.1:8b cold can take > 30 s (the per-call OLLAMA_TIMEOUT_S)
 log = logging.getLogger("agent.llm")
 
 __all__ = ["ChatLLM", "LLMRateLimited", "LLMReply", "LLMRequestRejected", "LLMUnavailable", "ToolCall", "FakeLLM", "HybridLLM",
@@ -43,8 +50,25 @@ def _ollama() -> OpenAICompatLLM:
     # Every request (and the gateway warm-up) renews this timer. "-1" = never unload, "0" = unload at once.
     return OpenAICompatLLM("ollama", base, env("OLLAMA_MODEL", "llama3.1:8b"),
                            timeout_s=float(env("OLLAMA_TIMEOUT_S", "30")), temperature=_temperature(),
-                           extra_body={"keep_alive": _keep_alive(env("OLLAMA_KEEP_ALIVE", "30m"))},
+                           extra_body={"keep_alive": _keep_alive(env("OLLAMA_KEEP_ALIVE", "30m")),
+                                       **_ollama_penalties()},
                            max_tokens=int(env("OLLAMA_MAX_TOKENS", "300")))  # compact plans use ~60-150 tokens; caps a runaway
+
+
+def _ollama_penalties() -> dict:
+    """llama3.1 at temperature 0 can loop on one phrase. repeat_penalty (Ollama option, default 1.1 here) and
+    frequency_penalty (OpenAI field Ollama maps to its sampler) damp that; OLLAMA_REPEAT_PENALTY /
+    OLLAMA_FREQUENCY_PENALTY override, "off" or empty sends nothing. The loop also cuts repeated phrases."""
+    out: dict = {}
+    for key, name, default in (("repeat_penalty", "OLLAMA_REPEAT_PENALTY", "1.1"),
+                               ("frequency_penalty", "OLLAMA_FREQUENCY_PENALTY", "0.2")):
+        v = env(name, default).strip().lower()
+        try:
+            if v not in ("", "off"):
+                out[key] = float(v)
+        except ValueError:
+            pass
+    return out
 
 
 def _groq_reasoning(model: str) -> dict:
@@ -103,7 +127,11 @@ async def warm_up(llm, system_prompt: str, tools: list | None = None) -> None:
     for m in members:
         if getattr(m, "provider", "") == "ollama":
             msgs = [{"role": "system", "content": system_prompt}, {"role": "user", "content": "Question: Reply with OK."}]
-            jobs.append(m.chat(msgs, tools or None))
+            # a cold model load takes longer than one answer: own, longer timeout (the per-call one stays short)
+            w = copy.copy(m)
+            if hasattr(w, "timeout"):
+                w.timeout = httpx.Timeout(float(env("OLLAMA_WARMUP_TIMEOUT_S", str(WARMUP_TIMEOUT_S))), connect=3.0)
+            jobs.append(w.chat(msgs, tools or None))
     if callable(getattr(llm, "probe_primary", None)):
         jobs.append(llm.probe_primary())
     for r in await asyncio.gather(*jobs, return_exceptions=True):

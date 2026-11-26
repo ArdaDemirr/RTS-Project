@@ -66,3 +66,25 @@ other augmentation settings did not help (all-heads accuracy 0.50-0.53), so the 
 - 276 of the 1000 LLM examples were overwritten by a concurrent gateway teach and were restored from the teaching
   log. Their labels are identical, but their free-text reasons were lost. The teach path now appends to the file on
   disk instead of rewriting it from memory.
+
+## K2 sonrası (2026-11-26)
+Changes in `ai/laya/heads.py`: the train count is now `min(5, pop room, affordable)`, where affordable is
+resources / unit cost from the game data JSON (`RTS_GAMEDATA_DIR`). TRAIN_*, BUILD_HOUSE and BUILD_TOWER are masked
+when not even one can be paid; the farm fallback needs the wood for a farm. 32 human examples were added with
+`python -m laya.teach_weak_states` (poor economy with 0 gold x16, army advantage x8, cavalry attack with 5 enemy
+cavalry visible x8). The encoder was not retrained.
+
+Fixtures after teaching: poor_economy -> NONE / GATHER_FOOD / HOLD (confident, 0.86); cavalry_north -> TRAIN_SOLDIER
+(spearman) / GATHER_WOOD / DEFEND_BASE (confident, 1.0; before: train worker + assist build); army advantage ->
+TRAIN_VILLAGER / GATHER_GOLD / ATTACK (confident, 0.94).
+
+`laya_eval.py`, config b (llm-only), before -> after: production 0.862 -> 0.775, workers 0.684 -> 0.684, army 0.868 ->
+0.868, all 3 heads 0.533 -> 0.480, gated share 0.724 -> 0.678, accuracy on gated 0.609 -> 0.586. The drop is a
+measurement effect: 108 of the 1000 teacher production labels (llama3.1:8b, labelled without any cost check) are now
+illegal because the state cannot pay for them, so Laya correctly never picks them. Workers and army are unchanged.
+The professor's scenario still holds (0 military production in ENEMY_ARMY_DESTROYED) and the OOD state is still
+never confident (novelty 1.0).
+
+K2 round 2: the 32 weak-state examples now carry `"weight": 0.1` (an optional per-example vote multiplier in
+`runtime.py`), so seven of them at similarity 1 weigh 3.5, below one fresh human teach (5.0). A T-key teach in these
+states therefore changes the answer. laya_eval config b is unchanged from the numbers above (all-heads 0.480).

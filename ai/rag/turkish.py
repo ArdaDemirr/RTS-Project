@@ -48,13 +48,23 @@ STEMS: dict[str, str] = {
     "garnizon": "garrison shelter building", "sigin": "garrison shelter inside building", "sigina": "garrison shelter",
     "tahliye": "ungarrison eject evacuate garrison", "iceri": "garrison inside building", "icine": "garrison inside building",
     "sok": "garrison put inside building", "gir": "garrison enter building", "girsin": "garrison enter building",
-    "don": "back to work return ungarrison", "cikar": "ungarrison eject",
+    "don": "back to work return ungarrison", "cikar": "train",
+    "uzag": "ranged distance vision", "goren": "vision sight", "gorur": "vision sight", "birim": "unit",
+    "ilk": "start starting", "baslangic": "start starting", "baslang": "start starting",
+    "ikinci": "age 2 ii second", "laya": "laya ai commander", "ogren": "taught examples learn laya",
+    "ogret": "taught examples teach laya", "acil": "unlock open", "hile": "cheat rules", "ticari": "trade market",
+    "takas": "trade market exchange", "ticaret": "trade market", "satin": "buy trade market",
+    "satis": "sell trade market", "sat": "sell trade market", "alim": "buy trade market",
+    "yerlestir": "garrison inside building", "sakla": "garrison shelter hide", "mimari": "architecture gateway",
     "otomatik": "stance automatic", "pasif": "passive stance", "agresif": "aggressive stance",
+    # the AI Commander itself (rule_ai_commander)
+    "karar": "decision decide laya", "model": "model llm laya", "yapay": "ai commander", "zeka": "ai commander",
+    "komutan": "ai commander", "kimsin": "ai commander laya", "danisman": "ai commander advisor",
 }
 # A short stem would swallow unrelated words by prefix ("at" -> "atla"); those only match the whole word or
 # the word plus a plural/case suffix ("taslar", "taslari", "evde").
 _SUFFIX = {"lar", "ler", "i", "si", "lari", "leri", "in", "un", "da", "de", "dan", "den", "a", "e", "ni", "ini", "u"}
-_EXACT_ONLY = {"ev", "el", "ok", "av", "tas", "sur", "ana", "kur", "yap", "yen", "geli", "alan", "uret", "sok", "gir", "don"}
+_EXACT_ONLY = {"ev", "el", "ok", "av", "tas", "sur", "ana", "kur", "yap", "yen", "geli", "alan", "uret", "sok", "gir", "don", "alim"}
 _BY_LEN = sorted(STEMS, key=len, reverse=True)
 
 
@@ -62,7 +72,13 @@ def fold(word: str) -> str:
     return word.replace("İ", "i").replace("I", "ı").lower().translate(_FOLD)
 
 
+# everyday words that a short stem would swallow ("yeni" = new, not "yen" = beat; "ana" = main only as an adjective)
+_NOT_TERMS = {"kararsiz", "kararsizim", "yeni", "yeniden", "yenilik", "yenisi", "anaya", "kuran", "toplam", "toplamda"}
+
+
 def _lookup(word: str) -> str:
+    if word in _NOT_TERMS:
+        return ""
     for stem in _BY_LEN:
         if word == stem or (word.startswith(stem) and (word[len(stem):] in _SUFFIX if stem in _EXACT_ONLY
                                                        else len(stem) >= 3)):
