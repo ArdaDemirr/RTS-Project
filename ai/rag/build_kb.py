@@ -35,6 +35,16 @@ def _doc(source_id: str, kind: str, title: str, body: str) -> str:
     return f"---\nsource_id: {source_id}\ntype: {kind}\ntitle: {title}\n---\n{body.strip()}\n"
 
 
+def _describe(b: dict, res: dict) -> str:
+    """Building description; the farm's own text says "unlimited" but its food node (farm_field) is finite."""
+    if b["id"] == "farm":
+        node = next((n for n in res["node_types"] if n["id"] == "farm_field"), None)
+        if node and not node["infinite"]:
+            return (f"Provides a finite food source for workers: a farm field holds {node['amount']} {node['resource']} "
+                    "and is gone when exhausted.")
+    return b["description"]
+
+
 def _defence_text(buildings) -> str:
     """One line on defensive buildings (towers shoot arrows) for the counters rule doc."""
     armed = [b for b in buildings if (b.get("attack") or {}).get("damage", 0) > 0]
@@ -77,7 +87,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
 
     for b in buildings:
         body = (
-            f"{b['name']} is an Age {b['age']} building. {b['description']}\n"
+            f"{b['name']} is an Age {b['age']} building. {_describe(b, res)}\n"
             f"Cost: {_cost(b['cost'])}. HP: {b['hp']}. Build time: {b['build_time']} s.\n"
             f"Population bonus: +{b['pop_bonus']}.\n"
             f"Requires: {_join(names[r] for r in b['requires'])}.\n"
@@ -144,6 +154,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"Armor classes: {_join(combat['armor_classes'])}.\nDamage formula: {combat['damage_formula']}."))
 
     m, eco = cfg["match"], cfg["economy"]
+    house = next(b for b in buildings if b["id"] == "house")
     nodes = "\n".join(
         f"- {n['id']}: gives {n['resource']}, gather rate {n['gather_rate']}"
         + (", unlimited" if n["infinite"] else f", {n['amount']} total")
@@ -162,7 +173,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"Starting resources: {_cost(m['start_resources'])}, with 4 workers and a Town Center.\n"
         f"Resource nodes:\n{nodes}\n"
         f"Population cap: {pop_text}; the maximum "
-        f"population is {m['max_population']}. To get more population, build Houses (50 wood) before the "
+        f"population is {m['max_population']}. To get more population, build Houses ({_cost(house['cost'])}) before the "
         "cap blocks training. Cavalry use 2 pop, Knights 3.\n"
         f"Production queues hold up to {m['queue_max_items']} items."))
 

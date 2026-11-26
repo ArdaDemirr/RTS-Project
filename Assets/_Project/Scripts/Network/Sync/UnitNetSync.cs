@@ -108,6 +108,9 @@ namespace Emberfront.Network.Sync
         // Client: the host decides where units go, whom they fight and what they gather
         void StopLocalSimulation()
         {
+            // units spawned mid-match still have their NavMeshAgentGate here (its Start runs after Spawned): tell it so
+            // it does not switch the agent back on, which froze trained units on clients
+            NavMeshAgentGate.MarkNetworkProxy(gameObject);
             if (_unit.Agent != null) _unit.Agent.enabled = false;
             foreach (var b in GetComponents<MonoBehaviour>())
                 if (b is UnitCombat || b is Gatherer || b is WorkerBuilder || b is AnimalAI) b.enabled = false;

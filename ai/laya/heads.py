@@ -18,6 +18,7 @@ from typing import Any
 
 from agent import semantic as S
 from agent.config import gamedata_dir
+from agent.texts_tr import tr_reason
 
 HEADS: dict[str, tuple[str, ...]] = {
     "production": ("TRAIN_VILLAGER", "TRAIN_ARCHER", "TRAIN_SOLDIER", "BUILD_HOUSE", "BUILD_TOWER", "NONE"),
@@ -166,23 +167,23 @@ def sanity_reason(option: str, ctx: Ctx) -> str | None:
     sem = ctx.sem
     if option in MILITARY_PRODUCTION and sem["enemy_army_strength"] == 0 and sem["phase"] in (
             "ENEMY_ARMY_DESTROYED", "ARMY_ADVANTAGE"):
-        return f"enemy army strength is 0 (phase {sem['phase']}); no military production"
+        return tr_reason(f"enemy army strength is 0 (phase {sem['phase']}); no military production")
     if option == "FLEE_TO_BASE" and sem["phase"] != "UNDER_ATTACK":
-        return "workers flee only when the base is under attack"
+        return tr_reason("workers flee only when the base is under attack")
     if option == "RETREAT" and sem["phase"] == "ENEMY_ARMY_DESTROYED":
-        return "enemy army destroyed; no reason to retreat"
+        return tr_reason("enemy army destroyed; no reason to retreat")
     return None
 
 
 def option_block(head: str, option: str, ctx: Ctx) -> str | None:
     """None if the option is legal now, else why not."""
     if not _precondition(head, option, ctx):
-        return "not possible in the current game state"
+        return tr_reason("not possible in the current game state")
     a = to_action(head, option, ctx)
     if a is not None:
         why = S.masked_reason(a, ctx.sem)
         if why:
-            return why
+            return tr_reason(why)
     return sanity_reason(option, ctx)
 
 
@@ -202,7 +203,7 @@ def heads_to_plan(heads: dict[str, str | None], ctx: Ctx, reasons: dict[str, str
         a = to_action(h, opt, ctx, reasons.get(h, ""))
         if a is not None:
             actions.append(a)
-    summary = "Laya: " + ", ".join(f"{h}={heads.get(h) or '-'}" for h in HEAD_NAMES) + f" (phase {ctx.sem['phase']})."
+    summary = "Laya: " + ", ".join(f"{h}={heads.get(h) or '-'}" for h in HEAD_NAMES) + f" (faz {ctx.sem['phase']})."
     return {"summary": summary[:400], "confidence": round(max(0.0, min(1.0, confidence)), 3), "actions": actions}
 
 

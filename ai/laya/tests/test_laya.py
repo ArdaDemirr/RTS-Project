@@ -152,11 +152,11 @@ def test_default_book_votes_with_llm_and_human_only():
 
 def test_teach_rejects_illegal_or_unknown(laya):
     s = fx("enemy_army_destroyed")
-    with pytest.raises(TeachError, match="not allowed"):
+    with pytest.raises(TeachError, match="izin verilmiyor"):
         laya.teach(s, {"production": "TRAIN_SOLDIER"}, persist=False)
-    with pytest.raises(TeachError, match="unknown"):
+    with pytest.raises(TeachError, match="Bilinmeyen"):
         laya.teach(s, {"production": "BUILD_CASTLE"}, persist=False)
-    with pytest.raises(TeachError, match="unknown head"):
+    with pytest.raises(TeachError, match="Bilinmeyen baş"):
         laya.teach(s, {"economy": "TRAIN_VILLAGER"}, persist=False)
 
 
@@ -232,7 +232,7 @@ def test_teacher_answer_validation():
     ok = {"production": "train_villager", "workers": "GATHER_GOLD", "army": "ATTACK", "reasons": {"army": "16:0"}}
     heads, reasons = validate(ok, ctx)
     assert heads == {"production": "TRAIN_VILLAGER", "workers": "GATHER_GOLD", "army": "ATTACK"}
-    with pytest.raises(ValueError, match="no military production|not possible|enemy army"):
+    with pytest.raises(ValueError, match="askerî üretim|mümkün değil|düşman ordusu"):
         validate({**ok, "production": "TRAIN_ARCHER"}, ctx)
     with pytest.raises(ValueError, match="unknown option"):
         validate({**ok, "army": "CHARGE"}, ctx)

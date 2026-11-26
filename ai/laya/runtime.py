@@ -162,19 +162,19 @@ class Laya:
         clean: dict[str, str | None] = {}
         for h, opt in (heads or {}).items():
             if h not in HEADS:
-                raise TeachError(f"unknown head '{h}' (use {', '.join(HEAD_NAMES)})")
+                raise TeachError(f"Bilinmeyen baş (head) '{h}' (kullanılabilir: {', '.join(HEAD_NAMES)})")
             if opt in (None, ""):
                 clean[h] = None
                 continue
             opt = str(opt).strip().upper()
             if opt not in HEADS[h]:
-                raise TeachError(f"unknown {h} option '{opt}' (use {', '.join(HEADS[h])})")
+                raise TeachError(f"Bilinmeyen {h} seçeneği '{opt}' (kullanılabilir: {', '.join(HEADS[h])})")
             why = option_block(h, opt, ctx)
             if why:
-                raise TeachError(f"{h}={opt} is not allowed now: {why}")
+                raise TeachError(f"{h}={opt} şu an izin verilmiyor: {why}")
             clean[h] = opt
         if not any(clean.values()):
-            raise TeachError("no head option given")
+            raise TeachError("Hiçbir seçenek verilmedi")
         ex = make_example(snap, clean, reasons or {h: note for h in clean if clean[h]}, source, note, ctx)
         if weight != 1.0:
             ex["weight"] = weight
