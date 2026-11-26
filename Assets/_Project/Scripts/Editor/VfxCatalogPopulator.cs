@@ -54,8 +54,74 @@ namespace Emberfront.Editor
             cat.fireLoopBigClip = Load<AudioClip>("Assets/_Project/Art/VFX/Vefects/Free Fire VFX URP/Audio/SFX_FireBig_L.wav");
 
             EditorUtility.SetDirty(cat);
+            UpgradeFreeQuickEffectsMaterialsToUrp();
             AssetDatabase.SaveAssets();
             Debug.Log($"[VfxCatalogPopulator] Updated RuntimeAssetCatalog VFX & Audio (Fire={cat.fireMediumPrefab != null}, Smoke={cat.smokePlumePrefab != null}, Ring={cat.moveMarkerRingPrefab != null}, Rally={cat.rallyPointBeamPrefab != null}, CollapseSFX={cat.buildingCollapseClip != null}).");
+        }
+
+        [MenuItem("Emberfront/VFX/Upgrade FreeQuickEffects Materials to URP")]
+        public static void UpgradeFreeQuickEffectsMaterialsToUrp()
+        {
+            Shader urpParticles = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (urpParticles == null)
+            {
+                Debug.LogError("[VfxCatalogPopulator] Shader 'Universal Render Pipeline/Particles/Unlit' not found.");
+                return;
+            }
+
+            string matFolder = "Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Materials";
+            string[] guids = AssetDatabase.FindAssets("t:Material", new[] { matFolder });
+            int upgraded = 0;
+
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                if (path.Contains("/Scene/")) continue;
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null) continue;
+
+                // Grab existing texture & tint before switching shader
+                Texture mainTex = mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null;
+                if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
+
+                Color tint = Color.white;
+                if (mat.HasProperty("_TintColor")) tint = mat.GetColor("_TintColor");
+                else if (mat.HasProperty("_BaseColor")) tint = mat.GetColor("_BaseColor");
+                else if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
+                // Legacy Particles/Alpha Blended multiplies _TintColor by 2; normalize to clean bright tint
+                tint = new Color(Mathf.Clamp01(tint.r * 1.4f), Mathf.Clamp01(tint.g * 1.4f), Mathf.Clamp01(tint.b * 1.4f), Mathf.Clamp01(tint.a * 1.4f));
+                if (tint.a < 0.05f) tint = Color.white;
+
+                mat.shader = urpParticles;
+                if (mainTex != null)
+                {
+                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
+                    if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", mainTex);
+                }
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
+
+                // Configure URP Transparent Alpha-Blended Particle
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // Transparent
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);     // Alpha
+                if (mat.HasProperty("_ColorMode")) mat.SetFloat("_ColorMode", 0f); // Multiply
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f); // Both sides (important for ground rings)
+
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                mat.DisableKeyword("_ALPHAMODULATE_ON");
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+                EditorUtility.SetDirty(mat);
+                upgraded++;
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[VfxCatalogPopulator] Upgraded {upgraded} FreeQuickEffectsVol1 materials to URP Particles/Unlit.");
         }
 
         private static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
