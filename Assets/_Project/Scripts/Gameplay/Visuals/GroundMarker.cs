@@ -101,20 +101,29 @@ namespace Emberfront.Gameplay
                 bool isAttackRed = !_isPersistentBeacon && markerColor.r > 0.7f && markerColor.g < 0.4f;
                 Color ringTint = isAttackRed ? new Color(1.0f, 0.25f, 0.2f, 1.0f) : MoveGoldColor;
 
-                // 1. Tight, crisp expanding ground shockwave ring (one-shot pulse)
+                // 1. Tight, bold expanding ground shockwave ring (2 layered rings for punchy visibility on grass)
                 if (cat.moveMarkerRingPrefab != null)
                 {
-                    var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
-                    ring.name = "MoveRing_VFX";
-                    ring.transform.localPosition = new Vector3(0f, 0.14f, 0f);
-                    ring.transform.localScale = Vector3.one * 0.95f;
-                    foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
+                    Color boldRingTint = isAttackRed
+                        ? new Color(1.6f, 0.28f, 0.22f, 1.0f)
+                        : new Color(1.6f, 1.40f, 0.20f, 1.0f);
+
+                    float[] ringScales = { 0.60f, 0.48f };
+                    for (int rIdx = 0; rIdx < ringScales.Length; rIdx++)
                     {
-                        var main = ps.main;
-                        main.startColor = ringTint;
-                        main.loop = false;
+                        var ring = Instantiate(cat.moveMarkerRingPrefab, transform, false);
+                        ring.name = rIdx == 0 ? "MoveRing_VFX" : "MoveRingInner_VFX";
+                        ring.transform.localPosition = new Vector3(0f, 0.14f + rIdx * 0.02f, 0f);
+                        ring.transform.localScale = Vector3.one * ringScales[rIdx];
+                        foreach (var ps in ring.GetComponentsInChildren<ParticleSystem>(true))
+                        {
+                            var main = ps.main;
+                            main.startColor = boldRingTint;
+                            main.simulationSpeed = 1.35f;
+                            main.loop = false;
+                        }
+                        if (_isPersistentBeacon) Destroy(ring, 1.1f);
                     }
-                    if (_isPersistentBeacon) Destroy(ring, 1.3f);
                 }
 
                 // 2. Concentrated persistent vertical beacon beam (only on right-click Move orders)
