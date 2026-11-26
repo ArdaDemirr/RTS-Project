@@ -30,3 +30,15 @@ MonoBehaviour:
   selectionBeamMaterial: {fileID: 2100000, guid: cc669dbb99ba86d41be0f9e06138197a, type: 2}
   selectionGroundRingMaterial: {fileID: 2100000, guid: 50e9db1707cb06d42a7d6f52b78b2e16, type: 2}
   nameBarSprite: {fileID: 21300000, guid: fd71a5a709424754f90bd840e377c19d, type: 3}
+  fireSmallPrefab: {fileID: 1781949194303238870, guid: 105d1d6ea95c0b946be20972f8f37d09, type: 3}
+  fireMediumPrefab: {fileID: 8295591563862043295, guid: 866eef2709b520c4fac7d82f9383af0c, type: 3}
+  fireBigPrefab: {fileID: 8829451551789304542, guid: 759d5d98ef989b147a0520df4732cf48, type: 3}
+  fireFloorPrefab: {fileID: 1255053967005034563, guid: 25e814215c132784d99d8576925188e1, type: 3}
+  smokePlumePrefab: {fileID: 2787556212050310887, guid: 6a4fc7336fc54604cbfa7d9adf4d9152, type: 3}
+  destructionSparksPrefab: {fileID: 4503612902121041701, guid: 973273e6950af1a489018ee0468df8b0, type: 3}
+  moveMarkerRingPrefab: {fileID: 9080140021571130472, guid: 4f63e70b182b20a478ec4288ca7df5d7, type: 3}
+  rallyPointBeamPrefab: {fileID: 1193953125369175018, guid: 63a5a5d45551a204ab1063cc8f0c3d67, type: 3}
+  buildingCollapseClip: {fileID: 8300000, guid: f5966d42db498154d95c2d3aaaa2c828, type: 3}
+  buildingCollapseClipAlt: {fileID: 8300000, guid: 771ffe66f000f184f978d6eb38a68386, type: 3}
+  fireLoopMediumClip: {fileID: 8300000, guid: 44e46308d5c5a4f49b28bedc4f109d62, type: 3}
+  fireLoopBigClip: {fileID: 8300000, guid: 2f51f73cb9d761542976670c91bc411b, type: 3}
