@@ -18,8 +18,8 @@ namespace Emberfront.UI.TacticalHUD
     public class ProductionQueueUI : MonoBehaviour
     {
         public const int MaxSlots = 6;
-        const float SlotSize = 62f;
-        const float Gap = 12f;
+        const float SlotSize = 52f;
+        const float Gap = 16f;
         const float PanelHeight = 80f;
         const float FallbackLeftX = 0f;
         const float FallbackBottomY = 310f;
@@ -261,7 +261,7 @@ namespace Emberfront.UI.TacticalHUD
                 panelRt.sizeDelta = new Vector2(panelWidth, PanelHeight);
             }
 
-            // Disable plain fallback Image/Outline on root; render exact same MidBackground plate as ActionGridPanel
+            // Use uniform solid dark plate (TopBarUI.ActionPanelDarkColor) + subtle bronze border instead of two-tone sprite
             if (TryGetComponent<Image>(out var rootBg)) rootBg.enabled = false;
             if (TryGetComponent<Outline>(out var oldOutline)) oldOutline.enabled = false;
 
@@ -281,21 +281,15 @@ namespace Emberfront.UI.TacticalHUD
             mbRt.anchorMax = Vector2.one;
             mbRt.offsetMin = new Vector2(mbOffsetLeft, 0f);
             mbRt.offsetMax = new Vector2(mbOffsetRight, 0f);
-            var midSprite = ResolveMidBackgroundSprite();
-            if (midSprite != null)
-            {
-                mbImg.sprite = midSprite;
-                mbImg.type = Image.Type.Sliced;
-                mbImg.pixelsPerUnitMultiplier = 2.0f;
-                mbImg.color = Color.white;
-            }
-            else
-            {
-                mbImg.sprite = null;
-                mbImg.type = Image.Type.Simple;
-                mbImg.color = TopBarUI.ActionPanelDarkColor;
-            }
+            mbImg.sprite = null;
+            mbImg.type = Image.Type.Simple;
+            mbImg.color = TopBarUI.ActionPanelDarkColor;
             mbImg.raycastTarget = true;
+
+            var mbOutline = mbImg.GetComponent<Outline>() ?? mbImg.gameObject.AddComponent<Outline>();
+            mbOutline.enabled = true;
+            mbOutline.effectColor = new Color(0.28f, 0.24f, 0.18f, 0.92f);
+            mbOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var items = _boundQueue.Queue;
             int total = items.Count;
