@@ -195,9 +195,11 @@
 - [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda — EN SON YAPILACAK):**
   - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil). *(Planlanan sıra: en son)*
 - [ ] **7.41. Kamera Zoom Ayarlarının İyileştirilmesi (Arda):**
-  - Kamera yakınlaştırma/uzaklaştırma (`minZoom`, `maxZoom`, varsayılan başlangıç yüksekliği/açısı ve eğim eğrisi) aralıklarının harita ölçeğine ve RTS oynanışına göre yeniden kalibre edilmesi.
+  - Mevcut `384×384 m` harita / `4×4 m` TC oranında (`96 TC` genişliği) oynanış temposu (`~67 sn` TC-TC yürüyüşü) AoE 1v1 ile uyumlu olduğundan bina/birim ölçeğini bozmadan görsel ölçek hissini dengelemek için kamera zoom aralığının yeniden kalibre edilmesi.
+  - `minZoom`, `maxZoom`, varsayılan başlangıç yüksekliği, FOV ve AoE3 tarzı dinamik eğim (pitch) eğrisi ayarlanarak ekranda her an ~`7–11 TC` genişliği (AoE2/AoE3 standart kadrajı) görünecek şekilde tavan zoom'un sınırlandırılması ve aşırı kuşbakışı boşluk hissinin giderilmesi.
 - [ ] **7.42. Haritaya Engebe / Yükselti (Terrain Elevation & Hills) Eklenmesi (Arda):**
-  - Düz zemin yerine haritaya stratejik tepeler, eğimler ve doğal engebeler eklenmesi (NavMesh yürünebilirlik ve bina yerleştirme eğim sınırlarıyla uyumlu şekilde).
+  - Düz zemin kaynaklı boşluk hissini kırmak ve taktiksel derinlik katmak için haritaya yumuşak tepeler, sırtlar, vadiler ve doğal boğazlar (chokepoints) eklenmesi.
+  - Yükselti eğimlerinin NavMesh yürünebilirliği (`maxSlope`), bina yerleşimi (düz plato alanları, TC/üs çevresi düzleştirme) ve kaynak/orman yüksekliğe oturtma (`SampleHeight`) kurallarıyla tam uyumlu olması.
 
 ---
 
