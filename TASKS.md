@@ -83,6 +83,8 @@
   - Herhangi bir bina seçildiğinde `SoundEffectCatalog.GetBuildingSelectClip()` ile ilgili binanın AoE2:DE seçim sesinin çalınması.
 - [x] **6.8. Birim Doğma (Eğitim Tamamlanma) Sesleri — İşçi ve Asker Ayrı (Tamamlandı):**
   - Üretim kuyruğundan yeni birim doğduğunda işçiler için `unit_created_worker.ogg`, askeri birimler için `unit_created_military.ogg` seslerinin `SfxService` üzerinden çalınması.
+- [ ] **6.9. Müzik Ses Seviyesi Kontrolü (Can'a sorulacak):**
+  - Oyun içi müzik sesinin çok yüksek olup olmadığı Can'a sorulacak; gerekirse ses seviyesi Can'ın geri bildirimine göre dengelenecek.
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
     - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).

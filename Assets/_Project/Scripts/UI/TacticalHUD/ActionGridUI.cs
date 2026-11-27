@@ -596,6 +596,7 @@ namespace Emberfront.UI.TacticalHUD
             _dirty = false;
             _lastRefreshTime = Time.unscaledTime;
             ClearAllSlots();
+            if (tabHeaderRow != null) tabHeaderRow.SetActive(false);
 
             var selMgr = SelectionManager.Instance != null ? SelectionManager.Instance : UnityEngine.Object.FindAnyObjectByType<SelectionManager>();
             if (selMgr == null || selMgr.SelectedCount == 0)
@@ -619,6 +620,7 @@ namespace Emberfront.UI.TacticalHUD
             if (activeUnit != null && activeUnit.Role == UnitRole.Worker && activeUnit.Owner == GameAuthority.LocalSlot)
             {
                 if (tabHeaderRow != null) tabHeaderRow.SetActive(true);
+                UpdateTabHeaders();
                 PopulateWorkerSlots();
                 ApplySlotDataToUI();
                 RefreshHoveredTooltip();
