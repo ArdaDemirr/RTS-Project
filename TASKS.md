@@ -193,6 +193,8 @@
   - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
 - [ ] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi (Arda):**
   - `Shift + Sağ Tık` ile verilen çoklu hareket noktaları (waypoint) ve rota çizgisinin yalnızca 3D haritada değil, Minimap üzerinde de çoklu noktalar/yol olarak görünmesi sağlanacak.
+- [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda):**
+  - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil).
 
 ---
 
