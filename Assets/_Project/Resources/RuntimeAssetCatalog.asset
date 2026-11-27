@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: RuntimeAssetCatalog
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RuntimeAssetCatalog
   destroyedBuildingPrefab: {fileID: 7165675509671878446, guid: 352f354af32ae9e46b34d8b455a1f485, type: 3}
+  wallRubbleLargePrefab: {fileID: 6851650064688536493, guid: 86055e1cefc4ba649bdde78f9fe2797e, type: 3}
+  wallRubbleSmallPrefab: {fileID: 608342578279953064, guid: 09f6898c505c2b746881d664dbcbf783, type: 3}
   scaffoldPrefab: {fileID: 919132149155446097, guid: 8c4b80c094ed76249b47ce45f9681ce6, type: 3}
   constructionStagePrefabs:
   - {fileID: 4998008636638658154, guid: b18f9bb90497eb548b38f7f66828cb34, type: 3}

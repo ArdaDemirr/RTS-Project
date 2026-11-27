@@ -187,8 +187,8 @@
 - [x] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:** (Can)
   - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
   - Yapıldı: 2.5 m içinde kendi duvar ucuna/kapı direğine/kuleye snap (sarı halka + "(bağlandı)"), ortak köşe direği, Shift ile çok köşeli zincir ve döngü kapatma; çok oyunculu BuildLine üzerinden.
-- [ ] **7.37. Tarla (Farm) ve Duvar (Wall) Yıkım / Enkaz Görsellerinin Özelleştirilmesi (Arda):**
-  - Tarlalar ve duvarlar şu an yıkıldığında genel bina enkazı (`building_destroyed.prefab`) bırakıyor; tarla ve duvarlar için kendi yapılarına uygun yıkım/enkaz görseli ve efektiyle değiştirilecek.
+- [x] **7.37. Tarla (Farm) ve Duvar (Wall) Yıkım / Enkaz Görsellerinin Özelleştirilmesi (Arda):**
+  - `BuildingDamageFX` & `BuildingNetSync` içine `CanonicalBuildingId` bazlı özel yıkım yolu eklendi: Tarla yıkıldığında genel bina enkazı yerine kavrulmuş `farm_dirt_stage_1` toprak yaması + toprak/saman tozu + hafif duman tütmesi çıkıyor; Duvar/Sur Kapısı yıkıldığında dar taş moloz yığını (`P_ResBit_Stone_Chunks_Large` + `P_ResBit_Stone_Bricks_Stack_Small`) + taş kırılma sesi (`Rock Wall 1`) ve taş tozu çıkıyor.
 - [ ] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):**
   - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
 - [x] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
