@@ -14,7 +14,7 @@ namespace Emberfront.Gameplay
     /// </summary>
     public class MosqueHealService : MonoBehaviour
     {
-        public const float RadiusMeters = 9.0f;
+        public const float RadiusMeters = 6.0f;
         public const float DurationSeconds = 2.0f;
         public const float CooldownSeconds = 25.0f;
         public const int TotalHealAmount = 80;

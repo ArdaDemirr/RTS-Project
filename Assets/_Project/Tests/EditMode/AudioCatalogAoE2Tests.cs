@@ -16,6 +16,7 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNotNull(catalog.unitCreatedWorker, "unitCreatedWorker clip should be assigned");
             Assert.IsNotNull(catalog.ageAdvance, "ageAdvance clip should be assigned");
             Assert.IsNotNull(catalog.researchComplete, "researchComplete clip should be assigned");
+            Assert.IsNotNull(catalog.underAttackAlert, "underAttackAlert clip should be assigned");
             Assert.IsNotNull(catalog.buildingSelectFallback, "buildingSelectFallback clip should be assigned");
         }
 

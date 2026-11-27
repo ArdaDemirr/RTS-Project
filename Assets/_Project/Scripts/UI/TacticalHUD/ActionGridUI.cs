@@ -525,24 +525,69 @@ namespace Emberfront.UI.TacticalHUD
             }
         }
 
-        // TASKS 1.9: bigger label, active tab = bright frame + gold text, inactive = dimmed frame + light text.
+        private static readonly string[] EconomyBuildingOrder =
+        {
+            "house", "mining_camp", "lumber_camp", "windmill",
+            "farm", "market", "church", "wall",
+            "wall_door", "town_center", "wonder"
+        };
+
+        private static readonly string[] MilitaryBuildingOrder =
+        {
+            "barracks", "archery_range", "stable", "watch_tower",
+            "blacksmith", "castle"
+        };
+
+        private static int GetBuildingOrderIndex(string buildingId, string[] order)
+        {
+            string norm = UiIconCatalog.NormalizeBuildingId(buildingId);
+            for (int i = 0; i < order.Length; i++)
+            {
+                if (string.Equals(order[i], norm, System.StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return order.Length;
+        }
+
+        // TASKS 1.9: clean flat-framed tab buttons (avoids squished sliced-button sprite),
+        // active tab = warm gold fill/border + gold text; inactive tab = dark fill + [Tab] switch hint.
         private static void StyleTab(Button btn, TextMeshProUGUI txt, string label, bool active)
         {
             if (btn != null)
             {
                 var rt = btn.transform as RectTransform;
-                if (rt != null) rt.sizeDelta = new Vector2(128f, 28f);
+                if (rt != null) rt.sizeDelta = new Vector2(124f, 28f);
                 if (btn.targetGraphic is Image img)
-                    img.color = active ? Color.white : new Color(0.50f, 0.46f, 0.46f, 0.92f);
+                {
+                    img.sprite = null;
+                    img.type = Image.Type.Simple;
+                    img.color = active
+                        ? new Color(0.28f, 0.20f, 0.08f, 0.96f)
+                        : new Color(0.11f, 0.10f, 0.10f, 0.90f);
+                }
+
+                var outline = btn.GetComponent<Outline>();
+                if (outline == null) outline = btn.gameObject.AddComponent<Outline>();
+                outline.effectColor = active
+                    ? new Color(0.90f, 0.75f, 0.30f, 0.95f)
+                    : new Color(0.38f, 0.34f, 0.28f, 0.75f);
+                outline.effectDistance = new Vector2(1.5f, -1.5f);
             }
             if (txt == null) return;
-            string labelColor = active ? "#FFF040" : "#F2EBDD";
-            txt.text = $"<color={labelColor}>{label}</color> <color=#3DEBFF><b>[Tab]</b></color>";
-            txt.fontSize = 15f;
+            string labelColor = active ? "#FFF040" : "#EAE2D3";
+            txt.text = active
+                ? $"<color={labelColor}><b>{label}</b></color>"
+                : $"<color={labelColor}>{label}</color> <color=#3DEBFF><b>[Tab]</b></color>";
+            txt.fontSize = 13.5f;
             txt.fontStyle = FontStyles.Bold;
             txt.enableAutoSizing = false;
+            txt.alignment = TextAlignmentOptions.Center;
             txt.textWrappingMode = TextWrappingModes.NoWrap;
-            if (txt.transform is RectTransform trt) trt.sizeDelta = new Vector2(124f, 24f);
+            if (txt.transform is RectTransform trt)
+            {
+                trt.anchoredPosition = Vector2.zero;
+                trt.sizeDelta = new Vector2(118f, 26f);
+            }
         }
 
         public void Refresh()
@@ -703,6 +748,8 @@ namespace Emberfront.UI.TacticalHUD
             }
 
             var entries = bpm.AvailableBuildingsList.FindAll(b => b.category == category);
+            var order = _activeWorkerTab == 0 ? EconomyBuildingOrder : MilitaryBuildingOrder;
+            entries.Sort((a, b) => GetBuildingOrderIndex(a.buildingId, order).CompareTo(GetBuildingOrderIndex(b.buildingId, order)));
             var player = PlayerState.Local;
 
             for (int i = 0; i < entries.Count && i < 12; i++)

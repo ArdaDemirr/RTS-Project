@@ -60,8 +60,8 @@
 - [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
   - [x] Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine (17 bina) özel AoE2:DE seçim sesi eklenmesi (`Assets/_Project/Audio/SFX/AoE2/Buildings/`).
   - [ ] Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
-- [ ] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Can bakabilir):**
-  - `TacticalAlertService` üzerinden saldırı altında kalındığında çalan mevcut uyarı (alert) sesinin daha net ve kulağa hoş gelen yeni bir uyarı/boru sesiyle değiştirilmesi.
+- [x] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Tamamlandı):**
+  - `TacticalAlertService` üzerinden saldırı altında kalındığında AoE3 "Under Attack" uyarı sesinin (`under_attack_alert.ogg`) çalınması.
 - [x] **6.6. Teknoloji Araştırma Tamamlanma Sesinin Değiştirilmesi (Tamamlandı):**
   - Bir teknoloji araştırması bittiğinde `TechManager.OnTechResearched` üzerinden AoE3 araştırma tamamlanma sesi (`research_complete.ogg`) çalınması; Çağ atlamalarında ayrı `age_advance.ogg` fanfarının çalınması.
 - [x] **6.7. Bina Seçim Sesi (AoE Tarzı Basit Seçim Sesi) (Tamamlandı):**

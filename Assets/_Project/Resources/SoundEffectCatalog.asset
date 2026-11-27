@@ -371,6 +371,7 @@ MonoBehaviour:
   unitCreatedWorker: {fileID: 8300000, guid: 58a06c6d55d4c0f4b8cd066901d21ae8, type: 3}
   ageAdvance: {fileID: 8300000, guid: 9da43c80d896625489fea35991891c23, type: 3}
   researchComplete: {fileID: 8300000, guid: 82c141f07685bb84f9a55a47a4a58e95, type: 3}
+  underAttackAlert: {fileID: 8300000, guid: e2f8851266175da45b037ce765da9d0b, type: 3}
   buildingSelectClips:
   - buildingId: archery_range
     clip: {fileID: 8300000, guid: 8328e104e65901a498b4545aad1f925b, type: 3}

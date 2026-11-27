@@ -125,6 +125,7 @@ namespace Emberfront.Gameplay.Editor
             catalog.unitCreatedWorker = LoadSingleClip("AoE2/unit_created_worker.ogg");
             catalog.ageAdvance = LoadSingleClip("AoE2/age_advance.ogg");
             catalog.researchComplete = LoadSingleClip("AoE2/research_complete.ogg");
+            catalog.underAttackAlert = LoadSingleClip("AoE2/under_attack_alert.ogg");
 
             var buildingSelectList = new List<SoundEffectCatalog.BuildingSelectAudio>();
             string buildingsSfxDir = $"{SfxRoot}/AoE2/Buildings";

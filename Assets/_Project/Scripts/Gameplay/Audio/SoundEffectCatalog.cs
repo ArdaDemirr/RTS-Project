@@ -164,6 +164,9 @@ namespace Emberfront.Gameplay
         [Tooltip("Chime played when a non-age technology finishes researching")]
         public AudioClip researchComplete;
 
+        [Tooltip("AoE3 under-attack tactical alert sound")]
+        public AudioClip underAttackAlert;
+
         [Tooltip("Per-building selection sounds keyed by canonical building ID")]
         public BuildingSelectAudio[] buildingSelectClips;
 
