@@ -2060,8 +2060,8 @@ MonoBehaviour:
   unitName: Alpaca
   role: 6
   owner: 0
-  maxHp: 50
-  currentHp: 50
+  maxHp: 85
+  currentHp: 85
   attackDamage: 5
   attackRange: 1.5
   attackCooldown: 1.2
@@ -2086,7 +2086,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
   isHuntable: 1
-  meatAmount: 120
+  meatAmount: 300
   wanderRadius: 6
   wanderSpeed: 2
   fleeSpeed: 6

@@ -2,11 +2,11 @@
   "schema_version": 1,
   "resource_types": ["wood", "food", "gold", "stone"],
   "node_types": [
-    { "id": "tree",        "resource": "wood", "amount": 100, "gather_rate": 1.0, "infinite": false, "description": "A tree that can be chopped for wood." },
-    { "id": "berry_bush",  "resource": "food", "amount": 200, "gather_rate": 1.1, "infinite": false, "description": "A berry bush; a quick early food source." },
-    { "id": "gold_mine",   "resource": "gold", "amount": 800, "gather_rate": 0.8, "infinite": false, "description": "A gold deposit; slow but valuable." },
-    { "id": "stone_mine",  "resource": "stone", "amount": 500, "gather_rate": 0.75, "infinite": false, "description": "A stone quarry; mined like gold, pays for towers, walls, castles and wonders." },
-    { "id": "farm_field",  "resource": "food", "amount": 250, "gather_rate": 0.8, "infinite": false, "description": "Farm field; finite food source (AoE2 style, 250 Food) that depletes and disappears when exhausted." },
-    { "id": "food_carcass","resource": "food", "amount": 150, "gather_rate": 1.2, "infinite": false, "description": "Hunted animal carcass; valuable source of food meat." }
+    { "id": "tree",         "resource": "wood",  "amount": 250,  "gather_rate": 0.60, "infinite": false, "description": "A dense timber tree yielding 250 Wood over an extended AoE-standard harvest." },
+    { "id": "berry_bush",   "resource": "food",  "amount": 250,  "gather_rate": 0.58, "infinite": false, "description": "Wild forage bushes; safe early Food source with steady gather rate." },
+    { "id": "gold_mine",    "resource": "gold",  "amount": 1600, "gather_rate": 0.60, "infinite": false, "description": "Rich gold vein; high-capacity deposit supporting multi-age armies and upgrades." },
+    { "id": "stone_mine",   "resource": "stone", "amount": 1200, "gather_rate": 0.55, "infinite": false, "description": "Stone quarry; durable masonry deposit for towers, walls, castles and wonders." },
+    { "id": "farm_field",   "resource": "food",  "amount": 250,  "gather_rate": 0.64, "infinite": false, "description": "Cultivated farm field; yields 250 base Food (up to 650 with Mill upgrades) and supports Auto-Reseed." },
+    { "id": "food_carcass", "resource": "food",  "amount": 350,  "gather_rate": 0.78, "infinite": false, "description": "Hunted wildlife carcass; fastest natural Food source rewarding active map control." }
   ]
 }

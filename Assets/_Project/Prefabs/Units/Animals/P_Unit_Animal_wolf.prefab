@@ -1008,8 +1008,8 @@ MonoBehaviour:
   unitName: Dire Wolf
   role: 6
   owner: 0
-  maxHp: 45
-  currentHp: 45
+  maxHp: 90
+  currentHp: 90
   attackDamage: 15
   attackRange: 1.5
   attackCooldown: 1.2

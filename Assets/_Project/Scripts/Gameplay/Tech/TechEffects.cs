@@ -780,13 +780,14 @@ namespace Emberfront.Gameplay
 
         private static void ApplyLiveInfantryMultiplierBonus(PlayerSlot slot, float prevMult, float newMult)
         {
+            int slotAge = PlayerState.Get(slot)?.Age ?? 1;
             var units = UnityEngine.Object.FindObjectsByType<Unit>(FindObjectsSortMode.None);
             for (int i = 0; i < units.Length; i++)
             {
                 var u = units[i];
                 if (u != null && u.Owner == slot && !u.IsDead && IsInfantryUnit(u.UnitId, u.Role, u.ArmorClass))
                 {
-                    int baseHp = Emberfront.Data.GameDatabase.TryGetUnit(u.UnitId, out var def) ? def.hp : u.MaxHp;
+                    int baseHp = Emberfront.Data.GameDatabase.TryGetUnit(u.UnitId, out var def) ? def.GetHpForAge(slotAge) : u.MaxHp;
                     int oldBonus = prevMult > 1.0001f ? Mathf.RoundToInt(baseHp * (prevMult - 1f)) : 0;
                     int newBonus = Mathf.RoundToInt(baseHp * (newMult - 1f));
                     int diff = newBonus - oldBonus;

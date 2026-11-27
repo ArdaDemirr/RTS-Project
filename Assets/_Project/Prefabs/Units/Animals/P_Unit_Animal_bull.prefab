@@ -2134,8 +2134,8 @@ MonoBehaviour:
   unitName: War Bull
   role: 6
   owner: 0
-  maxHp: 110
-  currentHp: 110
+  maxHp: 180
+  currentHp: 180
   attackDamage: 22
   attackRange: 1.5
   attackCooldown: 1.2
@@ -2160,7 +2160,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
   isHuntable: 1
-  meatAmount: 200
+  meatAmount: 500
   wanderRadius: 6
   wanderSpeed: 2
   fleeSpeed: 6

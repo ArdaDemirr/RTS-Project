@@ -508,9 +508,14 @@ namespace Emberfront.Gameplay
 
                 UnitRole role = ResolveUnitRole(unitDefId, null);
 
+                var pState = PlayerState.Get(Owner);
+                int curAge = pState != null ? pState.Age : 1;
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    unit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
+                    ArmorClass? explicitClass = System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac) ? ac : (ArmorClass?)null;
+                    unit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def),
+                        def.GetHpForAge(curAge), def.GetDamageForAge(curAge), def.speed, Owner,
+                        def.range, def.attack_interval, def.GetArmorForAge(curAge), explicitClass);
                 }
                 else
                 {
@@ -521,9 +526,14 @@ namespace Emberfront.Gameplay
             var spawnedUnit = spawnedGo.GetComponent<Unit>();
             if (spawnedUnit != null)
             {
+                var pState = PlayerState.Get(Owner);
+                int curAge = pState != null ? pState.Age : 1;
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    spawnedUnit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
+                    ArmorClass? explicitClass = System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac) ? ac : (ArmorClass?)null;
+                    spawnedUnit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def),
+                        def.GetHpForAge(curAge), def.GetDamageForAge(curAge), def.speed, Owner,
+                        def.range, def.attack_interval, def.GetArmorForAge(curAge), explicitClass);
                 }
                 else
                 {
@@ -566,17 +576,17 @@ namespace Emberfront.Gameplay
 
         private static UnitRole ResolveUnitRole(string uId, UnitDef uDef)
         {
+            string lower = (uId ?? string.Empty).ToLowerInvariant();
+            if (lower.Contains("archer") || lower.Contains("rifle") || lower == "ranger") return UnitRole.Ranged;
             if (uDef != null)
             {
                 if (uDef.armor_class == "worker") return UnitRole.Worker;
                 if (uDef.armor_class == "cavalry") return UnitRole.Cavalry;
-                if (uDef.armor_class == "ranged") return UnitRole.Ranged;
+                if (uDef.armor_class == "ranged" || uDef.range >= 3.0f) return UnitRole.Ranged;
                 if (uDef.armor_class == "mage") return UnitRole.Mage;
                 return UnitRole.Melee;
             }
-            string lower = (uId ?? string.Empty).ToLowerInvariant();
             if (lower == "worker" || lower == "peasant") return UnitRole.Worker;
-            if (lower.Contains("archer") || lower.Contains("rifle") || lower == "ranger") return UnitRole.Ranged;
             if (lower.Contains("cavalry") || lower.Contains("knight") || lower.Contains("scout") || lower.Contains("dragoon")) return UnitRole.Cavalry;
             if (lower.Contains("mage") || lower.Contains("wizard")) return UnitRole.Mage;
             return UnitRole.Melee;

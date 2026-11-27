@@ -1226,8 +1226,8 @@ MonoBehaviour:
   unitName: Cow
   role: 6
   owner: 0
-  maxHp: 80
-  currentHp: 80
+  maxHp: 130
+  currentHp: 130
   attackDamage: 4
   attackRange: 1.5
   attackCooldown: 1.2
@@ -1252,7 +1252,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
   isHuntable: 1
-  meatAmount: 160
+  meatAmount: 400
   wanderRadius: 6
   wanderSpeed: 2
   fleeSpeed: 6

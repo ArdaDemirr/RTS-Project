@@ -1331,7 +1331,7 @@ namespace Emberfront.Gameplay
                 if (_unit != null && _unit.Role == UnitRole.Worker &&
                     (targetUnit.Role == UnitRole.Animal || targetUnit.GetComponent<AnimalAI>() != null))
                 {
-                    calculated = Mathf.Max(12, calculated);
+                    calculated = Mathf.Max(10, calculated);
                 }
 
                 return calculated;

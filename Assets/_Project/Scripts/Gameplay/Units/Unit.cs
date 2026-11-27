@@ -189,8 +189,35 @@ namespace Emberfront.Gameplay
 
         public static void RegisterActive(Unit u) { if (u != null && !_active.Contains(u)) _active.Add(u); }
         public static void UnregisterActive(Unit u) { if (u != null) _active.Remove(u); }
-        private void OnEnable() { if (!_active.Contains(this)) _active.Add(this); }
-        private void OnDisable() { _active.Remove(this); }
+        private bool _ageSubscribed;
+        private void OnEnable()
+        {
+            if (!_active.Contains(this)) _active.Add(this);
+            EnsureAgeAndTechSubscription();
+        }
+        private void OnDisable()
+        {
+            _active.Remove(this);
+            UnsubscribeAgeAndTech();
+        }
+
+        private void EnsureAgeAndTechSubscription()
+        {
+            if (_ageSubscribed) return;
+            TechManager.OnTechResearched += HandleTechResearched;
+            TechManager.OnAgeAdvanced += HandleAgeAdvanced;
+            PlayerState.OnAgeChanged += HandleAgeAdvanced;
+            _ageSubscribed = true;
+        }
+
+        private void UnsubscribeAgeAndTech()
+        {
+            if (!_ageSubscribed) return;
+            TechManager.OnTechResearched -= HandleTechResearched;
+            TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+            PlayerState.OnAgeChanged -= HandleAgeAdvanced;
+            _ageSubscribed = false;
+        }
 
         private void Awake()
         {
@@ -241,14 +268,14 @@ namespace Emberfront.Gameplay
                 gameObject.layer = unitLayer;
             }
 
+            EnsureAgeAndTechSubscription();
             SyncWithGameData();
-            TechManager.OnTechResearched += HandleTechResearched;
         }
 
         private void OnDestroy()
         {
             _active.Remove(this);
-            TechManager.OnTechResearched -= HandleTechResearched;
+            UnsubscribeAgeAndTech();
         }
 
         private void HandleTechResearched(PlayerSlot techOwner, string techId)
@@ -259,6 +286,45 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void HandleAgeAdvanced(PlayerSlot ageOwner, int newAge)
+        {
+            if (this == null || IsDead || role == UnitRole.Animal || role == UnitRole.Beast) return;
+            if (ageOwner == owner)
+            {
+                ApplyAgeAndTechStats();
+            }
+        }
+
+        public void ApplyAgeAndTechStats()
+        {
+            if (IsDead || role == UnitRole.Animal || role == UnitRole.Beast) return;
+            if (!GameDatabase.TryGetUnit(unitId, out var def)) return;
+
+            var ps = PlayerState.Get(owner);
+            int currentAge = ps != null ? ps.Age : (TechManager.Instance != null ? TechManager.Instance.GetEffects(owner).CurrentAge : 1);
+
+            int ageHp = def.GetHpForAge(currentAge);
+            int techHp = TechManager.Instance != null
+                ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, ageHp)
+                : 0;
+            int targetMax = ageHp + techHp;
+            int delta = targetMax - maxHp;
+            maxHp = targetMax;
+            if (delta > 0)
+            {
+                currentHp = Mathf.Min(maxHp, currentHp + delta);
+            }
+            else
+            {
+                currentHp = Mathf.Clamp(currentHp, 1, maxHp);
+            }
+            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            attackDamage = def.GetDamageForAge(currentAge);
+            armor = def.GetArmorForAge(currentAge);
+            if (agent != null) agent.speed = CurrentMoveSpeed;
+        }
+
         public void SyncWithGameData()
         {
             if (GameDatabase.TryGetUnit(unitId, out var def))
@@ -267,18 +333,21 @@ namespace Emberfront.Gameplay
                 {
                     armorClass = ac;
                 }
+                var ps = PlayerState.Get(owner);
+                int currentAge = ps != null ? ps.Age : (TechManager.Instance != null ? TechManager.Instance.GetEffects(owner).CurrentAge : 1);
+                int ageHp = def.GetHpForAge(currentAge);
                 int techHp = TechManager.Instance != null
-                    ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, def.hp)
+                    ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, ageHp)
                     : 0;
-                int targetMax = def.hp + techHp;
+                int targetMax = ageHp + techHp;
                 bool wasFullHp = currentHp >= maxHp || currentHp <= 0;
                 maxHp = targetMax;
                 currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp);
                 OnHpChanged?.Invoke(currentHp, maxHp);
-                attackDamage = def.damage;
+                attackDamage = def.GetDamageForAge(currentAge);
                 attackRange = def.range;
                 attackCooldown = def.attack_interval;
-                armor = def.armor;
+                armor = def.GetArmorForAge(currentAge);
                 moveSpeed = def.speed;
                 if (agent != null) agent.speed = CurrentMoveSpeed;
             }
@@ -323,6 +392,7 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+            EnsureAgeAndTechSubscription();
             if (!_active.Contains(this)) _active.Add(this);
             if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
 

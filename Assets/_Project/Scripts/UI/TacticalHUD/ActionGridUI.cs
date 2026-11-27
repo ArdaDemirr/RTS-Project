@@ -898,7 +898,8 @@ namespace Emberfront.UI.TacticalHUD
                         }
                         else
                         {
-                            reqLine = $"• Nüfus: {uDef.pop}  |  Can: {uDef.hp}  |  Saldırı: {uDef.damage}";
+                            int uAge = player != null ? player.Age : 1;
+                            reqLine = $"• Nüfus: {uDef.pop}  |  Can: {uDef.GetHpForAge(uAge)}  |  Saldırı: {uDef.GetDamageForAge(uAge)}";
                         }
 
                         _slotData[slotIdx] = new ActionSlotData

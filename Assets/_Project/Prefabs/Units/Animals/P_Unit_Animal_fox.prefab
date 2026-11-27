@@ -626,8 +626,8 @@ MonoBehaviour:
   unitName: Red Fox
   role: 6
   owner: 0
-  maxHp: 25
-  currentHp: 25
+  maxHp: 55
+  currentHp: 55
   attackDamage: 6
   attackRange: 1.5
   attackCooldown: 1.2

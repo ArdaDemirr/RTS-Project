@@ -2139,8 +2139,8 @@ MonoBehaviour:
   unitName: Scout Dog
   role: 6
   owner: 0
-  maxHp: 35
-  currentHp: 35
+  maxHp: 65
+  currentHp: 65
   attackDamage: 10
   attackRange: 1.5
   attackCooldown: 1.2

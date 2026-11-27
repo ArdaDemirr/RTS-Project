@@ -26,6 +26,9 @@ namespace Emberfront.Core
         public int hp;
         public int damage;
         public int armor;
+        public int[] hp_by_age = Array.Empty<int>();
+        public int[] damage_by_age = Array.Empty<int>();
+        public int[] armor_by_age = Array.Empty<int>();
         public float speed;
         public float range;
         public float attack_interval;
@@ -39,6 +42,36 @@ namespace Emberfront.Core
         public string description;
 
         public ResourceBag CostBag => cost?.ToResourceBag() ?? ResourceBag.Zero;
+
+        public int GetHpForAge(int currentAge)
+        {
+            if (hp_by_age != null && hp_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, hp_by_age.Length) - 1;
+                if (hp_by_age[idx] > 0) return hp_by_age[idx];
+            }
+            return hp;
+        }
+
+        public int GetDamageForAge(int currentAge)
+        {
+            if (damage_by_age != null && damage_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, damage_by_age.Length) - 1;
+                if (damage_by_age[idx] > 0) return damage_by_age[idx];
+            }
+            return damage;
+        }
+
+        public int GetArmorForAge(int currentAge)
+        {
+            if (armor_by_age != null && armor_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, armor_by_age.Length) - 1;
+                return armor_by_age[idx];
+            }
+            return armor;
+        }
     }
     [Serializable]
     public class BuildingDef
