@@ -414,10 +414,42 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Depletes and despawns or collapses the node.
+        /// Depletes and despawns or collapses the node (or auto-reseeds in place if Farm Auto-Reseed is enabled).
         /// </summary>
         public void Deplete()
         {
+            ResolveFarm();
+            if (_isFarmField && _farm != null && !_farm.IsDead && _farm.IsConstructed && GameAuthority.IsAuthority)
+            {
+                var ownerState = PlayerState.Get(_farm.Owner);
+                if (ownerState != null && ownerState.AutoReseedFarms)
+                {
+                    ResourceBag reseedCost = GameDatabase.TryGetBuilding("farm", out var farmDef) && farmDef != null
+                        ? farmDef.CostBag
+                        : new ResourceBag(60, 0, 0, 0);
+
+                    if (ownerState.TrySpendResources(reseedCost))
+                    {
+                        int baseFood = GameDatabase.TryGetResourceNode("farm_field", out var fieldDef) && fieldDef != null
+                            ? fieldDef.amount
+                            : 250;
+                        int techBonus = ownerState.TechEffects != null ? ownerState.TechEffects.FarmFoodBonus : 0;
+                        maxAmount = baseFood + techBonus;
+                        currentAmount = maxAmount;
+                        _farmBonusApplied = true;
+
+                        OnAmountChanged?.Invoke(this, currentAmount);
+                        AnyAmountChanged?.Invoke(this);
+
+                        if (Application.isPlaying)
+                        {
+                            RTSVfxUtility.SpawnPlacementDust(transform.position + Vector3.up * 0.25f, 1.1f);
+                        }
+                        return;
+                    }
+                }
+            }
+
             if (obstacle != null)
             {
                 obstacle.enabled = false;

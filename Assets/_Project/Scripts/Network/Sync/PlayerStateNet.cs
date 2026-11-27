@@ -15,8 +15,9 @@ namespace Emberfront.Network.Sync
         public struct Economy : INetworkStruct
         {
             public int Wood, Food, Gold, Population, PopCap, Age;
-            public int Techs;   // researched techs: bit i = TechIds()[i]
+            public ulong Techs;   // researched techs: bit i = TechIds()[i] (up to 64 techs)
             public int Stone;
+            public NetworkBool AutoReseed;
         }
 
         public struct Result : INetworkStruct
@@ -80,7 +81,8 @@ namespace Emberfront.Network.Sync
             return new Economy
             {
                 Wood = p.Resources.Wood, Food = p.Resources.Food, Gold = p.Resources.Gold, Stone = p.Resources.Stone,
-                Population = p.Population, PopCap = p.PopCap, Age = p.Age, Techs = TechMask(p)
+                Population = p.Population, PopCap = p.PopCap, Age = p.Age, Techs = TechMask(p),
+                AutoReseed = p.AutoReseedFarms
             };
         }
 
@@ -89,23 +91,24 @@ namespace Emberfront.Network.Sync
             if (e.Age == 0) return;   // nothing written by the host yet
             var p = PlayerState.Get(slot);
             p.ApplyNetworkSnapshot(new ResourceBag(e.Wood, e.Food, e.Gold, e.Stone), e.Population, e.PopCap, e.Age);
+            p.SetAutoReseedFarms(e.AutoReseed);
 
             // a tech the host finished: run the same completion here so HasTech, unlocks, bonuses and UI events match
             var ids = TechIds();
             for (int i = 0; i < ids.Length; i++)
-                if ((e.Techs & (1 << i)) != 0 && !p.HasTech(ids[i]))
+                if ((e.Techs & (1UL << i)) != 0 && !p.HasTech(ids[i]))
                     TechManager.EnsureExists().CompleteResearch(slot, ids[i]);
         }
 
-        static int TechMask(PlayerState p)
+        static ulong TechMask(PlayerState p)
         {
             var ids = TechIds();
-            int mask = 0;
-            for (int i = 0; i < ids.Length; i++) if (p.HasTech(ids[i])) mask |= 1 << i;
+            ulong mask = 0UL;
+            for (int i = 0; i < ids.Length; i++) if (p.HasTech(ids[i])) mask |= 1UL << i;
             return mask;
         }
 
-        // same techs.json on both machines -> same sorted order; at most 32 techs fit the mask (there are 4)
+        // same techs.json on both machines -> same sorted order; up to 64 techs fit the ulong mask
         static string[] _techIds;
         static string[] TechIds()
         {
@@ -113,10 +116,10 @@ namespace Emberfront.Network.Sync
             var list = new System.Collections.Generic.List<string>();
             foreach (var t in Emberfront.Data.GameDatabase.Techs) if (!string.IsNullOrEmpty(t.id)) list.Add(t.id.ToLowerInvariant());
             list.Sort(System.StringComparer.Ordinal);
-            if (list.Count > 32)
+            if (list.Count > 64)
             {
-                UnityEngine.Debug.LogWarning($"[PlayerStateNet] {list.Count} techs, only the first 32 are synced");
-                list.RemoveRange(32, list.Count - 32);
+                UnityEngine.Debug.LogWarning($"[PlayerStateNet] {list.Count} techs, only the first 64 are synced");
+                list.RemoveRange(64, list.Count - 64);
             }
             _techIds = list.ToArray();
             return _techIds;

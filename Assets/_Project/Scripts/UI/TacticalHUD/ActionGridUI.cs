@@ -142,6 +142,7 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged += OnAgeChangedEvt;
             PlayerState.OnTechResearched += OnTechEvt;
             PlayerState.OnPopulationChanged += OnPopEvt;
+            PlayerState.OnAutoReseedChanged += OnAutoReseedEvt;
             MarketService.OnPricesChanged += MarkDirty;
             MarketService.OnTradeExecuted += OnTradeEvt;
             _lastRefreshTime = Time.unscaledTime;
@@ -246,6 +247,7 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnAgeChanged -= OnAgeChangedEvt;
             PlayerState.OnTechResearched -= OnTechEvt;
             PlayerState.OnPopulationChanged -= OnPopEvt;
+            PlayerState.OnAutoReseedChanged -= OnAutoReseedEvt;
             MarketService.OnPricesChanged -= MarkDirty;
             MarketService.OnTradeExecuted -= OnTradeEvt;
             if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
@@ -257,6 +259,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnAgeChangedEvt(PlayerSlot slot, int age) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnAutoReseedEvt(PlayerSlot slot, bool enabled) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnGarrisonEvt(BuildingGarrison g) { _dirty = true; }
         private void OnTradeEvt(PlayerSlot slot, ResourceType res, bool isBuy, int amount, int gold) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
 
@@ -643,12 +646,12 @@ namespace Emberfront.UI.TacticalHUD
                 "barracks" => "Piyade birimleri (Mızraklı, Kılıçlı) eğitir ve piyade taktiklerini araştırır.",
                 "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir; okçuluk ve barut teknolojilerini araştırır.",
                 "stable" => "Süvari birimleri (Süvari, Şövalye, Atlı Okçu, Ejderha Süvarisi) eğitir ve atlı geliştirmelerini açar.",
-                "farm" => "İşçiler için 250 Gıda sağlayan tarla; Değirmen geliştirmeleriyle verimi 650 Gıdaya kadar yükselir.",
+                "farm" => "İşçiler için 250 Gıda sağlayan tarla; Otomatik Ekim açıkken tükendiğinde 60 Odun karşılığı yerinde otomatik yenilenir.",
                 "lumber_camp" => "Orman yakınlarında odun teslim noktası ve hızar/odunculuk araştırmaları merkezi.",
                 "mining_camp" => "Maden yakınlarında altın ve taş teslim noktası ve madencilik araştırmaları merkezi.",
                 "watch_tower" => "Geniş görüş alanına (34m) sahip savunma gözetleme kulesi; Muhafız ve Tahkimli Kuleye yükseltilebilir.",
                 "blacksmith" => "Piyade, süvari ve menzilli birimler için 3 kademeli silah ve zırh geliştirmelerini araştırır.",
-                "windmill" => "Gıda teslim noktası ve çiftliklerin gıda kapasitesini artıran tarım araştırmaları merkezi.",
+                "windmill" => "Gıda teslim noktası; çiftliklerin gıda verimini artıran tarım araştırmaları ve Otomatik Ekim kontrol merkezi.",
                 "church" => "Cami: [Q] Şifa Duası ile seçili çemberdeki dost birimleri 2sn boyunca iyileştirir ve sivil/askeri araştırmalar sunar.",
                 "market" => "Dinamik kaynak ticareti, avcılık, işçi savunması ve Loncalar araştırmaları için pazar yeri.",
                 "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar, güçlü ok savunması ve kuşatma/seferberlik araştırmaları sunar.",
@@ -1075,6 +1078,44 @@ namespace Emberfront.UI.TacticalHUD
                         slotIdx++;
                     }
                 }
+            }
+
+            // AoE2-style Farm Auto-Reseed ("Otomatik Ekim") toggle on Farm ([Q] Slot 0) and Windmill (next free slot, e.g. [W] Slot 1)
+            if (building.Owner == GameAuthority.LocalSlot && !building.IsDead && (canonId == "farm" || canonId == "windmill"))
+            {
+                int reseedSlot = canonId == "farm" ? 0 : Mathf.Clamp(slotIdx, 1, 10);
+                bool autoOn = player != null && player.AutoReseedFarms;
+                ResourceBag farmCost = GameDatabase.TryGetBuilding("farm", out var fDef) && fDef != null
+                    ? fDef.CostBag
+                    : new ResourceBag(60, 0, 0, 0);
+
+                _slotData[reseedSlot] = new ActionSlotData
+                {
+                    Title = "Otomatik Ekim",
+                    Subtitle = autoOn ? "Açık (Kapat)" : $"Kapalı ({FormatCostClean(farmCost)})",
+                    HotkeyText = GridKeyLabels[reseedSlot],
+                    Hotkey = GridKeys[reseedSlot],
+                    IsEnabled = building.IsConstructed,
+                    PreCheckBlocked = !building.IsConstructed,
+                    IsActive = autoOn,
+                    CostColor = autoOn ? new Color(0.4f, 1f, 0.4f) : new Color(1f, 0.88f, 0.35f),
+                    Icon = UiIconCatalog.GetFeature("auto_reseed") ?? UiIconCatalog.GetBuilding("farm"),
+                    CostBag = ResourceBag.Zero,
+                    RequirementLine = !building.IsConstructed
+                        ? "• Önce bina tamamlanmalı"
+                        : (autoOn
+                            ? $"• Durum: AÇIK — Tarla tükendiğinde {FormatCostClean(farmCost)} ile yerinde otomatik yenilenir"
+                            : $"• Durum: KAPALI — Açıldığında tükenen tarlalar {FormatCostClean(farmCost)} harcayarak yenilenir"),
+                    RequirementUnmet = !building.IsConstructed,
+                    TooltipDescription = "Age of Empires II tarzı Otomatik Ekim sistemi: Açık olduğunda, gıdası tükenen çiftlikler yıkılmak yerine yeterli odun varsa anında yerinde yeniden ekilir ve işçiler hiç durmadan hasada devam eder.",
+                    OnClick = () =>
+                    {
+                        if (building == null || building.IsDead || !building.IsConstructed) { Refresh(); return; }
+                        bool nextState = !(PlayerState.Local != null && PlayerState.Local.AutoReseedFarms);
+                        CommandBus.Submit(new SetAutoReseedCommand { Enabled = nextState });
+                        Refresh();
+                    }
+                };
             }
 
             // TASKS 5.2: an own finished wall segment can be turned into a gate in place (AoE "convert to gate")
