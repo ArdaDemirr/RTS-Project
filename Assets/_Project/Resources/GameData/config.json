@@ -3,12 +3,12 @@
   "match": {
     "max_population": 200,
     "queue_max_items": 5,
-    "start_resources": { "food": 200, "wood": 200, "gold": 100, "stone": 100 },
+    "start_resources": { "food": 20000, "wood": 20000, "gold": 20000, "stone": 20000 },
     "start_units": [ { "def": "worker", "count": 4 } ],
     "start_buildings": [ { "def": "town_center", "count": 1 } ],
     "surrender_enabled": true,
     "disconnect_grace_seconds": 20,
-    "wonder_victory_seconds": 60
+    "wonder_victory_seconds": 36000
   },
   "economy": {
     "base_carry_capacity": 15,
