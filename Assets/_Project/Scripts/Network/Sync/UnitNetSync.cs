@@ -15,6 +15,7 @@ namespace Emberfront.Network.Sync
     {
         [Networked] public PlayerSlot Owner { get; set; }
         [Networked] public int Hp { get; set; }
+        [Networked] public int MaxHp { get; set; }           // host max HP (age-up / HP techs); clients never raise HP themselves
         [Networked] public float Speed { get; set; }
         [Networked] public int AttackCount { get; set; }     // attack swings so far; clients replay new ones
         [Networked] public byte Activity { get; set; }       // UnitAnimator.ActivityCode: chop/mine/forage/build/work
@@ -31,6 +32,8 @@ namespace Emberfront.Network.Sync
         WorkerBuilder _builder;
         WorkerJobReplica _jobReplica;
         ReplicatedWorkerBusy _busyReplica;   // idle-worker banner / hotkey on clients (SelectionManager reads it)
+        bool _hpSynced;
+        int _lastMaxHp;
 
         public override void Spawned()
         {
@@ -62,6 +65,7 @@ namespace Emberfront.Network.Sync
         {
             Owner = _unit.Owner;
             Hp = _unit.CurrentHp;
+            MaxHp = _unit.MaxHp;
             LastHitBy = (byte)_unit.LastAttackerSlot;
             var agent = _unit.Agent;
             // measured ground travel, not agent.velocity (crowd avoidance reports velocity for units that never move)
@@ -88,8 +92,17 @@ namespace Emberfront.Network.Sync
             // sheltered inside a building (BuildingNetSync drives this): hidden and untouchable, nothing to show
             if (_unit.IsGarrisoned) return;
             if (_unit.Owner != Owner) _unit.SetOwner(Owner);
-            // go through the normal damage/heal path so hit/death animations and health bars react
-            if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp, (PlayerSlot)LastHitBy);
+            // first sync / host max HP change (age-up, HP tech): take the host's numbers silently, not as a hit or heal
+            bool maxChanged = MaxHp != _lastMaxHp || (MaxHp > 0 && MaxHp != _unit.MaxHp);
+            _lastMaxHp = MaxHp;
+            bool firstSync = !_hpSynced;
+            _hpSynced = true;
+            if (Unit.IsSilentReplicatedHpChange(firstSync, maxChanged, Hp))
+            {
+                if (Hp != _unit.CurrentHp || MaxHp != _unit.MaxHp) _unit.ApplyReplicatedHp(MaxHp, Hp);
+            }
+            // otherwise the normal damage/heal path so hit/death animations and health bars react
+            else if (Hp < _unit.CurrentHp) _unit.TakeDamage(_unit.CurrentHp - Hp, (PlayerSlot)LastHitBy);
             else if (Hp > _unit.CurrentHp) _unit.Heal(Hp - _unit.CurrentHp);
             if (_combat != null)
             {

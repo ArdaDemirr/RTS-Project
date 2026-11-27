@@ -20,10 +20,14 @@ namespace Emberfront.Gameplay
         public const int TotalHealAmount = 80;
         public const int GoldCost = 75;
         public const int PulseCount = 4; // t = 0.0s, 0.67s, 1.33s, 2.0s (4 x 20 HP = 80 HP over 2s)
+        // no cast range in buildings.json: ~the Cami's vision (28 m) so the circle stays around the mosque, AoE-style
+        public const float MaxCastRangeMeters = 30.0f;
+        public const string OutOfRangeReason = "Hedef Cami'ye çok uzak.";
 
         public static readonly ResourceBag CostBag = new ResourceBag(0, 0, GoldCost, 0);
         public static readonly Color PurpleCrossColor = new Color(0.76f, 0.30f, 1.0f, 1.0f);
         public static readonly Color PurpleGlowSoft = new Color(0.85f, 0.50f, 1.0f, 0.90f);
+        public static readonly Color OutOfRangeColor = new Color(1.0f, 0.30f, 0.30f, 1.0f);
 
         private class ActiveHealZone
         {
@@ -34,12 +38,16 @@ namespace Emberfront.Gameplay
             public float Duration;
             public int PulsesApplied;
             public GameObject GroundRingGo;
+            public bool VisualOnly;   // client replay of a host cast: VFX only, the host applies the healing
         }
 
         private static MosqueHealService _instance;
         public static MosqueHealService Instance => _instance;
 
         private readonly Dictionary<PlayerSlot, float> _cooldownUntil = new Dictionary<PlayerSlot, float>();
+        // host: casts so far + last cast point per player; PlayerStateNet replicates them so clients replay the VFX
+        private readonly Dictionary<PlayerSlot, int> _castCount = new Dictionary<PlayerSlot, int>();
+        private readonly Dictionary<PlayerSlot, Vector3> _lastCastCenter = new Dictionary<PlayerSlot, Vector3>();
         private readonly List<ActiveHealZone> _activeZones = new List<ActiveHealZone>();
         private float _simClock;
 
@@ -56,12 +64,15 @@ namespace Emberfront.Gameplay
         public int ActiveZoneCount => _activeZones.Count;
 
         public static event Action<PlayerSlot, Vector3> OnAreaHealCast;
+        /// <summary>Local targeting click refused (e.g. out of range): Turkish reason for the HUD feed.</summary>
+        public static event Action<string> TargetingRefused;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             _instance = null;
             OnAreaHealCast = null;
+            TargetingRefused = null;
         }
 
         public static MosqueHealService EnsureExists()
@@ -124,6 +135,8 @@ namespace Emberfront.Gameplay
         {
             CancelTargeting();
             _cooldownUntil.Clear();
+            _castCount.Clear();
+            _lastCastCenter.Clear();
             for (int i = 0; i < _activeZones.Count; i++)
             {
                 if (_activeZones[i].GroundRingGo != null) DestroySafe(_activeZones[i].GroundRingGo);
@@ -139,6 +152,32 @@ namespace Emberfront.Gameplay
         }
 
         public bool IsReady(PlayerSlot slot) => GetRemainingCooldown(slot) <= 0.01f;
+
+        public int GetCastCount(PlayerSlot slot) => _castCount.TryGetValue(slot, out int n) ? n : 0;
+
+        public Vector3 GetLastCastCenter(PlayerSlot slot) => _lastCastCenter.TryGetValue(slot, out var c) ? c : Vector3.zero;
+
+        /// <summary>Client: the host's remaining cooldown for this player (PlayerStateNet), so the [Q] slot shows it.</summary>
+        public void ApplyNetworkCooldown(PlayerSlot slot, float remainingSeconds)
+        {
+            if (remainingSeconds <= 0.01f) _cooldownUntil.Remove(slot);
+            else _cooldownUntil[slot] = _simClock + remainingSeconds;
+        }
+
+        /// <summary>Pure range rule (host check + local cursor): target within MaxCastRangeMeters of the Cami (flat distance).</summary>
+        public static bool IsInCastRange(Vector3 mosquePosition, Vector3 target)
+        {
+            float dx = target.x - mosquePosition.x, dz = target.z - mosquePosition.z;
+            return dx * dx + dz * dz <= MaxCastRangeMeters * MaxCastRangeMeters;
+        }
+
+        /// <summary>World VFX of a cast: always for own casts, for the opponent's only where the local player can see.</summary>
+        public static bool ShouldShowCastVisuals(PlayerSlot caster, Vector3 center)
+        {
+            if (caster == GameAuthority.LocalSlot) return true;
+            var vis = VisibilityService.Instance;
+            return vis == null || vis.IsVisibleTo(GameAuthority.LocalSlot, center);
+        }
 
         public bool CanCast(PlayerSlot slot, Building mosque, out string reason)
         {
@@ -181,6 +220,11 @@ namespace Emberfront.Gameplay
         public bool TryCastAreaHeal(PlayerSlot slot, Building mosque, Vector3 center, out string failReason)
         {
             if (!CanCast(slot, mosque, out failReason)) return false;
+            if (!IsInCastRange(mosque.transform.position, center))
+            {
+                failReason = OutOfRangeReason;
+                return false;
+            }
 
             var ps = PlayerState.Get(slot);
             if (ps != null && !ps.TrySpendResources(CostBag))
@@ -190,6 +234,9 @@ namespace Emberfront.Gameplay
             }
 
             _cooldownUntil[slot] = _simClock + CooldownSeconds;
+            _castCount[slot] = GetCastCount(slot) + 1;
+            _lastCastCenter[slot] = center;
+            bool showVfx = Application.isPlaying && ShouldShowCastVisuals(slot, center);
 
             var zone = new ActiveHealZone
             {
@@ -199,22 +246,47 @@ namespace Emberfront.Gameplay
                 Elapsed = 0f,
                 Duration = DurationSeconds,
                 PulsesApplied = 0,
-                GroundRingGo = Application.isPlaying ? CreateActiveZoneVisual(center, RadiusMeters) : null
+                GroundRingGo = showVfx ? CreateActiveZoneVisual(center, RadiusMeters) : null
             };
 
             // Apply Pulse 1 immediately on cast so units receive instant feedback, then 3 more pulses across 2.0s
             int perPulse = TotalHealAmount / PulseCount;
-            ApplyHealPulse(zone, perPulse, spawnUnitVfx: Application.isPlaying);
+            ApplyHealPulse(zone, perPulse, spawnUnitVfx: showVfx);
             zone.PulsesApplied = 1;
 
             _activeZones.Add(zone);
             OnAreaHealCast?.Invoke(slot, center);
 
-            if (Application.isPlaying)
+            if (showVfx)
             {
                 SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellCast(), center, 0.85f);
             }
 
+            return true;
+        }
+
+        /// <summary>
+        /// Client replay of a cast the host executed (PlayerStateNet saw the cast counter grow): ring, purple crosses
+        /// and sound at the cast point, no healing (the host heals; HP arrives through UnitNetSync). Returns false when
+        /// the point is hidden by fog for the local player.
+        /// </summary>
+        public bool PlayRemoteCast(PlayerSlot slot, Vector3 center)
+        {
+            if (!ShouldShowCastVisuals(slot, center)) return false;
+            bool playing = Application.isPlaying;
+            var zone = new ActiveHealZone
+            {
+                Owner = slot,
+                Center = center,
+                Radius = RadiusMeters,
+                Duration = DurationSeconds,
+                VisualOnly = true,
+                GroundRingGo = playing ? CreateActiveZoneVisual(center, RadiusMeters) : null
+            };
+            ApplyHealPulse(zone, 0, spawnUnitVfx: playing);
+            zone.PulsesApplied = 1;
+            _activeZones.Add(zone);
+            if (playing) SoundEffectCatalog.PlayAtPosition(SoundEffectCatalog.Instance?.GetRandomSpellCast(), center, 0.85f);
             return true;
         }
 
@@ -243,7 +315,7 @@ namespace Emberfront.Gameplay
 
                 while (z.PulsesApplied < PulseCount && z.Elapsed + 0.0001f >= z.PulsesApplied * pulseInterval)
                 {
-                    ApplyHealPulse(z, perPulse, spawnUnitVfx: Application.isPlaying && z.PulsesApplied == 2);
+                    ApplyHealPulse(z, perPulse, spawnUnitVfx: z.GroundRingGo != null && z.PulsesApplied == 2);
                     z.PulsesApplied++;
                 }
 
@@ -289,7 +361,7 @@ namespace Emberfront.Gameplay
                 diff.y = 0f;
                 if (diff.sqrMagnitude <= rSqr)
                 {
-                    u.Heal(amount);
+                    if (!zone.VisualOnly) u.Heal(amount);
                     if (spawnUnitVfx && vfxSpawned < 16)
                     {
                         SpawnPurpleCrossOnUnit(u.transform);
@@ -357,6 +429,13 @@ namespace Emberfront.Gameplay
                     return;
                 }
 
+                if (validGround && !IsInCastRange(_sourceBuilding.transform.position, worldPoint))
+                {
+                    // keep targeting so the player can pick a closer point
+                    SfxService.PlayNotEnoughResources();
+                    TargetingRefused?.Invoke(OutOfRangeReason);
+                    return;
+                }
                 if (validGround)
                 {
                     CommandBus.Submit(new CastAreaHealCommand
@@ -401,6 +480,11 @@ namespace Emberfront.Gameplay
             if (valid && _cursorRingGo != null)
             {
                 _cursorRingGo.transform.position = hitPos + Vector3.up * 0.12f;
+                if (_cursorOuterLine != null)
+                {
+                    bool inRange = _sourceBuilding == null || IsInCastRange(_sourceBuilding.transform.position, hitPos);
+                    _cursorOuterLine.startColor = _cursorOuterLine.endColor = inRange ? PurpleCrossColor : OutOfRangeColor;
+                }
                 float pulse = 0.88f + 0.10f * Mathf.Sin(Time.unscaledTime * 5.0f);
                 if (_cursorInnerLine != null)
                 {

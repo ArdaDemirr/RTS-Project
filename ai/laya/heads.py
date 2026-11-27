@@ -34,20 +34,36 @@ FARM_AFTER_S = 180   # ... and the game is at least this old (early berries/anim
 
 
 @lru_cache(maxsize=4)
-def _costs(path: str) -> dict[str, dict[str, int]]:
-    out: dict[str, dict[str, int]] = {}
+def _defs(path: str) -> tuple[dict[str, dict[str, int]], dict[str, int]]:
+    """(cost, age) of every unit and building in GameData."""
+    costs: dict[str, dict[str, int]] = {}
+    ages: dict[str, int] = {}
     for fn, key in (("units.json", "units"), ("buildings.json", "buildings")):
         try:
             with open(f"{path}/{fn}", encoding="utf-8-sig") as f:
                 for row in json.load(f)[key]:
-                    out[row["id"]] = {r: int(v) for r, v in (row.get("cost") or {}).items()}
+                    costs[row["id"]] = {r: int(v) for r, v in (row.get("cost") or {}).items()}
+                    ages[row["id"]] = int(row.get("age", 1) or 1)
         except (OSError, ValueError, KeyError):
-            pass  # no game data: no affordability bound (the game validator still checks)
-    return out
+            pass  # no game data: no affordability / age bound (the game validator still checks)
+    return costs, ages
+
+
+def _costs(path: str) -> dict[str, dict[str, int]]:
+    return _defs(path)[0]
 
 
 def unit_cost(def_id: str) -> dict[str, int]:
     return _costs(str(gamedata_dir())).get(def_id, {})
+
+
+def required_age(def_id: str) -> int:
+    """The age a unit/building needs (GameData `age`; unknown id: 1, the game validator still checks)."""
+    return _defs(str(gamedata_dir()))[1].get(def_id, 1)
+
+
+def age_allows(def_id: str, age: int) -> bool:
+    return age >= required_age(def_id)
 
 
 def affordable(def_id: str, resources: dict[str, Any]) -> int:
@@ -73,6 +89,7 @@ class Ctx:
         pop = snap.get("population") or {}
         self.pop_room = max(0, pop.get("cap", 0) - pop.get("current", 0))
         self.res = snap.get("resources") or {}
+        self.age = int((snap.get("tech") or {}).get("age", 1) or 1)
         self.enemy_cavalry = any(e.get("kind") == "unit" and e.get("def_id") in S.CAVALRY_IDS
                                  for e in snap.get("visible_enemies") or [])
         base = self.sem["base_zones"]
@@ -83,7 +100,13 @@ _TRAIN_UNIT = {"TRAIN_VILLAGER": S.WORKER, "TRAIN_ARCHER": "archer", "TRAIN_SOLD
 
 
 def _train_unit(option: str, ctx: Ctx) -> str:
-    return ("spearman" if ctx.enemy_cavalry else "swordsman") if option == "TRAIN_SOLDIER" else _TRAIN_UNIT[option]
+    """The unit an option trains. Soldier: spearman against cavalry, else swordsman, but the swordsman needs its
+    age (Age II), so before that the soldier is the spearman."""
+    if option != "TRAIN_SOLDIER":
+        return _TRAIN_UNIT[option]
+    if ctx.enemy_cavalry or not age_allows("swordsman", ctx.age):
+        return "spearman"
+    return "swordsman"
 
 
 def train_count(unit: str, ctx: Ctx) -> int:
@@ -103,7 +126,7 @@ def to_action(head: str, option: str, ctx: Ctx, reason: str = "") -> dict[str, A
         a = {"action_type": "BUILD", "building_type": "house" if option == "BUILD_HOUSE" else "watch_tower"}
         if ctx.base_zone:
             a["target_zone"] = ctx.base_zone
-    elif option == "GATHER_FOOD" and not ctx.has_farm and affordable("farm", ctx.res) > 0 and ctx.workers > 0 and "town_center" in ctx.done             and (ctx.snap.get("resources") or {}).get("food", 0) < FARM_FOOD_LOW             and ctx.snap.get("game_time", 0) >= FARM_AFTER_S:
+    elif option == "GATHER_FOOD" and not ctx.has_farm and age_allows("farm", ctx.age) and affordable("farm", ctx.res) > 0 and ctx.workers > 0 and "town_center" in ctx.done             and (ctx.snap.get("resources") or {}).get("food", 0) < FARM_FOOD_LOW             and ctx.snap.get("game_time", 0) >= FARM_AFTER_S:
         # no farm yet, food low and the early wild food is likely gone (the snapshot lists no food nodes): farm it
         a = {"action_type": "BUILD", "building_type": "farm"}
         if ctx.base_zone:
@@ -140,16 +163,17 @@ def to_action(head: str, option: str, ctx: Ctx, reason: str = "") -> dict[str, A
 def _precondition(head: str, option: str, ctx: Ctx) -> bool:
     if option in ("NONE", "HOLD"):
         return True
-    if option in _TRAIN_UNIT:  # needs the building, pop room and money for at least one unit
+    if option in _TRAIN_UNIT:  # needs the building, its age, pop room and money for at least one unit
         need = {"TRAIN_VILLAGER": "town_center", "TRAIN_ARCHER": "archery_range", "TRAIN_SOLDIER": "barracks"}[option]
-        return need in ctx.done and ctx.pop_room > 0 and affordable(_train_unit(option, ctx), ctx.res) > 0
+        unit = _train_unit(option, ctx)
+        return need in ctx.done and age_allows(unit, ctx.age) and ctx.pop_room > 0 and affordable(unit, ctx.res) > 0
     if option in ("BUILD_HOUSE", "BUILD_TOWER") or head == "workers":
         if ctx.workers <= 0:
             return False
         if option == "BUILD_HOUSE":
-            return affordable("house", ctx.res) > 0
+            return age_allows("house", ctx.age) and affordable("house", ctx.res) > 0
         if option == "BUILD_TOWER":
-            return affordable("watch_tower", ctx.res) > 0
+            return age_allows("watch_tower", ctx.age) and affordable("watch_tower", ctx.res) > 0
         if option == "BUILD":
             return ctx.construction
         if option == "FLEE_TO_BASE":

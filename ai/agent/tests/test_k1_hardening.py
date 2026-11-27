@@ -135,7 +135,8 @@ def test_research_needs_age_and_build_needs_cost():
     snap = fx("cavalry_north")
     r = codes(snap, {"action_type": "RESEARCH", "tech_id": "iron_weapons", "reason": "r"},
               {"action_type": "BUILD", "building_type": "castle", "target_zone": "center", "reason": "r"})
-    assert r.kept == [] and "Çağ 2" in r.notes[0] and "Çağ 2" in r.notes[1]
+    assert r.kept == [] and "Çağ 2" in r.notes[0] and "Çağ 3" in r.notes[1]  # castle is an Age III building
+    assert "Çağ II" in r.notes[0] and "age_2" not in " ".join(r.notes)  # the Turkish age name, not the id
     poor = fx("poor_economy")
     r = codes(poor, *({"action_type": "BUILD", "building_type": b, "target_zone": "east", "reason": "r"}
                       for b in ("lumber_camp", "farm", "mining_camp", "market")))
@@ -143,8 +144,23 @@ def test_research_needs_age_and_build_needs_cost():
     assert len(r.kept) < 4 and any("kaynak yetmiyor" in n for n in r.notes)
 
 
+def test_research_for_a_later_age_names_every_missing_age():
+    snap = fx("cavalry_north")  # age 1: an Age IV tech needs Age II, III and IV first, never "age_2 first" alone
+    r = codes(snap, {"action_type": "RESEARCH", "tech_id": "two_man_saw", "reason": "r"})
+    assert "Çağ 4 gerekiyor" in r.notes[0] and "Çağ II, sonra Çağ III, sonra Çağ IV" in r.notes[0]
+    snap["tech"]["age"] = 3
+    snap["tech"]["researched"] += ["age_2", "age_3"]
+    snap["buildings"].append({"def_id": "blacksmith", "count": 1, "hp_pct": 100, "under_construction": 0})
+    r = codes(snap, {"action_type": "RESEARCH", "tech_id": "blast_furnace", "reason": "r"})
+    assert "önce Çağ IV araştır" in r.notes[0] and "Çağ II" not in r.notes[0]
+    assert "research age_4 first" in r.warnings[0]
+    from agent.texts_tr import tr_warning  # the Unity panel shows the Turkish warning
+    assert tr_warning(r.warnings[0]) == "RESEARCH eylemi çıkarıldı: Çağ 4 gerekiyor (şu an Çağ 3; önce Çağ IV araştır)"
+
+
 def test_costs_accumulate_and_garrison_needs_building():
     snap = fx("cavalry_north")
+    snap["resources"]["food"] = 600  # Age II costs 500 food
     r = codes(snap, {"action_type": "UNGARRISON", "building_type": "castle", "reason": "r"},
               {"action_type": "RESEARCH", "tech_id": "age_2", "reason": "r"},
               {"action_type": "RESEARCH", "tech_id": "age_2", "reason": "r"})

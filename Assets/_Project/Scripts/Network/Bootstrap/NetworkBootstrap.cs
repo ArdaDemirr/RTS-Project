@@ -85,7 +85,21 @@ namespace Emberfront.Network.Bootstrap
             s_pendingHost = host;   // a spent runner (failed/ended session) is replaced by the reload below
             s_pendingRoom = sessionName;
             GameLog.Info("NET", $"Reloading the scene before {(host ? "hosting" : "joining")} '{sessionName}'");
-            ReturnToLobby();
+            LeaveAndLoad(SceneManager.GetActiveScene().name);   // dev lobby panel: always a reload of the match scene
+        }
+
+        /// <summary>Main menu: Host/Join to start once the match scene is loaded (consumed by NetworkSessionInstaller).</summary>
+        internal static void QueueStart(bool host, string sessionName)
+        {
+            s_pendingHost = host;
+            s_pendingRoom = sessionName;
+        }
+
+        // Launched from the main menu: a failed connect goes back to the menu, which shows the reason there.
+        private void ReportConnectFailed(string title, string text)
+        {
+            if (MatchLaunch.FromMenu) MatchLaunch.ReportError(title, text);
+            else SessionEndNotice.Show(title, text);
         }
 
         /// <summary>Called by NetworkSessionInstaller right after it installed a runner in a freshly loaded scene.</summary>
@@ -153,8 +167,9 @@ namespace Emberfront.Network.Bootstrap
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to start Host: {result.ShutdownReason}");
                 GameLog.Warn("NET", $"Failed to start Host: {result.ShutdownReason}");   // Warn: an Error log trips the editor's Error Pause
-                if (!_leaving) SessionEndNotice.Show("Oda kurulamadı", ConnectFailedText(result.ShutdownReason));
+                if (!_leaving) ReportConnectFailed("Oda kurulamadı", ConnectFailedText(result.ShutdownReason));
                 await CleanUpFailedStart();
+                if (MatchLaunch.FromMenu) ReturnToLobby();
             }
         }
 
@@ -205,8 +220,9 @@ namespace Emberfront.Network.Bootstrap
                 ResetAuthority();
                 SetState(NetworkState.Disconnected, $"Failed to connect: {result.ShutdownReason}");
                 GameLog.Warn("NET", $"Failed to connect: {result.ShutdownReason}");
-                if (!_leaving) SessionEndNotice.Show("Bağlanılamadı", ConnectFailedText(result.ShutdownReason));
+                if (!_leaving) ReportConnectFailed("Bağlanılamadı", ConnectFailedText(result.ShutdownReason));
                 await CleanUpFailedStart();
+                if (MatchLaunch.FromMenu) ReturnToLobby();
             }
         }
 
@@ -286,7 +302,23 @@ namespace Emberfront.Network.Bootstrap
         private static void ResumeEditorAfterNetFailure() { }
 #endif
 
-        public static async void ReturnToLobby()
+        /// <summary>
+        /// "Lobiye dön" (session lost notice, Leave): the main menu when the match came from it, otherwise (match scene
+        /// opened directly in the Editor) a reload of the match scene with the dev lobby panel, as before.
+        /// </summary>
+        public static void ReturnToLobby()
+        {
+            bool toMenu = MatchLaunch.FromMenu && MatchLaunch.MenuAvailable;
+            LeaveAndLoad(toMenu ? MatchLaunch.MenuSceneName : SceneManager.GetActiveScene().name);
+        }
+
+        /// <summary>Esc menu / result screen "Ana Menü": shut the runner down, then open the main menu.</summary>
+        public static void ReturnToMainMenu()
+        {
+            LeaveAndLoad(MatchLaunch.MenuAvailable ? MatchLaunch.MenuSceneName : SceneManager.GetActiveScene().name);
+        }
+
+        private static async void LeaveAndLoad(string sceneName)
         {
             if (s_returning) return;
             s_returning = true;
@@ -306,7 +338,7 @@ namespace Emberfront.Network.Bootstrap
                 }
                 ResetAuthority();
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);   // same reload as MatchController's "Play again"
+                SceneManager.LoadScene(sceneName);   // match scene: same reload as MatchController's "Play again"
             }
             finally
             {
@@ -419,7 +451,7 @@ namespace Emberfront.Network.Bootstrap
             if (!_wasConnected)
             {
                 // StartGame failed (e.g. GameNotFound: the host's room is gone); the StartGame branch shows the same notice
-                SessionEndNotice.Show("Bağlanılamadı", ConnectFailedText(shutdownReason));
+                ReportConnectFailed("Bağlanılamadı", ConnectFailedText(shutdownReason));
                 return;
             }
 

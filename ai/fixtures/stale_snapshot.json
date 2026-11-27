@@ -47,8 +47,9 @@
     }
   ],
   "tech": {
-    "age": 1,
+    "age": 2,
     "researched": [
+      "age_2",
       "wheelbarrow"
     ],
     "researching": []

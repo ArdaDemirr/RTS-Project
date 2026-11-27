@@ -248,13 +248,15 @@ def looks_off_game(question: str) -> bool:
     if not words:
         return False  # emoji / numbers only: let the live route handle it
     stems = set(_GAME_WORDS) | {s for s in STEMS if len(s) >= 3}
+    short = {"us", "ev", "ok", "at", "el", "av"}
     try:
-        from .entities import vocabulary
+        from .entities import exact_only_words, vocabulary
+        exact = exact_only_words()  # English name fragments ("man", "saw"): whole word only, never a prefix
         for names in vocabulary().values():
-            stems |= {n for n in names if len(n) >= 3}
+            stems |= {n for n in names if len(n) >= 3 and n not in exact}
+        short |= exact
     except Exception:  # noqa: BLE001  GameData missing: the word list alone
         pass
-    short = {"us", "ev", "ok", "at", "el", "av"}
     for w in words:
         if w in short or any(w.startswith(s) for s in stems if len(s) >= 3):
             return False

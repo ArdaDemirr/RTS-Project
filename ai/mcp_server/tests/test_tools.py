@@ -50,7 +50,7 @@ def test_army_excludes_workers(monkeypatch):
     use(monkeypatch, "cavalry_north.json")
     r = server.get_army_status()
     assert r["total_military"] == 5
-    assert {u["unit_id"] for u in r["units"]} == {"archer", "spearman"}
+    assert {u["unit_id"] for u in r["units"]} == {"spearman"}  # Age I: spearmen are the only soldiers
 
 
 def test_enemies(monkeypatch):
@@ -66,12 +66,12 @@ def test_enemies_none(monkeypatch):
 
 
 def test_tech_available(monkeypatch):
-    use(monkeypatch, "cavalry_north.json")  # age 1, wheelbarrow done, barracks built
+    use(monkeypatch, "cavalry_north.json")  # age 1, loom done, barracks built
     r = server.get_technology_status()
-    assert r["age"] == 1 and r["researched"] == ["wheelbarrow"]
+    assert r["age"] == 1 and r["researched"] == ["loom"]
     assert "age_2" in r["available_next"]
     assert "iron_weapons" not in r["available_next"]  # needs age 2
-    assert "wheelbarrow" not in r["available_next"]
+    assert "loom" not in r["available_next"] and "wheelbarrow" not in r["available_next"]  # done / Age II
 
 
 def test_tech_missing_building(monkeypatch):
@@ -113,9 +113,9 @@ def test_estimate_shortage(monkeypatch):
     r = server.estimate_plan_cost(
         [{"kind": "building", "id": "barracks"}, {"kind": "tech", "id": "age_2"}]
     )
-    assert r["total"] == {"wood": 150, "food": 300, "gold": 150, "stone": 0}
+    assert r["total"] == {"wood": 175, "food": 500, "gold": 0, "stone": 0}  # barracks 175 wood + Age II 500 food
     assert r["affordable"] is False
-    assert r["shortage"] == {"wood": 140, "food": 280, "gold": 150}
+    assert r["shortage"] == {"wood": 165, "food": 480}
 
 
 def test_estimate_stone_building(monkeypatch, tmp_path):
@@ -251,15 +251,17 @@ def test_estimate_accepts_flat_single_item(monkeypatch):
 def test_army_reports_stances_and_old_snapshots_still_valid(monkeypatch, tmp_path):
     snap = json.loads((FIX / "cavalry_north.json").read_text(encoding="utf-8"))
     for g in snap["own_army"]:
-        if g["unit_id"] == "archer":
-            g["stances"] = {"passive": 2, "stand_ground": 1}
+        if g["unit_id"] == "spearman":
+            g["stances"] = {"passive": 2, "stand_ground": 3}
     jsonschema.validate(snap, SCHEMA)
     f = tmp_path / "s.json"
     f.write_text(json.dumps(snap), encoding="utf-8")
     monkeypatch.setenv("RTS_SESSION_FILE", str(f))
     units = {u["unit_id"]: u for u in server.get_army_status()["units"]}
-    assert units["archer"]["stances"] == {"passive": 2, "stand_ground": 1}
-    assert "stances" not in units["spearman"]
+    assert units["spearman"]["stances"] == {"passive": 2, "stand_ground": 3}
+    old = json.loads(json.dumps(snap))
+    del old["own_army"][1]["stances"]  # an older snapshot without stances is still valid
+    jsonschema.validate(old, SCHEMA)
     bad = json.loads(json.dumps(snap))
     bad["own_army"][1]["stances"] = {"sleeping": 1}
     with pytest.raises(jsonschema.ValidationError):

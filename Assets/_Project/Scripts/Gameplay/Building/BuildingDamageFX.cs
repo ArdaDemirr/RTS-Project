@@ -307,12 +307,9 @@ namespace Emberfront.Gameplay
         public static bool IsFarmId(string buildingId) =>
             !string.IsNullOrEmpty(buildingId) && buildingId.Equals("farm", System.StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Wall piece or gate (buildings.json "wall" / "wall_door", plus prefab/legacy aliases) -> stone ruins.</summary>
         public static bool IsWallId(string buildingId) =>
-            !string.IsNullOrEmpty(buildingId) &&
-            (buildingId.Equals("wall", System.StringComparison.OrdinalIgnoreCase) ||
-             buildingId.Equals("walldoor", System.StringComparison.OrdinalIgnoreCase) ||
-             buildingId.Equals("gate", System.StringComparison.OrdinalIgnoreCase) ||
-             buildingId.Equals("wall_gate", System.StringComparison.OrdinalIgnoreCase));
+            !string.IsNullOrEmpty(buildingId) && (WallLineLayout.IsWallId(buildingId) || WallGate.IsGateId(buildingId));
 
         private void HandleBuildingDestroyed(Building bldg)
         {
@@ -575,6 +572,7 @@ namespace Emberfront.Gameplay
             soilMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 5;
             mr.sharedMaterial = soilMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ruinsRoot.AddComponent<OwnedMaterial>().Material = soilMat;   // runtime material: destroyed with the ruin
 
             // 2 low burning crop fires + dark smoke wisps + 3D fire crackle audio that burn and die down smoothly
             if (Application.isPlaying)
@@ -724,6 +722,18 @@ namespace Emberfront.Gameplay
         {
             yield return new WaitForSeconds(RuinsHoldSeconds + RuinsSinkSeconds);
             EntitySpawner.Destroy(gameObject);
+        }
+
+        /// <summary>Destroys a material created at runtime for this ruin when the ruin goes away (no leaked Material).</summary>
+        public class OwnedMaterial : MonoBehaviour
+        {
+            public Material Material;
+
+            private void OnDestroy()
+            {
+                if (Material != null) SafeDestroy(Material);
+                Material = null;
+            }
         }
 
         /// <summary>Debris lingers, then sinks and dissolves into the ground and is removed.</summary>

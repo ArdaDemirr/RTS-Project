@@ -16,6 +16,7 @@ namespace Emberfront.Network.Sync
     {
         [Networked] public PlayerSlot Owner { get; set; }
         [Networked] public int Hp { get; set; }
+        [Networked] public int MaxHp { get; set; }                  // host max HP (age-up / HP techs); clients never raise HP themselves
         [Networked] public float Progress { get; set; }            // 1 = finished
         [Networked] public NetworkString<_32> DefId { get; set; }
         [Networked] public NetworkBool Ready { get; set; }
@@ -57,6 +58,7 @@ namespace Emberfront.Network.Sync
         WallGate _gate;
         bool _siteBuilt;
         bool _hpSynced;
+        int _lastMaxHp;
         bool _gateChecked;
         BuildingGarrison _garrison;
         readonly List<Unit> _garrisonUnits = new List<Unit>(MaxGarrisonSync);
@@ -105,6 +107,7 @@ namespace Emberfront.Network.Sync
         {
             Owner = _building.Owner;
             Hp = _building.CurrentHp;
+            MaxHp = _building.MaxHp;
             Position = transform.position;
             Yaw = transform.eulerAngles.y;
             var site = _building.Site;
@@ -175,7 +178,11 @@ namespace Emberfront.Network.Sync
             // HP reaching 0 runs Building.Die here, so BuildingDamageFX plays the collapse (ruins, fire, smoke, shards)
             // on this client too; the host only despawns the object once its own collapse finished.
             if (_fx == null) _fx = GetComponent<BuildingDamageFX>();
-            _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced, attackerSlot: (PlayerSlot)LastHitBy);
+            // host max HP first (age-up / HP tech); an HP change in that same snapshot is not a hit (no false under-attack alert)
+            bool maxChanged = MaxHp != _lastMaxHp;
+            _lastMaxHp = MaxHp;
+            if (MaxHp > 0) _building.ApplyReplicatedMaxHp(MaxHp);
+            _building.ApplyReplicatedHp(Hp, firstSync: !_hpSynced || maxChanged, attackerSlot: (PlayerSlot)LastHitBy);
             _hpSynced = true;
 
             // gate door visual (the host adds WallGate when placing the site; the pathing part only runs on the host)

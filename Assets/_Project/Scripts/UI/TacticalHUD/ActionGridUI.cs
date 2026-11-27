@@ -146,6 +146,7 @@ namespace Emberfront.UI.TacticalHUD
             ProductionQueue.AnyQueueChanged += OnAnyQueueChangedEvt;
             MarketService.OnPricesChanged += MarkDirty;
             MarketService.OnTradeExecuted += OnTradeEvt;
+            MosqueHealService.TargetingRefused += OnHealTargetRefused;
             _lastRefreshTime = Time.unscaledTime;
             EnsureSquareGridLayout();
             EnsurePanelsBlockClicks();
@@ -238,6 +239,10 @@ namespace Emberfront.UI.TacticalHUD
             _squareLayoutApplied = true;
         }
 
+        // Şifa Duası cursor click refused locally (out of range): same red feed line as the cooldown refusal (SFX played there)
+        private static void OnHealTargetRefused(string reason) =>
+            NotificationFeedUI.Instance?.Model.Post("cd:area_heal", reason, new Color(1f, 0.50f, 0.45f), Time.unscaledTime);
+
         private void OnDisable()
         {
             SelectionManager.OnStanceChangedStatic -= Refresh;
@@ -252,6 +257,7 @@ namespace Emberfront.UI.TacticalHUD
             ProductionQueue.AnyQueueChanged -= OnAnyQueueChangedEvt;
             MarketService.OnPricesChanged -= MarkDirty;
             MarketService.OnTradeExecuted -= OnTradeEvt;
+            MosqueHealService.TargetingRefused -= OnHealTargetRefused;
             if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
         }
 
@@ -941,7 +947,7 @@ namespace Emberfront.UI.TacticalHUD
 
                 string reqLine = !finished ? "• Önce Cami tamamlanmalı"
                     : !cdReady ? $"• Yeniden Dolum: {Mathf.CeilToInt(remCd)}sn kaldı (Toplam {MosqueHealService.CooldownSeconds:0}sn)"
-                    : $"• Çember Yarıçapı: {MosqueHealService.RadiusMeters:0}m  |  Uygulama Süresi: {MosqueHealService.DurationSeconds:0}sn  |  +{MosqueHealService.TotalHealAmount} Can";
+                    : $"• Çember Yarıçapı: {MosqueHealService.RadiusMeters:0}m  |  Uygulama Süresi: {MosqueHealService.DurationSeconds:0}sn  |  Menzil: {MosqueHealService.MaxCastRangeMeters:0}m  |  +{MosqueHealService.TotalHealAmount} Can";
 
                 _slotData[0] = new ActionSlotData
                 {
