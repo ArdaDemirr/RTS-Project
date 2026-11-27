@@ -554,49 +554,45 @@ namespace Emberfront.Gameplay
 
         private static GameObject SpawnFarmRuins(Vector3 position, Quaternion rotation, float sc)
         {
-            GameObject dirtPrefab = RuntimeAssetCatalog.FarmStagePrefab(0);
-            GameObject ruinsInstance;
-            if (dirtPrefab != null)
-            {
-                ruinsInstance = Instantiate(dirtPrefab, position, rotation);
-                ruinsInstance.name = "Ruins_Farm";
-                StripNonCosmeticComponents(ruinsInstance);
+            var ruinsRoot = new GameObject("Ruins_Farm");
+            ruinsRoot.transform.SetPositionAndRotation(position, rotation);
 
-                // Darken farm dirt slightly so it reads as scorched/razed soil
-                Color scorch = new Color(0.52f, 0.44f, 0.36f, 1f);
-                foreach (var r in ruinsInstance.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (r == null) continue;
-                    var mats = r.materials;
-                    for (int m = 0; m < mats.Length; m++)
-                    {
-                        if (mats[m] == null) continue;
-                        if (mats[m].HasProperty("_BaseColor")) mats[m].SetColor("_BaseColor", mats[m].GetColor("_BaseColor") * scorch);
-                        else if (mats[m].HasProperty("_Color")) mats[m].color = mats[m].color * scorch;
-                    }
-                }
-            }
-            else
-            {
-                ruinsInstance = new GameObject("Ruins_Farm");
-                ruinsInstance.transform.SetPositionAndRotation(position, rotation);
-            }
+            // Clean flat scorched-earth ground patch (no broken Building prefab components or house rubble)
+            var patch = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            patch.name = "ScorchedSoil";
+            SafeDestroy(patch.GetComponent<Collider>());
+            patch.transform.SetParent(ruinsRoot.transform, false);
+            patch.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            patch.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            patch.transform.localScale = new Vector3(3.4f * sc, 3.4f * sc, 1f);
+            var mr = patch.GetComponent<MeshRenderer>();
+            var soilMat = new Material(RuntimeShaders.Unlit);
+            Color scorchedCol = new Color(0.16f, 0.12f, 0.08f, 0.90f);
+            soilMat.color = scorchedCol;
+            if (soilMat.HasProperty("_BaseColor")) soilMat.SetColor("_BaseColor", scorchedCol);
+            if (soilMat.HasProperty("_Surface")) soilMat.SetFloat("_Surface", 1f);
+            if (soilMat.HasProperty("_ZWrite")) soilMat.SetFloat("_ZWrite", 0f);
+            soilMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 5;
+            mr.sharedMaterial = soilMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            // Low smoldering crop wisp (brief, subtle — not a house bonfire)
+            // 2 low burning crop fires + dark smoke wisps that burn and die down smoothly
             if (Application.isPlaying)
             {
-                var cat = RuntimeAssetCatalog.Instance;
-                if (cat != null && cat.smokePlumePrefab != null)
+                for (int i = 0; i < 2; i++)
                 {
-                    var wisp = Instantiate(cat.smokePlumePrefab, ruinsInstance.transform, false);
-                    wisp.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-                    wisp.transform.localScale = Vector3.one * (0.85f * sc);
-                    StripPrefabAudioAndLights(wisp);
-                    wisp.AddComponent<ShortBurstStopper>().Begin(6.5f, 11.5f);
+                    float offset = (i == 0 ? -0.75f : 0.75f) * sc;
+                    CreatePackFireWithSmoke(
+                        ruinsRoot.transform,
+                        new Vector3(offset, 0.08f, (i == 0 ? 0.35f : -0.35f) * sc),
+                        0.85f * sc,
+                        tier: 0,
+                        useFloorFire: false);
                 }
-                ruinsInstance.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 12f, sinkSeconds: 2.5f);
+                ruinsRoot.AddComponent<RuinFireFader>().Begin(null, sc * 0.75f);
+                ruinsRoot.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 12f, sinkSeconds: 2.5f);
             }
-            return ruinsInstance;
+            return ruinsRoot;
         }
 
         private static GameObject SpawnWallRuins(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, float sc)
@@ -624,17 +620,32 @@ namespace Emberfront.Gameplay
                 StripNonCosmeticComponents(piece);
             }
 
-            // Brief settling stone dust cloud (no wood fire on a stone wall)
+            // 2 burning fire + dark smoke emitters over the crumbled stone wall + subtle crackle audio
             if (Application.isPlaying)
             {
-                if (cat != null && cat.smokePlumePrefab != null)
+                for (int i = 0; i < 2; i++)
                 {
-                    var dust = Instantiate(cat.smokePlumePrefab, ruinsRoot.transform, false);
-                    dust.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-                    dust.transform.localScale = Vector3.one * (0.75f * sc);
-                    StripPrefabAudioAndLights(dust);
-                    dust.AddComponent<ShortBurstStopper>().Begin(4.0f, 8.5f);
+                    float along = (i == 0 ? -0.45f : 0.45f) * halfSpan;
+                    CreatePackFireWithSmoke(
+                        ruinsRoot.transform,
+                        new Vector3(along, 0.12f, Random.Range(-0.2f, 0.2f)),
+                        0.95f * Mathf.Min(sc, 1.3f),
+                        tier: 1,
+                        useFloorFire: false);
                 }
+
+                AudioSource src = null;
+                var clip = ResolveMediumFireClip();
+                if (clip != null)
+                {
+                    src = ruinsRoot.AddComponent<AudioSource>();
+                    FireFxStyle.ConfigureFireSource(src);
+                    src.clip = clip;
+                    src.volume = FireFxStyle.RuinFireVolume(sc * 0.8f, 1f);
+                    src.Play();
+                }
+
+                ruinsRoot.AddComponent<RuinFireFader>().Begin(src, sc * 0.8f);
                 ruinsRoot.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 14f, sinkSeconds: 2.5f);
             }
             return ruinsRoot;
@@ -643,14 +654,21 @@ namespace Emberfront.Gameplay
         private static void StripNonCosmeticComponents(GameObject go)
         {
             if (go == null) return;
-            foreach (var fx in go.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
-            foreach (var hp in go.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
-            foreach (var ind in go.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
-            foreach (var sel in go.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
-            foreach (var b in go.GetComponentsInChildren<Building>()) SafeDestroy(b);
-            foreach (var rn in go.GetComponentsInChildren<ResourceNode>()) SafeDestroy(rn);
-            foreach (var o in go.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(o);
-            foreach (var c in go.GetComponentsInChildren<Collider>()) SafeDestroy(c);
+            // Remove dependent gameplay components BEFORE Building to avoid RequireComponent errors
+            foreach (var av in go.GetComponentsInChildren<BuildingAgeVisuals>(true)) SafeDestroy(av);
+            foreach (var pq in go.GetComponentsInChildren<ProductionQueue>(true)) SafeDestroy(pq);
+            foreach (var rp in go.GetComponentsInChildren<RallyPoint>(true)) SafeDestroy(rp);
+            foreach (var bg in go.GetComponentsInChildren<BuildingGarrison>(true)) SafeDestroy(bg);
+            foreach (var bd in go.GetComponentsInChildren<BuildingDefense>(true)) SafeDestroy(bd);
+            foreach (var wg in go.GetComponentsInChildren<WallGate>(true)) SafeDestroy(wg);
+            foreach (var fx in go.GetComponentsInChildren<BuildingDamageFX>(true)) SafeDestroy(fx);
+            foreach (var hp in go.GetComponentsInChildren<UnitHealthBar>(true)) SafeDestroy(hp);
+            foreach (var ind in go.GetComponentsInChildren<SelectionIndicator>(true)) SafeDestroy(ind);
+            foreach (var sel in go.GetComponentsInChildren<Selectable>(true)) SafeDestroy(sel);
+            foreach (var rn in go.GetComponentsInChildren<ResourceNode>(true)) SafeDestroy(rn);
+            foreach (var b in go.GetComponentsInChildren<Building>(true)) SafeDestroy(b);
+            foreach (var o in go.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true)) SafeDestroy(o);
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) SafeDestroy(c);
         }
 
         private static void SpawnRuinFire(Vector3 position, Vector2Int sizeInTiles, float sc)
