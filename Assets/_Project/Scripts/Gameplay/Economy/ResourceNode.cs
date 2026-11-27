@@ -38,7 +38,7 @@ namespace Emberfront.Gameplay
 
         private readonly List<Gatherer> _activeWorkers = new List<Gatherer>();
         private Building _farm;
-        private bool _isFarmField, _farmResolved;
+        private bool _isFarmField, _farmResolved, _farmBonusApplied;
 
         public string NodeDefId => nodeDefId;
         public ResourceType ResourceType => resourceType;
@@ -127,6 +127,26 @@ namespace Emberfront.Gameplay
                     child.gameObject.layer = resourceLayer;
                 }
             }
+            TryApplyOwnerFarmBonus();
+        }
+
+        public void TryApplyOwnerFarmBonus()
+        {
+            if (_farmBonusApplied) return;
+            ResolveFarm();
+            if (!_isFarmField || _farm == null) return;
+            _farmBonusApplied = true;
+            var ps = PlayerState.Get(_farm.Owner);
+            int bonus = ps?.TechEffects != null ? ps.TechEffects.FarmFoodBonus : 0;
+            if (bonus > 0) AddBonusAmount(bonus);
+        }
+
+        public void AddBonusAmount(int bonus)
+        {
+            if (bonus <= 0 || isInfinite || IsDepleted) return;
+            maxAmount += bonus;
+            currentAmount += bonus;
+            OnAmountChanged?.Invoke(this, currentAmount);
         }
 
         private void ConfigureComponents()

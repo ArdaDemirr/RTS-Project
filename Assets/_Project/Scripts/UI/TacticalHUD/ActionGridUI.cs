@@ -824,6 +824,57 @@ namespace Emberfront.UI.TacticalHUD
             return TechManager.Instance != null && TechManager.Instance.GetEffects(owner).IsUnitUnlocked(def.id, def.age);
         }
 
+        /// <summary>
+        /// AoE progressive upgrade-line visibility:
+        /// - Hides later tiers in the same building until their predecessor tech in the same building is researched.
+        /// - Once a tier is researched, replaces it with its successor tier in the same building (final/standalone techs remain visible as "Tamamlandı").
+        /// </summary>
+        public static bool ShouldDisplayTechInChain(string techId, IReadOnlyList<string> buildingTechs, Func<string, bool> isResearched)
+        {
+            if (string.IsNullOrEmpty(techId) || buildingTechs == null || isResearched == null) return true;
+            if (!GameDatabase.TryGetTech(techId, out var tDef)) return true;
+
+            // 1. Wait behind any unresearched predecessor that lives in this same building
+            if (tDef.requires != null)
+            {
+                for (int i = 0; i < tDef.requires.Length; i++)
+                {
+                    string req = tDef.requires[i];
+                    if (string.IsNullOrEmpty(req)) continue;
+                    bool inSameBuilding = false;
+                    for (int j = 0; j < buildingTechs.Count; j++)
+                    {
+                        if (string.Equals(buildingTechs[j], req, StringComparison.OrdinalIgnoreCase))
+                        {
+                            inSameBuilding = true;
+                            break;
+                        }
+                    }
+                    if (inSameBuilding && !isResearched(req)) return false;
+                }
+            }
+
+            // 2. If already researched, hide if a successor tier in this same building requires this tech
+            if (isResearched(techId))
+            {
+                for (int j = 0; j < buildingTechs.Count; j++)
+                {
+                    string otherId = buildingTechs[j];
+                    if (string.IsNullOrEmpty(otherId) || string.Equals(otherId, techId, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (GameDatabase.TryGetTech(otherId, out var otherDef) && otherDef.requires != null)
+                    {
+                        for (int k = 0; k < otherDef.requires.Length; k++)
+                        {
+                            if (string.Equals(otherDef.requires[k], techId, StringComparison.OrdinalIgnoreCase))
+                                return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
         private void PopulateBuildingSlots(Building building)
         {
             building.EnsureProductionQueue();
@@ -839,11 +890,12 @@ namespace Emberfront.UI.TacticalHUD
                     if (slotIdx >= 12) break;
                     if (GameDatabase.TryGetUnit(unitId, out var uDef))
                     {
+                        ResourceBag effectiveUnitCost = player?.TechEffects != null ? player.TechEffects.GetAdjustedUnitCost(uDef) : uDef.CostBag;
                         bool canTrain = queue.CanTrain(unitId, out string _);
-                        string costStr = FormatCostClean(uDef.CostBag);
+                        string costStr = FormatCostClean(effectiveUnitCost);
                         int capturedSlot = slotIdx;
                         string uTitle = UiNames.UnitName(uDef.id, uDef.name);
-                        bool uBlocked = !canTrain && (!UnitAgeMet(building.Owner, uDef) || (PlayerState.Local != null && !PlayerState.Local.CanAfford(uDef.CostBag)));
+                        bool uBlocked = !canTrain && (!UnitAgeMet(building.Owner, uDef) || (PlayerState.Local != null && !PlayerState.Local.CanAfford(effectiveUnitCost)));
 
                         bool ageLocked = player != null && uDef.age > player.Age;
                         bool popLocked = player != null && (player.Population + uDef.pop > player.PopCap);
@@ -875,15 +927,16 @@ namespace Emberfront.UI.TacticalHUD
                             IsActive = false,
                             CostColor = canTrain ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f),
                             Icon = UiIconCatalog.GetUnit(uDef.id),
-                            CostBag = uDef.CostBag,
+                            CostBag = effectiveUnitCost,
                             PopCost = uDef.pop,
                             RequirementLine = reqLine,
                             RequirementUnmet = reqUnmet,
                             TooltipDescription = TurkishUnitDescription(uDef),
                             OnClick = () =>
                             {
+                                var curCost = PlayerState.Local?.TechEffects != null ? PlayerState.Local.TechEffects.GetAdjustedUnitCost(uDef) : uDef.CostBag;
                                 var um = TooltipText.ForUnit(uDef, uTitle, null, PlayerState.Local);
-                                if (!PassesLocalPreCheck(uDef.id, uTitle, uDef.CostBag, UnitAgeMet(building.Owner, uDef), TooltipText.MissingText(uTitle, um.Reqs), false))
+                                if (!PassesLocalPreCheck(uDef.id, uTitle, curCost, UnitAgeMet(building.Owner, uDef), TooltipText.MissingText(uTitle, um.Reqs), false))
                                 {
                                     Refresh();
                                     return;
@@ -896,13 +949,18 @@ namespace Emberfront.UI.TacticalHUD
                     }
                 }
 
-                // Researchable Technologies
+                // Researchable Technologies (progressive AoE chain display)
+                Func<string, bool> checkResearched = id =>
+                    (player != null && player.HasTech(id)) ||
+                    (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(id));
+
                 foreach (string techId in queue.ResearchableTechs)
                 {
                     if (slotIdx >= 12) break;
+                    if (!ShouldDisplayTechInChain(techId, queue.ResearchableTechs, checkResearched)) continue;
                     if (GameDatabase.TryGetTech(techId, out var tDef))
                     {
-                        bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
+                        bool isResearched = checkResearched(techId);
                         bool canResearch = queue.CanResearch(techId, out string _);
 
                         string title = UiNames.TechName(tDef.id, tDef.name);
@@ -1077,13 +1135,18 @@ namespace Emberfront.UI.TacticalHUD
 
                 if (techs != null)
                 {
+                    Func<string, bool> checkResearched = id =>
+                        (player != null && player.HasTech(id)) ||
+                        (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(id));
+
                     int slotIdx = 0;
                     foreach (string techId in techs)
                     {
                         if (slotIdx >= 10) break;
+                        if (!ShouldDisplayTechInChain(techId, techs, checkResearched)) continue;
                         if (GameDatabase.TryGetTech(techId, out var tDef))
                         {
-                            bool isResearched = (player != null && player.HasTech(techId)) || (TechManager.Instance != null && TechManager.Instance.GetEffects(building.Owner).HasTech(techId));
+                            bool isResearched = checkResearched(techId);
                             bool isQueued = queue != null && queue.IsTechQueued(techId);
                             bool canResearch = !isQueued && queue != null && queue.CanResearch(techId, out string _);
 
@@ -1137,37 +1200,38 @@ namespace Emberfront.UI.TacticalHUD
             }
             else
             {
-                // Trade Tab: Buy & Sell Food, Wood, Stone for Gold
+                // Trade Tab: Buy & Sell Food, Wood, Stone for Gold (includes Guilds fee discount for local player)
                 var market = MarketService.EnsureExists();
                 var pState = PlayerState.Local;
+                PlayerSlot localSlot = GameAuthority.LocalSlot;
 
                 // Slot 0 (Q): Buy 100 Food
-                int foodBuyPrice = market.GetBuyPrice(ResourceType.Food, 100);
+                int foodBuyPrice = market.GetBuyPriceForPlayer(localSlot, ResourceType.Food, 100);
                 bool canAffordFoodBuy = pState != null && pState.Gold >= foodBuyPrice;
                 _slotData[0] = CreateTradeSlot(building, ResourceType.Food, true, 100, foodBuyPrice, 0, canAffordFoodBuy);
 
                 // Slot 1 (W): Sell 100 Food
-                int foodSellPrice = market.GetSellPrice(ResourceType.Food, 100);
+                int foodSellPrice = market.GetSellPriceForPlayer(localSlot, ResourceType.Food, 100);
                 bool canAffordFoodSell = pState != null && pState.Food >= 100;
                 _slotData[1] = CreateTradeSlot(building, ResourceType.Food, false, 100, foodSellPrice, 1, canAffordFoodSell);
 
                 // Slot 4 (A): Buy 100 Wood
-                int woodBuyPrice = market.GetBuyPrice(ResourceType.Wood, 100);
+                int woodBuyPrice = market.GetBuyPriceForPlayer(localSlot, ResourceType.Wood, 100);
                 bool canAffordWoodBuy = pState != null && pState.Gold >= woodBuyPrice;
                 _slotData[4] = CreateTradeSlot(building, ResourceType.Wood, true, 100, woodBuyPrice, 4, canAffordWoodBuy);
 
                 // Slot 5 (S): Sell 100 Wood
-                int woodSellPrice = market.GetSellPrice(ResourceType.Wood, 100);
+                int woodSellPrice = market.GetSellPriceForPlayer(localSlot, ResourceType.Wood, 100);
                 bool canAffordWoodSell = pState != null && pState.Wood >= 100;
                 _slotData[5] = CreateTradeSlot(building, ResourceType.Wood, false, 100, woodSellPrice, 5, canAffordWoodSell);
 
                 // Slot 8 (Z): Buy 100 Stone
-                int stoneBuyPrice = market.GetBuyPrice(ResourceType.Stone, 100);
+                int stoneBuyPrice = market.GetBuyPriceForPlayer(localSlot, ResourceType.Stone, 100);
                 bool canAffordStoneBuy = pState != null && pState.Gold >= stoneBuyPrice;
                 _slotData[8] = CreateTradeSlot(building, ResourceType.Stone, true, 100, stoneBuyPrice, 8, canAffordStoneBuy);
 
                 // Slot 9 (X): Sell 100 Stone
-                int stoneSellPrice = market.GetSellPrice(ResourceType.Stone, 100);
+                int stoneSellPrice = market.GetSellPriceForPlayer(localSlot, ResourceType.Stone, 100);
                 bool canAffordStoneSell = pState != null && pState.Stone >= 100;
                 _slotData[9] = CreateTradeSlot(building, ResourceType.Stone, false, 100, stoneSellPrice, 9, canAffordStoneSell);
             }

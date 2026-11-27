@@ -146,9 +146,29 @@ namespace Emberfront.Gameplay
             }
         }
 
-        private void OnEnable() { if (!_active.Contains(this)) _active.Add(this); }
-        private void OnDisable() { _active.Remove(this); }
-        private void OnDestroy() { _active.Remove(this); }
+        private void OnEnable()
+        {
+            if (!_active.Contains(this)) _active.Add(this);
+            PlayerState.OnAgeChanged += HandleOwnerAgeChanged;
+        }
+
+        private void OnDisable()
+        {
+            _active.Remove(this);
+            PlayerState.OnAgeChanged -= HandleOwnerAgeChanged;
+        }
+
+        private void OnDestroy()
+        {
+            _active.Remove(this);
+            PlayerState.OnAgeChanged -= HandleOwnerAgeChanged;
+        }
+
+        private void HandleOwnerAgeChanged(PlayerSlot changedSlot, int newAge)
+        {
+            if (this == null || IsDead || changedSlot != owner) return;
+            ApplyAgeAndTechStats(newAge);
+        }
         public event Action<int, int> OnHpChanged;
         public event Action<float> OnConstructionProgressChanged;
         public static event Action<Building, int> OnAnyBuildingDamaged;
@@ -214,22 +234,70 @@ namespace Emberfront.Gameplay
         }
 
         /// <summary>
-        /// Sets max HP from buildings.json (current HP keeps its ratio; full stays full). buildings.json has no armor
-        /// field (armor stays the prefab value) and vision is already read from the def. Returns true when HP changed.
+        /// Sets max HP and armor from buildings.json scaled to the owner's current Age and researched building
+        /// technologies (Masonry, Architecture, Fortified Wall, Guard Tower, Star Fort, etc.).
+        /// Constructed buildings receive any positive HP delta directly so aging up does not leave them damaged.
         /// </summary>
-        public bool ApplyDefinitionStats()
+        public bool ApplyDefinitionStats() => ApplyAgeAndTechStats();
+
+        public bool ApplyAgeAndTechStats(int? explicitAge = null)
         {
+            if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
             if (!GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) || def.hp <= 0)
             {
                 Debug.LogWarning($"[DATA] Building '{buildingId}' has no hp in buildings.json; keeping prefab HP {maxHp}.");
                 return false;
             }
-            if (maxHp == def.hp) return false;
-            float ratio = maxHp > 0 ? Mathf.Clamp01((float)currentHp / maxHp) : 1f;
-            bool wasFull = currentHp >= maxHp;
-            maxHp = def.hp;
-            currentHp = wasFull ? maxHp : Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 0, maxHp);
-            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            var pState = PlayerState.Get(owner);
+            int effectiveAge = explicitAge ?? (pState != null ? pState.Age : 1);
+            int ageBaseHp = def.GetHpForAge(effectiveAge);
+            int ageBaseArmor = def.GetArmorForAge(effectiveAge);
+
+            int techHpBonus = 0;
+            int techArmorBonus = 0;
+            if (pState != null && pState.TechEffects != null)
+            {
+                techHpBonus = pState.TechEffects.GetBuildingHpBonus(CanonicalBuildingId, ageBaseHp);
+                techArmorBonus = pState.TechEffects.GetBuildingArmorBonus(CanonicalBuildingId);
+            }
+
+            int targetMaxHp = Mathf.Max(1, ageBaseHp + techHpBonus);
+            int targetArmor = Mathf.Max(0, ageBaseArmor + techArmorBonus);
+
+            bool changed = (maxHp != targetMaxHp) || (armor != targetArmor);
+            if (!changed) return false;
+
+            armor = targetArmor;
+
+            if (maxHp != targetMaxHp)
+            {
+                int oldMaxHp = maxHp;
+                float ratio = oldMaxHp > 0 ? Mathf.Clamp01((float)currentHp / oldMaxHp) : 1f;
+                bool wasFull = currentHp >= oldMaxHp;
+                int delta = targetMaxHp - oldMaxHp;
+                maxHp = targetMaxHp;
+
+                if (!isConstructed)
+                {
+                    currentHp = Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 1, maxHp);
+                }
+                else if (wasFull)
+                {
+                    currentHp = maxHp;
+                }
+                else if (delta > 0)
+                {
+                    currentHp = Mathf.Clamp(currentHp + delta, 1, maxHp);
+                }
+                else
+                {
+                    currentHp = Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 1, maxHp);
+                }
+
+                OnHpChanged?.Invoke(currentHp, maxHp);
+            }
+
             return true;
         }
 

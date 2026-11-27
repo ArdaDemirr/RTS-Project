@@ -47,6 +47,10 @@ namespace Emberfront.Core
         public string name;
         public CostDef cost = new CostDef();
         public int hp;
+        public int armor;
+        public int[] hp_by_age = Array.Empty<int>();
+        public int[] armor_by_age = Array.Empty<int>();
+        public int[] attack_by_age = Array.Empty<int>();
         public float build_time;
         public int[] size = new int[2];
         public int pop_bonus;
@@ -68,6 +72,36 @@ namespace Emberfront.Core
 
         /// <summary>True when the building has usable attack data (damage, range and interval all above zero).</summary>
         public bool HasAttack => attack != null && attack.damage > 0 && attack.range > 0f && attack.interval > 0f;
+
+        public int GetHpForAge(int currentAge)
+        {
+            if (hp_by_age != null && hp_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, hp_by_age.Length) - 1;
+                if (hp_by_age[idx] > 0) return hp_by_age[idx];
+            }
+            return hp;
+        }
+
+        public int GetArmorForAge(int currentAge)
+        {
+            if (armor_by_age != null && armor_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, armor_by_age.Length) - 1;
+                return armor_by_age[idx];
+            }
+            return armor;
+        }
+
+        public int GetAttackDamageForAge(int currentAge)
+        {
+            if (attack_by_age != null && attack_by_age.Length > 0)
+            {
+                int idx = Math.Clamp(currentAge, 1, attack_by_age.Length) - 1;
+                if (attack_by_age[idx] > 0) return attack_by_age[idx];
+            }
+            return attack != null ? attack.damage : 0;
+        }
 
         public static string NormalizeId(string rawId)
         {

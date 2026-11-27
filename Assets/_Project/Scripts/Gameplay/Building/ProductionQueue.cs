@@ -25,14 +25,14 @@ namespace Emberfront.Gameplay
 
         public float Progress => TotalTime > 0 ? Mathf.Clamp01(1f - (RemainingTime / TotalTime)) : 1f;
 
-        public ProductionQueueItem(UnitDef def, int count = 1)
+        public ProductionQueueItem(UnitDef def, int count = 1, ResourceBag? customCost = null, float customTrainTime = -1f)
         {
             IsTech = false;
             Id = def.id;
             DisplayName = def.name;
-            TotalTime = Mathf.Max(0.5f, def.train_time);
+            TotalTime = Mathf.Max(0.5f, customTrainTime > 0f ? customTrainTime : def.train_time);
             RemainingTime = TotalTime;
-            Cost = def.CostBag;
+            Cost = customCost ?? def.CostBag;
             Pop = def.pop;
             Count = count;
         }
@@ -293,7 +293,7 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (!GameRules.CanAfford(player, uDef.CostBag))
+            if (!GameRules.CanAfford(player, techEffects.GetAdjustedUnitCost(uDef)))
             {
                 reason = "Insufficient resources.";
                 return false;
@@ -345,9 +345,11 @@ namespace Emberfront.Gameplay
 
             var uDef = GameDatabase.Unit(unitDefId);
             var player = PlayerState.Get(Owner) ?? PlayerState.Local;
+            var effects = TechManager.EnsureExists().GetEffects(Owner);
+            ResourceBag effectiveCost = effects.GetAdjustedUnitCost(uDef);
 
             // Deduct resources immediately
-            if (!player.TrySpendResources(uDef.CostBag)) return false;
+            if (!player.TrySpendResources(effectiveCost)) return false;
 
             // Stack into the last slot if unit matches and count < MaxStackPerSlot
             if (_queue.Count > 0)
@@ -361,8 +363,15 @@ namespace Emberfront.Gameplay
                 }
             }
 
+            float effectiveTime = uDef.train_time;
+            string bId = _building != null ? _building.CanonicalBuildingId : "";
+            if (bId != "town_center" && effects.MilitaryTrainSpeedMultiplier > 1.0001f)
+            {
+                effectiveTime = uDef.train_time / effects.MilitaryTrainSpeedMultiplier;
+            }
+
             // Otherwise, open a new slot
-            var item = new ProductionQueueItem(uDef, 1);
+            var item = new ProductionQueueItem(uDef, 1, effectiveCost, effectiveTime);
             _queue.Add(item);
 
             OnQueueChanged?.Invoke();

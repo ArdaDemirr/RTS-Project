@@ -77,6 +77,18 @@ namespace Emberfront.Gameplay
         public float AttackRange => attackRange;
         public float AttackCooldown => attackCooldown;
         public int Armor => armor;
+        public int EffectiveArmor
+        {
+            get
+            {
+                int bonus = 0;
+                if (TechManager.Instance != null)
+                {
+                    bonus = TechManager.Instance.GetEffects(owner).GetArmorBonus(unitId, role, armorClass);
+                }
+                return Mathf.Max(0, armor + bonus);
+            }
+        }
         public ArmorClass ArmorClass => armorClass;
         public float MoveSpeed => moveSpeed;
         public float CurrentMoveSpeed
@@ -86,7 +98,7 @@ namespace Emberfront.Gameplay
                 float mult = 1.0f;
                 if (TechManager.Instance != null)
                 {
-                    mult = TechManager.Instance.GetEffects(owner).GetSpeedMultiplier(unitId);
+                    mult = TechManager.Instance.GetEffects(owner).GetSpeedMultiplier(unitId, role, armorClass);
                 }
                 return moveSpeed * mult;
             }
@@ -251,18 +263,24 @@ namespace Emberfront.Gameplay
         {
             if (GameDatabase.TryGetUnit(unitId, out var def))
             {
-                bool wasFullHp = currentHp >= maxHp || currentHp <= 0; maxHp = def.hp; currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp); OnHpChanged?.Invoke(currentHp, maxHp);
+                if (System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac))
+                {
+                    armorClass = ac;
+                }
+                int techHp = TechManager.Instance != null
+                    ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, def.hp)
+                    : 0;
+                int targetMax = def.hp + techHp;
+                bool wasFullHp = currentHp >= maxHp || currentHp <= 0;
+                maxHp = targetMax;
+                currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp);
+                OnHpChanged?.Invoke(currentHp, maxHp);
                 attackDamage = def.damage;
                 attackRange = def.range;
                 attackCooldown = def.attack_interval;
                 armor = def.armor;
                 moveSpeed = def.speed;
-                if (agent != null) agent.speed = moveSpeed;
-
-                if (System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac))
-                {
-                    armorClass = ac;
-                }
+                if (agent != null) agent.speed = CurrentMoveSpeed;
             }
             else
             {
@@ -289,11 +307,15 @@ namespace Emberfront.Gameplay
             unitId = id;
             unitName = name;
             role = unitRole;
+            ArmorClass resolvedClass = aClass ?? (unitRole == UnitRole.Worker ? ArmorClass.Worker
+                : (unitRole == UnitRole.Ranged || unitRole == UnitRole.Mage) ? ArmorClass.Ranged
+                : unitRole == UnitRole.Cavalry ? ArmorClass.Cavalry : ArmorClass.Infantry);
+            armorClass = resolvedClass;
             maxHp = hp;
             currentHp = hp;
-            if (unitRole == UnitRole.Worker && TechManager.Instance != null)
+            if (unitRole != UnitRole.Animal && unitRole != UnitRole.Beast && TechManager.Instance != null)
             {
-                int hpBonus = TechManager.Instance.GetEffects(unitOwner).GetWorkerHpBonus();
+                int hpBonus = TechManager.Instance.GetEffects(unitOwner).GetUnitHpBonus(id, unitRole, resolvedClass, hp);
                 maxHp += hpBonus;
                 currentHp += hpBonus;
             }
@@ -389,6 +411,14 @@ namespace Emberfront.Gameplay
         {
             if (IsDead) return;
             currentHp = Mathf.Min(maxHp, currentHp + amount);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
+
+        public void ApplyMaxHpBonus(int bonus)
+        {
+            if (IsDead || bonus <= 0) return;
+            maxHp += bonus;
+            currentHp = Mathf.Min(maxHp, currentHp + bonus);
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 

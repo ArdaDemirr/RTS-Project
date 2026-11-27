@@ -52,12 +52,47 @@ namespace Emberfront.Gameplay
 
         public void SetCapacity(int cap) => capacity = Mathf.Max(0, cap);
 
+        public const float BaseGarrisonHealPerSecond = 1.5f;
+        private float _healAccumulator;
+
         private void Awake()
         {
             _building = GetComponent<Building>();
             if (capacity <= 0 && _building != null)
             {
                 capacity = GetCapacityFor(_building.CanonicalBuildingId);
+            }
+        }
+
+        private void Update()
+        {
+            if (!GameAuthority.IsAuthority || _garrisoned.Count == 0) return;
+            TickHealing(Time.deltaTime);
+        }
+
+        /// <summary>Sheltered units slowly recover HP inside Town Center, Watch Tower, and Castle (boosted 4x by Herbal Medicine).</summary>
+        public void TickHealing(float dt)
+        {
+            if (_garrisoned.Count == 0 || dt <= 0f) return;
+            var b = Building;
+            if (b == null || b.IsDead || !b.IsConstructed) return;
+
+            float mult = 1f;
+            var ps = PlayerState.Get(b.Owner);
+            if (ps != null && ps.TechEffects != null) mult = ps.TechEffects.GarrisonHealMultiplier;
+
+            _healAccumulator += BaseGarrisonHealPerSecond * mult * dt;
+            if (_healAccumulator < 1f) return;
+            int healPoints = Mathf.FloorToInt(_healAccumulator);
+            _healAccumulator -= healPoints;
+
+            for (int i = 0; i < _garrisoned.Count; i++)
+            {
+                var u = _garrisoned[i]?.Unit;
+                if (u != null && !u.IsDead && u.CurrentHp < u.MaxHp)
+                {
+                    u.Heal(healPoints);
+                }
             }
         }
 

@@ -90,11 +90,33 @@ namespace Emberfront.Gameplay
             return Mathf.Max(1, Mathf.RoundToInt(rate.buyPrice * ratio));
         }
 
+        public int GetBuyPriceForPlayer(PlayerSlot slot, ResourceType type, int amount = StandardBundleAmount)
+        {
+            int raw = GetBuyPrice(type, amount);
+            var player = PlayerState.Get(slot);
+            int discount = player?.TechEffects != null ? player.TechEffects.MarketFeeDiscountGold : 0;
+            if (discount <= 0) return raw;
+            float ratio = (float)amount / StandardBundleAmount;
+            int minAllowed = Mathf.Max(1, Mathf.RoundToInt(MinBuyPrice * ratio));
+            return Mathf.Max(minAllowed, raw - Mathf.RoundToInt(discount * ratio));
+        }
+
         public int GetSellPrice(ResourceType type, int amount = StandardBundleAmount)
         {
             if (!_rates.TryGetValue(type, out var rate)) return 80;
             float ratio = (float)amount / StandardBundleAmount;
             return Mathf.Max(1, Mathf.RoundToInt(rate.sellPrice * ratio));
+        }
+
+        public int GetSellPriceForPlayer(PlayerSlot slot, ResourceType type, int amount = StandardBundleAmount)
+        {
+            int raw = GetSellPrice(type, amount);
+            var player = PlayerState.Get(slot);
+            int bonus = player?.TechEffects != null ? player.TechEffects.MarketFeeDiscountGold : 0;
+            if (bonus <= 0) return raw;
+            float ratio = (float)amount / StandardBundleAmount;
+            int maxAllowed = Mathf.Max(1, Mathf.RoundToInt(MaxSellPrice * ratio));
+            return Mathf.Min(maxAllowed, raw + Mathf.RoundToInt(bonus * ratio));
         }
 
         public bool CanTrade(PlayerSlot slot, ResourceType resource, bool isBuy, int amount, out string reason)
@@ -116,7 +138,7 @@ namespace Emberfront.Gameplay
 
             if (isBuy)
             {
-                int goldCost = GetBuyPrice(resource, amount);
+                int goldCost = GetBuyPriceForPlayer(slot, resource, amount);
                 if (player.Gold < goldCost)
                 {
                     reason = $"Yetersiz Altın: {goldCost} Altın gerekiyor (Mevcut: {player.Gold}).";
@@ -162,7 +184,7 @@ namespace Emberfront.Gameplay
 
             if (isBuy)
             {
-                goldDiff = GetBuyPrice(resource, amount);
+                goldDiff = GetBuyPriceForPlayer(slot, resource, amount);
                 // Deduct Gold, Add Resource
                 player.TrySpendResources(new ResourceBag(0, 0, goldDiff, 0));
                 player.AddResource(resource, amount);
@@ -173,7 +195,7 @@ namespace Emberfront.Gameplay
             }
             else
             {
-                goldDiff = GetSellPrice(resource, amount);
+                goldDiff = GetSellPriceForPlayer(slot, resource, amount);
                 // Deduct Resource, Add Gold
                 ResourceBag cost = resource switch
                 {

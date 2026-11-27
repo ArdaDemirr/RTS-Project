@@ -1296,7 +1296,10 @@ namespace Emberfront.Gameplay
             }
 
             float cooldown = _unit != null ? _unit.AttackCooldown : 1.2f;
-            _attackCooldownTimer = Mathf.Max(0.4f, cooldown);
+            float speedMult = (_unit != null && TechManager.Instance != null)
+                ? TechManager.Instance.GetEffects(_unit.Owner).GetAttackSpeedMultiplier(_unit.UnitId)
+                : 1.0f;
+            _attackCooldownTimer = Mathf.Max(0.35f, cooldown / Mathf.Max(0.1f, speedMult));
         }
 
         private int CalculateDamageAgainstTarget()
@@ -1305,10 +1308,11 @@ namespace Emberfront.Gameplay
             string attackerId = _unit != null ? _unit.UnitId : "infantry";
 
             int techDamageBonus = 0;
+            TechEffects attackerEffects = null;
             if (_unit != null && TechManager.Instance != null)
             {
-                var effects = TechManager.Instance.GetEffects(_unit.Owner);
-                techDamageBonus = effects.GetDamageBonus(_unit.UnitId, _unit.Role);
+                attackerEffects = TechManager.Instance.GetEffects(_unit.Owner);
+                techDamageBonus = attackerEffects.GetDamageBonus(_unit.UnitId, _unit.Role);
             }
 
             if (targetUnit != null)
@@ -1316,8 +1320,12 @@ namespace Emberfront.Gameplay
                 ArmorClass targetClass = targetUnit.ArmorClass;
                 float multiplier = GameDatabase.Multiplier(attackerId, targetClass);
                 int targetArmor = targetUnit.Armor;
+                int targetArmorBonus = TechManager.Instance != null
+                    ? TechManager.Instance.GetEffects(targetUnit.Owner).GetArmorBonus(targetUnit.UnitId, targetUnit.Role, targetClass)
+                    : 0;
+                int vsUnitBonus = attackerEffects != null ? attackerEffects.GetVsUnitBonus(attackerId, targetUnit.UnitId) : 0;
 
-                int calculated = GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus, targetArmor, 0);
+                int calculated = GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus + vsUnitBonus, targetArmor, targetArmorBonus);
 
                 // Age of Empires hunting mechanic: Workers deal specialized hunting bonus against wild animals
                 if (_unit != null && _unit.Role == UnitRole.Worker &&
@@ -1333,7 +1341,10 @@ namespace Emberfront.Gameplay
             {
                 float multiplier = GameDatabase.Multiplier(attackerId, ArmorClass.Building);
                 int targetArmor = targetBuilding.Armor;
-                return GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus, targetArmor, 0);
+                int assaultBonus = (_unit != null && attackerEffects != null)
+                    ? attackerEffects.GetBuildingAssaultBonus(attackerId, _unit.Role, _unit.ArmorClass)
+                    : 0;
+                return GameRules.CalculateDamage(baseDamage, multiplier, techDamageBonus + assaultBonus, targetArmor, 0);
             }
 
             return baseDamage + techDamageBonus;

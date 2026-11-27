@@ -22,10 +22,12 @@ namespace Emberfront.Gameplay
         [SerializeField] private GameObject age1Visual;
         [SerializeField] private GameObject age2Visual;
         [SerializeField] private GameObject age3Visual;
+        [SerializeField] private GameObject age4Visual;
 
         [Header("Age model prefabs (their \"Visual\" child is cloned)")]
         [SerializeField] private GameObject age2Prefab;
         [SerializeField] private GameObject age3Prefab;
+        [SerializeField] private GameObject age4Prefab;
 
         private Building _building;
         private int _currentAppliedAge = 1;
@@ -108,17 +110,21 @@ namespace Emberfront.Gameplay
             bool changed = false;
 
             // 1. Explicit GameObjects assigned in the inspector
-            if (age1Visual != null || age2Visual != null || age3Visual != null)
+            if (age1Visual != null || age2Visual != null || age3Visual != null || age4Visual != null)
             {
                 if (age1Visual != null) age1Visual.SetActive(age == 1);
                 if (age2Visual != null) age2Visual.SetActive(age == 2);
-                if (age3Visual != null) age3Visual.SetActive(age >= 3);
+                if (age3Visual != null) age3Visual.SetActive(age == 3 || (age >= 4 && age4Visual == null));
+                if (age4Visual != null) age4Visual.SetActive(age >= 4);
                 changed = true;
             }
-            // 2. Otherwise clone the age prefab's visual
+            // 2. Otherwise clone the age prefab's visual (gracefully falls back if higher-age mesh is absent)
             else if (age >= 2)
             {
-                var source = age >= 3 && age3Prefab != null ? age3Prefab : age2Prefab;
+                GameObject source = null;
+                if (age >= 4 && age4Prefab != null) source = age4Prefab;
+                else if (age >= 3 && age3Prefab != null) source = age3Prefab;
+                else source = age2Prefab;
                 if (source != null) changed = SwapToAgeModel(source);
             }
 
