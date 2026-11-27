@@ -954,9 +954,26 @@ namespace Emberfront.UI.TacticalHUD
                         bool tBlocked = !isResearched && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
 
                         bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
-                        string reqLine = isResearched
-                            ? "• Araştırma Tamamlandı"
-                            : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn");
+                        bool prereqBlocked = !isResearched && !techPrereq;
+                        string reqLine;
+                        if (isResearched)
+                        {
+                            reqLine = "• Araştırma Tamamlandı";
+                        }
+                        else if (ageLocked)
+                        {
+                            reqLine = $"• Gereksinim: Çağ {tDef.requires_age}";
+                        }
+                        else if (prereqBlocked)
+                        {
+                            var tmPre = TooltipText.ForTech(tDef, title, null, player);
+                            string miss = TooltipText.MissingText(title, tmPre.Reqs);
+                            reqLine = !string.IsNullOrEmpty(miss) ? "• " + miss : "• Önkoşul eksik";
+                        }
+                        else
+                        {
+                            reqLine = $"• Araştırma Süresi: {tDef.time}sn";
+                        }
 
                         _slotData[slotIdx] = new ActionSlotData
                         {
@@ -971,7 +988,7 @@ namespace Emberfront.UI.TacticalHUD
                             Icon = UiIconCatalog.GetTech(tDef.id),
                             CostBag = isResearched ? ResourceBag.Zero : tDef.CostBag,
                             RequirementLine = reqLine,
-                            RequirementUnmet = ageLocked,
+                            RequirementUnmet = ageLocked || prereqBlocked,
                             TooltipDescription = TurkishTechDescription(tDef),
                             OnClick = () =>
                             {
@@ -1141,11 +1158,30 @@ namespace Emberfront.UI.TacticalHUD
                             bool tBlocked = !isResearched && !isQueued && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
 
                             bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
-                            string reqLine = isResearched
-                                ? "• Araştırma Tamamlandı"
-                                : (isQueued
-                                    ? "• Araştırılıyor..."
-                                    : (ageLocked ? $"• Gereksinim: Çağ {tDef.requires_age}" : $"• Araştırma Süresi: {tDef.time}sn"));
+                            bool prereqBlocked = !isResearched && !isQueued && !techPrereq;
+                            string reqLine;
+                            if (isResearched)
+                            {
+                                reqLine = "• Araştırma Tamamlandı";
+                            }
+                            else if (isQueued)
+                            {
+                                reqLine = "• Araştırılıyor...";
+                            }
+                            else if (ageLocked)
+                            {
+                                reqLine = $"• Gereksinim: Çağ {tDef.requires_age}";
+                            }
+                            else if (prereqBlocked)
+                            {
+                                var tmPre = TooltipText.ForTech(tDef, title, null, player);
+                                string miss = TooltipText.MissingText(title, tmPre.Reqs);
+                                reqLine = !string.IsNullOrEmpty(miss) ? "• " + miss : "• Önkoşul eksik";
+                            }
+                            else
+                            {
+                                reqLine = $"• Araştırma Süresi: {tDef.time}sn";
+                            }
 
                             _slotData[slotIdx] = new ActionSlotData
                             {
@@ -1160,7 +1196,7 @@ namespace Emberfront.UI.TacticalHUD
                                 Icon = UiIconCatalog.GetTech(tDef.id),
                                 CostBag = isResearched || isQueued ? ResourceBag.Zero : tDef.CostBag,
                                 RequirementLine = reqLine,
-                                RequirementUnmet = ageLocked,
+                                RequirementUnmet = ageLocked || prereqBlocked,
                                 TooltipDescription = TurkishTechDescription(tDef),
                                 OnClick = () =>
                                 {
