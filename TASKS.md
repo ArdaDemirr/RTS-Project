@@ -112,8 +112,7 @@
 - [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
   - Birimler seçildiğinde üzerlerinde beliren sarı güneş ışığı / ışık sütunu efektinin değiştirilmesi veya kaldırılıp sadeleştirilmesi.
   - Yapıldı: ışık sütunu kapatıldı (showBeam=false), yer halkası kaldı.
-- [ ] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):**
-  - UI bina, birim, özellik ve kaynak ikonlarının elden geçirilmesi ve curate edilmesi.
+- [x] **7.12. İkonlar Düzgünleriyle Değiştirilecek, Curate Edilecek (Arda):** *(7.18 ile birleştirildi — bina feature/teknolojileri eklenirken tüm ikonlar birlikte curate edilecek.)*
 - [x] **7.13. Ses & Müzik Seviyesi Dengelemesi (Audio Balance):** (Can)
   - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
   - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
@@ -136,8 +135,8 @@
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
-- [ ] **7.18. Binaların Feature / Teknoloji ve Yükseltmeleri (Building Features & Research) (Arda):**
-  - Binaların özellik (feature), teknoloji, çağ atlama ve araştırma/geliştirme yükseltmelerinin eklenmesi ve aksiyon panelinde aktif hale getirilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb. araştırmaları).
+- [ ] **7.18. Binaların Kalan Feature / Teknoloji Yükseltmeleri & İkon Curate (Arda):** *(7.12 ile birleştirildi)*
+  - Kalan binaların özellik (feature), teknoloji ve yükseltmelerinin eklenip aksiyon panelinde aktif edilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb.) ve bu süreçte tüm UI bina/birim/özellik/kaynak ikonlarının düzgünleriyle değiştirilip curate edilmesi.
   - [x] **7.18.1. Pazar Binası (Market), AoE3 Dinamik Ticaret Sistemi ve Toplama Teknolojileri (Arda):**
     - AoE3 standartlarında Pazar binası: 100 Odun, 15sn inşa süresi, 2000 Can, Çağ 1 (Keşif Çağı), oyuncu başına azami 1 adet (`build_limit = 1` ve `BuildingPlacementManager` sınırı).
     - Dinamik Kaynak Takas Sistemi (`MarketService`): Altın karşılığında 100'lük paketlerle Besin, Odun ve Taş alım-satımı (`MarketTradeCommand`). Her alımda fiyat +5 Altın pahalılaşır, her satımda -5 Altın ucuzlar (AoE3 borsa mekaniği).
@@ -160,8 +159,8 @@
   - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
-- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi & AoE Wiki Stat Güncellemesi (Arda):**
-  - Çoklu çağ sisteminin getirilmesi; binaların görselleri/modelleri değişmese bile çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi.
+- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi)*
+  - Çoklu çağ sisteminin getirilmesi; çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi ve birim statları, bina maliyetleri/canları, kaynak toplama hızları ile ekonomi temposunun baştan sona dengelenmesi.
 - [x] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
 - [x] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**
@@ -188,14 +187,13 @@
   - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
   - Yapıldı: 2.5 m içinde kendi duvar ucuna/kapı direğine/kuleye snap (sarı halka + "(bağlandı)"), ortak köşe direği, Shift ile çok köşeli zincir ve döngü kapatma; çok oyunculu BuildLine üzerinden.
 - [x] **7.37. Tarla (Farm) ve Duvar (Wall) Yıkım / Enkaz Görsellerinin Özelleştirilmesi (Arda):**
-  - `BuildingDamageFX` & `BuildingNetSync` içine `CanonicalBuildingId` bazlı özel yıkım yolu eklendi: Tarla yıkıldığında genel bina enkazı yerine kavrulmuş `farm_dirt_stage_1` toprak yaması + toprak/saman tozu + hafif duman tütmesi çıkıyor; Duvar/Sur Kapısı yıkıldığında dar taş moloz yığını (`P_ResBit_Stone_Chunks_Large` + `P_ResBit_Stone_Bricks_Stack_Small`) + taş kırılma sesi (`Rock Wall 1`) ve taş tozu çıkıyor.
-- [ ] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):**
-  - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
+  - `BuildingDamageFX` & `BuildingNetSync` içine `CanonicalBuildingId` bazlı özel yıkım yolu eklendi: Tarla yıkıldığında düz yanmış toprak yaması (`ScorchedSoil`) + 2 alçak yanan ekin ateşi/dumanı + 3D ateş çıtırtı sesi + toprak/saman tozu; Duvar/Sur Kapısı yıkıldığında dar taş moloz yığını (`P_ResBit_Stone_Chunks_Large` + `P_ResBit_Stone_Bricks_Stack_Small`) + 2 yangın/duman yayıcısı + 3D ateş çıtırtı sesi + taş kırılma sesi (`Rock Wall 1`) çıkıyor. `BuildingAgeVisuals` bağımlılık silme sırası düzeltildi.
+- [x] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):** *(7.24 Çoklu Çağ Sistemi ile birleştirildi — birlikte yapılacak.)*
 - [x] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
   - `MinimapUI.UpdatePathLines()` içinde `SelectionManager.Routes` okunarak `Shift + Sağ Tık` çoklu rotalarının tüm bacakları ve her ara/son waypoint elmas noktası Minimap'te anlık çiziliyor.
   - `WaypointPathView` dinamik havuz genişletme (`1200` dash / `64` marker) + uzun rotalarda uyarlanabilir adım aralığı (`effectiveSpacing`) ile tüm rotayı tıklandığı anda eksiksiz çiziyor.
-- [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda):**
-  - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil).
+- [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda — EN SON YAPILACAK):**
+  - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil). *(Planlanan sıra: en son)*
 
 ---
 
@@ -247,9 +245,9 @@
 
 > **📌 Can İçin Koordinasyon Notu:** Laya ve MCP karar mimarisi üzerinde geliştirme yapmaya başlamadan önce tasarım ve önceden tanımlı durumlar (predefined states) konusunda **Arda'ya danışılması tavsiye edilir**. Aşağıdaki yapı, MCP/AI tarafında nihai (ultimate) olarak kurulması gereken mimariyi özetler.
 
-- [ ] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — Önce Arda'ya Sorulmalı):**
+- [ ] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — ✅ ARDA ONAYLADI):**
   - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) belirlenip sisteme eklenmesi.
-  - Taslak hazır (Can): evreler EARLY_ECONOMY, UNDER_ATTACK, ARMY_ADVANTAGE, ENEMY_ARMY_DESTROYED, EXPAND; başlıklar Üretim/İşçi/Ordu — Arda'nın onayı bekleniyor.
+  - Taslak (Can): evreler `EARLY_ECONOMY`, `UNDER_ATTACK`, `ARMY_ADVANTAGE`, `ENEMY_ARMY_DESTROYED`, `EXPAND`; başlıklar `Üretim/İşçi/Ordu` — **Arda onayladı (2026-11-27), Can uygulamaya geçebilir.**
 - [x] **9.2. Ultimate MCP & Laya Hibrit Karar Mimarisi — MCP Kısmında Ne Yapılmalı? (Can İçin Nihai Mimari):**
   - Yapıldı (Can, batch G): yorumlanmış durum (phase, ordu gücü/oranı, görünen düşman köylüsü, düşman TC canı, kaynak fazlası, son olaylar), kural tabanlı 5 evre, stratejik hamleler (RAID_ENEMY_VILLAGERS, ATTACK_TOWN_CENTER, EXPAND_TERRITORY, SHIFT_TO_ECONOMY), legal + soft mask, strateji ilkeleri + few-shot, temperature 0.
   - Laya: LeJEPA kodlayıcı (ai/laya/laya_train.py → laya.pt, CPU ~30 sn), move_book.json (1000 llama3.1:8b öğretimi), 3 başlık kNN oylama (~0.4 ms), güven ≥0.6 / yenilik <0.25 eşiği, düşük güvende LLM'e en yakın örneklerle eskalasyon, oyunda T ile öğretme, panelde Laya anında + LLM arka planda.
