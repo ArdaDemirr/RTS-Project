@@ -72,9 +72,8 @@
 ### 🔊 6. Ses, Müzik & Seslendirme (Arda'ya Özel)
 - [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda — Zaman olursa yapılacak):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
-  - [x] Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine (17 bina) özel AoE2:DE seçim sesi eklenmesi (`Assets/_Project/Audio/SFX/AoE2/Buildings/`).
-  - [ ] Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
+- [x] **6.4. Binalara Özel Seçim Sesleri (Tamamlandı):**
+  - Her bina tipine (17 bina) özel AoE2:DE seçim sesi eklendi (`Assets/_Project/Audio/SFX/AoE2/Buildings/`).
 - [x] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Tamamlandı):**
   - `TacticalAlertService` üzerinden saldırı altında kalındığında AoE3 "Under Attack" uyarı sesinin (`under_attack_alert.ogg`) çalınması.
 - [x] **6.6. Teknoloji Araştırma Tamamlanma Sesinin Değiştirilmesi (Tamamlandı):**
