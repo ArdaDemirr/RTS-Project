@@ -10,7 +10,13 @@
 
 ## ⏳ Sırada Bekleyen Özellikler (Active Backlog)
 
+> **🧪 GEÇİCİ TEST COMMIT'İ NOTU (TEST SONRASI KALDIRILACAK):**
+> - Commit `ed4d633f` (`temp(test): 20k start resources, 200 pop cap, and all-buildings showcase [TEMP-TEST - REVERT AFTER TESTING]`) **yalnızca geçici Play Mode testi içindir** (`config.json` 20.000 başlangıç kaynağı + 36000sn Harika sayacı, `buildings.json` `town_center.pop_bonus: 200`, `map_childroom.unity` içindeki tüm binalar test demosu).
+> - **Testler bittikten sonra bu commit mutlaka geri alınacaktır (`git revert ed4d633f`);** geri alma sonrasında `buildings.json` içindeki `town_center.age: 3` (Çağ 3 inşa kilidi) kalıcı olarak korunmalıdır.
+
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
+- [ ] **1.11. Ana Menü & Oyun İçi Menü Ekranları (Can):**
+  - Ana menü, oyun içi menü vb. ekranlar Can tarafından yapılacak (sorun yok, takip amaçlı eklendi).
 - [x] **1.6. UI Okunabilirlik İyileştirmesi:** (Can)
   - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
   - Yapıldı: kuyruk, sayaç, sekme ve ipucu yazıları büyütüldü, stil korundu.
@@ -27,6 +33,15 @@
 ---
 
 ### 🎥 2. Kamera Sistemi Revizyonu (AoE3 Dinamik Eğim & Zoom)
+- [ ] **2.1. Kamera & Zoom Sistemi Dengelemesi (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - Daha önce listeye eklenen şekilde kamera ve zoom sistemi değiştirilerek dengeleme sağlanacak.
+  - Eski kameraya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
+  - Tamamlandığında **Can'a eskisi mi yenisi mi daha iyi olduğu sorulacak**.
+
+- [ ] **2.2. Doğal AoE Harita & Arazi Engebeleri (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - Haritada doğal engebeler/yükseltiler eklenerek harita doğal Age of Empires haritasına dönüştürülmeye çalışılacak.
+  - Beğenilmezse eski haritaya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
+  - Tamamlandığında **Can'a sorulacak**; olmazsa eskiye geri dönülecek.
 
 ---
 
