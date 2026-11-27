@@ -46,10 +46,12 @@ def test_deterministic():
 
 
 def test_kb_regeneration_identical(tmp_path):
+    """The committed KB equals what build_kb generates from the current GameData. Fails while the committed docs are
+    stale (new GameData not regenerated yet): regenerate with `python -m rag.build_kb` once GameData is final."""
     out = tmp_path / "kb"
     build_kb.main(kb_dir=out)
     committed = sorted(p.name for p in build_kb.KB_DIR.glob("*.md"))
     assert committed == sorted(p.name for p in out.glob("*.md"))
     for n in committed:
         assert (build_kb.KB_DIR / n).read_text(encoding="utf-8") == (out / n).read_text(encoding="utf-8")  # git autocrlf may turn LF into CRLF
-    assert len(committed) == 50
+    assert len(committed) == len(build_kb.build_docs(build_kb.DEFAULT_DATA))

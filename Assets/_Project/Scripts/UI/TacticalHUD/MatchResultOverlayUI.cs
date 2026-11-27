@@ -21,6 +21,7 @@ namespace Emberfront.UI.TacticalHUD
         private TextMeshProUGUI _statsTxt;
         private Button _replayBtn;
         private Button _quitBtn;
+        private Button _menuBtn;
         private bool _shown;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -96,9 +97,15 @@ namespace Emberfront.UI.TacticalHUD
             bool canReplay = !GameAuthority.IsOnline;
             if (_replayBtn != null)
             {
+                // offline: Tekrar Oyna | Ana Menü | Çık ; online: Ana Menü | Çık
                 _replayBtn.gameObject.SetActive(canReplay);
-                var qrt = (RectTransform)_quitBtn.transform;
-                qrt.anchoredPosition = canReplay ? new Vector2(96f, 26f) : new Vector2(0f, 26f);
+                var size = new Vector2(canReplay ? 132f : 174f, 46f);
+                ((RectTransform)_replayBtn.transform).sizeDelta = size;
+                ((RectTransform)_menuBtn.transform).sizeDelta = size;
+                ((RectTransform)_quitBtn.transform).sizeDelta = size;
+                ((RectTransform)_replayBtn.transform).anchoredPosition = new Vector2(-142f, 26f);
+                ((RectTransform)_menuBtn.transform).anchoredPosition = canReplay ? new Vector2(0f, 26f) : new Vector2(-96f, 26f);
+                ((RectTransform)_quitBtn.transform).anchoredPosition = canReplay ? new Vector2(142f, 26f) : new Vector2(96f, 26f);
             }
 
             _overlayRoot.transform.SetAsLastSibling();
@@ -204,6 +211,7 @@ namespace Emberfront.UI.TacticalHUD
             // Buttons ("Tekrar Oyna" & "Çık") using our crimson button2 style
             _replayBtn = CreateResultButton(card.transform, "ReplayBtn", "Tekrar Oyna", new Vector2(-96f, 26f), btnSprite, font, OnReplayClicked);
             _quitBtn = CreateResultButton(card.transform, "QuitBtn", "Çık", new Vector2(96f, 26f), btnSprite, font, OnQuitClicked);
+            _menuBtn = CreateResultButton(card.transform, "MainMenuBtn", "Ana Menü", new Vector2(0f, 26f), btnSprite, font, OnMainMenuClicked);
 
             _overlayRoot.SetActive(false);
         }
@@ -274,6 +282,13 @@ namespace Emberfront.UI.TacticalHUD
         {
             Time.timeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+
+        // shuts the network runner down first (if any), then opens the MainMenu scene
+        private static void OnMainMenuClicked()
+        {
+            Time.timeScale = 1f;
+            Emberfront.Network.Bootstrap.NetworkBootstrap.ReturnToMainMenu();
         }
 
         private static void OnQuitClicked()

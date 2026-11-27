@@ -18,6 +18,10 @@ namespace Emberfront.Network.Sync
             public ulong Techs;   // researched techs: bit i = TechIds()[i] (up to 64 techs)
             public int Stone;
             public NetworkBool AutoReseed;
+            // Cami area heal (MosqueHealService): host cooldown left, casts so far + last cast point (clients replay the VFX)
+            public float HealCooldown;
+            public int HealCasts;
+            public UnityEngine.Vector3 HealCenter;
         }
 
         public struct Result : INetworkStruct
@@ -39,6 +43,8 @@ namespace Emberfront.Network.Sync
         [Networked] public int WonderOwner { get; set; }          // 0 = no Wonder countdown, else PlayerSlot + 1 of the leading one
         [Networked] public float WonderRemaining { get; set; }    // seconds left on that countdown (host value)
 
+        int _healSeen1 = -1, _healSeen2 = -1;   // client: last replicated heal cast counter per player (-1 = not synced yet)
+
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
@@ -55,6 +61,8 @@ namespace Emberfront.Network.Sync
             if (HasStateAuthority) return;
             Apply(PlayerSlot.P1, P1);
             Apply(PlayerSlot.P2, P2);
+            ApplyHeal(PlayerSlot.P1, P1, ref _healSeen1);
+            ApplyHeal(PlayerSlot.P2, P2, ref _healSeen2);
             var mc = MatchController.Instance;
             if (mc != null) { mc.NetworkElapsed = Elapsed; mc.ApplyNetworkWonder(WonderOwner <= 0 ? PlayerSlot.None : (PlayerSlot)(WonderOwner - 1), WonderRemaining); }
             var m = Match;
@@ -78,12 +86,30 @@ namespace Emberfront.Network.Sync
         static Economy Read(PlayerSlot slot)
         {
             var p = PlayerState.Get(slot);
+            var heal = MosqueHealService.Instance;
             return new Economy
             {
                 Wood = p.Resources.Wood, Food = p.Resources.Food, Gold = p.Resources.Gold, Stone = p.Resources.Stone,
                 Population = p.Population, PopCap = p.PopCap, Age = p.Age, Techs = TechMask(p),
-                AutoReseed = p.AutoReseedFarms
+                AutoReseed = p.AutoReseedFarms,
+                HealCooldown = heal != null ? heal.GetRemainingCooldown(slot) : 0f,
+                HealCasts = heal != null ? heal.GetCastCount(slot) : 0,
+                HealCenter = heal != null ? heal.GetLastCastCenter(slot) : UnityEngine.Vector3.zero
             };
+        }
+
+        // client: cooldown for the owner's [Q] slot + replay of new casts (ring, crosses, sound); the host already healed.
+        // The first value only records the counter, so a late join does not replay an old cast.
+        static void ApplyHeal(PlayerSlot slot, Economy e, ref int seen)
+        {
+            if (e.Age == 0) return;   // nothing written by the host yet
+            var heal = MosqueHealService.Instance;
+            if (heal == null && (e.HealCooldown > 0f || e.HealCasts != seen)) heal = MosqueHealService.EnsureExists();
+            if (heal != null) heal.ApplyNetworkCooldown(slot, e.HealCooldown);
+            if (seen < 0) { seen = e.HealCasts; return; }
+            if (e.HealCasts == seen) return;
+            seen = e.HealCasts;
+            if (heal != null) heal.PlayRemoteCast(slot, e.HealCenter);
         }
 
         static void Apply(PlayerSlot slot, Economy e)

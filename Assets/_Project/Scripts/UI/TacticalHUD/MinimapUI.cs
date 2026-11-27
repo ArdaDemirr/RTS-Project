@@ -1187,8 +1187,19 @@ namespace Emberfront.UI.TacticalHUD
 
         private readonly List<Image> _waypointMarkerPool = new List<Image>();
         private int _activeWaypointMarkerCount;
-        private readonly Dictionary<string, (Vector3 sum, int n, List<Vector3> pts)> _minimapRouteGroups =
-            new Dictionary<string, (Vector3, int, List<Vector3>)>();
+        /// <summary>
+        /// Groups units sharing a queued route: point count + first/last point (0.1 m grid). A value tuple, so building
+        /// the key every frame for every selected unit allocates nothing (it used to concatenate a string).
+        /// </summary>
+        public static (int count, int lastX, int lastZ, int firstX, int firstZ) RouteGroupKey(List<Vector3> pts)
+        {
+            var last = pts[pts.Count - 1];
+            return (pts.Count, Mathf.RoundToInt(last.x * 10f), Mathf.RoundToInt(last.z * 10f),
+                    Mathf.RoundToInt(pts[0].x * 10f), Mathf.RoundToInt(pts[0].z * 10f));
+        }
+
+        private readonly Dictionary<(int count, int lastX, int lastZ, int firstX, int firstZ), (Vector3 sum, int n, List<Vector3> pts)> _minimapRouteGroups =
+            new Dictionary<(int, int, int, int, int), (Vector3, int, List<Vector3>)>();
 
         private Image GetWaypointMarker()
         {
@@ -1272,9 +1283,7 @@ namespace Emberfront.UI.TacticalHUD
                 if (queuedRoute != null && queuedRoute.Queued && queuedRoute.Points.Count > 0)
                 {
                     var pts = queuedRoute.Points;
-                    var last = pts[pts.Count - 1];
-                    string key = pts.Count + ":" + Mathf.RoundToInt(last.x * 10f) + ":" + Mathf.RoundToInt(last.z * 10f) + ":" +
-                                 Mathf.RoundToInt(pts[0].x * 10f) + ":" + Mathf.RoundToInt(pts[0].z * 10f);
+                    var key = RouteGroupKey(pts);
                     if (_minimapRouteGroups.TryGetValue(key, out var grp))
                         _minimapRouteGroups[key] = (grp.sum + u.transform.position, grp.n + 1, grp.pts);
                     else

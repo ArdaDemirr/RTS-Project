@@ -15,7 +15,7 @@
     { "id": "barracks", "name": "Barracks", "cost": { "wood": 175 }, "hp": 1200, "armor": 1,
       "hp_by_age": [1200, 1500, 1800, 2100], "armor_by_age": [1, 1, 2, 3], "build_time": 35, "size": [5, 5],
       "pop_bonus": 0, "requires": ["town_center"], "age": 1, "trains": ["spearman", "swordsman"],
-      "researches": ["supplies", "arson", "squires", "infantry_breastplate"],
+      "researches": ["iron_weapons", "supplies", "arson", "squires", "infantry_breastplate"],
       "dropoff": [], "vision": 28,
       "description": "Trains infantry (Spearman in Age I, Swordsman in Age II) and researches infantry logistics and tactics." },
     { "id": "archery_range", "name": "Archery Range", "cost": { "wood": 175 }, "hp": 1500, "armor": 1,

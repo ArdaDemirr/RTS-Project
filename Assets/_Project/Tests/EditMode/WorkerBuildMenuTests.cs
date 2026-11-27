@@ -49,7 +49,7 @@ namespace Emberfront.Tests.EditMode
             _prevBpm = BuildingPlacementManager.Instance;
             _bpm = New("Test_BPM").AddComponent<BuildingPlacementManager>();
             bpmProp.SetValue(null, _bpm);
-            _bpm.SetupFinalBuildingCatalog();   // the same catalog the scene was baked from (incl. farm=C, stable=S)
+            _bpm.SetupFinalBuildingCatalog();   // the same catalog the scene was baked from (incl. farm=A, stable=E)
 
             _grid = New("Test_ActionGrid").AddComponent<ActionGridUI>();
             _hotkeys = new TextMeshProUGUI[12]; _titles = new TextMeshProUGUI[12]; _costs = new TextMeshProUGUI[12];
@@ -89,22 +89,22 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void EconomyTab_ShowsFarm_OnC_WithJsonCost()
+        public void EconomyTab_ShowsFarm_OnA_WithJsonCost()
         {
             _grid.SetWorkerTab(0);
             int i = SlotOf("Çiftlik");
             Assert.GreaterOrEqual(i, 0, "Farm (Çiftlik) missing from the Ekonomi page");
-            Assert.AreEqual("[C]", _hotkeys[i].text);
+            Assert.AreEqual("[A]", _hotkeys[i].text);
             StringAssert.Contains("60 Odun", _costs[i].text);
         }
 
         [Test]
-        public void MilitaryTab_ShowsStable_OnS_WithJsonCost()
+        public void MilitaryTab_ShowsStable_OnE_WithJsonCost()
         {
             _grid.SetWorkerTab(1);
             int i = SlotOf("Ahır");
             Assert.GreaterOrEqual(i, 0, "Stable (Ahır) missing from the Askeri page");
-            Assert.AreEqual("[S]", _hotkeys[i].text);
+            Assert.AreEqual("[E]", _hotkeys[i].text);
             StringAssert.Contains("175 Odun", _costs[i].text);
         }
 
@@ -126,7 +126,7 @@ namespace Emberfront.Tests.EditMode
 
             var data = StableSlot();
             Assert.IsFalse(data.IsEnabled, "stable needs Age 2 and a completed barracks");
-            Assert.AreEqual("S", data.HotkeyText);
+            Assert.AreEqual("E", data.HotkeyText);
 
             var unfinished = New("Test_Barracks_Site").AddComponent<Building>();
             unfinished.Initialize("barracks", "Barracks", 1200, new Vector2Int(5, 5));
@@ -138,7 +138,7 @@ namespace Emberfront.Tests.EditMode
             typeof(Building).GetField("isConstructed", Priv).SetValue(unfinished, true);
             data = StableSlot();
             Assert.IsTrue(data.IsEnabled, "stable is clickable once player is Age 2 and a barracks is finished");
-            Assert.AreEqual("S", data.HotkeyText);
+            Assert.AreEqual("E", data.HotkeyText);
         }
 
         [Test]

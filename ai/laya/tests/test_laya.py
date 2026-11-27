@@ -217,6 +217,16 @@ def test_head_to_plan_mapping():
     assert validate_plan(plan) is None and len(plan["actions"]) == 3
 
 
+def test_production_respects_the_unit_age():
+    """GameData ages: the swordsman and the archer need Age II, so Laya never orders them in Age I."""
+    s = fx("enemy_army_destroyed")  # Age II, barracks + archery range, no enemy cavalry
+    assert to_action("production", "TRAIN_SOLDIER", Ctx(s))["unit_type"] == "swordsman"
+    s["tech"] = {"age": 1, "researched": [], "researching": []}
+    ctx = Ctx(s)
+    assert to_action("production", "TRAIN_SOLDIER", ctx)["unit_type"] == "spearman"  # Age I soldier
+    assert legal_mask(ctx)["production"]["TRAIN_ARCHER"] is False  # archery range alone is not enough in Age I
+
+
 def test_rule_teacher_is_always_legal():
     for s in states.generate(200, seed=41):
         ctx = Ctx(s)

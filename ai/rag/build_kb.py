@@ -7,12 +7,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KB_DIR = HERE / "kb"
 DEFAULT_DATA = HERE.parent.parent / "Assets" / "_Project" / "Resources" / "GameData"
+# The Mosque (Cami = the church building) area heal is a building ability, not GameData: its numbers are the constants
+# of this Unity script, read from the source so the KB follows the code.
+MOSQUE_HEAL_CS = HERE.parent.parent / "Assets" / "_Project" / "Scripts" / "Gameplay" / "Building" / "MosqueHealService.cs"
+ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V"}
+AGE_ERA = {1: "Dark Age", 2: "Feudal Age", 3: "Castle Age", 4: "Imperial Age"}  # as in the age techs' descriptions
 
 
 def _load(data_dir: Path, name: str) -> dict:
@@ -31,6 +37,88 @@ def _join(items) -> str:
     return ", ".join(items) if items else "none"
 
 
+def _age(n) -> str:
+    n = int(n)
+    return f"Age {ROMAN.get(n, n)}"
+
+
+def _who(e: dict, names: dict) -> str:
+    """Who an effect applies to: unit ids (by name), armor classes, or one building / all buildings."""
+    if e.get("units"):
+        return _join(names.get(x, x) for x in e["units"])
+    if e.get("classes"):
+        return _join(f"{c} units" for c in e["classes"])
+    b = e.get("building")
+    if b == "all":
+        return "all buildings"
+    if b:
+        return f"the {names.get(b, b)}"
+    return "units"
+
+
+def _pct(v) -> str:
+    """A multiplier as a change: 1.15 -> '+15%', 4.0 -> 'x4'."""
+    v = float(v)
+    if v >= 2:
+        return f"x{v:g}"
+    return f"{(v - 1) * 100:+.0f}%"
+
+
+def _effect(e: dict, names: dict) -> str:
+    """One tech effect as readable text. Every type gets a sentence; an unknown type falls back to its own fields,
+    so no effect (and no tech) silently disappears from the KB."""
+    k, v = e["type"], e.get("value")
+    who = _who(e, names)
+    known = {
+        "set_age": lambda: f"advances to {_age(v)}",
+        "unlock_units": lambda: "unlocks " + _join(names.get(x, x) for x in e.get("units", [])),
+        "vision_bonus": lambda: f"+{v:g} vision for {who}",
+        "damage_bonus": lambda: f"+{v:g} attack damage for {who}" + (" (melee only)" if e.get("melee_only") else ""),
+        "unit_damage_bonus": lambda: f"+{v:g} attack damage for {who}",
+        "range_bonus": lambda: f"+{v:g} m range for {who}",
+        "armor_bonus": lambda: f"+{v:g} armor for {who}",
+        "carry_bonus": lambda: f"workers carry +{v:g} resources per trip",
+        "speed_multiplier": lambda: f"{who} move {_pct(v)} faster",
+        "worker_hp_bonus": lambda: f"workers get +{v:g} HP",
+        "worker_damage_bonus": lambda: f"workers get +{v:g} attack damage",
+        "farm_food_bonus": lambda: f"every farm holds +{v:g} more food",
+        "gather_multiplier": lambda: f"workers gather {e.get('resource', 'resources')} {_pct(v)} faster",
+        "market_fee_discount": lambda: f"Market trades are {v:g} gold better per trade (buy cheaper, sell higher)",
+        "unit_cost_food_discount": lambda: f"{who} cost {v:g} less food",
+        "building_damage_bonus": lambda: f"{who} deal +{v:g} damage to buildings",
+        "unit_hp_multiplier": lambda: f"{who} get {_pct(v)} max HP",
+        "unit_hp_bonus": lambda: f"{who} get +{v:g} HP",
+        "attack_speed_multiplier": lambda: f"{who} attack {_pct(v)} faster",
+        "vs_spearman_bonus": lambda: f"{who} deal +{v:g} damage against Spearmen",
+        "garrison_heal_multiplier": lambda: f"units garrisoned in buildings heal {_pct(v)} as fast",
+        "build_speed_multiplier": lambda: f"workers construct buildings {_pct(v)} faster",
+        "train_speed_multiplier": lambda: f"military units train {_pct(v)} faster",
+        "building_hp_multiplier": lambda: f"all buildings get {_pct(v)} HP",
+        "building_hp_bonus": lambda: f"+{v:g} HP for {who}",
+        "building_armor_bonus": lambda: f"+{v:g} armor for {who}",
+        "building_attack_bonus": lambda: f"+{v:g} attack damage for {who}",
+        "building_range_bonus": lambda: f"+{v:g} m range for {who}",
+    }
+    if k in known:
+        return known[k]()
+    extra = ", ".join(f"{f} {val}" for f, val in sorted(e.items()) if f not in ("type", "value"))
+    return f"{k.replace('_', ' ')} {v}" + (f" ({extra})" if extra else "")
+
+
+def _mosque_heal() -> dict:
+    """Constants of the Mosque area heal from MosqueHealService.cs (fallback: the values at the time of writing)."""
+    vals = {"RadiusMeters": 12.0, "DurationSeconds": 2.0, "CooldownSeconds": 25.0, "TotalHealAmount": 80, "GoldCost": 75}
+    try:
+        src = MOSQUE_HEAL_CS.read_text(encoding="utf-8-sig")
+        for name in vals:
+            m = re.search(rf"const\s+\w+\s+{name}\s*=\s*([\d.]+)f?\s*;", src)
+            if m:
+                vals[name] = float(m.group(1))
+    except OSError:
+        pass
+    return {k: (int(v) if float(v).is_integer() else v) for k, v in vals.items()}
+
+
 def _doc(source_id: str, kind: str, title: str, body: str) -> str:
     return f"---\nsource_id: {source_id}\ntype: {kind}\ntitle: {title}\n---\n{body.strip()}\n"
 
@@ -45,16 +133,24 @@ def _describe(b: dict, res: dict) -> str:
     return b["description"]
 
 
-def _defence_text(buildings) -> str:
+def _defence_text(buildings, units) -> str:
     """One line on defensive buildings (towers shoot arrows) for the counters rule doc."""
     armed = [b for b in buildings if (b.get("attack") or {}).get("damage", 0) > 0]
     if not armed:
         return ""
     parts = _join(f"{b['name']} ({b['attack']['damage']} damage every {b['attack']['interval']} s, "
                   f"{b['attack']['range']} m range)" for b in armed)
+    tower = next((b for b in buildings if b["id"] == "watch_tower"), None)
+    archer = next((u for u in units if u["id"] == "archer"), None)
+    outrange = ""
+    if tower and archer and (tower.get("attack") or {}).get("range"):
+        tr, ar = tower["attack"]["range"], archer["range"]
+        outrange = (f"; archers ({ar:g} m range) are outranged by a watch tower ({tr:g} m)" if ar < tr else
+                    f"; archers ({ar:g} m range) can shoot a watch tower ({tr:g} m) from outside its reach" if ar > tr else
+                    f"; archers and a watch tower have the same range ({ar:g} m)")
     return ("Tower defence: defensive buildings shoot arrows at the nearest enemy unit in range once completed: "
             + parts + ". A watch tower beats one or two early infantry but loses to 5+ cavalry or to swordsmen "
-            "(the siege role, double damage vs buildings); archers (9 m range) are outranged by a watch tower.\n")
+            "(the siege role, double damage vs buildings)" + outrange + ".\n")
 
 
 def build_docs(data_dir: Path) -> dict[str, str]:
@@ -72,7 +168,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
             o["name"] for o in units if u["armor_class"] in o["strengths"] or u["id"] in o["strengths"]
         )
         body = (
-            f"{u['name']} is an Age {u['age']} {u['armor_class']} unit trained at the {names[u['trained_at']]}. "
+            f"{u['name']} is an {_age(u['age'])} {u['armor_class']} unit trained at the {names[u['trained_at']]}. "
             f"{u['description']}\n"
             f"Cost: {_cost(u['cost'])}. Population: {u['pop']}. Train time: {u['train_time']} s.\n"
             f"Stats: {u['hp']} HP, {u['damage']} damage, {u['armor']} armor, speed {u['speed']}, "
@@ -82,12 +178,13 @@ def build_docs(data_dir: Path) -> dict[str, str]:
             f"Counters: to beat {u['name']}, use {_join(countered_by) if countered_by else 'any combat unit'}."
         )
         if u["age"] > 1:
-            body += "\nRequirement: Age II must be researched first."
+            body += f"\nRequirement: {_age(u['age'])} must be researched first (it cannot be trained before that)."
         docs[f"unit_{u['id']}"] = _doc(f"unit_{u['id']}", "unit", u["name"], body)
 
     for b in buildings:
         body = (
-            f"{b['name']} is an Age {b['age']} building. {_describe(b, res)}\n"
+            f"{b['name']}{' (in the game: Mosque, Turkish Cami)' if b['id'] == 'church' else ''} is an "
+            f"{_age(b['age'])} building. {_describe(b, res)}\n"
             f"Cost: {_cost(b['cost'])}. HP: {b['hp']}. Build time: {b['build_time']} s.\n"
             f"Population bonus: +{b['pop_bonus']}.\n"
             f"Requires: {_join(names[r] for r in b['requires'])}.\n"
@@ -95,6 +192,17 @@ def build_docs(data_dir: Path) -> dict[str, str]:
             f"Researches: {_join(names[t] for t in b['researches'])}.\n"
             f"Resource drop-off: {_join(b['dropoff'])}."
         )
+        if b["age"] > 1:
+            body += f"\nAge requirement: it can only be built in {_age(b['age'])} or later."
+        if b.get("build_limit"):
+            body += f"\nBuild limit: at most {b['build_limit']} per player."
+        if b["id"] == "church":
+            h = _mosque_heal()
+            body += (f"\nIn the game this building is the Mosque (Turkish: Cami). Area heal ability (Şifa Duası, hotkey Q): "
+                     f"costs {h['GoldCost']} gold, heals every friendly living unit inside a {h['RadiusMeters']} m circle "
+                     f"chosen by the player for a total of +{h['TotalHealAmount']} HP over {h['DurationSeconds']} s, then "
+                     f"has a {h['CooldownSeconds']} s cooldown. The Mosque must be finished; it is cast by the player "
+                     "(the AI Commander has no heal action).")
         atk = b.get("attack") or {}
         if atk.get("damage", 0) > 0 and atk.get("range", 0) > 0 and atk.get("interval", 0) > 0:
             body += (
@@ -106,28 +214,9 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         docs[f"building_{b['id']}"] = _doc(f"building_{b['id']}", "building", b["name"], body)
 
     for t in techs:
-        eff = []
-        for e in t["effects"]:
-            k = e["type"]
-            if k == "set_age":
-                eff.append(f"advances to Age {'II' if e['value'] == 2 else e['value']}")
-            elif k == "unlock_units":
-                eff.append("unlocks " + _join(names[x] for x in e["units"]))
-            elif k == "building_hp_bonus":
-                eff.append(f"+{e['value']} HP for the {names[e['building']]}")
-            elif k == "vision_bonus":
-                eff.append(f"+{e['value']} vision for the {names[e['building']]}")
-            elif k == "damage_bonus":
-                who = e.get("units") or e.get("classes")
-                eff.append(f"+{e['value']} damage for {_join(who)}" + (" (melee only)" if e.get("melee_only") else ""))
-            elif k == "range_bonus":
-                eff.append(f"+{e['value']} range for {_join(e['units'])}")
-            elif k == "carry_bonus":
-                eff.append(f"workers carry +{e['value']} resources")
-            elif k == "speed_multiplier":
-                eff.append(f"{_join(e['units'])} move x{e['value']} speed")
-        prereq = [names[r] for r in t["requires"]]
-        age = "Age II" if t["requires_age"] == 2 else "Age I"
+        eff = [_effect(e, names) for e in t["effects"]]
+        prereq = [names.get(r, r) for r in t["requires"]]
+        age = _age(t["requires_age"])
         where = names[t["researched_at"]]
         body = (
             f"{t['name']} is a technology researched at the {where}. {t['description']}\n"
@@ -149,7 +238,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Combat is rock-paper-scissors. Spearmen counter cavalry and knights (double damage). Archers and "
         "riflemen beat spearmen and swordsmen from range. Cavalry and knights beat archers and workers but "
         "lose to spearmen. Swordsmen deal double damage to buildings.\n"
-        + _defence_text(buildings) +
+        + _defence_text(buildings, units) +
         "Damage multipliers by attacker (from combat data):\n" + "\n".join(lines) + "\n"
         f"Armor classes: {_join(combat['armor_classes'])}.\nDamage formula: {combat['damage_formula']}."))
 
@@ -174,12 +263,17 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"Resource nodes:\n{nodes}\n"
         f"Population cap: {pop_text}; the maximum "
         f"population is {m['max_population']}. To get more population, build Houses ({_cost(house['cost'])}) before the "
-        "cap blocks training. Cavalry use 2 pop, Knights 3.\n"
+        "cap blocks training. Units that use more than 1 population: "
+        + _join(f"{u['name']} {u['pop']}" for u in units if u["pop"] > 1) + ".\n"
         f"Production queues hold up to {m['queue_max_items']} items."))
 
     uv = sorted(units, key=lambda u: (u["vision"], u["id"]))
     bv = {x["id"]: x["vision"] for x in buildings}
-    tc_bonus = sum(e["value"] for t in techs for e in t["effects"] if e["type"] == "vision_bonus" and e["building"] == "town_center")
+    tc_bonus = [(t, e["value"]) for t in techs if t["id"].startswith("age_") for e in t["effects"]
+                if e["type"] == "vision_bonus" and e.get("building") == "town_center"]
+    tc_text = ", ".join(f"{t['name']} +{v:g}" for t, v in tc_bonus) or "no age bonus"
+    all_vision = [f"{t['name']} +{e['value']:g}" for t in techs for e in t["effects"]
+                  if e["type"] == "vision_bonus" and e.get("building") == "all"]
     docs["rule_fog_of_war"] = _doc("rule_fog_of_war", "rule", "Fog of war and vision", (
         "The map is hidden by fog of war (vision, line of sight, scouting). Each cell is in one of three states: "
         "unexplored (black), explored but not visible (grey veil, remembered terrain only; enemy units there are "
@@ -190,7 +284,8 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"The units with the longest sight are {uv[-1]['name']} ({uv[-1]['vision']}) and {uv[-2]['name']} ({uv[-2]['vision']}); "
         f"Workers see {next(u for u in units if u['id'] == 'worker')['vision']}.\n"
         "Building vision: " + ", ".join(f"{b['name']} {b['vision']}" for b in sorted(buildings, key=lambda b: (-b["vision"], b["id"]))) + ". "
-        f"The Town Center sees {bv['town_center']} (Age II adds +{tc_bonus}), so it spots attackers far before they arrive.\n"
+        f"The Town Center sees {bv['town_center']} (each age up adds vision: {tc_text}), so it spots attackers far before they arrive. "
+        + (f"Technologies that add vision to all buildings: {_join(all_vision)}.\n" if all_vision else "\n") +
         "Scouting with fast mounted units (Cavalry, Horse Archer, Horse Rifleman) reveals enemy positions. "
         "The AI Commander only knows what you currently see: enemies outside your vision are never listed."))
 
@@ -222,20 +317,38 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Town Center' (köylüleri binaya sok) is GARRISON worker into town_center; 'let them out and back to work' "
         "(tahliye et, işe dön) is UNGARRISON town_center with back_to_work true."))
 
-    age2 = next(t for t in techs if t["id"] == "age_2")
-    age2_units = [names[x] for e in age2["effects"] if e["type"] == "unlock_units" for x in e["units"]]
-    age2_buildings = [b["name"] for b in buildings if b["age"] > 1]
-    age2_techs = [t["name"] for t in techs if t["requires_age"] > 1]
-    docs["rule_ages"] = _doc("rule_ages", "rule", "Ages and advancing to Age II (Çağ atlama, Çağ II)", (
-        "The game has two ages. Everyone starts in Age I. How to advance (age up): research the Age II technology "
-        f"at the {names[age2['researched_at']]}: it costs {_cost(age2['cost'])}, takes {age2['time']} s and needs a "
-        f"finished {_join(names[r] for r in age2['requires'])}. There is no other way to change age, and there is no "
-        "Age III.\n"
-        f"Age II unlocks the units {_join(age2_units)}, the buildings {_join(age2_buildings)} and the technologies "
-        f"{_join(age2_techs)}. It also adds Town Center HP and vision. Everything else is available in Age I.\n"
-        "Typical timing: get a Barracks, keep training workers, save the food and gold, then research Age II while "
-        "the army holds; advancing too early with no army leaves the base open to a rush."))
+    age_techs = sorted((t for t in techs for e in t["effects"] if e["type"] == "set_age"),
+                       key=lambda t: next(e["value"] for e in t["effects"] if e["type"] == "set_age"))
+    max_age = max([1] + [int(e["value"]) for t in age_techs for e in t["effects"] if e["type"] == "set_age"])
+    steps, per_age = [], []
+    for t in age_techs:
+        n = int(next(e["value"] for e in t["effects"] if e["type"] == "set_age"))
+        need = _join([names.get(r, r) for r in t["requires"]])
+        steps.append(f"- {_age(n)} ({AGE_ERA.get(n, '')}): research '{t['name']}' at the {names[t['researched_at']]} "
+                     f"in {_age(t['requires_age'])}; costs {_cost(t['cost'])}, takes {t['time']} s, needs {need}.")
+    for n in range(1, max_age + 1):
+        un = [u["name"] for u in units if int(u["age"]) == n]
+        bn = [b["name"] + (" (Cami)" if b["id"] == "church" else "") for b in buildings if int(b["age"]) == n]
+        tn = [t["name"] for t in techs if int(t["requires_age"]) == n and t not in age_techs]
+        per_age.append(f"- {_age(n)}: units {_join(un)}; buildings {_join(bn)}; technologies {_join(tn)}.")
+    tc = next((b for b in buildings if b["id"] == "town_center"), None)
+    hp_line = ""
+    if tc and tc.get("hp_by_age"):
+        hp_line = (f"Every age up also strengthens all buildings (HP and armor per age, e.g. Town Center HP "
+                   f"{' / '.join(str(x) for x in tc['hp_by_age'])} in {' / '.join(_age(i + 1) for i in range(len(tc['hp_by_age'])))}) "
+                   "and units get stronger base stats per age.\n")
+    docs["rule_ages"] = _doc("rule_ages", "rule",
+                             "Ages and advancing (Çağ atlama: Çağ I, Çağ II, Çağ III, Çağ IV)", (
+        f"The game has {max_age} ages: " + ", ".join(f"{_age(n)} ({AGE_ERA.get(n, '')})" for n in range(1, max_age + 1))
+        + ". Everyone starts in Age I. Ages go up one at a time, only by researching the next age technology at the "
+        f"Town Center; there is no other way to change age and nothing after {_age(max_age)}.\n"
+        "How to advance (age up):\n" + "\n".join(steps) + "\n"
+        "What each age unlocks (anything needs its age or a later one):\n" + "\n".join(per_age) + "\n"
+        + hp_line +
+        "Typical timing: get a Barracks, keep training workers, save the food and gold, then research the next age "
+        "while the army holds; advancing too early with no army leaves the base open to a rush."))
 
+    market = next(b for b in buildings if b["id"] == "market")
     docs["rule_market"] = _doc("rule_market", "rule", "Market trade (Pazar, takas, alım satım)", (
         "A finished Market lets the player trade food, wood and stone against gold, in bundles of 100. "
         "Buy: pay gold, get 100 of the resource (starts at 120 gold). Sell: give 100 of the resource, get gold "
@@ -243,8 +356,10 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "(buy price stays between 50 and 250, sell price between 25 and 200), so trading a lot gets expensive. "
         "Gold itself cannot be bought or sold, and one resource cannot be swapped directly for another (food to "
         "stone is two trades: sell food for gold, then buy stone with gold).\n"
-        "The Market (100 wood, Age I) also researches the economy upgrades: "
-        + _join(names[t] for t in next(b for b in buildings if b["id"] == "market")["researches"]) + ".\n"
+        f"The Market ({_cost(market['cost'])}, {_age(market['age'])}"
+        + (f", at most {market['build_limit']} per player" if market.get("build_limit") else "")
+        + ") also researches the economy upgrades: "
+        + _join(names[t] for t in market["researches"]) + ".\n"
         "The trade is done by the player at the Market; the AI Commander can advise when to trade but has no "
         "trade action."))
 

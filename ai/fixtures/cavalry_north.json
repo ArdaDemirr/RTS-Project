@@ -21,20 +21,12 @@
       ]
     },
     {
-      "unit_id": "archer",
-      "count": 3,
-      "avg_hp_pct": 87,
+      "unit_id": "spearman",
+      "count": 5,
+      "avg_hp_pct": 95,
       "zones": [
         "south_east",
         "east"
-      ]
-    },
-    {
-      "unit_id": "spearman",
-      "count": 2,
-      "avg_hp_pct": 100,
-      "zones": [
-        "south_east"
       ]
     }
   ],
@@ -55,7 +47,7 @@
   "tech": {
     "age": 1,
     "researched": [
-      "wheelbarrow"
+      "loom"
     ],
     "researching": []
   },

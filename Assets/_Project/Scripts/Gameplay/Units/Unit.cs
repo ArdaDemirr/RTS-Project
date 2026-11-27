@@ -308,17 +308,21 @@ namespace Emberfront.Gameplay
                 ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, ageHp)
                 : 0;
             int targetMax = ageHp + techHp;
-            int delta = targetMax - maxHp;
-            maxHp = targetMax;
-            if (delta > 0)
+            // online client: max and current HP come from the host (UnitNetSync); raising them here made the next sync look like a hit
+            if (OwnsHpLocally)
             {
-                currentHp = Mathf.Min(maxHp, currentHp + delta);
+                int delta = targetMax - maxHp;
+                maxHp = targetMax;
+                if (delta > 0)
+                {
+                    currentHp = Mathf.Min(maxHp, currentHp + delta);
+                }
+                else
+                {
+                    currentHp = Mathf.Clamp(currentHp, 1, maxHp);
+                }
+                OnHpChanged?.Invoke(currentHp, maxHp);
             }
-            else
-            {
-                currentHp = Mathf.Clamp(currentHp, 1, maxHp);
-            }
-            OnHpChanged?.Invoke(currentHp, maxHp);
 
             attackDamage = def.GetDamageForAge(currentAge);
             armor = def.GetArmorForAge(currentAge);
@@ -477,6 +481,28 @@ namespace Emberfront.Gameplay
             }
         }
 
+        /// <summary>
+        /// True on the host / offline. An online client never changes unit HP for age-ups or HP techs: the host's max and
+        /// current HP arrive through UnitNetSync (a local raise made the next sync look like damage: hit anim + alert).
+        /// </summary>
+        public static bool OwnsHpLocally => GameAuthority.IsAuthority;
+
+        /// <summary>
+        /// Client rule (UnitNetSync): a replicated HP change is applied silently (no hit / heal reaction) on the first sync
+        /// or when the host's max HP changed in the same snapshot (age-up / HP tech), unless it is a death.
+        /// </summary>
+        public static bool IsSilentReplicatedHpChange(bool firstSync, bool maxHpChanged, int replicatedHp) =>
+            replicatedHp > 0 && (firstSync || maxHpChanged);
+
+        /// <summary>Client replication path: set the host's max and current HP without damage/heal events or animations.</summary>
+        public void ApplyReplicatedHp(int newMaxHp, int newHp)
+        {
+            if (IsDead) return;
+            if (newMaxHp > 0) maxHp = newMaxHp;
+            currentHp = Mathf.Clamp(newHp, 0, maxHp);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
+
         public void Heal(int amount)
         {
             if (IsDead) return;
@@ -486,7 +512,7 @@ namespace Emberfront.Gameplay
 
         public void ApplyMaxHpBonus(int bonus)
         {
-            if (IsDead || bonus <= 0) return;
+            if (IsDead || bonus <= 0 || !OwnsHpLocally) return;   // client: host replicates the new max/current HP
             maxHp += bonus;
             currentHp = Mathf.Min(maxHp, currentHp + bonus);
             OnHpChanged?.Invoke(currentHp, maxHp);

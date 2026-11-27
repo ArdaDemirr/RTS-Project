@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from rag.turkish import STEMS, fold
 
-from .rules import TR_NAME, tables
+from .rules import TR_ALIASES, TR_NAME, tables
 
 RESOURCE_WORDS = {"food", "wood", "gold", "stone", "yemek", "odun", "altin", "tas", "gida", "yiyecek", "kaynak",
                   "resource", "resources"}
@@ -106,6 +106,31 @@ _KIND_EN = {"any": "unit or building"}
 _WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?", re.UNICODE)
 
 
+# a word of a Turkish compound name that alone names nothing in the game ("ejderha süvarisi" is the Dragoon,
+# "ejderha" alone is a dragon): known only together with the rest of the name
+_NOT_ALONE = {"ejderha"}
+
+
+@lru_cache(maxsize=1)
+def _phrases() -> tuple[tuple[str, str], ...]:
+    """(first word, second word) of the folded two-word names (English and Turkish) of units, buildings, techs."""
+    units, buildings, techs = tables()
+    out = set()
+    for table in (units, buildings, techs):
+        for i, row in table.items():
+            for n in (i.replace("_", " "), row.get("name", ""), TR_NAME.get(i, ""), *TR_ALIASES.get(i, ())):
+                parts = fold(n.replace("-", " ")).split()
+                if len(parts) == 2:
+                    out.add((parts[0], parts[1]))
+    return tuple(sorted(out))
+
+
+def _known_phrase(mod: str, head: str) -> bool:
+    """`mod head` is a two-word game name, the second word maybe with a Turkish suffix ("ejderha süvarisini")."""
+    m, h = fold(mod), fold(head)
+    return any(a == m and h.startswith(b[:max(3, len(b) - 2)]) for a, b in _phrases())
+
+
 @lru_cache(maxsize=1)
 def vocabulary() -> dict[str, set[str]]:
     units, buildings, techs = tables()
@@ -119,8 +144,9 @@ def vocabulary() -> dict[str, set[str]]:
         for i, row in table.items():
             add(kind, i.replace("_", " "))
             add(kind, row.get("name", ""))
-            if i in TR_NAME:
-                add(kind, TR_NAME[i])
+            for tr_name in (TR_NAME.get(i), *TR_ALIASES.get(i, ())):
+                if tr_name:
+                    add(kind, " ".join(w for w in tr_name.split() if fold(w) not in _NOT_ALONE))
     by_word = {k: set(v) for k, v in out.items()}
     for stem, terms in STEMS.items():  # Turkish stems whose English terms name something of that kind
         t = set(terms.split())
@@ -132,17 +158,40 @@ def vocabulary() -> dict[str, set[str]]:
     return out
 
 
+@lru_cache(maxsize=1)
+def exact_only_words() -> frozenset[str]:
+    """Short (< 4 letters) tokens that come only from the English GameData ids / names ("man" and "saw" of "Two-Man
+    Saw", "log" of "Log Flume"). Prefix matching is for Turkish suffixes (okçuları, kışlada); for these English
+    fragments it would swallow unrelated words ("mancınık", "manzara", "logo"), so they match only as a whole word."""
+    units, buildings, techs = tables()
+    english = set()
+    for table in (units, buildings, techs):
+        for i, row in table.items():
+            english |= set(re.findall(r"[^\W_]+", fold(f"{i.replace('_', ' ')} {row.get('name', '')}")))
+    turkish = set().union(*GENERIC.values(), STEMS)
+    for i in TR_NAME:
+        turkish |= set(re.findall(r"[^\W_]+", fold(TR_NAME[i])))
+    for names in TR_ALIASES.values():
+        for n in names:
+            turkish |= set(re.findall(r"[^\W_]+", fold(n)))
+    return frozenset(w for w in english - turkish if len(w) < 4 and not w.isdigit())
+
+
+def vocab_matches(w: str, v: str) -> bool:
+    """`w` (folded) names the vocabulary word `v`: the whole word, an English plural, or (Turkish suffixes) a prefix."""
+    if w == v or w.rstrip("s") == v:
+        return True
+    if v in exact_only_words():
+        return w.split("'")[0] == v
+    return (len(v) >= 3 and w.startswith(v)) or (len(v) == 2 and w.startswith(v) and len(w) <= 5)
+
+
 def _known(word: str, kind: str) -> bool:
     w = fold(word)
-    w = re.sub(r"men$", "man", w)
+    forms = {w, re.sub(r"men$", "man", w)}  # "spearmen" -> "spearman", but "değirmen" stays itself too
     vocab = vocabulary()
     kinds = ("unit", "building") if kind == "any" else (kind,)
-    for k in kinds:
-        for v in vocab[k]:
-            if w == v or w.rstrip("s") == v or (len(v) >= 3 and w.startswith(v)) or (len(v) == 2 and w.startswith(v)
-                                                                                       and len(w) <= 5):
-                return True
-    return False
+    return any(vocab_matches(f, v) for f in forms for k in kinds for v in vocab[k])
 
 
 def _known_anywhere(word: str) -> bool:
@@ -217,6 +266,8 @@ def _tr_object(words, folded, i, kind) -> str | None:
     if kind == "any" and _game_word(head):
         return None
     mod = words[j - 1] if j > 0 and not _skip(words[j - 1], True) and not _not_a_noun(words[j - 1]) else None
+    if mod and _known_phrase(mod, head):
+        return None  # "ejderha süvarisi", "okçuluk alanı": a two-word game name
     if _known(head, kind):
         # a compound noun ("demir madeni", "savaş arabası") is only real if its modifier belongs to it too
         if mod and _COMPOUND.search(folded[j]) and not _known(mod, kind) and fold(mod) not in RESOURCE_WORDS \

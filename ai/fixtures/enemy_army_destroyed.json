@@ -15,7 +15,7 @@
     { "kind": "building", "def_id": "town_center", "count": 1, "zone": "north_east" }
   ],
   "enemy_town_center": { "hp_pct": 85, "zone": "north_east", "visible": true },
-  "tech": { "age": 1, "researched": ["wheelbarrow"], "researching": [] },
+  "tech": { "age": 2, "researched": ["age_2","wheelbarrow"], "researching": [] },
   "buildings": [
     { "def_id": "town_center", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },
     { "def_id": "barracks", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },

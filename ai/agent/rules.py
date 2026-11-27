@@ -18,15 +18,39 @@ from .config import gamedata_dir
 
 RES = ("food", "wood", "gold", "stone")
 TR_RES = {"food": "yemek", "wood": "odun", "gold": "altın", "stone": "taş"}
-TR_NAME = {  # Turkish names for the notes (id fallback)
-    "worker": "işçi", "spearman": "mızrakçı", "archer": "okçu", "cavalry": "süvari", "swordsman": "kılıçlı",
-    "knight": "şövalye", "rifleman": "tüfekçi", "horse_archer": "atlı okçu", "horse_rifleman": "atlı tüfekçi",
-    "town_center": "şehir merkezi", "house": "ev", "barracks": "kışla", "archery_range": "okçu poligonu",
+TR_NAME = {  # Turkish names for the notes (id fallback); the same names as the game UI (UiNames.cs)
+    "worker": "işçi", "spearman": "mızraklı", "archer": "okçu", "cavalry": "süvari", "swordsman": "kılıçlı",
+    "knight": "şövalye", "rifleman": "tüfekçi", "horse_archer": "atlı okçu", "horse_rifleman": "ejderha süvarisi",
+    "town_center": "şehir merkezi", "house": "ev", "barracks": "kışla", "archery_range": "okçuluk alanı",
     "stable": "ahır", "farm": "çiftlik", "lumber_camp": "kereste kampı", "mining_camp": "maden kampı",
-    "watch_tower": "gözetleme kulesi", "blacksmith": "demirci", "windmill": "yel değirmeni", "church": "cami",
+    "watch_tower": "gözetleme kulesi", "blacksmith": "demirci", "windmill": "değirmen", "church": "cami",
     "market": "pazar", "castle": "kale", "wonder": "harika", "wall": "sur", "wall_door": "sur kapısı",
-    "age_2": "Çağ II", "iron_weapons": "Demir Silahlar",
+    "age_2": "Çağ II", "age_3": "Çağ III", "age_4": "Çağ IV", "iron_weapons": "Demir Silahlar",
+    "loom": "Dokuma Tezgahı", "wheelbarrow": "El Arabası", "hand_cart": "Çekçek Arabası",
+    "town_watch": "Şehir Nöbeti", "town_patrol": "Şehir Devriyesi", "horse_collar": "At Boyunduruğu",
+    "heavy_plow": "Ağır Saban", "crop_rotation": "Ekin Nöbeti", "gang_saw": "Çift Kollu Bıçkı",
+    "log_flume": "Tomruk Kanalı", "two_man_saw": "İki Kişilik Testere", "placer_mines": "Altın Havzası",
+    "amalgamation": "Amalgamasyon", "stone_chisels": "Taş Keskisi", "blast_mining": "Kaya Patlatma",
+    "hunting_dogs": "Av Köpekleri", "steel_traps": "Çelik Kapanlar", "great_coat": "Kalın Palto",
+    "blunderbuss": "Harlı Piştov", "guilds": "Loncalar", "forging": "Dövme Demir", "iron_casting": "Demir Döküm",
+    "blast_furnace": "Yüksek Fırın", "fletching": "Ok Tüyleme", "bodkin_arrow": "Zırh Delen Ok", "bracer": "Kolçak",
+    "scale_mail": "Pullu Zırh", "chain_mail": "Zincir Zırh", "plate_mail": "Plaka Zırh",
+    "scale_barding": "At Pullu Zırhı", "chain_barding": "At Zincir Zırhı", "plate_barding": "At Plaka Zırhı",
+    "padded_archer_armor": "Dolgulu Okçu Zırhı", "leather_archer_armor": "Deri Okçu Zırhı",
+    "ring_archer_armor": "Halkalı Okçu Zırhı", "supplies": "İkmal Hatları", "arson": "Kundakçılık",
+    "squires": "Silahtarlar", "infantry_breastplate": "Piyade Göğüs Zırhı", "thumb_ring": "Okçu Yüzüğü",
+    "counter_rifling": "Yivli Namlu", "parthian_tactics": "Part Taktiği", "bloodlines": "Safkan Atlar",
+    "husbandry": "At Yetiştiriciliği", "cavalry_cuirass": "Süvari Göğüs Zırhı", "herbal_medicine": "Şifalı Otlar",
+    "treadmill_crane": "İnşaat Vinci", "masonry": "Taş İşçiliği", "standing_army": "Düzenli Ordu",
+    "architecture": "Mimarlık", "guard_tower": "Muhafız Kulesi", "fortified_outpost": "Tahkimli Kule",
+    "fortified_wall": "Tahkimli Sur", "star_fort": "Yıldız Tabya", "conscription": "Seferberlik", "sappers": "Lağımcılar",
 }
+# Older / everyday Turkish names still understood in questions (never written by the AI)
+TR_ALIASES = {
+    "spearman": ("mızrakçı",), "horse_rifleman": ("atlı tüfekçi",), "archery_range": ("okçu poligonu",),
+    "windmill": ("yel değirmeni",),
+}
+AGE_ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV"}
 MILITARY_ORDERS = ("MOVE_GROUP", "DEFEND_BASE", "RAID_ENEMY_VILLAGERS", "ATTACK_TOWN_CENTER")
 DEFAULT_SHIFT_WORKERS = 5
 
@@ -203,8 +227,10 @@ def check_plan(actions: list[dict[str, Any]], snap: dict[str, Any], turkish: boo
             elif tid in researched or tid in in_plan_techs:
                 bad = need("zaten araştırıldı ya da araştırılıyor", "already researched or in progress")
             elif age < int(tc.get("requires_age", 1)):
-                bad = need(f"Çağ {tc['requires_age']} gerekiyor (önce age_2 araştır)",
-                           f"needs age {tc['requires_age']} (research age_2 first)")
+                req = int(tc["requires_age"])
+                steps = [f"age_{n}" for n in range(age + 1, req + 1)]  # the age techs still missing, in order
+                bad = need(f"Çağ {req} gerekiyor (şu an Çağ {age}; önce {', sonra '.join(tr(x) for x in steps)} araştır)",
+                           f"needs age {req} (now {age}; research {', then '.join(steps)} first)")
             elif tc.get("researched_at") not in done:
                 bad = need(f"önce bitmiş bir {tr(tc.get('researched_at'))} gerekiyor",
                            f"needs a finished {tc.get('researched_at')}")

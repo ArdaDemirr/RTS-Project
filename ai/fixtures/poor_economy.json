@@ -40,8 +40,8 @@
   ],
   "visible_enemies": [],
   "tech": {
-    "age": 1,
-    "researched": [],
+    "age": 2,
+    "researched": ["age_2"],
     "researching": []
   },
   "buildings": [

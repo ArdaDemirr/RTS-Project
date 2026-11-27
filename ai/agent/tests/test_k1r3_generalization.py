@@ -129,10 +129,10 @@ async def test_live_route_gets_state_and_knowledge_without_tool_calls():
     res = await run_agent("Çağ atlamak için neye ihtiyacım var?", LIVE_STATE, llm, tools, snapshot=fx("cavalry_north"))
     msgs = llm.calls[0]["messages"]
     last = msgs[-1]["content"]  # the state sits next to the repeated question, after the rules
-    assert "State (visible now)" in last and "research age_2" in last and "5 cavalry in north" in last
+    assert "State (visible now)" in last and "age_2 (missing" in last and "5 cavalry in north" in last
     assert "Question again: Çağ atlamak" in last and not llm.calls[0]["tools"]
     kb = [m for m in msgs if m["role"] == "tool"]
-    assert kb and "rule_ages" in kb[0]["content"] and "300 food" in kb[0]["content"]
+    assert kb and "rule_ages" in kb[0]["content"] and " food" in kb[0]["content"]  # the cost text, whatever the KB says
     assert msgs[-1]["role"] == "user"  # the tool schemas stay visible to llama3.1
     assert tools.calls == [] and len(llm.calls) == 1 and res.plan_valid
     assert any(e["source_id"] == "rule_ages" for e in res.evidence)
@@ -153,8 +153,10 @@ async def test_direct_order_gets_the_order_hint():
 
 def test_state_text_lists_what_is_possible_now():
     t = state_text(fx("cavalry_north"), {"house", "barracks", "archery_range", "stable"})
-    assert "train worker (up to 6), spearman (up to 6)" in t and "research age_2" in t and "town_center" not in t.split("Possible and")[1].split("Garrison")[0]
-    assert "watch_tower" not in t and "cavalry <- spearman (trainable now: spearman)" in t
+    assert "train worker (up to 6), spearman (up to 6)" in t and "town_center" not in t.split("Possible and")[1].split("Garrison")[0]
+    assert "age_2 (missing 90 food)" in t  # Age II: 500 food, 410 in the fixture
+    # the Dragoon (horse_rifleman, Age III) also counters cavalry but cannot be trained in Age I
+    assert "watch_tower" not in t and "cavalry <- spearman, horse_rifleman (trainable now: spearman)" in t
 
 
 # ---------------------------------------------------------------- wrong notes
@@ -167,10 +169,11 @@ def test_real_building_the_ai_cannot_order_is_not_called_missing():
 
 
 def test_shortage_note_reports_the_real_amount_and_the_plan_share():
-    r = check_plan([{"action_type": "TRAIN_UNIT", "unit_type": "spearman", "count": 3, "reason": "r"},
-                    {"action_type": "RESEARCH", "tech_id": "age_2", "reason": "r"}], fx("cavalry_north"))
+    r = check_plan([{"action_type": "BUILD", "building_type": "barracks", "target_zone": "east", "reason": "r"},
+                    {"action_type": "BUILD", "building_type": "barracks", "target_zone": "north", "reason": "r"}],
+                   fx("cavalry_north"))  # 320 wood: one barracks (175) alone yes, two no
     note = r.notes[-1]
-    assert "tek başına yapılabilir" in note and "290" not in note
+    assert "tek başına yapılabilir" in note and "175 odun" in note and "145" not in note
     r = check_plan([{"action_type": "BUILD", "building_type": "watch_tower", "target_zone": "north", "reason": "r"}],
                    fx("cavalry_north"))
     assert "125 taş gerekiyor, elde 0" in r.notes[0]

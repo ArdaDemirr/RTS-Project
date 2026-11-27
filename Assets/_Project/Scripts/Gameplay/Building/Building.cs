@@ -288,7 +288,8 @@ namespace Emberfront.Gameplay
 
             armor = targetArmor;
 
-            if (maxHp != targetMaxHp)
+            // online client: max and current HP come from the host (BuildingNetSync); a local raise made the next sync look like damage
+            if (maxHp != targetMaxHp && Unit.OwnsHpLocally)
             {
                 int oldMaxHp = maxHp;
                 float ratio = oldMaxHp > 0 ? Mathf.Clamp01((float)currentHp / oldMaxHp) : 1f;
@@ -510,6 +511,15 @@ namespace Emberfront.Gameplay
         }
 
         public ConstructionSite Site => GetComponent<ConstructionSite>();
+
+        /// <summary>Client: the host's max HP (age-up / HP techs), set silently before the replicated current HP.</summary>
+        public void ApplyReplicatedMaxHp(int newMaxHp)
+        {
+            if (newMaxHp <= 0 || newMaxHp == maxHp) return;
+            maxHp = newMaxHp;
+            if (currentHp > maxHp) currentHp = maxHp;
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
 
         /// <summary>
         /// Client side: apply the HP the host replicated. A drop that leaves the building standing is attack damage

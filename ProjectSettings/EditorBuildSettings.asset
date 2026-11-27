@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: ce36df8fea876564b81a42b0c93aa812
+  - enabled: 1
     path: Assets/_Project/Scenes/map_childroom.unity
     guid: c8911ca9b73e7514aa2447ac36c040b6
   m_configObjects:

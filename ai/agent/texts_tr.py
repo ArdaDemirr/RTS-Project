@@ -65,6 +65,8 @@ _WARNINGS: list[tuple[str, str]] = [
 _COMPILED_R = [(re.compile(p + r"$"), t) for p, t in _REASONS]
 _COMPILED_W = [(re.compile(p + r"$", re.S), t) for p, t in _WARNINGS]
 _PHASE = re.compile(r"^(?P<body>.*) \(phase (?P<p>\w+)\)$")
+_AGE_STEPS = re.compile(r"needs age (?P<a>\d+) \(now (?P<n>\d+); research (?P<s>.+) first\)$")
+_ROMAN = {"1": "I", "2": "II", "3": "III", "4": "IV"}
 _SHORT = re.compile(r"needs (?P<c>\d+) (?P<r>food|wood|gold|stone), you have (?P<h>\d+)")
 
 
@@ -79,6 +81,10 @@ def tr_reason(text: str) -> str:
         parts = [_SHORT.sub(lambda x: f"{x['c']} {_RES[x['r']]} gerekiyor, elde {x['h']}", p)
                  for p in re.split(r", (?=needs )", text[len("not enough resources: "):])]
         return "kaynak yetmiyor: " + ", ".join(parts)
+    m = _AGE_STEPS.match(text)
+    if m:  # "needs age 4 (now 1; research age_2, then age_3, then age_4 first)" (agent.rules)
+        steps = re.sub(r"age_(\d)", lambda x: "Çağ " + _ROMAN.get(x.group(1), x.group(1)), m.group("s"))
+        return f"Çağ {m.group('a')} gerekiyor (şu an Çağ {m.group('n')}; önce {steps.replace(', then ', ', sonra ')} araştır)"
     for rx, tpl in _COMPILED_R:
         m = rx.match(text)
         if m:

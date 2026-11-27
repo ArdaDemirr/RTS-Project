@@ -38,15 +38,15 @@ def test_professor_example_fields():
 
 
 def test_strength_is_cost_weighted_and_excludes_workers():
-    # spearman 80 cost -> 0.8, cavalry 120 -> 1.2; own HP scales; workers and buildings never count
+    # spearman 80 cost -> 0.8, cavalry 110 -> 1.1; own HP scales; workers and buildings never count
     own = [{"unit_id": "worker", "count": 20, "avg_hp_pct": 100},
            {"unit_id": "spearman", "count": 5, "avg_hp_pct": 50},
            {"unit_id": "cavalry", "count": 2, "avg_hp_pct": 100}]
-    assert S.army_strength(own, use_hp=True) == 4.4
+    assert S.army_strength(own, use_hp=True) == 4.2
     enemy = [{"kind": "unit", "def_id": "cavalry", "count": 3, "zone": "x"},
              {"kind": "building", "def_id": "barracks", "count": 1, "zone": "x"},
              {"kind": "unit", "def_id": "worker", "count": 5, "zone": "x"}]
-    assert S.army_strength(enemy, use_hp=False) == 3.6
+    assert S.army_strength(enemy, use_hp=False) == 3.3
 
 
 def test_resource_surplus():

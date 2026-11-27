@@ -12,7 +12,7 @@
   "visible_enemies": [
     { "kind": "unit", "def_id": "cavalry", "count": 6, "zone": "south_east" }
   ],
-  "tech": { "age": 1, "researched": [], "researching": [] },
+  "tech": { "age": 2, "researched": ["age_2"], "researching": [] },
   "buildings": [
     { "def_id": "town_center", "count": 1, "hp_pct": 88, "under_construction": 0, "training": ["worker"] },
     { "def_id": "barracks", "count": 1, "hp_pct": 100, "under_construction": 0, "training": [] },
