@@ -9,7 +9,7 @@ namespace Emberfront.UI.TacticalHUD
         static readonly Dictionary<string, string> Units = new Dictionary<string, string>
         {
             { "worker", "İşçi" }, { "spearman", "Mızraklı" }, { "archer", "Okçu" }, { "cavalry", "Süvari" },
-            { "swordsman", "Kılıççı" }, { "knight", "Şövalye" }, { "rifleman", "Tüfekçi" },
+            { "swordsman", "Kılıçlı" }, { "knight", "Şövalye" }, { "rifleman", "Tüfekçi" },
             { "horse_archer", "Atlı Okçu" }, { "horse_rifleman", "Ejderha Süvarisi" }, { "dragoon", "Ejderha Süvarisi" },
             { "dire wolf", "Korkunç Kurt" }, { "wolf", "Kurt" }, { "deer", "Geyik" }, { "boar", "Yaban Domuzu" },
         };
@@ -20,7 +20,7 @@ namespace Emberfront.UI.TacticalHUD
             { "archery_range", "Okçuluk Alanı" }, { "stable", "Ahır" }, { "farm", "Çiftlik" },
             { "lumber_camp", "Kereste Kampı" }, { "mining_camp", "Maden Kampı" },
             { "blacksmith", "Demirci" }, { "market", "Pazar" }, { "windmill", "Değirmen" },
-            { "church", "Kilise" }, { "castle", "Kale" }, { "wonder", "Harika" },
+            { "church", "Cami" }, { "castle", "Kale" }, { "wonder", "Harika" },
             { "watchtower", "Gözetleme Kulesi" }, { "watch_tower", "Gözetleme Kulesi" }, { "wall_door", "Sur Kapısı" }, { "wall", "Sur" }, { "walldoor", "Sur Kapısı" },
         };
 
@@ -66,23 +66,23 @@ namespace Emberfront.UI.TacticalHUD
             // binalar
             { "town_center", "Köyün kalbi: işçi üretir, kaynakları toplar, çağ atlatır." },
             { "house", "Nüfus sınırını artırır; daha çok birim için Ev kur." },
-            { "barracks", "Mızraklı ve kılıççı gibi piyadeleri eğitir." },
-            { "archery_range", "Okçu ve atlı okçu eğitir." },
-            { "stable", "Süvari ve şövalye eğitir." },
-            { "farm", "250 Gıda sağlayan tarla; tükendiğinde yok olur." },
+            { "barracks", "Mızraklı ve kılıçlı gibi piyadeleri eğitir." },
+            { "archery_range", "Okçu ve tüfekçi eğitir." },
+            { "stable", "Süvari, şövalye, atlı okçu ve ejderha süvarisi eğitir." },
+            { "farm", "250 Gıda sağlayan tarla; tükendiğinde yok olur veya otomatik ekilir." },
             { "lumber_camp", "Odun teslim noktası; oduncular yakında çalışsın." },
             { "mining_camp", "Altın ve Taş teslim noktası; madenciler yakında çalışsın." },
             { "watch_tower", "Çevreyi gözetler ve yaklaşan düşmana ok atar." },
             { "blacksmith", "Askerlerin saldırı ve zırh gücünü geliştirir." },
-            { "windmill", "Çiftliklerin Gıda üretimini hızlandırır." },
-            { "church", "Kutsal yapı; birimlere destek ve iyileştirme sağlar." },
+            { "windmill", "Çiftliklerin Gıda üretimini hızlandırır ve otomatik ekim sağlar." },
+            { "church", "Kutsal cami; alan şifası ve sivil/askeri araştırmalar sağlar." },
             { "market", "Kaynak takası ve ekonomik teknolojilerin araştırıldığı pazar yeri." },
-            { "castle", "Güçlü savunma yapısı; özel birimler eğitir." },
+            { "castle", "Güçlü savunma yapısı; özel araştırmalar ve yüksek koruma sunar." },
             { "wonder", "Zafer için dikilen büyük harika; korumayı unutma!" },
             { "wall", "Düşman akınını yavaşlatan sağlam sur." },
             { "wall_door", "Surda kendi birimlerinin geçtiği kapı." },
             // teknolojiler
-            { "age_2", "Çağ II'ye (Feodal Çağ) geçer; Okçuluk Alanı, Ahır, Demirci ve Kilise ile yeni birimleri açar." },
+            { "age_2", "Çağ II'ye (Feodal Çağ) geçer; Okçuluk Alanı, Ahır, Demirci ve Cami ile yeni birimleri açar." },
             { "age_3", "Çağ III'e (Kale Çağı) geçer; Kale, Şövalye, Tüfekçi, Atlı Okçu ve Ejderha Süvarisini açar." },
             { "age_4", "Çağ IV'e (İmparatorluk Çağı) geçer; Harika ve en üst kademe imparatorluk araştırmalarını açar." },
             { "iron_weapons", "Piyade ve süvarilerin saldırı gücünü artırır." },

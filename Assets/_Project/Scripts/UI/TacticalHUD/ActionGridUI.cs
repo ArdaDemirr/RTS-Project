@@ -640,7 +640,7 @@ namespace Emberfront.UI.TacticalHUD
             {
                 "town_center" => "Ana üs merkezi. İşçi eğitir, tüm kaynakları kabul eder ve Çağ II–IV araştırmalarını yapar.",
                 "house" => "Nüfus kapasitesini +10 artırır (maksimum nüfus 200).",
-                "barracks" => "Piyade birimleri (Mızraklı, Kılıççı) eğitir ve piyade taktiklerini araştırır.",
+                "barracks" => "Piyade birimleri (Mızraklı, Kılıçlı) eğitir ve piyade taktiklerini araştırır.",
                 "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir; okçuluk ve barut teknolojilerini araştırır.",
                 "stable" => "Süvari birimleri (Süvari, Şövalye, Atlı Okçu, Ejderha Süvarisi) eğitir ve atlı geliştirmelerini açar.",
                 "farm" => "İşçiler için 250 Gıda sağlayan tarla; Değirmen geliştirmeleriyle verimi 650 Gıdaya kadar yükselir.",
@@ -702,6 +702,7 @@ namespace Emberfront.UI.TacticalHUD
             for (int i = 0; i < entries.Count && i < 12; i++)
             {
                 var entry = entries[i];
+                string entryDisplayName = UiNames.BuildingName(entry.buildingId, entry.displayName);
                 bool canAfford = player == null || player.CanAfford(entry.CostBag);
                 bool isPlacing = bpm.IsPlacing && bpm.ActiveBuildingId == entry.buildingId;
                 string costClean = FormatCostClean(entry.CostBag);
@@ -744,21 +745,21 @@ namespace Emberfront.UI.TacticalHUD
                     if (currentCount >= bDef.build_limit)
                     {
                         limitReached = true;
-                        reqLine = $"• Sınır Doldu ({currentCount}/{bDef.build_limit} {entry.displayName})";
+                        reqLine = $"• Sınır Doldu ({currentCount}/{bDef.build_limit} {entryDisplayName})";
                         reqUnmet = true;
                     }
                 }
                 bool buildOk = canAfford && prereqOk && !limitReached;
                 if (!prereqOk && !reqUnmet)
                 {
-                    string missing = TooltipText.MissingText(entry.displayName, TooltipText.ForBuilding(bDef, entry.displayName, null, player, entry.CostBag).Reqs);
+                    string missing = TooltipText.MissingText(entryDisplayName, TooltipText.ForBuilding(bDef, entryDisplayName, null, player, entry.CostBag).Reqs);
                     if (!string.IsNullOrEmpty(missing)) reqLine = "• " + missing;
                     reqUnmet = true;
                 }
 
                 _slotData[i] = new ActionSlotData
                 {
-                    Title = entry.displayName,
+                    Title = entryDisplayName,
                     Subtitle = costClean,
                     HotkeyText = GridKeyLabels[i],
                     Hotkey = GridKeys[i],
@@ -784,9 +785,9 @@ namespace Emberfront.UI.TacticalHUD
                                 Refresh();
                                 return;
                             }
-                            var m = TooltipText.ForBuilding(bDef, entry.displayName, null, PlayerState.Local, entry.CostBag);
+                            var m = TooltipText.ForBuilding(bDef, entryDisplayName, null, PlayerState.Local, entry.CostBag);
                             bool prereqNow = bDef == null || PlayerState.Local == null || GameRules.BuildPrereqMet(PlayerState.Local, bDef);
-                            if (!PassesLocalPreCheck(entry.buildingId, entry.displayName, entry.CostBag, prereqNow, TooltipText.MissingText(entry.displayName, m.Reqs), true))
+                            if (!PassesLocalPreCheck(entry.buildingId, entryDisplayName, entry.CostBag, prereqNow, TooltipText.MissingText(entryDisplayName, m.Reqs), true))
                             {
                                 Refresh();
                                 return;
