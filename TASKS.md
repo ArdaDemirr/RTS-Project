@@ -118,9 +118,9 @@
   - Müzik sesinin diğer oyun içi seslerle dengelenmesi (bazen müzik az kalıyor bazen çok).
   - Binalardaki ateş sesinin az kalması sorununun çözülmesi, ateş ses seviyesinin dengelenmesi.
   - Yapıldı: müzik parçaları ses yüksekliğine göre eşitleniyor, barış/savaş farkı daraltıldı; bina ateş sesi yükseltildi ve uzaktan duyuluyor.
-- [ ] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
-  - Binalardaki ateş efekti ve duman renginin değiştirilip dengelenmesi.
-  - Bina yıkıldıktan sonraki enkaz ve yangın süresinin ve sesinin değiştirilmesi, efektlerin elden geçirilmesi.
+- [x] **7.14. Yangın, Enkaz ve Duman Efektleri Revizyonu (VFX & Destruction Polish) (Arda):**
+  - Binalardaki ateş efekti ve duman rengi URP uyumlu `vfx_Flames_01`, `vfx_Smoke_01` ve `vfx_Explosion_01` ile yenilendi; ateş sesi menzil kontrollü hale getirildi.
+  - Bina yıkımında katmanlı çökme sesi ve model değişimini gizleyen yoğun duman perdesi + 3 aşamalı kademeli sönme döngüsü eklendi.
 - [x] **7.15. Global ve Bina Üretim Kuyruğu UI Tasarım Revizyonu (Arda):**
   - `ProductionQueueUI` animasyon ve çalışma düzeni korunarak arkasına koyu siyah panel (`Image`) garanti altına alındı; tüm dolu slot ikonlarının aktif ve tam parlaklıkta (`Color.white`) görünmesi sağlandı.
   - `GlobalQueueUI` her karede (`Update`) pürüzsüz dönen radial pie animasyonu ve tam parlak slot ikonlarıyla bina kuyruğuyla birebir uyumlu hale getirildi; yalnızca aktif üretim/araştırma varken görünür (`_entries.Count > 0`), boşken tamamen gizlenir.
@@ -168,8 +168,8 @@
   - Tam Türkçe karakter setini (`ÇçĞğİıÖöŞşÜü`) ve okunaklı koyu alt gölgeyi (`UNDERLAY_ON`) içeren `2048×2048` statik `EmberfrontUI_Roboto SDF` (`SDFAA`, 90pt) font varlığı oluşturuldu; `HudTypography` yardımcısıyla tüm `TacticalHUD_Canvas` metinlerine otomatik uygulanıp `canvas.pixelPerfect = true` ve `extraPadding = true` etkinleştirildi.
 - [x] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
   - `RuntimeAssetCatalog.farmStagePrefabs` (5 aşama: `farm_dirt_stage_1..3` → `farm_wheat_stage_1..2`) eklendi ve `ConstructionSite.IsFarm` üzerinden jenerik bina inşaat aşamaları yerine tarlaya özel 5 aşamalı toprak sürme/ekin büyüme geçişi (`SwitchFarmStage`) uygulandı; her aşama `farm_red` footprint'ine dinamik ölçeklenir.
-- [ ] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
-  - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
+- [x] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
+  - `RTSMapGenerator` Perlin-carved jittered hex-lattice çok loblu woodline sistemine geçirildi (iç delikler kapatıldı, kubbe boy profili, hafif doğal eğim, biyom tür uyumu, TC etrafı 5 straggler tree, üs başı 3 başlangıç woodline'ı, harita kenar orman kuşağı; `map_childroom.unity` 2.123 ağaçla yeniden üretildi).
 - [ ] **7.30. Harita (Map) Tasarımı:**
   - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
 - [x] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
@@ -182,13 +182,20 @@
 - [x] **7.34. Fare İmleci (Cursor) Boyutuna Karar Verilmesi (Can'a Sorulacak):**
   - Özel fare imleçlerinin nihai boyutuna (ör. `48×48` vs `64×64` `ForceSoftware`) birlikte karar verilecek. *(Not: Can listeyi istediğinde Arda'nın bu soruyu sorduğu özellikle hatırlatılacak.)*
   - Karar (Can): 48×48 kalsın (1080p'de net, tıklanan noktayı kapatmıyor).
-- [ ] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi:**
-  - Sağ tık ile hareket emri verildiğinde haritada tıklanan noktada çıkan zemin efektinin değiştirilip yenilenmesi.
+- [x] **7.35. Sağ Tık Hareket Noktası (Move Marker) Efektinin Değiştirilmesi (Arda):**
+  - Sağ tık hareket emri için sıkı çift katmanlı altın halka + birimler varana kadar haritada kalan dikey altın ışın eklendi; bina/düşman/kaynak hedef halkaları boyut ve parlaklık olarak dengelendi.
 - [x] **7.36. Duvar (Wall) Uç Noktasına Snap & Kesintisiz Köşe / Yön Değiştirme:** (Can)
   - Mevcut duvar sisteminde tek doğrultuda duvar çekilebiliyor ancak bitiş/uç noktasından yeni bir duvar başlatmak istendiğinde o uç noktaya snap yapılamıyor; mevcut duvarın uç noktasına otomatik snap edilip oradan kesintisiz biçimde farklı yönlere (köşe / L / çevre duvarı) devam edilebilmesi sağlanacak.
   - Yapıldı: 2.5 m içinde kendi duvar ucuna/kapı direğine/kuleye snap (sarı halka + "(bağlandı)"), ortak köşe direği, Shift ile çok köşeli zincir ve döngü kapatma; çok oyunculu BuildLine üzerinden.
 - [ ] **7.37. Tarla (Farm) ve Duvar (Wall) Yıkım / Enkaz Görsellerinin Özelleştirilmesi (Arda):**
   - Tarlalar ve duvarlar şu an yıkıldığında genel bina enkazı (`building_destroyed.prefab`) bırakıyor; tarla ve duvarlar için kendi yapılarına uygun yıkım/enkaz görseli ve efektiyle değiştirilecek.
+- [ ] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):**
+  - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
+- [x] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
+  - `MinimapUI.UpdatePathLines()` içinde `SelectionManager.Routes` okunarak `Shift + Sağ Tık` çoklu rotalarının tüm bacakları ve her ara/son waypoint elmas noktası Minimap'te anlık çiziliyor.
+  - `WaypointPathView` dinamik havuz genişletme (`1200` dash / `64` marker) + uzun rotalarda uyarlanabilir adım aralığı (`effectiveSpacing`) ile tüm rotayı tıklandığı anda eksiksiz çiziyor.
+- [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda):**
+  - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil).
 
 ---
 

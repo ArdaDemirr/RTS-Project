@@ -63,10 +63,15 @@ namespace Emberfront.Gameplay.Map
         [SerializeField] private float localWildlifeMinDist = 26f;
         [SerializeField] private float localWildlifeMaxDist = 33f;
 
-        [SerializeField] private int localStartingForestCount = 1;
-        [SerializeField] private int treesPerStartingForest = 32;
-        [SerializeField] private float localForestMinDist = 27f;
-        [SerializeField] private float localForestMaxDist = 35f;
+        [SerializeField] private int localStartingForestCount = 3;
+        [SerializeField] private int treesPerStartingForest = 52;
+        [SerializeField] private float localForestMinDist = 25f;
+        [SerializeField] private float localForestMaxDist = 36f;
+
+        [Header("Starting Straggler Trees (AoE2/AoE3 TC Surround)")]
+        [SerializeField] private int stragglerTreesPerBase = 5;
+        [SerializeField] private float stragglerMinDist = 11f;
+        [SerializeField] private float stragglerMaxDist = 17f;
 
         [Header("Neutral World Resources (Outside Protection Radii)")]
         [SerializeField] private int worldGoldMinesCount = 7;
@@ -78,17 +83,17 @@ namespace Emberfront.Gameplay.Map
         [SerializeField] private int worldWildlifeHerdsCount = 7;
         [SerializeField] private int animalsPerWorldHerd = 5;
 
-        [SerializeField] private int worldForestsCount = 15;
-        [SerializeField] private int treesPerWorldForest = 65;
+        [SerializeField] private int worldForestsCount = 22;
+        [SerializeField] private int treesPerWorldForest = 85;
 
         [SerializeField] private float minDistanceBetweenMines = 28f;
 
         [Header("Tree Scaling & Spacing")]
-        [SerializeField] private float treeScaleMin = 0.52f;
-        [SerializeField] private float treeScaleMax = 0.68f;
-        [SerializeField] private float treeMinDistance = 1.35f;
-        [SerializeField] private float worldForestRadius = 16.5f;
-        [SerializeField] private float startingForestRadius = 9.5f;
+        [SerializeField] private float treeScaleMin = 0.56f;
+        [SerializeField] private float treeScaleMax = 0.76f;
+        [SerializeField] private float treeMinDistance = 1.15f;
+        [SerializeField] private float worldForestRadius = 19.5f;
+        [SerializeField] private float startingForestRadius = 12.5f;
         [SerializeField] private bool filterGreenForestTreesOnly = true;
 
         [Header("Prefab Collections")]
@@ -517,7 +522,7 @@ namespace Emberfront.Gameplay.Map
                 SpawnAnimalHerd(herdPos, animalsPerLocalHerd, 4f, $"Local_Herd_{i + 1}", root.transform);
             }
 
-            // 4. Starting Forest (Wood)
+            // 4. Starting Woodlines (AoE2 Arabia: 3 dense organic woodlines framing the base)
             for (int i = 0; i < localStartingForestCount; i++)
             {
                 float a = angles[angleIdx++] * Mathf.Deg2Rad;
@@ -525,7 +530,41 @@ namespace Emberfront.Gameplay.Map
                 Vector3 forestPos = baseCenter + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * dist;
                 forestPos.y = targetTerrain.SampleHeight(forestPos) + targetTerrain.transform.position.y;
 
-                SpawnForestGrove(forestPos, treesPerStartingForest, startingForestRadius, $"Local_Forest_{i + 1}", root.transform);
+                SpawnForestGrove(forestPos, treesPerStartingForest, startingForestRadius, $"Local_Forest_{i + 1}", root.transform, lobes: 2);
+            }
+
+            // 5. Straggler Trees (AoE2/AoE3: 4-6 single trees right near the Town Center for immediate wood)
+            SpawnStragglerTrees(baseCenter, stragglerTreesPerBase, stragglerMinDist, stragglerMaxDist, "Local_Stragglers", root.transform);
+        }
+
+        private void SpawnStragglerTrees(Vector3 baseCenter, int count, float minDist, float maxDist, string groupName, Transform parent)
+        {
+            if (treePrefabs == null || treePrefabs.Count == 0 || count <= 0) return;
+
+            GameObject stragglerRoot = new GameObject(groupName);
+            stragglerRoot.transform.SetParent(parent);
+            stragglerRoot.transform.position = baseCenter;
+#if UNITY_EDITOR
+            Undo.RegisterCreatedObjectUndo(stragglerRoot, $"Create {groupName}");
+#endif
+
+            float step = 360f / count;
+            float offset = UnityEngine.Random.Range(0f, 360f);
+            for (int i = 0; i < count; i++)
+            {
+                float ang = (offset + i * step + UnityEngine.Random.Range(-22f, 22f)) * Mathf.Deg2Rad;
+                float dist = UnityEngine.Random.Range(minDist, maxDist);
+                Vector3 pos = baseCenter + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * dist;
+                pos.y = targetTerrain.SampleHeight(pos) + targetTerrain.transform.position.y;
+
+                GameObject treePrefab = treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Count)];
+                Quaternion rot = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+                GameObject inst = InstantiateEntity(treePrefab, pos, rot, stragglerRoot.transform);
+                if (inst != null)
+                {
+                    float scale = UnityEngine.Random.Range(treeScaleMin, treeScaleMax);
+                    inst.transform.localScale = treePrefab.transform.localScale * scale;
+                }
             }
         }
         #endregion
@@ -582,25 +621,62 @@ namespace Emberfront.Gameplay.Map
                 }
             }
 
-            // 4. World Forests
-            for (int i = 0; i < worldForestsCount; i++)
+            // 4. World Forests (AoE2/AoE3 organic hex-lattice woodlines: edge-framing belts + mid-map strategic groves)
+            float mapSizeX = targetTerrain.terrainData.size.x;
+            float mapSizeZ = targetTerrain.terrainData.size.z;
+            Vector3[] borderSeeds =
             {
-                if (TryFindNeutralWorldPosition(worldForestRadius + 4f, out Vector3 pos))
+                new Vector3(26f, 0f, mapSizeZ * 0.25f),
+                new Vector3(26f, 0f, mapSizeZ * 0.75f),
+                new Vector3(mapSizeX - 26f, 0f, mapSizeZ * 0.25f),
+                new Vector3(mapSizeX - 26f, 0f, mapSizeZ * 0.75f),
+                new Vector3(mapSizeX * 0.30f, 0f, mapSizeZ - 26f),
+                new Vector3(mapSizeX * 0.70f, 0f, 26f),
+            };
+            int borderIdx = 0;
+            for (int b = 0; b < borderSeeds.Length; b++)
+            {
+                Vector3 candidate = borderSeeds[b] + new Vector3(UnityEngine.Random.Range(-10f, 10f), 0f, UnityEngine.Random.Range(-14f, 14f));
+                candidate.x = Mathf.Clamp(candidate.x, 20f, mapSizeX - 20f);
+                candidate.z = Mathf.Clamp(candidate.z, 20f, mapSizeZ - 20f);
+                bool blocked = false;
+                for (int o = 0; o < _occupiedZones.Count; o++)
                 {
-                    _occupiedZones.Add(new OccupiedZone(pos, worldForestRadius + 2f));
-                    SpawnForestGrove(pos, treesPerWorldForest, worldForestRadius, $"Forest_Grove_{i + 1}", forestContainer.transform);
+                    if (Vector3.Distance(candidate, new Vector3(_occupiedZones[o].center.x, 0f, _occupiedZones[o].center.z)) < _occupiedZones[o].radius + 15f)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked)
+                {
+                    candidate.y = targetTerrain.SampleHeight(candidate) + targetTerrain.transform.position.y;
+                    _occupiedZones.Add(new OccupiedZone(candidate, worldForestRadius * 0.80f));
+                    SpawnForestGrove(candidate, treesPerWorldForest, worldForestRadius * 1.05f, $"Border_Forest_{++borderIdx}", forestContainer.transform, lobes: 3);
+                }
+            }
+
+            int remainingForests = Mathf.Max(8, worldForestsCount - borderIdx);
+            for (int i = 0; i < remainingForests; i++)
+            {
+                float clearance = worldForestRadius * 0.72f;
+                if (TryFindNeutralWorldPosition(clearance, out Vector3 pos, edgeMarginOverride: 20f))
+                {
+                    _occupiedZones.Add(new OccupiedZone(pos, worldForestRadius * 0.78f));
+                    int lobes = UnityEngine.Random.value < 0.65f ? 3 : 2;
+                    SpawnForestGrove(pos, treesPerWorldForest, worldForestRadius, $"Forest_Grove_{i + 1}", forestContainer.transform, lobes);
                 }
             }
         }
 
-        private bool TryFindNeutralWorldPosition(float minClearance, out Vector3 result)
+        private bool TryFindNeutralWorldPosition(float minClearance, out Vector3 result, float edgeMarginOverride = 25f)
         {
             result = Vector3.zero;
             float mapSizeX = targetTerrain.terrainData.size.x;
             float mapSizeZ = targetTerrain.terrainData.size.z;
-            float edgeMargin = 25f;
+            float edgeMargin = edgeMarginOverride;
 
-            for (int attempt = 0; attempt < 40; attempt++)
+            for (int attempt = 0; attempt < 55; attempt++)
             {
                 float rx = UnityEngine.Random.Range(edgeMargin, mapSizeX - edgeMargin);
                 float rz = UnityEngine.Random.Range(edgeMargin, mapSizeZ - edgeMargin);
@@ -696,7 +772,15 @@ namespace Emberfront.Gameplay.Map
             }
         }
 
-        private void SpawnForestGrove(Vector3 center, int treeCount, float groveRadius, string groveName, Transform parent)
+        /// <summary>
+        /// Spawns a solid, natural AoE2/AoE3-style woodline using a jittered hexagonal lattice carved by
+        /// multi-lobe metaballs + Perlin noise:
+        /// - Zero Swiss-cheese holes inside the forest interior
+        /// - Organic winding coastlines & curved ridges (never geometric circles)
+        /// - Natural canopy dome (taller/fuller interior trees, younger/shorter edge trees) + subtle organic lean
+        /// - Biome species harmony (primary grove species + subtle accent mix)
+        /// </summary>
+        private void SpawnForestGrove(Vector3 center, int treeCount, float groveRadius, string groveName, Transform parent, int lobes = 2)
         {
             if (treePrefabs == null || treePrefabs.Count == 0) return;
 
@@ -707,49 +791,119 @@ namespace Emberfront.Gameplay.Map
             Undo.RegisterCreatedObjectUndo(groveRoot, $"Create {groveName}");
 #endif
 
-            List<Vector3> placed = new List<Vector3>();
+            // 1. Build 2-3 overlapping organic lobes along a curved heading (natural woodline belt)
+            int lobeCount = Mathf.Clamp(lobes, 1, 3);
+            Vector3[] lobeCenters = new Vector3[lobeCount];
+            float[] lobeRadii = new float[lobeCount];
+            float heading = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            Vector3 axis = new Vector3(Mathf.Cos(heading), 0f, Mathf.Sin(heading));
+            Vector3 perp = new Vector3(-axis.z, 0f, axis.x);
 
-            for (int i = 0; i < treeCount; i++)
+            lobeCenters[0] = center;
+            lobeRadii[0] = groveRadius * (lobeCount == 1 ? 0.85f : 0.62f);
+            for (int l = 1; l < lobeCount; l++)
             {
-                bool found = false;
-                Vector3 candidate = Vector3.zero;
+                float sign = (l % 2 == 1) ? 1f : -1f;
+                float along = sign * groveRadius * UnityEngine.Random.Range(0.45f, 0.72f);
+                float bend = UnityEngine.Random.Range(-0.32f, 0.32f) * groveRadius;
+                lobeCenters[l] = center + axis * along + perp * bend;
+                lobeRadii[l] = groveRadius * UnityEngine.Random.Range(0.48f, 0.64f);
+            }
 
-                for (int attempt = 0; attempt < 30; attempt++)
+            // Compute tight world AABB around all lobes
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            for (int l = 0; l < lobeCount; l++)
+            {
+                float r = lobeRadii[l] * 1.18f;
+                if (lobeCenters[l].x - r < minX) minX = lobeCenters[l].x - r;
+                if (lobeCenters[l].x + r > maxX) maxX = lobeCenters[l].x + r;
+                if (lobeCenters[l].z - r < minZ) minZ = lobeCenters[l].z - r;
+                if (lobeCenters[l].z + r > maxZ) maxZ = lobeCenters[l].z + r;
+            }
+
+            float mapSizeX = targetTerrain.terrainData.size.x;
+            float mapSizeZ = targetTerrain.terrainData.size.z;
+            minX = Mathf.Max(6f, minX);
+            maxX = Mathf.Min(mapSizeX - 6f, maxX);
+            minZ = Mathf.Max(6f, minZ);
+            maxZ = Mathf.Min(mapSizeZ - 6f, maxZ);
+
+            // Pick 2 primary species for this grove so each forest has natural biome cohesion
+            GameObject primaryA = treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Count)];
+            GameObject primaryB = treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Count)];
+
+            // 2. Hexagonal lattice with organic jitter & Perlin coastline carving (zero interior holes!)
+            float spacing = Mathf.Clamp(treeMinDistance * 2.15f, 2.25f, 2.85f);
+            float rowStep = spacing * 0.8660254f; // sqrt(3)/2
+            float jitterMax = spacing * 0.24f;
+            float noiseOffsetX = UnityEngine.Random.Range(0f, 1000f);
+            float noiseOffsetZ = UnityEngine.Random.Range(0f, 1000f);
+            const float noiseFreq = 0.085f;
+            const float threshold = 0.44f;
+
+            // Collect valid lattice cells with their interior depth field
+            List<(Vector3 pos, float depth)> cells = new List<(Vector3, float)>(treeCount + 32);
+            int row = 0;
+            for (float z = minZ; z <= maxZ; z += rowStep, row++)
+            {
+                float xOffset = (row % 2 == 1) ? spacing * 0.5f : 0f;
+                for (float x = minX + xOffset; x <= maxX; x += spacing)
                 {
-                    Vector2 randCircle = UnityEngine.Random.insideUnitCircle * groveRadius;
-                    Vector3 testPos = center + new Vector3(randCircle.x, 0, randCircle.y);
+                    float jx = x + UnityEngine.Random.Range(-jitterMax, jitterMax);
+                    float jz = z + UnityEngine.Random.Range(-jitterMax, jitterMax);
+                    if (jx < 6f || jx > mapSizeX - 6f || jz < 6f || jz > mapSizeZ - 6f) continue;
 
-                    bool tooClose = false;
-                    foreach (var p in placed)
+                    // Smooth metaball union across all lobes
+                    float field = 0f;
+                    for (int l = 0; l < lobeCount; l++)
                     {
-                        if (Vector3.Distance(new Vector3(p.x, 0, p.z), testPos) < treeMinDistance)
+                        float dx = jx - lobeCenters[l].x;
+                        float dz = jz - lobeCenters[l].z;
+                        float dNorm = Mathf.Sqrt(dx * dx + dz * dz) / Mathf.Max(0.1f, lobeRadii[l]);
+                        if (dNorm < 1.25f)
                         {
-                            tooClose = true;
-                            break;
+                            float contrib = Mathf.Clamp01(1f - dNorm * dNorm * 0.78f);
+                            field = Mathf.Max(field, contrib) + Mathf.Min(field, contrib) * 0.35f;
                         }
                     }
 
-                    if (!tooClose)
-                    {
-                        testPos.y = targetTerrain.SampleHeight(testPos) + targetTerrain.transform.position.y;
-                        candidate = testPos;
-                        found = true;
-                        break;
-                    }
+                    // Perlin noise carves organic coastline bays & peninsulas without punching holes in the core
+                    float n = Mathf.PerlinNoise(jx * noiseFreq + noiseOffsetX, jz * noiseFreq + noiseOffsetZ);
+                    float warped = field + (n - 0.5f) * 0.34f;
+                    if (warped < threshold) continue;
+
+                    float y = targetTerrain.SampleHeight(new Vector3(jx, 0f, jz)) + targetTerrain.transform.position.y;
+                    cells.Add((new Vector3(jx, y, jz), Mathf.Clamp01((warped - threshold) / (1f - threshold))));
                 }
+            }
 
-                if (!found && i > 0) continue;
-                if (!found) candidate = center;
+            // Cap at treeCount while prioritizing solid interior core first so we never create holes
+            if (cells.Count > treeCount)
+            {
+                cells.Sort((a, b) => b.depth.CompareTo(a.depth));
+                cells.RemoveRange(treeCount, cells.Count - treeCount);
+            }
 
-                placed.Add(candidate);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                var (pos, depth) = cells[i];
 
-                GameObject treePrefab = treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Count)];
-                Quaternion rot = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+                // 75% grove primary species, 25% random accent species
+                float pick = UnityEngine.Random.value;
+                GameObject treePrefab = pick < 0.45f ? primaryA : (pick < 0.78f ? primaryB : treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Count)]);
 
-                GameObject inst = InstantiateEntity(treePrefab, candidate, rot, groveRoot.transform);
+                // Subtle organic lean (±3.5 deg) + full yaw variation
+                Quaternion rot = Quaternion.Euler(
+                    UnityEngine.Random.Range(-3.5f, 3.5f),
+                    UnityEngine.Random.Range(0f, 360f),
+                    UnityEngine.Random.Range(-3.5f, 3.5f));
+
+                GameObject inst = InstantiateEntity(treePrefab, pos, rot, groveRoot.transform);
                 if (inst != null)
                 {
-                    float scale = UnityEngine.Random.Range(treeScaleMin, treeScaleMax);
+                    // Natural canopy dome: taller & fuller in the interior, slightly shorter along the outer edge
+                    float domeFactor = Mathf.Lerp(0.84f, 1.16f, depth);
+                    float scale = UnityEngine.Random.Range(treeScaleMin, treeScaleMax) * domeFactor;
                     inst.transform.localScale = treePrefab.transform.localScale * scale;
                 }
             }
@@ -783,6 +937,53 @@ namespace Emberfront.Gameplay.Map
         #endregion
 
 #if UNITY_EDITOR
+        [MenuItem("Emberfront/Map/Apply AoE Forest Density and Regenerate Map")]
+        public static void ApplyAoEForestPresetAndRegenerate()
+        {
+            var gen = FindAnyObjectByType<RTSMapGenerator>();
+            if (gen == null)
+            {
+                Debug.LogError("[RTSMapGenerator] No RTSMapGenerator found in active scene.");
+                return;
+            }
+
+            Undo.RecordObject(gen, "Apply AoE Forest Density Preset");
+            gen.localStartingForestCount = 3;
+            gen.treesPerStartingForest = 52;
+            gen.localForestMinDist = 25f;
+            gen.localForestMaxDist = 36f;
+            gen.stragglerTreesPerBase = 5;
+            gen.stragglerMinDist = 11f;
+            gen.stragglerMaxDist = 17f;
+            gen.worldForestsCount = 22;
+            gen.treesPerWorldForest = 85;
+            gen.treeScaleMin = 0.56f;
+            gen.treeScaleMax = 0.76f;
+            gen.treeMinDistance = 1.15f;
+            gen.worldForestRadius = 19.5f;
+            gen.startingForestRadius = 12.5f;
+            EditorUtility.SetDirty(gen);
+
+            gen.GenerateMap();
+
+            var localForests = GameObject.Find("--- LOCAL_RESOURCES ---");
+            var worldForests = GameObject.Find("--- WORLD_RESOURCES ---");
+            int treeCount = 0;
+            if (localForests != null)
+            {
+                foreach (var r in localForests.GetComponentsInChildren<ResourceNode>(true))
+                    if (r.ResourceType == ResourceType.Wood) treeCount++;
+            }
+            if (worldForests != null)
+            {
+                foreach (var r in worldForests.GetComponentsInChildren<ResourceNode>(true))
+                    if (r.ResourceType == ResourceType.Wood) treeCount++;
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gen.gameObject.scene);
+            Debug.Log($"[RTSMapGenerator] Regenerated map with AoE2/AoE3 forest density: {treeCount} total trees.");
+        }
+
         private void OnDrawGizmosSelected()
         {
             if (p1SpawnPoint != Vector3.zero)
