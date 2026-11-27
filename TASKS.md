@@ -191,6 +191,8 @@
   - Tarlalar ve duvarlar şu an yıkıldığında genel bina enkazı (`building_destroyed.prefab`) bırakıyor; tarla ve duvarlar için kendi yapılarına uygun yıkım/enkaz görseli ve efektiyle değiştirilecek.
 - [ ] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):**
   - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
+- [ ] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi (Arda):**
+  - `Shift + Sağ Tık` ile verilen çoklu hareket noktaları (waypoint) ve rota çizgisinin yalnızca 3D haritada değil, Minimap üzerinde de çoklu noktalar/yol olarak görünmesi sağlanacak.
 
 ---
 
