@@ -30,7 +30,7 @@ namespace Emberfront.Gameplay
         [Header("Animal Properties")]
         [Tooltip("If true, turns into a harvestable meat carcass on death (Cows, Bulls, Deer, Stags, Alpacas).")]
         [SerializeField] private bool isHuntable = true;
-        [SerializeField] private int meatAmount = 150;
+        [SerializeField] private int meatAmount = 350;
         [SerializeField] private float wanderRadius = 6.0f;
         [SerializeField] private float wanderSpeed = 1.8f;
         [SerializeField] private float fleeSpeed = 5.5f;
@@ -239,9 +239,17 @@ namespace Emberfront.Gameplay
                 StartCoroutine(TiltToSideCarcassRoutine());
             }
 
-            // Convert into a harvestable meat ResourceNode
+            // Convert into a harvestable meat ResourceNode aligned with resources.json ("food_carcass")
+            float carcassRate = 0.78f;
+            int carcassAmount = meatAmount;
+            if (Emberfront.Data.GameDatabase.TryGetResourceNode("food_carcass", out var carcassDef) && carcassDef != null)
+            {
+                if (carcassDef.gather_rate > 0f) carcassRate = carcassDef.gather_rate;
+                // Ensure older serialized prefabs with legacy 120-200 meat scale up to the balanced world standard
+                if (carcassAmount < 250) carcassAmount = carcassDef.amount;
+            }
             var node = gameObject.GetComponent<ResourceNode>() ?? gameObject.AddComponent<ResourceNode>();
-            node.Initialize("food_carcass", ResourceType.Food, meatAmount, 1.2f, false);
+            node.Initialize("food_carcass", ResourceType.Food, carcassAmount, carcassRate, false);
 
             // Subscribe to node depletion so the carcass despawns once all meat is collected
             node.OnDepleted += HandleCarcassDepleted;

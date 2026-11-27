@@ -2,18 +2,18 @@
   "schema_version": 1,
   "armor_classes": ["worker", "infantry", "ranged", "cavalry", "building"],
   "multipliers": {
-    "worker":    { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.0, "building": 0.5 },
-    "spearman":  { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 2.0, "building": 0.6 },
-    "archer":    { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
-    "cavalry":   { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.5 },
-    "swordsman": { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.0, "building": 2.0 },
-    "knight":    { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.6 },
-    "rifleman":  { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
-    "horse_archer":   { "worker": 1.0, "infantry": 1.25, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
-    "horse_rifleman": { "worker": 1.0, "infantry": 1.25, "ranged": 1.0, "cavalry": 1.0, "building": 0.5 }
+    "worker":         { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.0, "building": 0.5 },
+    "spearman":       { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 2.0, "building": 0.6 },
+    "archer":         { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
+    "cavalry":        { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.5 },
+    "swordsman":      { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.0, "building": 2.0 },
+    "knight":         { "worker": 1.2, "infantry": 1.0, "ranged": 1.5, "cavalry": 1.0, "building": 0.6 },
+    "rifleman":       { "worker": 1.0, "infantry": 1.5, "ranged": 1.0, "cavalry": 1.0, "building": 0.5 },
+    "horse_archer":   { "worker": 1.0, "infantry": 1.35, "ranged": 1.0, "cavalry": 1.0, "building": 0.4 },
+    "horse_rifleman": { "worker": 1.0, "infantry": 1.0, "ranged": 1.0, "cavalry": 1.5, "building": 0.5 }
   },
   "damage_formula": "max(1, round(base_damage * multiplier + tech_bonus - target_armor))",
-  "aggro_range": { "default": 10.0, "worker": 0.0, "archer": 12.0 },
+  "aggro_range": { "default": 10.0, "worker": 0.0, "archer": 12.0, "rifleman": 13.0, "horse_archer": 11.0, "horse_rifleman": 12.0 },
   "chase_leash_distance": 20.0,
-  "building_attackable_by": ["swordsman", "spearman", "archer", "cavalry", "knight", "worker"]
+  "building_attackable_by": ["swordsman", "spearman", "archer", "cavalry", "knight", "rifleman", "horse_archer", "horse_rifleman", "worker"]
 }

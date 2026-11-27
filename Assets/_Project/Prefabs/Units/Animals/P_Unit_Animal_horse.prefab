@@ -2204,8 +2204,8 @@ MonoBehaviour:
   unitName: Horse
   role: 6
   owner: 0
-  maxHp: 90
-  currentHp: 90
+  maxHp: 140
+  currentHp: 140
   attackDamage: 8
   attackRange: 1.5
   attackCooldown: 1.2

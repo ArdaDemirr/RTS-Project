@@ -130,14 +130,20 @@ namespace Emberfront.Gameplay
                 _units.Add(u);
                 _candidates.Add(new DefenseCandidate(u.transform.position, u.Owner, u.IsDead, animal));
             }
-            int idx = BuildingDefenseRules.SelectNearest(transform.position, BuildingDefenseRules.Reach(attack.range, b.FootprintRadius), b.Owner, _candidates);
+            var pState = PlayerState.Get(b.Owner);
+            float extraRange = pState?.TechEffects != null ? pState.TechEffects.GetBuildingRangeBonus(b.CanonicalBuildingId) : 0f;
+            int idx = BuildingDefenseRules.SelectNearest(transform.position, BuildingDefenseRules.Reach(attack.range + extraRange, b.FootprintRadius), b.Owner, _candidates);
             return idx >= 0 ? _units[idx] : null;
         }
 
         void Fire(Building b, BuildingAttackDef attack, Unit target)
         {
+            var pState = PlayerState.Get(b.Owner);
+            int age = pState != null ? pState.Age : 1;
+            int baseDmg = GameDatabase.TryGetBuilding(b.CanonicalBuildingId, out var bDef) ? bDef.GetAttackDamageForAge(age) : attack.damage;
+            int techAtkBonus = pState?.TechEffects != null ? pState.TechEffects.GetBuildingAttackBonus(b.CanonicalBuildingId) : 0;
             float mult = GameDatabase.Multiplier(b.CanonicalBuildingId, target.ArmorClass);
-            int damage = BuildingDefenseRules.Damage(attack.damage, mult, target.Armor);
+            int damage = BuildingDefenseRules.Damage(baseDmg + techAtkBonus, mult, target.EffectiveArmor);
             Vector3 aim = target.transform.position;
             Projectile.Spawn(ProjectileType.Arrow, MuzzlePosition(), target, null, aim, damage, null);
             LastShotTarget = aim;

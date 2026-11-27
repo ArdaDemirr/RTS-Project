@@ -50,27 +50,26 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void MarketBuildingDefinition_MatchesAoE3Stats()
+        public void MarketBuildingDefinition_MatchesHybridStatsAndOptionATechs()
         {
             var def = GameDatabase.Building("market");
             Assert.IsNotNull(def, "Market definition should exist in GameDatabase");
 
-            Assert.AreEqual(2000, def.hp, "Market HP should be 2000 in AoE3 standard");
-            Assert.AreEqual(100, def.cost.wood, "Market cost should be 100 Wood");
+            Assert.AreEqual(1400, def.hp, "Market Age I base HP should be 1400 (scales to 1800/2100/2100)");
+            Assert.AreEqual(2100, def.GetHpForAge(3), "Market Age III HP should reach 2100");
+            Assert.AreEqual(125, def.cost.wood, "Market cost should be 125 Wood");
             Assert.AreEqual(0, def.cost.food);
             Assert.AreEqual(0, def.cost.gold);
             Assert.AreEqual(0, def.cost.stone);
-            Assert.AreEqual(15f, def.build_time, "Market build time should be 15s");
-            Assert.AreEqual(1, def.age, "Market should be available in Age 1 (Exploration)");
+            Assert.AreEqual(30f, def.build_time, "Market build time should be 30s");
+            Assert.AreEqual(1, def.age, "Market should be available in Age 1");
             Assert.AreEqual(1, def.build_limit, "Market build limit should be 1");
 
             var expectedTechs = new[]
             {
                 "hunting_dogs", "steel_traps",
-                "gang_saw", "log_flume",
-                "placer_mines", "amalgamation",
-                "stone_chisels", "blast_mining",
-                "great_coat", "blunderbuss"
+                "great_coat", "blunderbuss",
+                "guilds"
             };
 
             foreach (var techId in expectedTechs)
@@ -86,14 +85,15 @@ namespace Emberfront.Tests.EditMode
         {
             var go = new GameObject("TestMarketInstance");
             var building = go.AddComponent<Building>();
-            building.Initialize("market", "Pazar", 2000, new Vector2Int(4, 4));
+            building.Initialize("market", "Pazar", 1400, new Vector2Int(5, 5));
             _spawnedObjects.Add(go);
 
             var queue = building.GetComponent<ProductionQueue>();
             Assert.IsNotNull(queue, "Building.Initialize must attach ProductionQueue to Market");
-            Assert.AreEqual(10, queue.ResearchableTechs.Count, "Market should have 10 researchable technologies");
+            Assert.AreEqual(5, queue.ResearchableTechs.Count, "Market should have 5 researchable technologies (Option A split)");
             Assert.IsTrue(queue.ResearchableTechs.Contains("hunting_dogs"));
             Assert.IsTrue(queue.ResearchableTechs.Contains("blunderbuss"));
+            Assert.IsTrue(queue.ResearchableTechs.Contains("guilds"));
         }
 
         [Test]

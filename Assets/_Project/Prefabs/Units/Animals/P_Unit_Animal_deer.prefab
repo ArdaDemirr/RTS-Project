@@ -1943,8 +1943,8 @@ MonoBehaviour:
   unitName: Forest Deer
   role: 6
   owner: 0
-  maxHp: 40
-  currentHp: 40
+  maxHp: 75
+  currentHp: 75
   attackDamage: 4
   attackRange: 1.5
   attackCooldown: 1.2
@@ -1969,7 +1969,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
   isHuntable: 1
-  meatAmount: 140
+  meatAmount: 300
   wanderRadius: 6
   wanderSpeed: 2
   fleeSpeed: 6

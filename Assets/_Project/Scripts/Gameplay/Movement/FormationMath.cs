@@ -69,9 +69,9 @@ namespace Emberfront.Gameplay
 
         /// <summary>
         /// AoE-style 5-tier front-to-back hierarchy (7.10 / 8.6):
-        /// 0 = Melee Cavalry (atlı kılıççı/mızraklı: cavalry, knight)
+        /// 0 = Melee Cavalry (atlı kılıçlı/mızraklı: cavalry, knight)
         /// 1 = Ranged Cavalry (atlı tüfekli/okçu: horse_archer, horse_rifleman)
-        /// 2 = Melee Infantry (yaya kılıççı/mızraklı: spearman, swordsman)
+        /// 2 = Melee Infantry (yaya kılıçlı/mızraklı: spearman, swordsman)
         /// 3 = Ranged Infantry (yaya tüfekli/okçu: archer, rifleman, mage)
         /// 4 = Workers / Support (işçi)
         /// </summary>

@@ -1794,8 +1794,8 @@ MonoBehaviour:
   unitName: Royal Steed
   role: 6
   owner: 0
-  maxHp: 90
-  currentHp: 90
+  maxHp: 140
+  currentHp: 140
   attackDamage: 10
   attackRange: 1.5
   attackCooldown: 1.2

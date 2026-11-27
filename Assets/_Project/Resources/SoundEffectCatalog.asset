@@ -367,3 +367,44 @@ MonoBehaviour:
   battleCrowd: {fileID: 8300000, guid: e442173304378d4488018a6bd6b9f97c, type: 3}
   forestAmbient: {fileID: 8300000, guid: 10ea5eec3be46954cad78c826d015b83, type: 3}
   forestNight: {fileID: 0}
+  unitCreatedMilitary: {fileID: 8300000, guid: f6d1fef9971ad0742ae1c22962af5d70, type: 3}
+  unitCreatedWorker: {fileID: 8300000, guid: 58a06c6d55d4c0f4b8cd066901d21ae8, type: 3}
+  ageAdvance: {fileID: 8300000, guid: 9da43c80d896625489fea35991891c23, type: 3}
+  researchComplete: {fileID: 8300000, guid: 82c141f07685bb84f9a55a47a4a58e95, type: 3}
+  underAttackAlert: {fileID: 8300000, guid: e2f8851266175da45b037ce765da9d0b, type: 3}
+  buildingSelectClips:
+  - buildingId: archery_range
+    clip: {fileID: 8300000, guid: 8328e104e65901a498b4545aad1f925b, type: 3}
+  - buildingId: barracks
+    clip: {fileID: 8300000, guid: 36c703979281f8f43b333b1b7eb10936, type: 3}
+  - buildingId: blacksmith
+    clip: {fileID: 8300000, guid: 9b1b5f0e4cd3bcd48b516d20db832689, type: 3}
+  - buildingId: castle
+    clip: {fileID: 8300000, guid: eec23ec337bd5984499d9cdb7154d1bc, type: 3}
+  - buildingId: church
+    clip: {fileID: 8300000, guid: 0001ef7097e1c8f419cb8d7d246287cc, type: 3}
+  - buildingId: farm
+    clip: {fileID: 8300000, guid: d2f05bc10745ed04b86388ebd6f8b8c6, type: 3}
+  - buildingId: house
+    clip: {fileID: 8300000, guid: f7a11dfe90d1f54439425d8a49672e29, type: 3}
+  - buildingId: lumber_camp
+    clip: {fileID: 8300000, guid: 81282dd3a4fb0a14497c5c6fe8207d2a, type: 3}
+  - buildingId: market
+    clip: {fileID: 8300000, guid: 9697f9a10e927db4fbc4181c53b4a27f, type: 3}
+  - buildingId: mining_camp
+    clip: {fileID: 8300000, guid: 8d84d992f3350f44fa6a3767545da635, type: 3}
+  - buildingId: stable
+    clip: {fileID: 8300000, guid: c5080b6bf20651544bfe463ea43ce060, type: 3}
+  - buildingId: town_center
+    clip: {fileID: 8300000, guid: 3f8a4c27042df9645a4f3552f8016545, type: 3}
+  - buildingId: wall
+    clip: {fileID: 8300000, guid: d132f301c6e38d143a575e6467d58e96, type: 3}
+  - buildingId: wall_door
+    clip: {fileID: 8300000, guid: b84e7c68b1ec7ca4488993579c99b21e, type: 3}
+  - buildingId: watch_tower
+    clip: {fileID: 8300000, guid: 1954193ac8e76884db066376e1702b68, type: 3}
+  - buildingId: windmill
+    clip: {fileID: 8300000, guid: 6be11666e78c327429853ab0421ba141, type: 3}
+  - buildingId: wonder
+    clip: {fileID: 8300000, guid: 716bb40048f821744a5bc3d5c678f495, type: 3}
+  buildingSelectFallback: {fileID: 8300000, guid: 3f8a4c27042df9645a4f3552f8016545, type: 3}

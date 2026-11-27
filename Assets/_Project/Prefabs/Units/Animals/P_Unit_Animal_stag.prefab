@@ -1271,8 +1271,8 @@ MonoBehaviour:
   unitName: Great Horned Stag
   role: 6
   owner: 0
-  maxHp: 65
-  currentHp: 65
+  maxHp: 110
+  currentHp: 110
   attackDamage: 14
   attackRange: 1.5
   attackCooldown: 1.2
@@ -1297,7 +1297,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.AnimalAI
   isHuntable: 1
-  meatAmount: 150
+  meatAmount: 350
   wanderRadius: 6
   wanderSpeed: 2
   fleeSpeed: 6

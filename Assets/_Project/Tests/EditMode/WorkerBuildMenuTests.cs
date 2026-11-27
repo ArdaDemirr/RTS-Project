@@ -106,7 +106,6 @@ namespace Emberfront.Tests.EditMode
             Assert.GreaterOrEqual(i, 0, "Stable (Ahır) missing from the Askeri page");
             Assert.AreEqual("[S]", _hotkeys[i].text);
             StringAssert.Contains("175 Odun", _costs[i].text);
-            StringAssert.Contains("50 Altın", _costs[i].text);
         }
 
         ActionSlotData StableSlot()
@@ -119,24 +118,26 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void StableSlot_BlockedWithoutBarracks_EnabledOnceACompletedBarracksExists()
+        public void StableSlot_BlockedWithoutBarracksAndAge2_EnabledOnceBarracksAndAge2Exist()
         {
-            // rich player so only the prerequisite (buildings.json: stable requires barracks) decides
-            New("Test_PlayerState_P1").AddComponent<PlayerState>().ResetForTest(new ResourceBag(5000, 5000, 5000, 5000), 0, 50);
+            // rich player so only the prerequisites (buildings.json: stable requires Age 2 + barracks) decide
+            var ps = New("Test_PlayerState_P1").AddComponent<PlayerState>();
+            ps.ResetForTest(new ResourceBag(5000, 5000, 5000, 5000), 0, 50);
 
             var data = StableSlot();
-            Assert.IsFalse(data.IsEnabled, "stable needs a completed barracks");
+            Assert.IsFalse(data.IsEnabled, "stable needs Age 2 and a completed barracks");
             Assert.AreEqual("S", data.HotkeyText);
 
             var unfinished = New("Test_Barracks_Site").AddComponent<Building>();
-            unfinished.Initialize("barracks", "Barracks", 700, new Vector2Int(5, 5));
+            unfinished.Initialize("barracks", "Barracks", 1200, new Vector2Int(5, 5));
             unfinished.SetOwner(PlayerSlot.P1);
             typeof(Building).GetField("isConstructed", Priv).SetValue(unfinished, false);
+            ps.SetAge(2);
             Assert.IsFalse(StableSlot().IsEnabled, "a barracks under construction does not unlock the stable");
 
             typeof(Building).GetField("isConstructed", Priv).SetValue(unfinished, true);
             data = StableSlot();
-            Assert.IsTrue(data.IsEnabled, "stable is clickable once a barracks is finished (no age lock: age 1)");
+            Assert.IsTrue(data.IsEnabled, "stable is clickable once player is Age 2 and a barracks is finished");
             Assert.AreEqual("S", data.HotkeyText);
         }
 

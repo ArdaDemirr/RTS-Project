@@ -40,6 +40,8 @@ MonoBehaviour:
   destructionSparksPrefab: {fileID: 5162910912013668194, guid: cf82839c411151342a7b2337bda9fb34, type: 3}
   moveMarkerRingPrefab: {fileID: 9080140021571130472, guid: 82066d902ed0dd6488ddfd32eb994801, type: 3}
   rallyPointBeamPrefab: {fileID: 1193953125369175018, guid: 7d39067bead4bc14aa0b451564aa5198, type: 3}
+  areaHealCrossPrefab: {fileID: 8593464584776411535, guid: b21d155ec7ea5a349a0e36106f913148, type: 3}
+  areaHealSparklePrefab: {fileID: 339158821923109191, guid: 108ca465382c11742bd2c91fe4fdb13f, type: 3}
   buildingCollapseClip: {fileID: 8300000, guid: f5966d42db498154d95c2d3aaaa2c828, type: 3}
   buildingCollapseClipAlt: {fileID: 8300000, guid: 771ffe66f000f184f978d6eb38a68386, type: 3}
   fireLoopMediumClip: {fileID: 8300000, guid: 44e46308d5c5a4f49b28bedc4f109d62, type: 3}

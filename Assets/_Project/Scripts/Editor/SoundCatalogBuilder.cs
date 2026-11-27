@@ -118,6 +118,47 @@ namespace Emberfront.Gameplay.Editor
                 catalog.gateCloseClips = LoadClipsDirect(doorsFolder, "Gate");
             }
 
+            // -----------------------------------------------------------------
+            // AoE2 / AoE3 Gameplay Event & Per-Building Selection SFX
+            // -----------------------------------------------------------------
+            catalog.unitCreatedMilitary = LoadSingleClip("AoE2/unit_created_military.ogg");
+            catalog.unitCreatedWorker = LoadSingleClip("AoE2/unit_created_worker.ogg");
+            catalog.ageAdvance = LoadSingleClip("AoE2/age_advance.ogg");
+            catalog.researchComplete = LoadSingleClip("AoE2/research_complete.ogg");
+            catalog.underAttackAlert = LoadSingleClip("AoE2/under_attack_alert.ogg");
+
+            var buildingSelectList = new List<SoundEffectCatalog.BuildingSelectAudio>();
+            string buildingsSfxDir = $"{SfxRoot}/AoE2/Buildings";
+            if (Directory.Exists(buildingsSfxDir))
+            {
+                string[] oggFiles = Directory.GetFiles(buildingsSfxDir, "select_*.ogg");
+                System.Array.Sort(oggFiles);
+                foreach (string file in oggFiles)
+                {
+                    string assetPath = file.Replace('\\', '/');
+                    if (assetPath.StartsWith(Application.dataPath))
+                    {
+                        assetPath = "Assets" + assetPath.Substring(Application.dataPath.Length);
+                    }
+                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+                    if (clip == null) continue;
+
+                    string stem = Path.GetFileNameWithoutExtension(file);
+                    string buildingId = stem.StartsWith("select_") ? stem.Substring("select_".Length) : stem;
+                    buildingSelectList.Add(new SoundEffectCatalog.BuildingSelectAudio
+                    {
+                        buildingId = buildingId,
+                        clip = clip
+                    });
+                }
+            }
+            catalog.buildingSelectClips = buildingSelectList.ToArray();
+            catalog.buildingSelectFallback = catalog.GetBuildingSelectClip("town_center");
+            if (catalog.buildingSelectFallback == null && buildingSelectList.Count > 0)
+            {
+                catalog.buildingSelectFallback = buildingSelectList[0].clip;
+            }
+
             EditorUtility.SetDirty(catalog);
 
             // Also update AmbienceCatalog

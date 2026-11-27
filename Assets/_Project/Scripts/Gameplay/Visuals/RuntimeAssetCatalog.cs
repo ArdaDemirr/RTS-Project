@@ -38,6 +38,8 @@ namespace Emberfront.Gameplay
         public GameObject destructionSparksPrefab;
         public GameObject moveMarkerRingPrefab;
         public GameObject rallyPointBeamPrefab;
+        public GameObject areaHealCrossPrefab;
+        public GameObject areaHealSparklePrefab;
 
         [Header("Building Destruction & Fire Audio")]
         public AudioClip buildingCollapseClip;

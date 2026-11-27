@@ -23,7 +23,7 @@ TR_NAME = {  # Turkish names for the notes (id fallback)
     "knight": "şövalye", "rifleman": "tüfekçi", "horse_archer": "atlı okçu", "horse_rifleman": "atlı tüfekçi",
     "town_center": "şehir merkezi", "house": "ev", "barracks": "kışla", "archery_range": "okçu poligonu",
     "stable": "ahır", "farm": "çiftlik", "lumber_camp": "kereste kampı", "mining_camp": "maden kampı",
-    "watch_tower": "gözetleme kulesi", "blacksmith": "demirci", "windmill": "yel değirmeni", "church": "kilise",
+    "watch_tower": "gözetleme kulesi", "blacksmith": "demirci", "windmill": "yel değirmeni", "church": "cami",
     "market": "pazar", "castle": "kale", "wonder": "harika", "wall": "sur", "wall_door": "sur kapısı",
     "age_2": "Çağ II", "iron_weapons": "Demir Silahlar",
 }

@@ -13,10 +13,13 @@
       "hp": 40,
       "damage": 3,
       "armor": 0,
-      "speed": 4.5,
+      "hp_by_age": [40, 45, 50, 55],
+      "damage_by_age": [3, 4, 5, 6],
+      "armor_by_age": [0, 0, 0, 1],
+      "speed": 4.4,
       "range": 1.5,
       "attack_interval": 1.5,
-      "train_time": 8,
+      "train_time": 14,
       "pop": 1,
       "vision": 16,
       "can_build": true,
@@ -37,13 +40,16 @@
         "food": 60,
         "gold": 20
       },
-      "hp": 70,
-      "damage": 8,
-      "armor": 1,
-      "speed": 4.8,
-      "range": 1.6,
-      "attack_interval": 1.2,
-      "train_time": 12,
+      "hp": 65,
+      "damage": 7,
+      "armor": 0,
+      "hp_by_age": [65, 80, 95, 110],
+      "damage_by_age": [7, 9, 11, 13],
+      "armor_by_age": [0, 1, 1, 2],
+      "speed": 4.9,
+      "range": 1.8,
+      "attack_interval": 1.5,
+      "train_time": 14,
       "pop": 1,
       "vision": 18,
       "strengths": [
@@ -60,18 +66,21 @@
       "name": "Archer",
       "armor_class": "ranged",
       "trained_at": "archery_range",
-      "age": 1,
+      "age": 2,
       "cost": {
-        "wood": 60,
-        "gold": 30
+        "wood": 50,
+        "gold": 35
       },
       "hp": 45,
-      "damage": 9,
+      "damage": 7,
       "armor": 0,
-      "speed": 5.1,
-      "range": 9.0,
-      "attack_interval": 1.4,
-      "train_time": 14,
+      "hp_by_age": [45, 45, 55, 65],
+      "damage_by_age": [7, 7, 9, 11],
+      "armor_by_age": [0, 0, 0, 1],
+      "speed": 4.8,
+      "range": 10.0,
+      "attack_interval": 1.5,
+      "train_time": 15,
       "pop": 1,
       "vision": 22,
       "strengths": [
@@ -89,18 +98,21 @@
       "name": "Cavalry",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 1,
+      "age": 2,
       "cost": {
         "food": 80,
-        "gold": 40
+        "gold": 30
       },
-      "hp": 100,
-      "damage": 11,
+      "hp": 110,
+      "damage": 10,
       "armor": 1,
-      "speed": 8.25,
+      "hp_by_age": [110, 110, 130, 150],
+      "damage_by_age": [10, 10, 12, 14],
+      "armor_by_age": [1, 1, 1, 2],
+      "speed": 7.8,
       "range": 1.8,
-      "attack_interval": 1.3,
-      "train_time": 16,
+      "attack_interval": 1.35,
+      "train_time": 18,
       "pop": 2,
       "vision": 26,
       "strengths": [
@@ -119,13 +131,16 @@
       "trained_at": "barracks",
       "age": 2,
       "cost": {
-        "food": 70,
-        "gold": 40
+        "food": 65,
+        "gold": 30
       },
-      "hp": 90,
-      "damage": 12,
-      "armor": 2,
-      "speed": 4.5,
+      "hp": 85,
+      "damage": 10,
+      "armor": 1,
+      "hp_by_age": [85, 85, 105, 125],
+      "damage_by_age": [10, 10, 13, 16],
+      "armor_by_age": [1, 1, 2, 3],
+      "speed": 4.6,
       "range": 1.6,
       "attack_interval": 1.4,
       "train_time": 16,
@@ -144,18 +159,21 @@
       "name": "Knight",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
-        "food": 100,
-        "gold": 90
+        "food": 90,
+        "gold": 80
       },
-      "hp": 160,
-      "damage": 16,
-      "armor": 3,
-      "speed": 7.5,
+      "hp": 165,
+      "damage": 15,
+      "armor": 2,
+      "hp_by_age": [165, 165, 165, 200],
+      "damage_by_age": [15, 15, 15, 18],
+      "armor_by_age": [2, 2, 2, 3],
+      "speed": 6.9,
       "range": 1.8,
-      "attack_interval": 1.4,
-      "train_time": 22,
+      "attack_interval": 1.45,
+      "train_time": 24,
       "pop": 3,
       "vision": 24,
       "strengths": [
@@ -165,25 +183,28 @@
       "weaknesses": [
         "spearman"
       ],
-      "description": "Heavy cavalry with high health and armor. Expensive; still countered by spearmen. Requires Age II."
+      "description": "Heavy cavalry with high health and armor. Expensive; still countered by spearmen. Requires Age III."
     },
     {
       "id": "rifleman",
       "name": "Rifleman",
       "armor_class": "ranged",
       "trained_at": "archery_range",
-      "age": 2,
+      "age": 3,
       "cost": {
-        "food": 70,
+        "food": 65,
         "gold": 45
       },
-      "hp": 80,
-      "damage": 14,
+      "hp": 70,
+      "damage": 15,
       "armor": 1,
-      "speed": 4.8,
-      "range": 11.0,
-      "attack_interval": 1.5,
-      "train_time": 15,
+      "hp_by_age": [70, 70, 70, 85],
+      "damage_by_age": [15, 15, 15, 18],
+      "armor_by_age": [1, 1, 1, 2],
+      "speed": 4.6,
+      "range": 12.0,
+      "attack_interval": 1.7,
+      "train_time": 17,
       "pop": 1,
       "vision": 25,
       "strengths": [
@@ -194,26 +215,29 @@
         "cavalry",
         "knight"
       ],
-      "description": "Long-range infantry equipped with an M1 Garand rifle. Powerful ranged firepower."
+      "description": "Long-range gunpowder infantry armed with a rifled musket. Powerful ranged firepower."
     },
     {
       "id": "horse_archer",
       "name": "Horse Archer",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
-        "food": 60,
-        "wood": 50,
-        "gold": 40
+        "food": 50,
+        "wood": 40,
+        "gold": 45
       },
-      "hp": 90,
+      "hp": 95,
       "damage": 10,
       "armor": 1,
-      "speed": 8.1,
-      "range": 8.0,
-      "attack_interval": 1.4,
-      "train_time": 18,
+      "hp_by_age": [95, 95, 95, 115],
+      "damage_by_age": [10, 10, 10, 12],
+      "armor_by_age": [1, 1, 1, 2],
+      "speed": 7.5,
+      "range": 9.0,
+      "attack_interval": 1.45,
+      "train_time": 19,
       "pop": 2,
       "vision": 26,
       "strengths": [
@@ -230,28 +254,32 @@
       "name": "Dragoon",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
         "food": 90,
-        "gold": 70
+        "gold": 80
       },
-      "hp": 110,
-      "damage": 15,
-      "armor": 2,
-      "speed": 7.8,
-      "range": 10.0,
-      "attack_interval": 1.5,
-      "train_time": 20,
+      "hp": 120,
+      "damage": 14,
+      "armor": 1,
+      "hp_by_age": [120, 120, 120, 145],
+      "damage_by_age": [14, 14, 14, 17],
+      "armor_by_age": [1, 1, 1, 2],
+      "speed": 7.3,
+      "range": 10.5,
+      "attack_interval": 1.6,
+      "train_time": 21,
       "pop": 2,
       "vision": 28,
       "strengths": [
-        "infantry",
-        "swordsman"
+        "cavalry",
+        "knight"
       ],
       "weaknesses": [
-        "spearman"
+        "spearman",
+        "archer"
       ],
-      "description": "Mounted rifleman with formidable ranged firepower and high mobility."
+      "description": "Mounted rifleman with formidable anti-cavalry firepower and high mobility."
     }
   ]
 }

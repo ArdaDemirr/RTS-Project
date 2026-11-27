@@ -121,13 +121,13 @@ namespace Emberfront.UI.TacticalHUD
 
             // Worker Tab Row (Top of Action Grid)
             var tabRowGo = CreatePanel(actionGridGo.transform, "TabHeaderRow", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(440, 30));
-            var ecoBtn = CreateButton(tabRowGo.transform, "EcoTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(128, 28));
-            CreateText(ecoBtn.transform, "Txt", "<color=#FFF040>Ekonomi</color> <color=#3DEBFF><b>[Tab]</b></color>", 15, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(124, 24), Color.white, FontStyles.Bold);
+            var ecoBtn = CreateButton(tabRowGo.transform, "EcoTabBtn", null, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(124, 28));
+            CreateText(ecoBtn.transform, "Txt", "<color=#FFF040><b>Ekonomi</b></color>", 13.5f, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(118, 26), Color.white, FontStyles.Bold);
 
-            var milBtn = CreateButton(tabRowGo.transform, "MilTabBtn", sButtonRed, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(134, 0), new Vector2(128, 28));
-            CreateText(milBtn.transform, "Txt", "<color=#F2EBDD>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>", 15, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(124, 24), Color.white, FontStyles.Bold);
+            var milBtn = CreateButton(tabRowGo.transform, "MilTabBtn", null, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(130, 0), new Vector2(124, 28));
+            CreateText(milBtn.transform, "Txt", "<color=#EAE2D3>Askeri</color> <color=#3DEBFF><b>[Tab]</b></color>", 13.5f, font, TextAlignmentOptions.Center, Vector2.zero, new Vector2(118, 26), Color.white, FontStyles.Bold);
 
-            var tabTitleTxt = CreateText(tabRowGo.transform, "TabTitle", "EKONOMİ & SİVİL", 13, font, TextAlignmentOptions.MidlineRight, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4, 0), new Vector2(180, 22), new Color(0.95f, 0.95f, 0.95f), FontStyles.Bold);
+            var tabTitleTxt = CreateText(tabRowGo.transform, "TabTitle", "EKONOMİ & SİVİL", 13, font, TextAlignmentOptions.MidlineRight, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4, 0), new Vector2(178, 22), new Color(0.95f, 0.95f, 0.95f), FontStyles.Bold);
 
             actionGridUI.BindTabs(tabRowGo, ecoBtn, milBtn, tabTitleTxt);
 

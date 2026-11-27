@@ -22,10 +22,12 @@ namespace Emberfront.Gameplay
         [SerializeField] private GameObject age1Visual;
         [SerializeField] private GameObject age2Visual;
         [SerializeField] private GameObject age3Visual;
+        [SerializeField] private GameObject age4Visual;
 
         [Header("Age model prefabs (their \"Visual\" child is cloned)")]
         [SerializeField] private GameObject age2Prefab;
         [SerializeField] private GameObject age3Prefab;
+        [SerializeField] private GameObject age4Prefab;
 
         private Building _building;
         private int _currentAppliedAge = 1;
@@ -58,12 +60,26 @@ namespace Emberfront.Gameplay
 
         private void Start()
         {
+            Subscribe();
             RefreshVisualForCurrentAge();
+        }
+
+        private void OnEnable()
+        {
+            if (transform.parent != null && transform.parent.GetComponentInParent<Building>() != null) return;
+            if (_building == null) _building = GetComponent<Building>();
+            Subscribe();
         }
 
         private void OnDestroy()
         {
-            if (_subscribed) TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+            if (_subscribed)
+            {
+                TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+                PlayerState.OnAgeChanged -= HandleAgeAdvanced;
+                TechManager.OnTechResearched -= HandleTechResearched;
+                PlayerState.OnTechResearched -= HandleTechResearched;
+            }
             _subscribed = false;
         }
 
@@ -71,13 +87,52 @@ namespace Emberfront.Gameplay
         {
             if (_subscribed) return;
             TechManager.OnAgeAdvanced += HandleAgeAdvanced;
+            PlayerState.OnAgeChanged += HandleAgeAdvanced;
+            TechManager.OnTechResearched += HandleTechResearched;
+            PlayerState.OnTechResearched += HandleTechResearched;
             _subscribed = true;
+        }
+
+        public bool IsWallOrGate
+        {
+            get
+            {
+                if (_building == null) _building = GetComponent<Building>();
+                if (_building == null) return false;
+                string id = _building.CanonicalBuildingId;
+                return WallLineLayout.IsWallId(id) || WallGate.IsGateId(id)
+                    || WallLineLayout.IsWallId(_building.BuildingId) || WallGate.IsGateId(_building.BuildingId);
+            }
+        }
+
+        private bool HasFortifiedWallUpgrade()
+        {
+            if (_building == null) _building = GetComponent<Building>();
+            if (_building == null) return false;
+            var player = PlayerState.Get(_building.Owner);
+            if (player != null && player.HasTech("fortified_wall")) return true;
+            return TechManager.Instance != null && TechManager.Instance.GetEffects(_building.Owner).HasTech("fortified_wall");
         }
 
         public void RefreshVisualForCurrentAge()
         {
             if (_building == null) _building = GetComponent<Building>();
             if (_building == null) return;
+            Subscribe();
+
+            if (IsWallOrGate)
+            {
+                int wallTarget = HasFortifiedWallUpgrade() ? 2 : 1;
+                if (wallTarget != _currentAppliedAge && wallTarget >= 2)
+                {
+                    ApplyAgeVisual(wallTarget, playEffects: false);
+                }
+                else if (wallTarget == 1)
+                {
+                    _currentAppliedAge = 1;
+                }
+                return;
+            }
 
             var player = PlayerState.Get(_building.Owner) ?? PlayerState.Local;
             int playerAge = player != null ? player.Age : 1;
@@ -96,9 +151,25 @@ namespace Emberfront.Gameplay
         {
             if (this == null) return;
             if (_building == null) _building = GetComponent<Building>();
-            if (_building != null && _building.Owner == slot && newAge > _currentAppliedAge)
+            if (_building == null || _building.Owner != slot) return;
+
+            // Walls and Gates keep their wooden Palisade visual until "fortified_wall" (Tahkimli Sur) is researched
+            if (IsWallOrGate) return;
+
+            if (newAge > _currentAppliedAge)
             {
                 ApplyAgeVisual(newAge, playEffects: true);
+            }
+        }
+
+        private void HandleTechResearched(PlayerSlot slot, string techId)
+        {
+            if (this == null) return;
+            if (!string.Equals(techId, "fortified_wall", System.StringComparison.OrdinalIgnoreCase)) return;
+            if (_building == null) _building = GetComponent<Building>();
+            if (_building != null && _building.Owner == slot && IsWallOrGate && _currentAppliedAge < 2)
+            {
+                ApplyAgeVisual(2, playEffects: true);
             }
         }
 
@@ -108,17 +179,21 @@ namespace Emberfront.Gameplay
             bool changed = false;
 
             // 1. Explicit GameObjects assigned in the inspector
-            if (age1Visual != null || age2Visual != null || age3Visual != null)
+            if (age1Visual != null || age2Visual != null || age3Visual != null || age4Visual != null)
             {
                 if (age1Visual != null) age1Visual.SetActive(age == 1);
                 if (age2Visual != null) age2Visual.SetActive(age == 2);
-                if (age3Visual != null) age3Visual.SetActive(age >= 3);
+                if (age3Visual != null) age3Visual.SetActive(age == 3 || (age >= 4 && age4Visual == null));
+                if (age4Visual != null) age4Visual.SetActive(age >= 4);
                 changed = true;
             }
-            // 2. Otherwise clone the age prefab's visual
+            // 2. Otherwise clone the age prefab's visual (gracefully falls back if higher-age mesh is absent)
             else if (age >= 2)
             {
-                var source = age >= 3 && age3Prefab != null ? age3Prefab : age2Prefab;
+                GameObject source = null;
+                if (age >= 4 && age4Prefab != null) source = age4Prefab;
+                else if (age >= 3 && age3Prefab != null) source = age3Prefab;
+                else source = age2Prefab;
                 if (source != null) changed = SwapToAgeModel(source);
             }
 

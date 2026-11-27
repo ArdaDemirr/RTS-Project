@@ -86,10 +86,11 @@ namespace Emberfront.Tests.EditMode
                 unit.Initialize("archer", "Archer", UnitRole.Ranged, 10, 1, 1f, PlayerSlot.P1);
                 unit.SyncWithGameData();
 
-                Assert.AreEqual(45, unit.MaxHp);
-                Assert.AreEqual(9, unit.AttackDamage);
-                Assert.AreEqual(9.0f, unit.AttackRange, 0.1f);
-                Assert.AreEqual(1.4f, unit.AttackCooldown, 0.1f);
+                var archerDef = Emberfront.Data.GameDatabase.Unit("archer");
+                Assert.AreEqual(archerDef.hp, unit.MaxHp);
+                Assert.AreEqual(archerDef.damage, unit.AttackDamage);
+                Assert.AreEqual(archerDef.range, unit.AttackRange, 0.1f);
+                Assert.AreEqual(archerDef.attack_interval, unit.AttackCooldown, 0.1f);
                 Assert.AreEqual(ArmorClass.Ranged, unit.ArmorClass);
             }
             finally

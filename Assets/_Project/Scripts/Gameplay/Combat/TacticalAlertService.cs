@@ -368,7 +368,10 @@ namespace Emberfront.Gameplay
         {
             EnsureAudioSource();
 
-            AudioClip clipToPlay = customAlertClip != null ? customAlertClip : GetProceduralAlertClip();
+            AudioClip catalogAlert = SoundEffectCatalog.Instance != null ? SoundEffectCatalog.Instance.underAttackAlert : null;
+            AudioClip clipToPlay = customAlertClip != null
+                ? customAlertClip
+                : (catalogAlert != null ? catalogAlert : GetProceduralAlertClip());
             if (clipToPlay != null && _audioSource != null)
             {
                 _audioSource.PlayOneShot(clipToPlay, alertVolume);

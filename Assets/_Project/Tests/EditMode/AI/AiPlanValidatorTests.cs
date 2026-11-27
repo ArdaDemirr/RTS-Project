@@ -51,7 +51,7 @@ namespace Emberfront.Tests.EditMode.AI
 
             Assert.IsTrue(report.SchemaOk);
             Assert.IsTrue(report.IsValid, string.Join("; ", report.Actions.Select(a => a.ToString()).Concat(report.PlanIssues.Select(i => i.ToString()))));
-            Assert.AreEqual(new ResourceBag(0, 540, 230), report.TotalCost, "4 spearmen (240f 80g) + age_2 (300f 150g)");
+            Assert.AreEqual(new ResourceBag(0, 740, 80), report.TotalCost, "4 spearmen (240f 80g) + age_2 (500f)");
         }
 
         [Test]

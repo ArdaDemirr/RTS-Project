@@ -10,7 +10,13 @@
 
 ## ⏳ Sırada Bekleyen Özellikler (Active Backlog)
 
+> **🧪 GEÇİCİ TEST COMMIT'İ NOTU (TEST SONRASI KALDIRILACAK):**
+> - Commit `ed4d633f` (`temp(test): 20k start resources, 200 pop cap, and all-buildings showcase [TEMP-TEST - REVERT AFTER TESTING]`) **yalnızca geçici Play Mode testi içindir** (`config.json` 20.000 başlangıç kaynağı + 36000sn Harika sayacı, `buildings.json` `town_center.pop_bonus: 200`, `map_childroom.unity` içindeki tüm binalar test demosu).
+> - **Testler bittikten sonra bu commit mutlaka geri alınacaktır (`git revert ed4d633f`);** geri alma sonrasında `buildings.json` içindeki `town_center.age: 3` (Çağ 3 inşa kilidi) kalıcı olarak korunmalıdır.
+
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
+- [ ] **1.11. Ana Menü & Oyun İçi Menü Ekranları (Can):**
+  - Ana menü, oyun içi menü vb. ekranlar Can tarafından yapılacak (sorun yok, takip amaçlı eklendi).
 - [x] **1.6. UI Okunabilirlik İyileştirmesi:** (Can)
   - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
   - Yapıldı: kuyruk, sayaç, sekme ve ipucu yazıları büyütüldü, stil korundu.
@@ -27,6 +33,15 @@
 ---
 
 ### 🎥 2. Kamera Sistemi Revizyonu (AoE3 Dinamik Eğim & Zoom)
+- [ ] **2.1. Kamera & Zoom Sistemi Dengelemesi (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - Daha önce listeye eklenen şekilde kamera ve zoom sistemi değiştirilerek dengeleme sağlanacak.
+  - Eski kameraya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
+  - Tamamlandığında **Can'a eskisi mi yenisi mi daha iyi olduğu sorulacak**.
+
+- [ ] **2.2. Doğal AoE Harita & Arazi Engebeleri (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - Haritada doğal engebeler/yükseltiler eklenerek harita doğal Age of Empires haritasına dönüştürülmeye çalışılacak.
+  - Beğenilmezse eski haritaya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
+  - Tamamlandığında **Can'a sorulacak**; olmazsa eskiye geri dönülecek.
 
 ---
 
@@ -57,9 +72,18 @@
 ### 🔊 6. Ses, Müzik & Seslendirme (Arda'ya Özel)
 - [ ] **6.1. MCP AI Komutanına Ses & Anlatıcı (Narrator/Voiceover) (Arda — Zaman olursa yapılacak):**
   - Sağ alttaki AI komutan taktik tavsiye verdiğinde veya kritik olaylarda (saldırı, çağ atlama vb.) yapay zeka ses motoru / seslendirme ile oyuncuya konuşması.
-- [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
-  - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
-  - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
+- [x] **6.4. Binalara Özel Seçim Sesleri (Tamamlandı):**
+  - Her bina tipine (17 bina) özel AoE2:DE seçim sesi eklendi (`Assets/_Project/Audio/SFX/AoE2/Buildings/`).
+- [x] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Tamamlandı):**
+  - `TacticalAlertService` üzerinden saldırı altında kalındığında AoE3 "Under Attack" uyarı sesinin (`under_attack_alert.ogg`) çalınması.
+- [x] **6.6. Teknoloji Araştırma Tamamlanma Sesinin Değiştirilmesi (Tamamlandı):**
+  - Bir teknoloji araştırması bittiğinde `TechManager.OnTechResearched` üzerinden AoE3 araştırma tamamlanma sesi (`research_complete.ogg`) çalınması; Çağ atlamalarında ayrı `age_advance.ogg` fanfarının çalınması.
+- [x] **6.7. Bina Seçim Sesi (AoE Tarzı Basit Seçim Sesi) (Tamamlandı):**
+  - Herhangi bir bina seçildiğinde `SoundEffectCatalog.GetBuildingSelectClip()` ile ilgili binanın AoE2:DE seçim sesinin çalınması.
+- [x] **6.8. Birim Doğma (Eğitim Tamamlanma) Sesleri — İşçi ve Asker Ayrı (Tamamlandı):**
+  - Üretim kuyruğundan yeni birim doğduğunda işçiler için `unit_created_worker.ogg`, askeri birimler için `unit_created_military.ogg` seslerinin `SfxService` üzerinden çalınması.
+- [ ] **6.9. Müzik Ses Seviyesi Kontrolü (Can'a sorulacak):**
+  - Oyun içi müzik sesinin çok yüksek olup olmadığı Can'a sorulacak; gerekirse ses seviyesi Can'ın geri bildirimine göre dengelenecek.
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
     - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).
@@ -106,7 +130,7 @@
   - Savaş atmosferini güçlendirmek için ölen birimlerin yok olmadan (despawn) önce yerde kalma süresi uzatılacak.
   - Yapıldı: ölümde hareket ve dönüş anında duruyor (client dahil), ceset 7 sn yerde kalıyor.
 - [x] **7.10. Karma Ordu Formasyon Yürüyüşü & Hız Senkronizasyonu (AoE Tarzı) (Arda):**
-  - AoE2/AoE3 standartlarında varsayılan taktik saf düzeni (`MilitaryFormation.Default`) eklendi: önden arkaya **Atlı Kılıççı/Mızraklı (Tier 0) → Atlı Okçu/Tüfekçi (Tier 1) → Yaya Kılıççı/Mızraklı (Tier 2) → Yaya Okçu/Tüfekçi (Tier 3) → İşçiler (Tier 4)**.
+  - AoE2/AoE3 standartlarında varsayılan taktik saf düzeni (`MilitaryFormation.Default`) eklendi: önden arkaya **Atlı Kılıçlı/Mızraklı (Tier 0) → Atlı Okçu/Tüfekçi (Tier 1) → Yaya Kılıçlı/Mızraklı (Tier 2) → Yaya Okçu/Tüfekçi (Tier 3) → İşçiler (Tier 4)**.
   - Aksiyon menüsünden seçilen aktif bir formasyona tekrar basıldığında formasyon kapatılıp Varsayılan AoE düzenine dönülür (`SelectionManager.ToggleFormation`).
   - Grup yürüyüşünde hız senkronizasyonu (`MarchGroup`) tüm birimleri en yavaş birime kilitler; saldırı/çatışma anında serbest kalır. Menzilli birimler (`archer`, `rifleman`, `horse_archer`, `horse_rifleman`) düşmanın dibine girmeden kendi atış menzilinin kenarında (`RangedStandoffPoint`) durup ateş açar.
 - [x] **7.11. Seçimdeki Güneş Işığı / Işık Sütunu Efektinin Değiştirilmesi:** (Can)
@@ -135,8 +159,15 @@
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
-- [ ] **7.18. Binaların Kalan Feature / Teknoloji Yükseltmeleri & İkon Curate (Arda):** *(7.12 ile birleştirildi)*
-  - Kalan binaların özellik (feature), teknoloji ve yükseltmelerinin eklenip aksiyon panelinde aktif edilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb.) ve bu süreçte tüm UI bina/birim/özellik/kaynak ikonlarının düzgünleriyle değiştirilip curate edilmesi.
+- [x] **7.18. Binaların Kalan Feature / Teknoloji Yükseltmeleri & İkon Curate (Arda):** *(7.12 ile birleştirildi — tüm 17 bina, 10 birim ve 50 teknoloji/özellik ikonu + bina mekanikleri tamamlandı)*
+  - **Tamamlanan Bina, Birim İkonları & Özellikler (`balancing-&-building-stats-and-techs`):**
+    - 17 binanın tamamı (Kilise → **Cami** isimlendirmesi ve AoE3DE Cami ikonu dahil) ve 10 birimin tamamı (`worker`, `spearman` → Kılıçlı `swordsman`, `archer`, `cavalry`, `knight`, `rifleman`, `horse_archer`, `horse_rifleman`, `animal`) için resmi AoE3/AoE2 Wiki ikonları ve **Çağ I–IV** rozetleri curate edildi.
+    - `Assets/_Project/Art/UI/tech icons/<bina_adi>/` altında 13 bina klasörüne **50 otantik AoE3/AoE2 teknoloji ve özellik ikonu** (`area_heal`, `auto_reseed` dahil) indirildi ve `UiIconCatalog` + `UiSpriteCatalog` ile bağlandı.
+    - **Cami `[Q]` Slotu — Şifa Duası (`MosqueHealService` & `CastAreaHealCommand`):** Cami teknolojileri 1 slot sağa (`W, E, R, A`) kaydırılarak `[Q]` slotuna imleci 9m yarıçaplı çembere dönüştüren ve tıklanan alandaki dost birimleri **2 saniye** boyunca mor şifa haçı (`vfx_Heal_02` + `vfx_Heal_01` purple tint) efektiyle iyileştiren (+80 Can, 75 Altın, 25sn bekleme süresi) yetenek eklendi.
+    - **Sur Taş Görseli Kilidi (`Tahkimli Sur` / `fortified_wall`):** Ahşap surların ve kapıların Çağ II'ye geçildiğinde kendiliğinden taş sur olmaması sağlandı; Çağ II'de açılan `Tahkimli Sur` (`150 Odun, 100 Taş`, `30sn`) herhangi bir sur veya kapıdan araştırıldığında oyuncunun mevcut ve gelecek tüm surlarını/kapılarını taş sur modeline ve güçlendirilmiş statlarına (+1000/+1250 Can, +2 Zırh) yükseltir.
+    - **AoE2 Tarzı Çiftlik Otomatik Ekim (`Otomatik Ekim` / `SetAutoReseedCommand`):** Değirmen (`[W]`) ve Çiftlik (`[Q]`) üzerine aç/kapat butonu eklendi; açık olduğunda tükenen çiftlikler yıkılmak yerine 60 Odun karşılığında (Değirmen tarım bonusları dahil edilerek) yerinde anında yeniden ekilir ve işçiler duraksamadan hasada devam eder.
+    - Seçenek A görev paylaşımı uygulandı: Oduncu Kampı (`gang_saw`, `log_flume`, `two_man_saw`), Madenci Kampı (`placer_mines`, `amalgamation`, `stone_chisels`, `blast_mining`), Değirmen (`horse_collar`, `heavy_plow`, `crop_rotation` — tarla gıdası `250→350→475→650`), Pazar (`hunting_dogs`, `steel_traps`, `great_coat`, `blunderbuss`, `guilds` — %50 komisyon indirimi).
+    - Şehir Merkezi (`age_2`, `age_3`, `age_4`, `loom`, `wheelbarrow`, `hand_cart`, `town_watch`, `town_patrol`), Demirci (5 hat × 3 kademe = 15 silah/zırh araştırması, AoE kademeli zincir görünümüyle), Kışla (`supplies`, `arson`, `squires`, `infantry_breastplate`), Okçu Ocağı (`thumb_ring`, `counter_rifling`, `parthian_tactics`), Ahır (`bloodlines`, `husbandry`, `cavalry_cuirass`), Cami (`herbal_medicine`, `treadmill_crane`, `masonry`, `standing_army`, `architecture`), Gözetleme Kulesi (`guard_tower`, `fortified_outpost`), Sur/Kapı (`fortified_wall`) ve Kale (`star_fort`, `conscription`, `sappers`) eklendi; `MultiAgeAndBuildingTechsTests` & `UnitsHealAndAutoReseedTests` ile doğrulandı.
   - [x] **7.18.1. Pazar Binası (Market), AoE3 Dinamik Ticaret Sistemi ve Toplama Teknolojileri (Arda):**
     - AoE3 standartlarında Pazar binası: 100 Odun, 15sn inşa süresi, 2000 Can, Çağ 1 (Keşif Çağı), oyuncu başına azami 1 adet (`build_limit = 1` ve `BuildingPlacementManager` sınırı).
     - Dinamik Kaynak Takas Sistemi (`MarketService`): Altın karşılığında 100'lük paketlerle Besin, Odun ve Taş alım-satımı (`MarketTradeCommand`). Her alımda fiyat +5 Altın pahalılaşır, her satımda -5 Altın ucuzlar (AoE3 borsa mekaniği).
@@ -159,8 +190,9 @@
   - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
-- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi)*
-  - Çoklu çağ sisteminin getirilmesi; çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi ve birim statları, bina maliyetleri/canları, kaynak toplama hızları ile ekonomi temposunun baştan sona dengelenmesi.
+- [x] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi — 4 Çağ sistemi, 17 bina, 9 birim ve dünya kaynakları/yaban hayatı Wiki dengelemesi tamamlandı)*
+  - **Bina & Çoklu Çağ Kısmı:** 4 Çağ (`Çağ I–IV`) ilerleyişi, bina çağ kilitleri (`Okçu/Ahır/Demirci/Cami → Çağ II`, `Kale → Çağ III`, `Harika → Çağ IV`) ve çağ atlandıkça binaların Can/Zırh/Saldırı değerlerinin `hp_by_age` / `armor_by_age` / `attack_by_age` tablolarından dinamik yükselmesi (`Building.ApplyAgeAndTechStats`) eklendi.
+  - **Birim, Savaş & Dünya Kaynakları Kısmı:** İşçi dahil tüm 9 birim (`units.json` & `Unit.ApplyAgeAndTechStats`) AoE2/AoE3 Wiki oranlarına göre Can, Saldırı, Zırh, Hız, Menzil, Eğitim Süresi, Maliyet ve 4 Çağ kademeli stat artışlarıyla (`hp_by_age`, `damage_by_age`, `armor_by_age`) dengelendi; `combat.json` anti-birim çarpanları (Ejderha Süvarisi `1.5x` anti-süvari dahil) güncellendi. Ağaç (`250 Odun @ 0.60/s`), çalı (`250 Gıda @ 0.58/s`), av karkası (`350–500 Gıda @ 0.78/s`), altın madeni (`1600 @ 0.60/s`), taş ocağı (`1200 @ 0.55/s`), tarla (`250 @ 0.64/s`) ve yaban hayvanı can/et değerleri uzun soluklu AoE ekonomisine göre dengelendi.
 - [x] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
 - [x] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**

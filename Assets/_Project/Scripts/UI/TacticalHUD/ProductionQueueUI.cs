@@ -155,6 +155,7 @@ namespace Emberfront.UI.TacticalHUD
         }
 
         private int _lastQueueCount = -1;
+        private int _lastTotalUnits = -1;
         private string _lastFirstItemId = null;
 
         private void Update()
@@ -163,14 +164,19 @@ namespace Emberfront.UI.TacticalHUD
             {
                 if (gameObject.activeSelf) gameObject.SetActive(false);
                 _lastQueueCount = -1;
+                _lastTotalUnits = -1;
                 _lastFirstItemId = null;
                 return;
             }
 
             int count = _boundQueue.Queue.Count;
+            int totalUnits = _boundQueue.TotalQueuedUnits;
             string firstId = count > 0 ? _boundQueue.Queue[0].Id : null;
-            if (count != _lastQueueCount || firstId != _lastFirstItemId)
+            if (count != _lastQueueCount || totalUnits != _lastTotalUnits || firstId != _lastFirstItemId)
             {
+                _lastQueueCount = count;
+                _lastTotalUnits = totalUnits;
+                _lastFirstItemId = firstId;
                 Refresh();
             }
 
@@ -188,7 +194,22 @@ namespace Emberfront.UI.TacticalHUD
 
         public void BindQueue(ProductionQueue queue)
         {
+            if (_boundQueue != null) _boundQueue.OnQueueChanged -= HandleBoundQueueChanged;
             _boundQueue = queue;
+            if (_boundQueue != null) _boundQueue.OnQueueChanged += HandleBoundQueueChanged;
+            _lastQueueCount = -1;
+            _lastTotalUnits = -1;
+            _lastFirstItemId = null;
+            Refresh();
+        }
+
+        private void OnDestroy()
+        {
+            if (_boundQueue != null) _boundQueue.OnQueueChanged -= HandleBoundQueueChanged;
+        }
+
+        private void HandleBoundQueueChanged()
+        {
             Refresh();
         }
 
@@ -447,10 +468,24 @@ namespace Emberfront.UI.TacticalHUD
 
                     if (badgeTr != null)
                     {
+                        badgeTr.SetAsLastSibling();
                         badgeTr.gameObject.SetActive(item.Count > 1);
                     }
                     if (slotCountTexts[i] != null)
                     {
+                        if (badgeTr != null && slotCountTexts[i].transform.parent != badgeTr)
+                        {
+                            slotCountTexts[i].transform.SetParent(badgeTr, false);
+                            var sctRt = slotCountTexts[i].rectTransform;
+                            sctRt.anchorMin = Vector2.zero;
+                            sctRt.anchorMax = Vector2.one;
+                            sctRt.offsetMin = sctRt.offsetMax = Vector2.zero;
+                            slotCountTexts[i].alignment = TextAlignmentOptions.Center;
+                            slotCountTexts[i].fontSize = 11;
+                            slotCountTexts[i].fontStyle = FontStyles.Bold;
+                            slotCountTexts[i].color = new Color(1f, 0.92f, 0.45f);
+                        }
+                        slotCountTexts[i].gameObject.SetActive(item.Count > 1);
                         slotCountTexts[i].text = item.Count > 1 ? $"x{item.Count}" : string.Empty;
                     }
 

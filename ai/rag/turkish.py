@@ -23,7 +23,7 @@ STEMS: dict[str, str] = {
     "bina": "building", "yapi": "building", "kisla": "barracks", "ahir": "stable", "ciftlik": "farm",
     "kereste": "lumber camp wood", "odun": "wood lumber camp", "tahta": "wood lumber camp",
     "maden": "mining camp gold stone", "kule": "watch tower", "gozetleme": "watch tower", "demirci": "blacksmith",
-    "degirmen": "windmill food", "kilise": "church", "pazar": "market", "kale": "castle", "harika": "wonder",
+    "degirmen": "windmill food", "kilise": "church", "cami": "church", "pazar": "market", "kale": "castle", "harika": "wonder",
     "sur": "wall", "duvar": "wall", "kapi": "door gate wall", "ev": "house population", "konut": "house",
     "sehir": "town center", "merkez": "center", "ana": "main", "okculuk": "archery range archer",
     "menzil": "range", "alan": "area range", "ussu": "base town center",

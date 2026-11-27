@@ -25,7 +25,9 @@ namespace Emberfront.Core
         ConvertToGate = 16,  // TASKS 5.2: replace one own wall segment with a gate site in place
         Garrison = 17,       // TASKS 3.6 units take shelter inside Town Center, Tower, Castle
         Ungarrison = 18,     // TASKS 3.6 eject units or back to work
-        MarketTrade = 19     // TASKS 7.18 / AoE3 market resource exchange (buy/sell)
+        MarketTrade = 19,    // TASKS 7.18 / AoE3 market resource exchange (buy/sell)
+        CastAreaHeal = 20,   // Cami [Q] 2s circle-targeted area heal
+        SetAutoReseed = 21   // Windmill / Farm AoE2-style Auto-Reseed toggle
     }
 
     public abstract class GameCommand
@@ -600,6 +602,49 @@ namespace Emberfront.Core
             Resource = (ResourceType)reader.ReadByte();
             IsBuy = reader.ReadBoolean();
             Amount = reader.ReadInt32();
+        }
+    }
+
+    public class CastAreaHealCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.CastAreaHeal;
+
+        public EntityId Building;
+        public Vector3 Center;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Building.Value);
+            writer.Write(Center.x);
+            writer.Write(Center.y);
+            writer.Write(Center.z);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Building = new EntityId(reader.ReadInt32());
+            Center = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        }
+    }
+
+    public class SetAutoReseedCommand : GameCommand
+    {
+        public override CommandType Type => CommandType.SetAutoReseed;
+
+        public bool Enabled;
+
+        public override void Write(BinaryWriter writer)
+        {
+            base.Write(writer);
+            writer.Write(Enabled);
+        }
+
+        public override void Read(BinaryReader reader)
+        {
+            base.Read(reader);
+            Enabled = reader.ReadBoolean();
         }
     }
 }

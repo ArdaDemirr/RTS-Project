@@ -100,10 +100,12 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            // Check if building type matches researched_at
+            // Check if building type matches researched_at (allow wall_door to also research wall upgrades)
             if (building != null && !string.IsNullOrEmpty(techDef.researched_at))
             {
-                if (building.CanonicalBuildingId != techDef.researched_at)
+                string bId = building.CanonicalBuildingId;
+                bool wallMatch = techDef.researched_at == "wall" && (bId == "wall" || bId == "wall_door");
+                if (!wallMatch && bId != techDef.researched_at)
                 {
                     reason = $"Must be researched at {techDef.researched_at}.";
                     return false;

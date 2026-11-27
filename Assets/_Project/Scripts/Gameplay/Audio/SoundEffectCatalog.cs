@@ -144,6 +144,35 @@ namespace Emberfront.Gameplay
         [Tooltip("Deep forest nighttime insects and woodland night loop")]
         public AudioClip forestNight;
 
+        [Serializable]
+        public struct BuildingSelectAudio
+        {
+            public string buildingId;
+            public AudioClip clip;
+        }
+
+        [Header("AoE2 / AoE3 Gameplay Event SFX")]
+        [Tooltip("Sound played when a military unit finishes training")]
+        public AudioClip unitCreatedMilitary;
+
+        [Tooltip("Sound played when a worker unit finishes training")]
+        public AudioClip unitCreatedWorker;
+
+        [Tooltip("Fanfare played when advancing to Age II, III, or IV")]
+        public AudioClip ageAdvance;
+
+        [Tooltip("Chime played when a non-age technology finishes researching")]
+        public AudioClip researchComplete;
+
+        [Tooltip("AoE3 under-attack tactical alert sound")]
+        public AudioClip underAttackAlert;
+
+        [Tooltip("Per-building selection sounds keyed by canonical building ID")]
+        public BuildingSelectAudio[] buildingSelectClips;
+
+        [Tooltip("Fallback selection sound when a building has no dedicated clip")]
+        public AudioClip buildingSelectFallback;
+
         private static SoundEffectCatalog _instance;
 
         public static SoundEffectCatalog Instance
@@ -220,6 +249,22 @@ namespace Emberfront.Gameplay
         public AudioClip GetRandomDoorClose() => PickRandom(doorCloseClips);
         public AudioClip GetRandomGateOpen() => PickRandom(gateOpenClips);
         public AudioClip GetRandomGateClose() => PickRandom(gateCloseClips);
+
+        public AudioClip GetBuildingSelectClip(string canonicalBuildingId)
+        {
+            if (!string.IsNullOrEmpty(canonicalBuildingId) && buildingSelectClips != null)
+            {
+                for (int i = 0; i < buildingSelectClips.Length; i++)
+                {
+                    if (string.Equals(buildingSelectClips[i].buildingId, canonicalBuildingId, StringComparison.OrdinalIgnoreCase)
+                        && buildingSelectClips[i].clip != null)
+                    {
+                        return buildingSelectClips[i].clip;
+                    }
+                }
+            }
+            return buildingSelectFallback;
+        }
 
         public AudioClip GetFootstep(SurfaceType surface, bool isArmored, bool isRunning)
         {

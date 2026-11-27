@@ -1580,8 +1580,8 @@ MonoBehaviour:
   unitName: Pack Donkey
   role: 6
   owner: 0
-  maxHp: 70
-  currentHp: 70
+  maxHp: 110
+  currentHp: 110
   attackDamage: 6
   attackRange: 1.5
   attackCooldown: 1.2

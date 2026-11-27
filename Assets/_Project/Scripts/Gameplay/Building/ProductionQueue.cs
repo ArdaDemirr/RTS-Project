@@ -25,14 +25,14 @@ namespace Emberfront.Gameplay
 
         public float Progress => TotalTime > 0 ? Mathf.Clamp01(1f - (RemainingTime / TotalTime)) : 1f;
 
-        public ProductionQueueItem(UnitDef def, int count = 1)
+        public ProductionQueueItem(UnitDef def, int count = 1, ResourceBag? customCost = null, float customTrainTime = -1f)
         {
             IsTech = false;
             Id = def.id;
             DisplayName = def.name;
-            TotalTime = Mathf.Max(0.5f, def.train_time);
+            TotalTime = Mathf.Max(0.5f, customTrainTime > 0f ? customTrainTime : def.train_time);
             RemainingTime = TotalTime;
-            Cost = def.CostBag;
+            Cost = customCost ?? def.CostBag;
             Pop = def.pop;
             Count = count;
         }
@@ -116,14 +116,73 @@ namespace Emberfront.Gameplay
         }
 
         public event Action OnQueueChanged;
+        public static event Action<PlayerSlot> AnyQueueChanged;
         public event Action<Unit> OnUnitProduced;
         /// <summary>Static twin of <see cref="OnUnitProduced"/>: (producing building, unit). Raised wherever the instance event is.</summary>
         public static event Action<Building, Unit> AnyUnitProduced;
+
+        private static readonly List<ProductionQueue> _allQueues = new List<ProductionQueue>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticEvents()
         {
             AnyUnitProduced = null;
+            AnyQueueChanged = null;
+            _allQueues.Clear();
+        }
+
+        private void OnEnable()
+        {
+            if (!_allQueues.Contains(this)) _allQueues.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            _allQueues.Remove(this);
+        }
+
+        private void OnDestroy()
+        {
+            _allQueues.Remove(this);
+        }
+
+        /// <summary>
+        /// True when ANY living building owned by <paramref name="playerSlot"/> already has <paramref name="techId"/>
+        /// queued for research (prevents starting the same tech simultaneously in two Barracks/Stables/etc.).
+        /// </summary>
+        public static bool IsTechQueuedByPlayer(PlayerSlot playerSlot, string techId)
+        {
+            if (string.IsNullOrEmpty(techId)) return false;
+
+            bool checkedAny = false;
+            for (int i = _allQueues.Count - 1; i >= 0; i--)
+            {
+                var q = _allQueues[i];
+                if (q == null) { _allQueues.RemoveAt(i); continue; }
+                checkedAny = true;
+                if (q.Owner != playerSlot) continue;
+                if (q._building != null && q._building.IsDead) continue;
+                if (q.IsTechQueued(techId)) return true;
+            }
+
+            if (!checkedAny)
+            {
+                var found = UnityEngine.Object.FindObjectsByType<ProductionQueue>(FindObjectsSortMode.None);
+                for (int i = 0; i < found.Length; i++)
+                {
+                    var q = found[i];
+                    if (q == null || q.Owner != playerSlot) continue;
+                    if (q._building != null && q._building.IsDead) continue;
+                    if (q.IsTechQueued(techId)) return true;
+                }
+            }
+            return false;
+        }
+
+        private void NotifyQueueChanged()
+        {
+            OnQueueChanged?.Invoke();
+            AnyQueueChanged?.Invoke(Owner);
         }
 
         /// <summary>Units present this soon after scene load are the initial roster, not produced units.</summary>
@@ -144,6 +203,7 @@ namespace Emberfront.Gameplay
         {
             _building = GetComponent<Building>();
             _rallyPoint = GetComponent<RallyPoint>() ?? gameObject.AddComponent<RallyPoint>();
+            if (!_allQueues.Contains(this)) _allQueues.Add(this);
             ConfigureTrainableUnits();
         }
 
@@ -206,7 +266,7 @@ namespace Emberfront.Gameplay
                     }
                     else if (GameDatabase.TryGetUnit(e, out var unit)) _queue.Add(new ProductionQueueItem(unit, counts[i]));
                 }
-                OnQueueChanged?.Invoke();
+                NotifyQueueChanged();
             }
             if (_queue.Count > 0) _queue[0].RemainingTime = _queue[0].TotalTime * (1f - Mathf.Clamp01(firstProgress));
         }
@@ -293,7 +353,7 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (!GameRules.CanAfford(player, uDef.CostBag))
+            if (!GameRules.CanAfford(player, techEffects.GetAdjustedUnitCost(uDef)))
             {
                 reason = "Insufficient resources.";
                 return false;
@@ -324,7 +384,7 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (IsTechQueued(techId))
+            if (IsTechQueued(techId) || IsTechQueuedByPlayer(Owner, techId))
             {
                 reason = "Already in research queue.";
                 return false;
@@ -345,9 +405,11 @@ namespace Emberfront.Gameplay
 
             var uDef = GameDatabase.Unit(unitDefId);
             var player = PlayerState.Get(Owner) ?? PlayerState.Local;
+            var effects = TechManager.EnsureExists().GetEffects(Owner);
+            ResourceBag effectiveCost = effects.GetAdjustedUnitCost(uDef);
 
             // Deduct resources immediately
-            if (!player.TrySpendResources(uDef.CostBag)) return false;
+            if (!player.TrySpendResources(effectiveCost)) return false;
 
             // Stack into the last slot if unit matches and count < MaxStackPerSlot
             if (_queue.Count > 0)
@@ -356,16 +418,23 @@ namespace Emberfront.Gameplay
                 if (!lastItem.IsTech && lastItem.Id == unitDefId && lastItem.Count < MaxStackPerSlot)
                 {
                     lastItem.Count++;
-                    OnQueueChanged?.Invoke();
+                    NotifyQueueChanged();
                     return true;
                 }
             }
 
+            float effectiveTime = uDef.train_time;
+            string bId = _building != null ? _building.CanonicalBuildingId : "";
+            if (bId != "town_center" && effects.MilitaryTrainSpeedMultiplier > 1.0001f)
+            {
+                effectiveTime = uDef.train_time / effects.MilitaryTrainSpeedMultiplier;
+            }
+
             // Otherwise, open a new slot
-            var item = new ProductionQueueItem(uDef, 1);
+            var item = new ProductionQueueItem(uDef, 1, effectiveCost, effectiveTime);
             _queue.Add(item);
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -382,7 +451,7 @@ namespace Emberfront.Gameplay
             var item = new ProductionQueueItem(techDef);
             _queue.Add(item);
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -417,7 +486,7 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -432,7 +501,7 @@ namespace Emberfront.Gameplay
             TechManager.EnsureExists().CompleteResearch(Owner, techId);
 
             _queue.RemoveAt(0);
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             OnResearchCompleted?.Invoke(techId);
         }
 
@@ -453,7 +522,7 @@ namespace Emberfront.Gameplay
 
             // Entire slot completed, all units emerge simultaneously
             _queue.RemoveAt(0);
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
         }
 
         private void SpawnTrainedUnit(string unitDefId, Vector3 offset = default)
@@ -499,9 +568,14 @@ namespace Emberfront.Gameplay
 
                 UnitRole role = ResolveUnitRole(unitDefId, null);
 
+                var pState = PlayerState.Get(Owner);
+                int curAge = pState != null ? pState.Age : 1;
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    unit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
+                    ArmorClass? explicitClass = System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac) ? ac : (ArmorClass?)null;
+                    unit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def),
+                        def.GetHpForAge(curAge), def.GetDamageForAge(curAge), def.speed, Owner,
+                        def.range, def.attack_interval, def.GetArmorForAge(curAge), explicitClass);
                 }
                 else
                 {
@@ -512,9 +586,14 @@ namespace Emberfront.Gameplay
             var spawnedUnit = spawnedGo.GetComponent<Unit>();
             if (spawnedUnit != null)
             {
+                var pState = PlayerState.Get(Owner);
+                int curAge = pState != null ? pState.Age : 1;
                 if (GameDatabase.TryGetUnit(unitDefId, out var def))
                 {
-                    spawnedUnit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def), def.hp, def.damage, def.speed, Owner);
+                    ArmorClass? explicitClass = System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac) ? ac : (ArmorClass?)null;
+                    spawnedUnit.Initialize(def.id, def.name, ResolveUnitRole(unitDefId, def),
+                        def.GetHpForAge(curAge), def.GetDamageForAge(curAge), def.speed, Owner,
+                        def.range, def.attack_interval, def.GetArmorForAge(curAge), explicitClass);
                 }
                 else
                 {
@@ -557,17 +636,17 @@ namespace Emberfront.Gameplay
 
         private static UnitRole ResolveUnitRole(string uId, UnitDef uDef)
         {
+            string lower = (uId ?? string.Empty).ToLowerInvariant();
+            if (lower.Contains("archer") || lower.Contains("rifle") || lower == "ranger") return UnitRole.Ranged;
             if (uDef != null)
             {
                 if (uDef.armor_class == "worker") return UnitRole.Worker;
                 if (uDef.armor_class == "cavalry") return UnitRole.Cavalry;
-                if (uDef.armor_class == "ranged") return UnitRole.Ranged;
+                if (uDef.armor_class == "ranged" || uDef.range >= 3.0f) return UnitRole.Ranged;
                 if (uDef.armor_class == "mage") return UnitRole.Mage;
                 return UnitRole.Melee;
             }
-            string lower = (uId ?? string.Empty).ToLowerInvariant();
             if (lower == "worker" || lower == "peasant") return UnitRole.Worker;
-            if (lower.Contains("archer") || lower.Contains("rifle") || lower == "ranger") return UnitRole.Ranged;
             if (lower.Contains("cavalry") || lower.Contains("knight") || lower.Contains("scout") || lower.Contains("dragoon")) return UnitRole.Cavalry;
             if (lower.Contains("mage") || lower.Contains("wizard")) return UnitRole.Mage;
             return UnitRole.Melee;

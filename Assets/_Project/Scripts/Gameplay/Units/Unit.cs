@@ -77,6 +77,18 @@ namespace Emberfront.Gameplay
         public float AttackRange => attackRange;
         public float AttackCooldown => attackCooldown;
         public int Armor => armor;
+        public int EffectiveArmor
+        {
+            get
+            {
+                int bonus = 0;
+                if (TechManager.Instance != null)
+                {
+                    bonus = TechManager.Instance.GetEffects(owner).GetArmorBonus(unitId, role, armorClass);
+                }
+                return Mathf.Max(0, armor + bonus);
+            }
+        }
         public ArmorClass ArmorClass => armorClass;
         public float MoveSpeed => moveSpeed;
         public float CurrentMoveSpeed
@@ -86,7 +98,7 @@ namespace Emberfront.Gameplay
                 float mult = 1.0f;
                 if (TechManager.Instance != null)
                 {
-                    mult = TechManager.Instance.GetEffects(owner).GetSpeedMultiplier(unitId);
+                    mult = TechManager.Instance.GetEffects(owner).GetSpeedMultiplier(unitId, role, armorClass);
                 }
                 return moveSpeed * mult;
             }
@@ -177,8 +189,35 @@ namespace Emberfront.Gameplay
 
         public static void RegisterActive(Unit u) { if (u != null && !_active.Contains(u)) _active.Add(u); }
         public static void UnregisterActive(Unit u) { if (u != null) _active.Remove(u); }
-        private void OnEnable() { if (!_active.Contains(this)) _active.Add(this); }
-        private void OnDisable() { _active.Remove(this); }
+        private bool _ageSubscribed;
+        private void OnEnable()
+        {
+            if (!_active.Contains(this)) _active.Add(this);
+            EnsureAgeAndTechSubscription();
+        }
+        private void OnDisable()
+        {
+            _active.Remove(this);
+            UnsubscribeAgeAndTech();
+        }
+
+        private void EnsureAgeAndTechSubscription()
+        {
+            if (_ageSubscribed) return;
+            TechManager.OnTechResearched += HandleTechResearched;
+            TechManager.OnAgeAdvanced += HandleAgeAdvanced;
+            PlayerState.OnAgeChanged += HandleAgeAdvanced;
+            _ageSubscribed = true;
+        }
+
+        private void UnsubscribeAgeAndTech()
+        {
+            if (!_ageSubscribed) return;
+            TechManager.OnTechResearched -= HandleTechResearched;
+            TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+            PlayerState.OnAgeChanged -= HandleAgeAdvanced;
+            _ageSubscribed = false;
+        }
 
         private void Awake()
         {
@@ -229,14 +268,14 @@ namespace Emberfront.Gameplay
                 gameObject.layer = unitLayer;
             }
 
+            EnsureAgeAndTechSubscription();
             SyncWithGameData();
-            TechManager.OnTechResearched += HandleTechResearched;
         }
 
         private void OnDestroy()
         {
             _active.Remove(this);
-            TechManager.OnTechResearched -= HandleTechResearched;
+            UnsubscribeAgeAndTech();
         }
 
         private void HandleTechResearched(PlayerSlot techOwner, string techId)
@@ -247,22 +286,70 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private void HandleAgeAdvanced(PlayerSlot ageOwner, int newAge)
+        {
+            if (this == null || IsDead || role == UnitRole.Animal || role == UnitRole.Beast) return;
+            if (ageOwner == owner)
+            {
+                ApplyAgeAndTechStats();
+            }
+        }
+
+        public void ApplyAgeAndTechStats()
+        {
+            if (IsDead || role == UnitRole.Animal || role == UnitRole.Beast) return;
+            if (!GameDatabase.TryGetUnit(unitId, out var def)) return;
+
+            var ps = PlayerState.Get(owner);
+            int currentAge = ps != null ? ps.Age : (TechManager.Instance != null ? TechManager.Instance.GetEffects(owner).CurrentAge : 1);
+
+            int ageHp = def.GetHpForAge(currentAge);
+            int techHp = TechManager.Instance != null
+                ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, ageHp)
+                : 0;
+            int targetMax = ageHp + techHp;
+            int delta = targetMax - maxHp;
+            maxHp = targetMax;
+            if (delta > 0)
+            {
+                currentHp = Mathf.Min(maxHp, currentHp + delta);
+            }
+            else
+            {
+                currentHp = Mathf.Clamp(currentHp, 1, maxHp);
+            }
+            OnHpChanged?.Invoke(currentHp, maxHp);
+
+            attackDamage = def.GetDamageForAge(currentAge);
+            armor = def.GetArmorForAge(currentAge);
+            if (agent != null) agent.speed = CurrentMoveSpeed;
+        }
+
         public void SyncWithGameData()
         {
             if (GameDatabase.TryGetUnit(unitId, out var def))
             {
-                bool wasFullHp = currentHp >= maxHp || currentHp <= 0; maxHp = def.hp; currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp); OnHpChanged?.Invoke(currentHp, maxHp);
-                attackDamage = def.damage;
-                attackRange = def.range;
-                attackCooldown = def.attack_interval;
-                armor = def.armor;
-                moveSpeed = def.speed;
-                if (agent != null) agent.speed = moveSpeed;
-
                 if (System.Enum.TryParse<ArmorClass>(def.armor_class, true, out var ac))
                 {
                     armorClass = ac;
                 }
+                var ps = PlayerState.Get(owner);
+                int currentAge = ps != null ? ps.Age : (TechManager.Instance != null ? TechManager.Instance.GetEffects(owner).CurrentAge : 1);
+                int ageHp = def.GetHpForAge(currentAge);
+                int techHp = TechManager.Instance != null
+                    ? TechManager.Instance.GetEffects(owner).GetUnitHpBonus(unitId, role, armorClass, ageHp)
+                    : 0;
+                int targetMax = ageHp + techHp;
+                bool wasFullHp = currentHp >= maxHp || currentHp <= 0;
+                maxHp = targetMax;
+                currentHp = wasFullHp ? maxHp : Mathf.Clamp(currentHp, 1, maxHp);
+                OnHpChanged?.Invoke(currentHp, maxHp);
+                attackDamage = def.GetDamageForAge(currentAge);
+                attackRange = def.range;
+                attackCooldown = def.attack_interval;
+                armor = def.GetArmorForAge(currentAge);
+                moveSpeed = def.speed;
+                if (agent != null) agent.speed = CurrentMoveSpeed;
             }
             else
             {
@@ -289,11 +376,15 @@ namespace Emberfront.Gameplay
             unitId = id;
             unitName = name;
             role = unitRole;
+            ArmorClass resolvedClass = aClass ?? (unitRole == UnitRole.Worker ? ArmorClass.Worker
+                : (unitRole == UnitRole.Ranged || unitRole == UnitRole.Mage) ? ArmorClass.Ranged
+                : unitRole == UnitRole.Cavalry ? ArmorClass.Cavalry : ArmorClass.Infantry);
+            armorClass = resolvedClass;
             maxHp = hp;
             currentHp = hp;
-            if (unitRole == UnitRole.Worker && TechManager.Instance != null)
+            if (unitRole != UnitRole.Animal && unitRole != UnitRole.Beast && TechManager.Instance != null)
             {
-                int hpBonus = TechManager.Instance.GetEffects(unitOwner).GetWorkerHpBonus();
+                int hpBonus = TechManager.Instance.GetEffects(unitOwner).GetUnitHpBonus(id, unitRole, resolvedClass, hp);
                 maxHp += hpBonus;
                 currentHp += hpBonus;
             }
@@ -301,6 +392,7 @@ namespace Emberfront.Gameplay
             attackDamage = damage;
             moveSpeed = speed;
             owner = unitOwner;
+            EnsureAgeAndTechSubscription();
             if (!_active.Contains(this)) _active.Add(this);
             if (TryGetComponent(out TeamColor teamColor)) teamColor.Refresh();
 
@@ -389,6 +481,14 @@ namespace Emberfront.Gameplay
         {
             if (IsDead) return;
             currentHp = Mathf.Min(maxHp, currentHp + amount);
+            OnHpChanged?.Invoke(currentHp, maxHp);
+        }
+
+        public void ApplyMaxHpBonus(int bonus)
+        {
+            if (IsDead || bonus <= 0) return;
+            maxHp += bonus;
+            currentHp = Mathf.Min(maxHp, currentHp + bonus);
             OnHpChanged?.Invoke(currentHp, maxHp);
         }
 

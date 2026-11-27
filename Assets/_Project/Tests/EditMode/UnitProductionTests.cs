@@ -167,7 +167,7 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
-        public void ProductionQueue_ArcheryRange_CanTrainRiflemanInAge2()
+        public void ProductionQueue_ArcheryRange_CanTrainRiflemanInAge3()
         {
             var tmGo = new GameObject("TestTechManager");
             var tm = tmGo.AddComponent<TechManager>();
@@ -180,21 +180,23 @@ namespace Emberfront.Tests.EditMode
 
             Assert.IsTrue(queue.TrainableUnits.Contains("rifleman"), "Archery Range trainable units must include rifleman.");
 
-            // In Age 1, cannot train rifleman
+            // In Age 1 & Age 2, cannot train rifleman (requires Age 3)
             Assert.IsFalse(queue.CanTrain("rifleman", out string reason));
-            Assert.IsTrue(reason.Contains("Age 2"));
+            Assert.IsTrue(reason.Contains("Age 3"));
 
-            // Advance to Age 2
+            // Advance to Age 3
             _player.ResetForTest(new ResourceBag(food: 500, wood: 500, gold: 500), initialPop: 0, initialCap: 20);
             tm.CompleteResearch(PlayerSlot.P1, "age_2");
+            Assert.IsFalse(queue.CanTrain("rifleman", out _));
+            tm.CompleteResearch(PlayerSlot.P1, "age_3");
 
-            Assert.IsTrue(queue.CanTrain("rifleman", out string successReason), $"Should train rifleman in Age 2: {successReason}");
+            Assert.IsTrue(queue.CanTrain("rifleman", out string successReason), $"Should train rifleman in Age 3: {successReason}");
             Assert.IsTrue(queue.Enqueue("rifleman"));
             Assert.AreEqual(1, queue.QueueCount);
         }
 
         [Test]
-        public void ProductionQueue_Stable_CanTrainHorseUnitsInAge2()
+        public void ProductionQueue_Stable_CanTrainHorseUnitsInAge3()
         {
             var tmGo = new GameObject("TestTechManager");
             var tm = tmGo.AddComponent<TechManager>();
@@ -208,9 +210,10 @@ namespace Emberfront.Tests.EditMode
             Assert.IsTrue(queue.TrainableUnits.Contains("horse_archer"), "Stable must include horse_archer.");
             Assert.IsTrue(queue.TrainableUnits.Contains("horse_rifleman"), "Stable must include horse_rifleman.");
 
-            // Advance to Age 2
+            // Advance to Age 3
             _player.ResetForTest(new ResourceBag(food: 500, wood: 500, gold: 500), initialPop: 0, initialCap: 20);
             tm.CompleteResearch(PlayerSlot.P1, "age_2");
+            tm.CompleteResearch(PlayerSlot.P1, "age_3");
 
             Assert.IsTrue(queue.CanTrain("horse_archer", out string haReason), $"Should train horse_archer: {haReason}");
             Assert.IsTrue(queue.CanTrain("horse_rifleman", out string hrReason), $"Should train horse_rifleman: {hrReason}");

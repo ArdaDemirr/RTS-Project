@@ -295,8 +295,14 @@ namespace Emberfront.Gameplay
                 float rate;
                 if (activeWorkers > 0)
                 {
-                    // Official Gameplan Formula: Rate = (n^0.7) / buildTime
-                    rate = Mathf.Pow(activeWorkers, 0.7f) / Mathf.Max(1.0f, buildTime);
+                    // Official Gameplan Formula: Rate = (n^0.7) / buildTime * buildSpeedMultiplier (Treadmill Crane)
+                    float speedMult = 1.0f;
+                    if (_building != null)
+                    {
+                        var ps = PlayerState.Get(_building.Owner);
+                        if (ps != null && ps.TechEffects != null) speedMult = ps.TechEffects.BuildSpeedMultiplier;
+                    }
+                    rate = (Mathf.Pow(activeWorkers, 0.7f) / Mathf.Max(1.0f, buildTime)) * speedMult;
                 }
                 else
                 {

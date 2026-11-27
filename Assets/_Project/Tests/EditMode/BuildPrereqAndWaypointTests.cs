@@ -79,7 +79,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void GameRules_ReportsMissingBuildingAndAge()
         {
-            var p = new FakePlayer();
+            var p = new FakePlayer { AgeValue = 2 };
             var stable = GameDatabase.Building("stable");
             Assert.AreEqual(ErrorCodes.MissingPrerequisite, GameRules.BuildPrereqProblem(p, stable, out string missing));
             Assert.AreEqual("barracks", missing);
@@ -89,6 +89,7 @@ namespace Emberfront.Tests.EditMode
             Assert.IsNull(GameRules.BuildPrereqProblem(p, stable, out missing));
             Assert.IsTrue(GameRules.BuildPrereqMet(p, stable));
 
+            p.AgeValue = 1;
             var church = GameDatabase.Building("church");   // age 2
             p.Completed.Add("town_center");
             Assert.AreEqual(ErrorCodes.AgeTooLow, GameRules.BuildPrereqProblem(p, church, out missing));
@@ -100,6 +101,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void Prereq_UnfinishedBuildingDoesNotCount_FinishedOneDoes()
         {
+            _p1.SetAge(2);
             Assert.IsTrue(BuildingPlacementManager.PrereqMissing(_p1, "stable", out string missing, out string code));
             Assert.AreEqual("barracks", missing);
             Assert.AreEqual(ErrorCodes.MissingPrerequisite, code);
@@ -146,6 +148,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void Host_RejectsBuildCommand_WithoutPrereq_AndAcceptsPrereqOnceBuilt()
         {
+            _p1.SetAge(2);
             var cmd = new BuildCommand { Issuer = PlayerSlot.P1, BuildingDefId = "stable", Position = new Vector3(10, 0, 10) };
             var r = CommandExecutor.Execute(cmd);
             Assert.IsFalse(r.Ok);
@@ -159,6 +162,7 @@ namespace Emberfront.Tests.EditMode
             r = CommandExecutor.Execute(new BuildCommand { Issuer = PlayerSlot.P1, BuildingDefId = "stable", Position = new Vector3(10, 0, 10) });
             Assert.AreNotEqual(ErrorCodes.MissingPrerequisite, r.Code, "prereq passes; later checks (catalog/spot) may still fail in an empty test scene");
 
+            _p1.SetAge(1);
             r = CommandExecutor.Execute(new BuildCommand { Issuer = PlayerSlot.P1, BuildingDefId = "church", Position = new Vector3(10, 0, 10) });
             Assert.AreEqual(ErrorCodes.AgeTooLow, r.Code);
         }
@@ -166,6 +170,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void Prereq_DestroyedOrDeadBarracks_StopsCounting()
         {
+            _p1.SetAge(2);
             var barracks = SpawnBuilding("barracks", PlayerSlot.P1, constructed: true);
             Assert.IsFalse(BuildingPlacementManager.PrereqMissing(_p1, "stable", out _, out _));
             Assert.AreEqual(1, _p1.CompletedCount("barracks"));
@@ -197,6 +202,7 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void Placement_CancelledWithReason_WhenPrereqLostWhilePlacing()
         {
+            _p1.SetAge(2);
             var bpm = NewBpm(out var entry);
             var barracks = SpawnBuilding("barracks", PlayerSlot.P1, constructed: true);
             typeof(BuildingPlacementManager).GetField("_activeEntry", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bpm, entry);

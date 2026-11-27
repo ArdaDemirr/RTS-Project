@@ -115,6 +115,7 @@ namespace Emberfront.Gameplay
             Unit.OnAnyUnitDamaged += HandleUnitDamaged;
             Building.OnAnyBuildingDamaged += HandleBuildingDamaged;
             TechManager.OnAgeAdvanced += HandleAgeAdvanced;
+            TechManager.OnTechResearched += HandleTechResearched;
             PlayerState.OnAgeChanged += HandleAgeAdvanced;
             ProductionQueue.AnyUnitProduced += HandleUnitProduced;
             ConstructionSite.AnyConstructionCompleted += HandleConstructionCompleted;
@@ -127,6 +128,7 @@ namespace Emberfront.Gameplay
             Unit.OnAnyUnitDamaged -= HandleUnitDamaged;
             Building.OnAnyBuildingDamaged -= HandleBuildingDamaged;
             TechManager.OnAgeAdvanced -= HandleAgeAdvanced;
+            TechManager.OnTechResearched -= HandleTechResearched;
             PlayerState.OnAgeChanged -= HandleAgeAdvanced;
             ProductionQueue.AnyUnitProduced -= HandleUnitProduced;
             ConstructionSite.AnyConstructionCompleted -= HandleConstructionCompleted;
@@ -203,6 +205,18 @@ namespace Emberfront.Gameplay
             src.Play();
         }
 
+        void PlayClip(AudioClip clip, SfxId cooldownId, float volume = 1f, float pitchJitter = 0f)
+        {
+            if (clip == null || !sfxEnabled || masterVolume <= 0f || _pool == null) return;
+            if (!_cooldown.TryPass(cooldownId, Time.unscaledTime)) return;
+
+            var src = NextSource();
+            src.clip = clip;
+            src.volume = Mathf.Clamp01(masterVolume * volume);
+            src.pitch = pitchJitter > 0f ? Random.Range(1f - pitchJitter, 1f + pitchJitter) : 1f;
+            src.Play();
+        }
+
         // Prefer an idle source; otherwise steal the next one round-robin.
         AudioSource NextSource()
         {
@@ -268,7 +282,19 @@ namespace Emberfront.Gameplay
 
         void HandleAgeAdvanced(PlayerSlot slot, int age)
         {
-            if (IsLocal(slot) && age > 1) Play(SfxId.AgeUp);
+            if (!IsLocal(slot) || age <= 1) return;
+            var clip = SoundEffectCatalog.Instance != null ? SoundEffectCatalog.Instance.ageAdvance : null;
+            if (clip != null) PlayClip(clip, SfxId.AgeUp, 0.95f, 0f);
+            else Play(SfxId.AgeUp);
+        }
+
+        void HandleTechResearched(PlayerSlot slot, string techId)
+        {
+            if (!IsLocal(slot) || string.IsNullOrEmpty(techId)) return;
+            if (techId.StartsWith("age_", System.StringComparison.OrdinalIgnoreCase)) return;
+
+            var clip = SoundEffectCatalog.Instance != null ? SoundEffectCatalog.Instance.researchComplete : null;
+            if (clip != null) PlayClip(clip, SfxId.BuildComplete, 0.85f, 0f);
         }
 
         void HandleBuildingPlaced(Building building)
@@ -285,7 +311,13 @@ namespace Emberfront.Gameplay
 
         void HandleUnitProduced(Building producer, Unit unit)
         {
-            if (unit != null && IsLocal(unit.Owner)) Play(SfxId.UnitTrained);
+            if (unit == null || !IsLocal(unit.Owner)) return;
+            var cat = SoundEffectCatalog.Instance;
+            var clip = cat != null
+                ? (unit.Role == UnitRole.Worker ? cat.unitCreatedWorker : cat.unitCreatedMilitary)
+                : null;
+            if (clip != null) PlayClip(clip, SfxId.UnitTrained, 0.85f, 0.02f);
+            else Play(SfxId.UnitTrained);
         }
 
         // BuildingPlacementManager has no static event yet: follow its Instance (a reference compare per frame, no scanning).
@@ -308,10 +340,25 @@ namespace Emberfront.Gameplay
         void HandleSelectionChanged()
         {
             var sel = SelectionManager.Instance;
-            Object primary = sel != null ? sel.PrimarySelected : null;
+            Selectable primary = sel != null ? sel.PrimarySelected : null;
             if (primary == _lastPrimary) return;
             _lastPrimary = primary;
-            if (primary != null) Play(SfxId.Select);
+            if (primary == null) return;
+
+            var building = primary.GetComponent<Building>();
+            if (building != null)
+            {
+                var clip = SoundEffectCatalog.Instance != null
+                    ? SoundEffectCatalog.Instance.GetBuildingSelectClip(building.CanonicalBuildingId)
+                    : null;
+                if (clip != null)
+                {
+                    PlayClip(clip, SfxId.Select, 0.8f, 0f);
+                    return;
+                }
+            }
+
+            Play(SfxId.Select);
         }
     }
 }
