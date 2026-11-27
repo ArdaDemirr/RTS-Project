@@ -638,22 +638,22 @@ namespace Emberfront.UI.TacticalHUD
         {
             return UiIconCatalog.NormalizeBuildingId(id) switch
             {
-                "town_center" => "Ana üs merkezi. İşçi eğitir, tüm kaynakları kabul eder ve Çağ II araştırmasını yapar.",
-                "house" => "Nüfus kapasitesini +5 artırır (maksimum nüfus 50).",
-                "barracks" => "Piyade birimleri (Mızraklı, Kılıçlı) eğitir ve Demir Silahlar araştırmasını açar.",
-                "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir ve Okçuluk araştırmasını açar.",
-                "stable" => "Hızlı süvari birimleri (Süvari, Şövalye, Atlı Okçu, Atlı Tüfekçi) eğitir.",
-                "farm" => "İşçiler için 250 Gıda sağlayan tarla; tükendiğinde yok olur ve yeniden inşa edilir.",
-                "lumber_camp" => "Orman yakınlarında odun teslim noktası.",
-                "mining_camp" => "Maden yakınlarında altın ve taş teslim noktası.",
-                "watch_tower" => "Geniş görüş alanına (34m) sahip erken uyarı ve savunma gözetleme kulesi.",
-                "blacksmith" => "Silah, zırh ve dövme geliştirmelerini araştırır.",
-                "windmill" => "Gıda teslim noktası ve çevre tarlaların üretim merkezi.",
-                "church" => "Çevresindeki geniş bölgeye görüş sağlayan katedral.",
-                "market" => "Kaynak ticareti ve ekonomi araştırmaları için pazar yeri.",
-                "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar ve güçlü savunma sunar.",
-                "wonder" => "Medeniyetin ihtişamını simgeleyen görkemli anıt yapı.",
-                "wall" => "Üssü koruyan taş savunma suru.",
+                "town_center" => "Ana üs merkezi. İşçi eğitir, tüm kaynakları kabul eder ve Çağ II–IV araştırmalarını yapar.",
+                "house" => "Nüfus kapasitesini +10 artırır (maksimum nüfus 200).",
+                "barracks" => "Piyade birimleri (Mızraklı, Kılıççı) eğitir ve piyade taktiklerini araştırır.",
+                "archery_range" => "Menzilli birimler (Okçu, Tüfekçi) eğitir; okçuluk ve barut teknolojilerini araştırır.",
+                "stable" => "Süvari birimleri (Süvari, Şövalye, Atlı Okçu, Ejderha Süvarisi) eğitir ve atlı geliştirmelerini açar.",
+                "farm" => "İşçiler için 250 Gıda sağlayan tarla; Değirmen geliştirmeleriyle verimi 650 Gıdaya kadar yükselir.",
+                "lumber_camp" => "Orman yakınlarında odun teslim noktası ve hızar/odunculuk araştırmaları merkezi.",
+                "mining_camp" => "Maden yakınlarında altın ve taş teslim noktası ve madencilik araştırmaları merkezi.",
+                "watch_tower" => "Geniş görüş alanına (34m) sahip savunma gözetleme kulesi; Muhafız ve Tahkimli Kuleye yükseltilebilir.",
+                "blacksmith" => "Piyade, süvari ve menzilli birimler için 3 kademeli silah ve zırh geliştirmelerini araştırır.",
+                "windmill" => "Gıda teslim noktası ve çiftliklerin gıda kapasitesini artıran tarım araştırmaları merkezi.",
+                "church" => "Şifalı Otlar, İnşaat Vinci, Taş İşçiliği, Mimarlık ve Düzenli Ordu araştırmalarını barındırır.",
+                "market" => "Dinamik kaynak ticareti, avcılık, işçi savunması ve Loncalar araştırmaları için pazar yeri.",
+                "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar, güçlü ok savunması ve kuşatma/seferberlik araştırmaları sunar.",
+                "wonder" => "Çağ IV'te inşa edilen görkemli Dünya Harikası; tamamlandığında zafer geri sayımını başlatır.",
+                "wall" => "Üssü koruyan taş savunma suru; Tahkimli Sur araştırmasıyla güçlendirilebilir.",
                 "wall_door" => "Dost birimlerin geçişine izin veren güçlendirilmiş sur kapısı.",
                 _ => bDef != null && !string.IsNullOrEmpty(bDef.description) ? bDef.description : "Bina inşa eder."
             };
@@ -682,24 +682,7 @@ namespace Emberfront.UI.TacticalHUD
         private static string TurkishTechDescription(TechDef tDef)
         {
             if (tDef == null) return "";
-            return tDef.id switch
-            {
-                "age_2" => "Çağ II'ye geçirir. Kılıçlı, Şövalye, Tüfekçi, Atlı Okçu ve Atlı Tüfekçi birimlerini açar; Şehir Merkezi canını +200 artırır.",
-                "iron_weapons" => "Yakın dövüş birimlerinin (Mızraklı, Kılıçlı, Süvari, Şövalye) saldırı hasarını +2 artırır.",
-                "fletching" => "Okçuların saldırı hasarını +2 ve atış menzilini +1m artırır.",
-                "wheelbarrow" => "İşçilerin kaynak taşıma kapasitesini +5 ve yürüme hızını %10 artırır.",
-                "hunting_dogs" => "İşçilerin gıda toplama hızını %10 artırır.",
-                "steel_traps" => "İşçilerin gıda toplama hızını ek %20 artırır (Av Köpekleri gerektirir).",
-                "gang_saw" => "İşçilerin odun kesme hızını %15 artırır.",
-                "log_flume" => "İşçilerin odun toplama hızını ek %15 artırır (Çift Kollu Bıçkı gerektirir).",
-                "placer_mines" => "İşçilerin altın madenciliği hızını %15 artırır.",
-                "amalgamation" => "İşçilerin altın madenciliği hızını ek %20 artırır (Altın Havzası gerektirir).",
-                "stone_chisels" => "İşçilerin taş madenciliği hızını %15 artırır.",
-                "blast_mining" => "İşçilerin taş madenciliği hızını ek %20 artırır (Taş Keskisi gerektirir).",
-                "great_coat" => "İşçilerin canını (+20 Can) artırarak baskınlara karşı daha dayanıklı kılar.",
-                "blunderbuss" => "İşçilerin saldırı gücünü (+3 Hasar) artırarak kendilerini savunmalarını sağlar.",
-                _ => tDef.description
-            };
+            return UiNames.Description(tDef.id, tDef.description);
         }
 
         private void PopulateWorkerSlots()

@@ -60,7 +60,7 @@
       "name": "Archer",
       "armor_class": "ranged",
       "trained_at": "archery_range",
-      "age": 1,
+      "age": 2,
       "cost": {
         "wood": 60,
         "gold": 30
@@ -89,7 +89,7 @@
       "name": "Cavalry",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 1,
+      "age": 2,
       "cost": {
         "food": 80,
         "gold": 40
@@ -144,7 +144,7 @@
       "name": "Knight",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
         "food": 100,
         "gold": 90
@@ -172,7 +172,7 @@
       "name": "Rifleman",
       "armor_class": "ranged",
       "trained_at": "archery_range",
-      "age": 2,
+      "age": 3,
       "cost": {
         "food": 70,
         "gold": 45
@@ -201,7 +201,7 @@
       "name": "Horse Archer",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
         "food": 60,
         "wood": 50,
@@ -230,7 +230,7 @@
       "name": "Dragoon",
       "armor_class": "cavalry",
       "trained_at": "stable",
-      "age": 2,
+      "age": 3,
       "cost": {
         "food": 90,
         "gold": 70
