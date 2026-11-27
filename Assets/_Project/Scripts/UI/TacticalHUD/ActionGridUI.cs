@@ -862,7 +862,8 @@ namespace Emberfront.UI.TacticalHUD
         {
             building.EnsureProductionQueue();
             var queue = building.GetComponent<ProductionQueue>();
-            int slotIdx = 0;
+            // Reserve Slot 0 ([Q]) on Wall segments for "Kapıya Çevir" so wall techs (e.g. Fortified Wall) start at Slot 1 ([W])
+            int slotIdx = WallLineLayout.IsWallId(building.BuildingId) ? 1 : 0;
             var player = PlayerState.Local;
 
             if (queue != null)
