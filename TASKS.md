@@ -60,6 +60,8 @@
 - [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
   - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
   - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
+- [ ] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Arda):**
+  - `TacticalAlertService` üzerinden saldırı altında kalındığında çalan mevcut uyarı (alert) sesinin daha net ve kulağa hoş gelen yeni bir uyarı/boru sesiyle değiştirilmesi.
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
     - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).
