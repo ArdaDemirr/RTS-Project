@@ -72,6 +72,7 @@ namespace Emberfront.Gameplay
 
         [Header("Progression")]
         [SerializeField] private int age = 1;
+        [SerializeField] private bool autoReseedFarms = false;
 
         private readonly HashSet<string> _researchedTechs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _completedBuildings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // starter seed only
@@ -97,6 +98,7 @@ namespace Emberfront.Gameplay
         public int PopCap => popCap;
         public int MaxPopulation => maxPopulation;
         public int Age => age;
+        public bool AutoReseedFarms => autoReseedFarms;
         public TechEffects TechEffects => TechManager.EnsureExists().GetEffects(slot);
 
         public IReadOnlyList<IEntityView> Units => _units;
@@ -106,6 +108,7 @@ namespace Emberfront.Gameplay
         public static event Action<PlayerSlot, int, int> OnPopulationChanged;
         public static event Action<PlayerSlot, int> OnAgeChanged;
         public static event Action<PlayerSlot, string> OnTechResearched;
+        public static event Action<PlayerSlot, bool> OnAutoReseedChanged;
 
         private void Awake()
         {
@@ -166,6 +169,7 @@ namespace Emberfront.Gameplay
 
             popCap = Mathf.Min(10, maxPopulation);
             age = 1;
+            autoReseedFarms = false;
             _researchedTechs.Clear();
             _completedBuildings.Clear();
             _seenBuildingTypes.Clear();
@@ -324,6 +328,13 @@ namespace Emberfront.Gameplay
             OnAgeChanged?.Invoke(slot, age);
         }
 
+        public void SetAutoReseedFarms(bool enabled)
+        {
+            if (autoReseedFarms == enabled) return;
+            autoReseedFarms = enabled;
+            OnAutoReseedChanged?.Invoke(slot, autoReseedFarms);
+        }
+
         public bool HasTech(string techId)
         {
             if (string.IsNullOrEmpty(techId)) return false;
@@ -438,6 +449,7 @@ namespace Emberfront.Gameplay
             population = initialPop;
             popCap = initialCap;
             age = 1;
+            autoReseedFarms = false;
             _researchedTechs.Clear();
             _completedBuildings.Clear();
             _seenBuildingTypes.Clear();

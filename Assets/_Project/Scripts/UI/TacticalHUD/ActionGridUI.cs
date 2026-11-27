@@ -649,7 +649,7 @@ namespace Emberfront.UI.TacticalHUD
                 "watch_tower" => "Geniş görüş alanına (34m) sahip savunma gözetleme kulesi; Muhafız ve Tahkimli Kuleye yükseltilebilir.",
                 "blacksmith" => "Piyade, süvari ve menzilli birimler için 3 kademeli silah ve zırh geliştirmelerini araştırır.",
                 "windmill" => "Gıda teslim noktası ve çiftliklerin gıda kapasitesini artıran tarım araştırmaları merkezi.",
-                "church" => "Şifalı Otlar, İnşaat Vinci, Taş İşçiliği, Mimarlık ve Düzenli Ordu araştırmalarını barındırır.",
+                "church" => "Cami: [Q] Şifa Duası ile seçili çemberdeki dost birimleri 2sn boyunca iyileştirir ve sivil/askeri araştırmalar sunar.",
                 "market" => "Dinamik kaynak ticareti, avcılık, işçi savunması ve Loncalar araştırmaları için pazar yeri.",
                 "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar, güçlü ok savunması ve kuşatma/seferberlik araştırmaları sunar.",
                 "wonder" => "Çağ IV'te inşa edilen görkemli Dünya Harikası; tamamlandığında zafer geri sayımını başlatır.",
@@ -863,9 +863,74 @@ namespace Emberfront.UI.TacticalHUD
         {
             building.EnsureProductionQueue();
             var queue = building.GetComponent<ProductionQueue>();
-            // Reserve Slot 0 ([Q]) on Wall segments for "Kapıya Çevir" so wall techs (e.g. Fortified Wall) start at Slot 1 ([W])
-            int slotIdx = WallLineLayout.IsWallId(building.BuildingId) ? 1 : 0;
+            string canonId = building.CanonicalBuildingId;
+            // Reserve Slot 0 ([Q]) on Wall segments ("Kapıya Çevir") and on Cami ("Şifa Duası") so techs shift 1 slot right ([W]..)
+            int slotIdx = (WallLineLayout.IsWallId(building.BuildingId) || canonId == "church") ? 1 : 0;
             var player = PlayerState.Local;
+
+            // Cami [Q] Slot 0: AoE-style Circle-Targeted 2-Second Area Heal ("Şifa Duası")
+            if (canonId == "church" && building.Owner == GameAuthority.LocalSlot && !building.IsDead)
+            {
+                var healSvc = MosqueHealService.EnsureExists();
+                bool finished = building.IsConstructed;
+                float remCd = healSvc.GetRemainingCooldown(building.Owner);
+                bool cdReady = remCd <= 0.01f;
+                bool canAffordHeal = player == null || player.CanAfford(MosqueHealService.CostBag);
+                bool isTargeting = healSvc.IsTargeting && healSvc.TargetingBuilding == building;
+                bool canActivate = finished && cdReady && canAffordHeal;
+
+                string sub = !finished ? "İnşa Ediliyor"
+                    : !cdReady ? $"Doluyor ({Mathf.CeilToInt(remCd)}sn)"
+                    : isTargeting ? "Hedef Seç (İptal)"
+                    : FormatCostClean(MosqueHealService.CostBag);
+
+                string reqLine = !finished ? "• Önce Cami tamamlanmalı"
+                    : !cdReady ? $"• Yeniden Dolum: {Mathf.CeilToInt(remCd)}sn kaldı (Toplam {MosqueHealService.CooldownSeconds:0}sn)"
+                    : $"• Çember Yarıçapı: {MosqueHealService.RadiusMeters:0}m  |  Uygulama Süresi: {MosqueHealService.DurationSeconds:0}sn  |  +{MosqueHealService.TotalHealAmount} Can";
+
+                _slotData[0] = new ActionSlotData
+                {
+                    PreCheckBlocked = finished && (!cdReady || !canAffordHeal) && !isTargeting,
+                    Title = "Şifa Duası",
+                    Subtitle = sub,
+                    HotkeyText = GridKeyLabels[0],
+                    Hotkey = GridKeys[0],
+                    IsEnabled = canActivate || isTargeting,
+                    IsActive = isTargeting,
+                    CostColor = isTargeting ? new Color(0.85f, 0.55f, 1f) : (canActivate ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f)),
+                    Icon = UiIconCatalog.GetFeature("area_heal") ?? UiIconCatalog.GetBuilding("church"),
+                    CostBag = cdReady ? MosqueHealService.CostBag : ResourceBag.Zero,
+                    RequirementLine = reqLine,
+                    RequirementUnmet = !finished || !cdReady,
+                    TooltipDescription = "İmleci şifa çemberine dönüştürür; haritada tıkladığınız alandaki tüm dost birimleri 2 saniye boyunca mor şifa haçı efektiyle iyileştirir (Sağ Tık / Esc iptal eder).",
+                    OnClick = () =>
+                    {
+                        if (building == null || building.IsDead || !building.IsConstructed) { Refresh(); return; }
+                        var svc = MosqueHealService.EnsureExists();
+                        if (svc.IsTargeting && svc.TargetingBuilding == building)
+                        {
+                            svc.CancelTargeting();
+                            Refresh();
+                            return;
+                        }
+                        float cdNow = svc.GetRemainingCooldown(building.Owner);
+                        if (cdNow > 0.01f)
+                        {
+                            NotificationFeedUI.Instance?.Model.Post("cd:area_heal", $"Şifa Duası doluyor ({Mathf.CeilToInt(cdNow)}sn)", new Color(1f, 0.50f, 0.45f), Time.unscaledTime);
+                            SfxService.PlayNotEnoughResources();
+                            Refresh();
+                            return;
+                        }
+                        if (!PassesLocalPreCheck("area_heal", "Şifa Duası", MosqueHealService.CostBag, true, null, false))
+                        {
+                            Refresh();
+                            return;
+                        }
+                        svc.BeginTargeting(building);
+                        Refresh();
+                    }
+                };
+            }
 
             if (queue != null)
             {

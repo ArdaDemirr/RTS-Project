@@ -891,8 +891,9 @@ namespace Emberfront.Gameplay
             var mouse = Mouse.current;
             if (mouse == null) return;
 
-            // If building placement mode is active, yield input to BuildingPlacementManager
-            if (BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing)
+            // If building placement mode or Cami ground-circle targeting is active, yield mouse input
+            if ((BuildingPlacementManager.Instance != null && BuildingPlacementManager.Instance.IsPlacing) ||
+                MosqueHealService.IsTargetingActive)
             {
                 return;
             }

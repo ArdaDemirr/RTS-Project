@@ -245,6 +245,7 @@ MonoBehaviour:
   - tech icons/castle/sappers.png
   - tech icons/castle/star_fort.png
   - tech icons/church/architecture.png
+  - tech icons/church/area_heal.png
   - tech icons/church/herbal_medicine.png
   - tech icons/church/masonry.png
   - tech icons/church/standing_army.png
@@ -527,6 +528,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 5d400408a6ada0f479ece8a5e7032e61, type: 3}
   - {fileID: 21300000, guid: 2cdccef2c25355c45bc40ac698477083, type: 3}
   - {fileID: 21300000, guid: ca61b36929090e447b8142223b4ccfe7, type: 3}
+  - {fileID: 21300000, guid: 51662cf738eccc74e8a4d014cf989862, type: 3}
   - {fileID: 21300000, guid: 7e4c33fe131c7244485706867df10812, type: 3}
   - {fileID: 21300000, guid: e5e56c1c6c52356488641b3faa09b40a, type: 3}
   - {fileID: 21300000, guid: 3529301f276cdab4499454c89ce284b0, type: 3}
@@ -809,6 +811,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 5d400408a6ada0f479ece8a5e7032e61, type: 3}
   - {fileID: 2800000, guid: 2cdccef2c25355c45bc40ac698477083, type: 3}
   - {fileID: 2800000, guid: ca61b36929090e447b8142223b4ccfe7, type: 3}
+  - {fileID: 2800000, guid: 51662cf738eccc74e8a4d014cf989862, type: 3}
   - {fileID: 2800000, guid: 7e4c33fe131c7244485706867df10812, type: 3}
   - {fileID: 2800000, guid: e5e56c1c6c52356488641b3faa09b40a, type: 3}
   - {fileID: 2800000, guid: 3529301f276cdab4499454c89ce284b0, type: 3}

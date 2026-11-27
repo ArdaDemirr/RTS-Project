@@ -55,6 +55,8 @@ namespace Emberfront.Core
                 CommandType.Garrison => new GarrisonCommand(),
                 CommandType.Ungarrison => new UngarrisonCommand(),
                 CommandType.MarketTrade => new MarketTradeCommand(),
+                CommandType.CastAreaHeal => new CastAreaHealCommand(),
+                CommandType.SetAutoReseed => new SetAutoReseedCommand(),
                 _ => throw new NotSupportedException($"Unknown command type: {type}")
             };
         }

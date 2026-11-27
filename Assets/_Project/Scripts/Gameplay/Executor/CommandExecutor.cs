@@ -51,6 +51,8 @@ namespace Emberfront.Gameplay
                 case GarrisonCommand c: return Garrison(c);
                 case UngarrisonCommand c: return Ungarrison(c);
                 case MarketTradeCommand c: return MarketTrade(c);
+                case CastAreaHealCommand c: return CastAreaHeal(c);
+                case SetAutoReseedCommand c: return SetAutoReseed(c);
                 case SurrenderCommand _:
                     if (MatchController.Instance == null) return CommandResult.Fail(ErrorCodes.MatchNotActive);
                     MatchController.Instance.Surrender(cmd.Issuer);
@@ -522,6 +524,31 @@ namespace Emberfront.Gameplay
                 return CommandResult.Fail(ErrorCodes.InsufficientResources, failReason);
             }
 
+            return CommandResult.Success();
+        }
+
+        static CommandResult CastAreaHeal(CastAreaHealCommand c)
+        {
+            var building = EntityRegistry.Resolve<Building>(c.Building);
+            if (building == null || building.IsDead) return CommandResult.Fail(ErrorCodes.EntityNotFound, "building");
+            if (building.Owner != c.Issuer) return CommandResult.Fail(ErrorCodes.NotOwner);
+            if (!building.IsConstructed) return CommandResult.Fail(ErrorCodes.BuildingUnderConstruction, "under construction");
+            if (building.CanonicalBuildingId != "church") return CommandResult.Fail(ErrorCodes.InvalidTarget, "not a mosque");
+
+            var svc = MosqueHealService.EnsureExists();
+            if (!svc.TryCastAreaHeal(c.Issuer, building, c.Center, out string failReason))
+            {
+                string code = failReason != null && failReason.Contains("Altın") ? ErrorCodes.InsufficientResources : ErrorCodes.MissingPrerequisite;
+                return CommandResult.Fail(code, failReason);
+            }
+            return CommandResult.Success();
+        }
+
+        static CommandResult SetAutoReseed(SetAutoReseedCommand c)
+        {
+            var player = PlayerState.Get(c.Issuer);
+            if (player == null) return CommandResult.Fail(ErrorCodes.NotOwner);
+            player.SetAutoReseedFarms(c.Enabled);
             return CommandResult.Success();
         }
 
