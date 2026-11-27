@@ -194,6 +194,10 @@
   - `WaypointPathView` dinamik havuz genişletme (`1200` dash / `64` marker) + uzun rotalarda uyarlanabilir adım aralığı (`effectiveSpacing`) ile tüm rotayı tıklandığı anda eksiksiz çiziyor.
 - [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda — EN SON YAPILACAK):**
   - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil). *(Planlanan sıra: en son)*
+- [ ] **7.41. Kamera Zoom Ayarlarının İyileştirilmesi (Arda):**
+  - Kamera yakınlaştırma/uzaklaştırma (`minZoom`, `maxZoom`, varsayılan başlangıç yüksekliği/açısı ve eğim eğrisi) aralıklarının harita ölçeğine ve RTS oynanışına göre yeniden kalibre edilmesi.
+- [ ] **7.42. Haritaya Engebe / Yükselti (Terrain Elevation & Hills) Eklenmesi (Arda):**
+  - Düz zemin yerine haritaya stratejik tepeler, eğimler ve doğal engebeler eklenmesi (NavMesh yürünebilirlik ve bina yerleştirme eğim sınırlarıyla uyumlu şekilde).
 
 ---
 
