@@ -109,10 +109,11 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual(2, _player.Age);
             Assert.IsTrue(_player.HasTech("age_2"));
 
-            // Verify unlocked units
+            // Verify unlocked Age 2 units & dynamic TC HP scaling (2400 -> 2600)
             Assert.IsTrue(effects.IsUnitUnlocked("swordsman", 2));
-            Assert.IsTrue(effects.IsUnitUnlocked("knight", 2));
-            Assert.AreEqual(200, effects.TownCenterHpBonus);
+            Assert.IsTrue(effects.IsUnitUnlocked("archer", 2));
+            Assert.IsTrue(effects.IsUnitUnlocked("cavalry", 2));
+            Assert.AreEqual(2600, tc.MaxHp, "Town Center MaxHp scales dynamically to Age II (2600).");
         }
 
         [Test]
@@ -152,22 +153,24 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void TechManager_Fletching_IncreasesRangedDamageAndRange()
         {
-            var range = CreateBuilding("archery_range", "Archery Range", 600);
+            var smith = CreateBuilding("blacksmith", "Blacksmith", 1800);
+            _techManager.CompleteResearch(PlayerSlot.P1, "age_2");
 
             _techManager.CompleteResearch(PlayerSlot.P1, "fletching");
 
             var effects = _techManager.GetEffects(PlayerSlot.P1);
             Assert.IsTrue(_player.HasTech("fletching"));
-            Assert.AreEqual(2, effects.RangedDamageBonus);
+            Assert.AreEqual(1, effects.RangedDamageBonus);
             Assert.AreEqual(1.0f, effects.RangedRangeBonus);
 
-            Assert.AreEqual(2, effects.GetDamageBonus("archer", UnitRole.Ranged));
+            Assert.AreEqual(1, effects.GetDamageBonus("archer", UnitRole.Ranged));
             Assert.AreEqual(1.0f, effects.GetRangeBonus("archer", UnitRole.Ranged));
         }
 
         [Test]
         public void TechManager_Wheelbarrow_IncreasesCarryCapacityAndSpeed()
         {
+            _techManager.CompleteResearch(PlayerSlot.P1, "age_2");
             _techManager.CompleteResearch(PlayerSlot.P1, "wheelbarrow");
 
             var effects = _techManager.GetEffects(PlayerSlot.P1);
@@ -181,13 +184,13 @@ namespace Emberfront.Tests.EditMode
         [Test]
         public void ProductionQueue_ResearchTech_DeductsResourcesAndRefundingOnCancel()
         {
-            var tc = CreateBuilding("town_center", "Town Center", 1500);
+            var tc = CreateBuilding("town_center", "Town Center", 2400);
             var queue = tc.GetComponent<ProductionQueue>();
 
-            // Give resources
-            _player.ResetForTest(new ResourceBag(food: 300, wood: 200, gold: 200), initialPop: 0, initialCap: 10);
+            // Give resources & Age 2 so Wheelbarrow (150 Food, 50 Wood) can be researched
+            _player.ResetForTest(new ResourceBag(wood: 200, food: 300, gold: 200), initialPop: 0, initialCap: 10);
+            _techManager.CompleteResearch(PlayerSlot.P1, "age_2");
 
-            // Wheelbarrow costs 100 Food, 50 Wood
             int startFood = _player.Resources.Food;
             int startWood = _player.Resources.Wood;
 
@@ -198,7 +201,7 @@ namespace Emberfront.Tests.EditMode
             Assert.AreEqual("wheelbarrow", queue.Queue[0].Id);
 
             // Verify resources deducted immediately
-            Assert.AreEqual(startFood - 100, _player.Resources.Food);
+            Assert.AreEqual(startFood - 150, _player.Resources.Food);
             Assert.AreEqual(startWood - 50, _player.Resources.Wood);
 
             // Now cancel research item from queue

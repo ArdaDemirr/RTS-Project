@@ -135,8 +135,12 @@
   - İnfo panelinin hemen üstünde binadaki garnizonlu birimlerin şık bir slot dizilimiyle listelenmesi (`BuildingGarrisonUI`).
   - Her slotta en fazla 5 birim kümelenmesi (6. birim sonraki slota geçer), slota tıklandığında ilgili birimin binadan tek tek tahliye edilmesi.
   - Bina üretim kuyruğundan "Üretim Sırası (0/5)" yazısının kaldırılması, slota basıldığında üretimi iptal etme ve dönen tamamlanan kare (radial fill) ile simgelerin netleştirilmesi.
-- [ ] **7.18. Binaların Kalan Feature / Teknoloji Yükseltmeleri & İkon Curate (Arda):** *(7.12 ile birleştirildi)*
-  - Kalan binaların özellik (feature), teknoloji ve yükseltmelerinin eklenip aksiyon panelinde aktif edilmesi (Şehir Merkezi, Demirci, Oduncu/Madenci, Kışla vb.) ve bu süreçte tüm UI bina/birim/özellik/kaynak ikonlarının düzgünleriyle değiştirilip curate edilmesi.
+- [ ] **7.18. Binaların Kalan Feature / Teknoloji Yükseltmeleri & İkon Curate (Arda):** *(7.12 ile birleştirildi — ✅ Bina statları, 4 Çağ teknolojileri ve bina/teknoloji ikonları tamamlandı; birim ikonları ve ince ayarları sırada)*
+  - **Tamamlanan Bina & Teknoloji Kısmı (`balancing-&-building-stats-and-techs`):**
+    - 17 binanın tamamı için **AoE3 (ortak binalar) + AoE2 (drop-off/okçu/kapı/harika)** resmi Wiki ikonları ve **Çağ I–IV** rozetleri curate edildi.
+    - `Assets/_Project/Art/UI/tech icons/<bina_adi>/` altında 13 bina klasörüne **48 otantik AoE3/AoE2 teknoloji ikonu** indirildi ve `UiIconCatalog` + `UiSpriteCatalog` ile bağlandı.
+    - Seçenek A görev paylaşımı uygulandı: Oduncu Kampı (`gang_saw`, `log_flume`, `two_man_saw`), Madenci Kampı (`placer_mines`, `amalgamation`, `stone_chisels`, `blast_mining`), Değirmen (`horse_collar`, `heavy_plow`, `crop_rotation` — tarla gıdası `250→350→475→650`), Pazar (`hunting_dogs`, `steel_traps`, `great_coat`, `blunderbuss`, `guilds` — %50 komisyon indirimi).
+    - Şehir Merkezi (`age_2`, `age_3`, `age_4`, `loom`, `wheelbarrow`, `hand_cart`, `town_watch`, `town_patrol`), Demirci (5 hat × 3 kademe = 15 silah/zırh araştırması, AoE kademeli zincir görünümüyle), Kışla (`supplies`, `arson`, `squires`, `infantry_breastplate`), Okçu Ocağı (`thumb_ring`, `counter_rifling`, `parthian_tactics`), Ahır (`bloodlines`, `husbandry`, `cavalry_cuirass`), Kilise (`herbal_medicine`, `treadmill_crane`, `masonry`, `standing_army`, `architecture`), Gözetleme Kulesi (`guard_tower`, `fortified_outpost`), Sur/Kapı (`fortified_wall`) ve Kale (`star_fort`, `conscription`, `sappers`) eklendi ve `MultiAgeAndBuildingTechsTests` ile doğrulandı.
   - [x] **7.18.1. Pazar Binası (Market), AoE3 Dinamik Ticaret Sistemi ve Toplama Teknolojileri (Arda):**
     - AoE3 standartlarında Pazar binası: 100 Odun, 15sn inşa süresi, 2000 Can, Çağ 1 (Keşif Çağı), oyuncu başına azami 1 adet (`build_limit = 1` ve `BuildingPlacementManager` sınırı).
     - Dinamik Kaynak Takas Sistemi (`MarketService`): Altın karşılığında 100'lük paketlerle Besin, Odun ve Taş alım-satımı (`MarketTradeCommand`). Her alımda fiyat +5 Altın pahalılaşır, her satımda -5 Altın ucuzlar (AoE3 borsa mekaniği).
@@ -159,8 +163,9 @@
   - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
 - [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
-- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi)*
-  - Çoklu çağ sisteminin getirilmesi; çağ atlandıkça statların doğrudan Age of Empires Wiki'sinden alınan değerlerle yenilenmesi ve birim statları, bina maliyetleri/canları, kaynak toplama hızları ile ekonomi temposunun baştan sona dengelenmesi.
+- [ ] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi — ✅ 4 Çağ sistemi ve 17 binanın çağ bazlı stat artışı tamamlandı; **Birim (Unit) Wiki dengelemesi** sırada)*
+  - **Tamamlanan Bina & Çoklu Çağ Kısmı:** 4 Çağ (`Çağ I–IV`) ilerleyişi, bina çağ kilitleri (`Okçu/Ahır/Demirci → Çağ II`, `Kale → Çağ III`, `Harika → Çağ IV`) ve çağ atlandıkça binaların Can/Zırh/Saldırı değerlerinin `hp_by_age` / `armor_by_age` / `attack_by_age` tablolarından dinamik yükselmesi (`Building.ApplyAgeAndTechStats`) eklendi.
+  - **Sırada:** Tüm birimlerin (`units.json` & `combat.json`) Wiki linklerine göre orantısal stat, maliyet ve anti-birim dengelemesi + birim ikonlarının curate edilmesi.
 - [x] **7.25. İşçi (Worker) ve Asker Formasyonlarının Düzeltilmesi (Arda):**
   - Hem işçilerin hem de askerlerin hareket ve grup formasyonları `FormationMath.DefaultTierSlots` ile düzeltildi; işçiler tek başına yürürken de temiz ve çakışmasız blok dizilimiyle hareket eder (`7.10` & `8.6` ile tamamlandı).
 - [x] **7.27. Oyun İçi Metinlerin Netleştirilmesi & Font/Bulanıklık Çözümü (Arda):**

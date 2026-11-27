@@ -146,22 +146,40 @@ namespace Emberfront.Gameplay
             }
         }
 
+        private bool _ageSubscribed;
+
+        private void EnsureAgeSubscription()
+        {
+            if (_ageSubscribed) return;
+            PlayerState.OnAgeChanged += HandleOwnerAgeChanged;
+            TechManager.OnAgeAdvanced += HandleOwnerAgeChanged;
+            _ageSubscribed = true;
+        }
+
+        private void ReleaseAgeSubscription()
+        {
+            if (!_ageSubscribed) return;
+            PlayerState.OnAgeChanged -= HandleOwnerAgeChanged;
+            TechManager.OnAgeAdvanced -= HandleOwnerAgeChanged;
+            _ageSubscribed = false;
+        }
+
         private void OnEnable()
         {
             if (!_active.Contains(this)) _active.Add(this);
-            PlayerState.OnAgeChanged += HandleOwnerAgeChanged;
+            EnsureAgeSubscription();
         }
 
         private void OnDisable()
         {
             _active.Remove(this);
-            PlayerState.OnAgeChanged -= HandleOwnerAgeChanged;
+            ReleaseAgeSubscription();
         }
 
         private void OnDestroy()
         {
             _active.Remove(this);
-            PlayerState.OnAgeChanged -= HandleOwnerAgeChanged;
+            ReleaseAgeSubscription();
         }
 
         private void HandleOwnerAgeChanged(PlayerSlot changedSlot, int newAge)
@@ -238,9 +256,9 @@ namespace Emberfront.Gameplay
         /// technologies (Masonry, Architecture, Fortified Wall, Guard Tower, Star Fort, etc.).
         /// Constructed buildings receive any positive HP delta directly so aging up does not leave them damaged.
         /// </summary>
-        public bool ApplyDefinitionStats() => ApplyAgeAndTechStats();
+        public bool ApplyDefinitionStats() => ApplyAgeAndTechStats(null, preserveDamageRatio: true);
 
-        public bool ApplyAgeAndTechStats(int? explicitAge = null)
+        public bool ApplyAgeAndTechStats(int? explicitAge = null, bool preserveDamageRatio = false)
         {
             if (!GameDatabase.IsLoaded) GameDatabase.LoadAll();
             if (!GameDatabase.TryGetBuilding(CanonicalBuildingId, out var def) || def.hp <= 0)
@@ -278,9 +296,9 @@ namespace Emberfront.Gameplay
                 int delta = targetMaxHp - oldMaxHp;
                 maxHp = targetMaxHp;
 
-                if (!isConstructed)
+                if (!isConstructed || preserveDamageRatio)
                 {
-                    currentHp = Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 1, maxHp);
+                    currentHp = wasFull ? maxHp : Mathf.Clamp(Mathf.RoundToInt(ratio * maxHp), 0, maxHp);
                 }
                 else if (wasFull)
                 {
@@ -414,6 +432,7 @@ namespace Emberfront.Gameplay
 
             EnsureDefense();
             EnsureGarrison();
+            EnsureAgeSubscription();
 
             if (!_active.Contains(this)) _active.Add(this);
         }
