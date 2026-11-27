@@ -281,5 +281,46 @@ namespace Emberfront.Tests.EditMode
             node.Harvest(350);
             Assert.IsTrue(farm == null, "When wood < 60, depleted farm collapses normally");
         }
+
+        [Test]
+        public void TechQueueSync_BlocksSameTechAcrossTwoBuildingsOfSamePlayer_UntilCancelled()
+        {
+            _tm.CompleteResearch(PlayerSlot.P1, "age_2");
+            var barracksA = SpawnBuilding("barracks", PlayerSlot.P1);
+            var barracksB = SpawnBuilding("barracks", PlayerSlot.P1);
+            var enemyBarracks = SpawnBuilding("barracks", PlayerSlot.P2);
+
+            var qA = barracksA.GetComponent<ProductionQueue>();
+            var qB = barracksB.GetComponent<ProductionQueue>();
+            var qEnemy = enemyBarracks.GetComponent<ProductionQueue>();
+
+            Assert.IsTrue(qA.CanResearch("supplies", out _));
+            Assert.IsTrue(qB.CanResearch("supplies", out _));
+
+            // Queueing 'supplies' in Barracks A must immediately block Barracks B from queueing it too
+            Assert.IsTrue(qA.EnqueueResearch("supplies"));
+            Assert.IsTrue(ProductionQueue.IsTechQueuedByPlayer(PlayerSlot.P1, "supplies"));
+            Assert.IsFalse(qB.CanResearch("supplies", out string reason), "Second Barracks must not double-queue same tech");
+            StringAssert.Contains("queue", reason.ToLowerInvariant());
+
+            // Enemy P2 can still research 'supplies' independently
+            _tm.CompleteResearch(PlayerSlot.P2, "age_2");
+            Assert.IsTrue(qEnemy.CanResearch("supplies", out _), "Enemy player is unaffected by P1's queue");
+
+            // Cancelling in Barracks A immediately unlocks Barracks B
+            Assert.IsTrue(qA.Cancel(0));
+            Assert.IsFalse(ProductionQueue.IsTechQueuedByPlayer(PlayerSlot.P1, "supplies"));
+            Assert.IsTrue(qB.CanResearch("supplies", out _), "Cancelling in Barracks A unlocks Barracks B");
+        }
+
+        [Test]
+        public void MosqueHealService_BeginTargeting_CreatesCursorRingWithoutMissingComponentException()
+        {
+            var mosque = SpawnBuilding("church", PlayerSlot.P1);
+            Assert.DoesNotThrow(() => _healSvc.BeginTargeting(mosque));
+            Assert.IsTrue(_healSvc.IsTargeting);
+            _healSvc.CancelTargeting();
+            Assert.IsFalse(_healSvc.IsTargeting);
+        }
     }
 }

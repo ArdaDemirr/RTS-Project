@@ -116,14 +116,73 @@ namespace Emberfront.Gameplay
         }
 
         public event Action OnQueueChanged;
+        public static event Action<PlayerSlot> AnyQueueChanged;
         public event Action<Unit> OnUnitProduced;
         /// <summary>Static twin of <see cref="OnUnitProduced"/>: (producing building, unit). Raised wherever the instance event is.</summary>
         public static event Action<Building, Unit> AnyUnitProduced;
+
+        private static readonly List<ProductionQueue> _allQueues = new List<ProductionQueue>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticEvents()
         {
             AnyUnitProduced = null;
+            AnyQueueChanged = null;
+            _allQueues.Clear();
+        }
+
+        private void OnEnable()
+        {
+            if (!_allQueues.Contains(this)) _allQueues.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            _allQueues.Remove(this);
+        }
+
+        private void OnDestroy()
+        {
+            _allQueues.Remove(this);
+        }
+
+        /// <summary>
+        /// True when ANY living building owned by <paramref name="playerSlot"/> already has <paramref name="techId"/>
+        /// queued for research (prevents starting the same tech simultaneously in two Barracks/Stables/etc.).
+        /// </summary>
+        public static bool IsTechQueuedByPlayer(PlayerSlot playerSlot, string techId)
+        {
+            if (string.IsNullOrEmpty(techId)) return false;
+
+            bool checkedAny = false;
+            for (int i = _allQueues.Count - 1; i >= 0; i--)
+            {
+                var q = _allQueues[i];
+                if (q == null) { _allQueues.RemoveAt(i); continue; }
+                checkedAny = true;
+                if (q.Owner != playerSlot) continue;
+                if (q._building != null && q._building.IsDead) continue;
+                if (q.IsTechQueued(techId)) return true;
+            }
+
+            if (!checkedAny)
+            {
+                var found = UnityEngine.Object.FindObjectsByType<ProductionQueue>(FindObjectsSortMode.None);
+                for (int i = 0; i < found.Length; i++)
+                {
+                    var q = found[i];
+                    if (q == null || q.Owner != playerSlot) continue;
+                    if (q._building != null && q._building.IsDead) continue;
+                    if (q.IsTechQueued(techId)) return true;
+                }
+            }
+            return false;
+        }
+
+        private void NotifyQueueChanged()
+        {
+            OnQueueChanged?.Invoke();
+            AnyQueueChanged?.Invoke(Owner);
         }
 
         /// <summary>Units present this soon after scene load are the initial roster, not produced units.</summary>
@@ -144,6 +203,7 @@ namespace Emberfront.Gameplay
         {
             _building = GetComponent<Building>();
             _rallyPoint = GetComponent<RallyPoint>() ?? gameObject.AddComponent<RallyPoint>();
+            if (!_allQueues.Contains(this)) _allQueues.Add(this);
             ConfigureTrainableUnits();
         }
 
@@ -206,7 +266,7 @@ namespace Emberfront.Gameplay
                     }
                     else if (GameDatabase.TryGetUnit(e, out var unit)) _queue.Add(new ProductionQueueItem(unit, counts[i]));
                 }
-                OnQueueChanged?.Invoke();
+                NotifyQueueChanged();
             }
             if (_queue.Count > 0) _queue[0].RemainingTime = _queue[0].TotalTime * (1f - Mathf.Clamp01(firstProgress));
         }
@@ -324,7 +384,7 @@ namespace Emberfront.Gameplay
                 return false;
             }
 
-            if (IsTechQueued(techId))
+            if (IsTechQueued(techId) || IsTechQueuedByPlayer(Owner, techId))
             {
                 reason = "Already in research queue.";
                 return false;
@@ -358,7 +418,7 @@ namespace Emberfront.Gameplay
                 if (!lastItem.IsTech && lastItem.Id == unitDefId && lastItem.Count < MaxStackPerSlot)
                 {
                     lastItem.Count++;
-                    OnQueueChanged?.Invoke();
+                    NotifyQueueChanged();
                     return true;
                 }
             }
@@ -374,7 +434,7 @@ namespace Emberfront.Gameplay
             var item = new ProductionQueueItem(uDef, 1, effectiveCost, effectiveTime);
             _queue.Add(item);
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -391,7 +451,7 @@ namespace Emberfront.Gameplay
             var item = new ProductionQueueItem(techDef);
             _queue.Add(item);
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -426,7 +486,7 @@ namespace Emberfront.Gameplay
                 }
             }
 
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             return true;
         }
 
@@ -441,7 +501,7 @@ namespace Emberfront.Gameplay
             TechManager.EnsureExists().CompleteResearch(Owner, techId);
 
             _queue.RemoveAt(0);
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
             OnResearchCompleted?.Invoke(techId);
         }
 
@@ -462,7 +522,7 @@ namespace Emberfront.Gameplay
 
             // Entire slot completed, all units emerge simultaneously
             _queue.RemoveAt(0);
-            OnQueueChanged?.Invoke();
+            NotifyQueueChanged();
         }
 
         private void SpawnTrainedUnit(string unitDefId, Vector3 offset = default)

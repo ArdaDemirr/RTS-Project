@@ -60,8 +60,14 @@
 - [ ] **6.4. Binalara Özel Seçim & Arka Plan Ambiyans Sesleri (Arda — Zaman olursa yapılacak):**
   - Bina seçildiğinde çalan jenerik seçim sesinin değiştirilmesi, her bina tipine özel seçim sesi eklenmesi.
   - Bir bina seçiliyken arka planda o binanın faaliyetini hissettiren atmosferik ambiyans/üretim seslerinin çalınması (Örn: Demirci çekiç ve örs sesleri, Kışla asker talim uğultusu, Pazar ticaret kalabalığı vb.).
-- [ ] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Arda):**
+- [ ] **6.5. Saldırı / Uyarı (Alert) Sesinin Değiştirilmesi (Can bakabilir):**
   - `TacticalAlertService` üzerinden saldırı altında kalındığında çalan mevcut uyarı (alert) sesinin daha net ve kulağa hoş gelen yeni bir uyarı/boru sesiyle değiştirilmesi.
+- [ ] **6.6. Teknoloji Araştırma Tamamlanma Sesinin Değiştirilmesi (Can bakabilir):**
+  - Bir teknoloji araştırması bittiğinde çalan mevcut ses efektinin daha temiz, AoE tarzı tatmin edici bir araştırma tamamlanma sesiyle değiştirilmesi.
+- [ ] **6.7. Bina Seçim Sesi (AoE Tarzı Basit Seçim Sesi) (Can bakabilir):**
+  - Herhangi bir bina seçildiğinde Age of Empires'daki gibi sade, net ve rahatsız etmeyen bir bina seçim sesinin çalınması.
+- [ ] **6.8. Birim Doğma (Eğitim Tamamlanma) Sesleri — İşçi ve Asker Ayrı (Arda):**
+  - Üretim kuyruğundan yeni birim doğduğunda işçiler için ayrı, askeri birimler için ayrı doğma/hazır olma ses efektlerinin eklenmesi.
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
     - Seçim (Selection) ve İntikal (Move Order): Onaylama ve intikal nod sesleri (`Voice_Male_V1_Nod`, `V2_Nod`).

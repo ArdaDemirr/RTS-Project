@@ -143,6 +143,7 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnTechResearched += OnTechEvt;
             PlayerState.OnPopulationChanged += OnPopEvt;
             PlayerState.OnAutoReseedChanged += OnAutoReseedEvt;
+            ProductionQueue.AnyQueueChanged += OnAnyQueueChangedEvt;
             MarketService.OnPricesChanged += MarkDirty;
             MarketService.OnTradeExecuted += OnTradeEvt;
             _lastRefreshTime = Time.unscaledTime;
@@ -248,6 +249,7 @@ namespace Emberfront.UI.TacticalHUD
             PlayerState.OnTechResearched -= OnTechEvt;
             PlayerState.OnPopulationChanged -= OnPopEvt;
             PlayerState.OnAutoReseedChanged -= OnAutoReseedEvt;
+            ProductionQueue.AnyQueueChanged -= OnAnyQueueChangedEvt;
             MarketService.OnPricesChanged -= MarkDirty;
             MarketService.OnTradeExecuted -= OnTradeEvt;
             if (HoverTooltipUI.Instance != null) HoverTooltipUI.Instance.Hide();
@@ -260,6 +262,7 @@ namespace Emberfront.UI.TacticalHUD
         private void OnTechEvt(PlayerSlot slot, string tech) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnPopEvt(PlayerSlot slot, int pop, int cap) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnAutoReseedEvt(PlayerSlot slot, bool enabled) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
+        private void OnAnyQueueChangedEvt(PlayerSlot slot) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
         private void OnGarrisonEvt(BuildingGarrison g) { _dirty = true; }
         private void OnTradeEvt(PlayerSlot slot, ResourceType res, bool isBuy, int amount, int gold) { if (slot == GameAuthority.LocalSlot) _dirty = true; }
 
@@ -1015,20 +1018,25 @@ namespace Emberfront.UI.TacticalHUD
                     if (GameDatabase.TryGetTech(techId, out var tDef))
                     {
                         bool isResearched = checkResearched(techId);
-                        bool canResearch = queue.CanResearch(techId, out string _);
+                        bool isQueued = !isResearched && ProductionQueue.IsTechQueuedByPlayer(building.Owner, techId);
+                        bool canResearch = !isQueued && queue.CanResearch(techId, out string _);
 
                         string title = UiNames.TechName(tDef.id, tDef.name);
-                        string costStr = isResearched ? "Tamamlandı" : FormatCostClean(tDef.CostBag);
+                        string costStr = isResearched ? "Tamamlandı" : (isQueued ? "Araştırılıyor" : FormatCostClean(tDef.CostBag));
                         int capturedSlot = slotIdx;
                         bool techPrereq = isResearched || GameRules.TechPrereqMet(player, tDef);
-                        bool tBlocked = !isResearched && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
+                        bool tBlocked = !isResearched && !isQueued && !canResearch && (!techPrereq || (player != null && !player.CanAfford(tDef.CostBag)));
 
-                        bool ageLocked = !isResearched && player != null && tDef.requires_age > player.Age;
-                        bool prereqBlocked = !isResearched && !techPrereq;
+                        bool ageLocked = !isResearched && !isQueued && player != null && tDef.requires_age > player.Age;
+                        bool prereqBlocked = !isResearched && !isQueued && !techPrereq;
                         string reqLine;
                         if (isResearched)
                         {
                             reqLine = "• Araştırma Tamamlandı";
+                        }
+                        else if (isQueued)
+                        {
+                            reqLine = "• Şu Anda Araştırılıyor (Başka bir binada kuyrukta olabilir)";
                         }
                         else if (ageLocked)
                         {
@@ -1050,19 +1058,19 @@ namespace Emberfront.UI.TacticalHUD
                             PreCheckBlocked = tBlocked,
                             Title = title,
                             Subtitle = costStr,
-                            HotkeyText = isResearched ? "" : GridKeyLabels[capturedSlot],
-                            Hotkey = isResearched ? Key.None : GridKeys[capturedSlot],
+                            HotkeyText = (isResearched || isQueued) ? "" : GridKeyLabels[capturedSlot],
+                            Hotkey = (isResearched || isQueued) ? Key.None : GridKeys[capturedSlot],
                             IsEnabled = canResearch,
-                            IsActive = false,
-                            CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f)),
+                            IsActive = isQueued,
+                            CostColor = isResearched ? new Color(0.4f, 1f, 0.4f) : (isQueued ? new Color(0.5f, 0.85f, 1f) : (canResearch ? new Color(1f, 0.88f, 0.35f) : new Color(1f, 0.42f, 0.42f))),
                             Icon = UiIconCatalog.GetTech(tDef.id),
-                            CostBag = isResearched ? ResourceBag.Zero : tDef.CostBag,
+                            CostBag = (isResearched || isQueued) ? ResourceBag.Zero : tDef.CostBag,
                             RequirementLine = reqLine,
                             RequirementUnmet = ageLocked || prereqBlocked,
                             TooltipDescription = TurkishTechDescription(tDef),
                             OnClick = () =>
                             {
-                                if (!isResearched)
+                                if (!isResearched && !isQueued)
                                 {
                                     var tm = TooltipText.ForTech(tDef, title, null, PlayerState.Local);
                                     if (!PassesLocalPreCheck(tDef.id, title, tDef.CostBag, GameRules.TechPrereqMet(PlayerState.Local, tDef), TooltipText.MissingText(title, tm.Reqs), false))
@@ -1256,7 +1264,7 @@ namespace Emberfront.UI.TacticalHUD
                         if (GameDatabase.TryGetTech(techId, out var tDef))
                         {
                             bool isResearched = checkResearched(techId);
-                            bool isQueued = queue != null && queue.IsTechQueued(techId);
+                            bool isQueued = !isResearched && ProductionQueue.IsTechQueuedByPlayer(building.Owner, techId);
                             bool canResearch = !isQueued && queue != null && queue.CanResearch(techId, out string _);
 
                             string title = UiNames.TechName(tDef.id, tDef.name);

@@ -554,15 +554,16 @@ namespace Emberfront.Gameplay
 
         private static LineRenderer BuildCircleLine(GameObject host, float radius, int segments, float width, Color color)
         {
-            var lr = host.GetComponent<LineRenderer>() ?? host.AddComponent<LineRenderer>();
+            var lr = host.GetComponent<LineRenderer>();
+            if (lr == null) lr = host.AddComponent<LineRenderer>();
             lr.useWorldSpace = false;
             lr.loop = true;
             lr.positionCount = segments;
             lr.startWidth = lr.endWidth = width;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.receiveShadows = false;
-            var mat = new Material(RuntimeShaders.ParticlesUnlit);
-            lr.material = mat;
+            var shader = RuntimeShaders.ParticlesUnlit ?? Shader.Find("Sprites/Default");
+            if (shader != null) lr.material = new Material(shader);
             lr.startColor = lr.endColor = color;
 
             for (int i = 0; i < segments; i++)
