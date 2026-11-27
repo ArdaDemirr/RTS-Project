@@ -138,7 +138,7 @@ namespace Emberfront.UI.TacticalHUD
             { "architecture", "Tüm binalara ek +%10 Can ve +1 Zırh kazandırır." },
             { "guard_tower", "Gözetleme Kulelerine +400 Can ve +3 Saldırı Gücü kazandırır." },
             { "fortified_outpost", "Gözetleme Kulelerine ek +500 Can, +3 Saldırı Gücü ve +1m Menzil kazandırır." },
-            { "fortified_wall", "Surların canını +1000, Sur Kapılarının canını +1250 ve zırhlarını +2 artırır." },
+            { "fortified_wall", "Tüm ahşap surları ve kapıları taş sura dönüştürür; Surlara +1000 Can, Kapılara +1250 Can ve +2 Zırh verir." },
             { "star_fort", "Kalelere +1500 Can ve +4 Saldırı Gücü kazandırır." },
             { "conscription", "Tüm askeri binalarda birim üretim hızını %25 artırır." },
             { "sappers", "İşçilerin düşman bina ve surlarına verdiği yıkım hasarını +15 artırır." },

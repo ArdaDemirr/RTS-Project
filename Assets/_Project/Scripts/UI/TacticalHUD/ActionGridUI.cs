@@ -653,7 +653,7 @@ namespace Emberfront.UI.TacticalHUD
                 "market" => "Dinamik kaynak ticareti, avcılık, işçi savunması ve Loncalar araştırmaları için pazar yeri.",
                 "castle" => "Bölgeye hakim devasa kale. +20 nüfus sağlar, güçlü ok savunması ve kuşatma/seferberlik araştırmaları sunar.",
                 "wonder" => "Çağ IV'te inşa edilen görkemli Dünya Harikası; tamamlandığında zafer geri sayımını başlatır.",
-                "wall" => "Üssü koruyan taş savunma suru; Tahkimli Sur araştırmasıyla güçlendirilebilir.",
+                "wall" => "Üssü koruyan savunma suru; Çağ II'de Tahkimli Sur araştırmasıyla tüm surlar taş sura dönüşür.",
                 "wall_door" => "Dost birimlerin geçişine izin veren güçlendirilmiş sur kapısı.",
                 _ => bDef != null && !string.IsNullOrEmpty(bDef.description) ? bDef.description : "Bina inşa eder."
             };

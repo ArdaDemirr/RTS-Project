@@ -244,11 +244,11 @@
                    { "type": "building_range_bonus", "building": "watch_tower", "value": 1.0 } ],
       "description": "Watch Towers gain an additional +500 HP, +3 attack damage and +1m range." },
 
-    { "id": "fortified_wall", "name": "Fortified Wall", "researched_at": "wall", "cost": { "food": 200, "wood": 100 }, "time": 35,
-      "requires": [], "requires_age": 3,
+    { "id": "fortified_wall", "name": "Fortified Wall", "researched_at": "wall", "cost": { "wood": 150, "stone": 100 }, "time": 30,
+      "requires": [], "requires_age": 2,
       "effects": [ { "type": "building_hp_bonus", "building": "wall", "value": 1000 },
                    { "type": "building_armor_bonus", "building": "wall", "value": 2 } ],
-      "description": "Stone Walls gain +1000 HP, Gates gain +1250 HP, and both gain +2 armor." },
+      "description": "Upgrades all wooden Palisade Walls and Gates into Stone Walls (+1000 Wall HP, +1250 Gate HP, and +2 armor)." },
 
     { "id": "star_fort", "name": "Star Fort", "researched_at": "castle", "cost": { "food": 400, "wood": 400 }, "time": 45,
       "requires": [], "requires_age": 4,
