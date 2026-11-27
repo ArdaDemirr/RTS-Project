@@ -98,8 +98,10 @@ namespace Emberfront.Gameplay
     {
         const float DashSpacing = 0.7f;
         const float DashLength = 0.35f;
-        const int MaxDashes = 240;
-        const int MaxMarkers = 24;
+        const int InitialDashes = 240;
+        const int MaxDashesCap = 1200;
+        const int InitialMarkers = 24;
+        const int MaxMarkersCap = 64;
         const float Lift = 0.25f;
 
         static readonly Color PathColor = new Color(0.3f, 1f, 0.55f, 1f);
@@ -139,12 +141,27 @@ namespace Emberfront.Gameplay
             if (_groups.Count > 0)
             {
                 EnsureBuilt();
+
+                // Compute total path length across all active groups so even massive multi-leg cross-map routes
+                // ALWAYS draw 100% immediately on click instead of hitting the dash pool cap and creeping forward.
+                float totalDist = 0f;
+                foreach (var g in _groups.Values)
+                {
+                    Vector3 f = g.sum / g.n;
+                    for (int i = 0; i < g.pts.Count; i++)
+                    {
+                        totalDist += Vector3.Distance(f, g.pts[i]);
+                        f = g.pts[i];
+                    }
+                }
+                float effectiveSpacing = Mathf.Max(DashSpacing, totalDist / (MaxDashesCap - 16));
+
                 foreach (var g in _groups.Values)
                 {
                     Vector3 from = g.sum / g.n;
                     for (int i = 0; i < g.pts.Count; i++)
                     {
-                        AddDashes(from, g.pts[i]);
+                        AddDashes(from, g.pts[i], effectiveSpacing);
                         AddMarker(g.pts[i]);
                         from = g.pts[i];
                     }
@@ -160,28 +177,37 @@ namespace Emberfront.Gameplay
                    Mathf.RoundToInt(pts[0].x * 10f) + ":" + Mathf.RoundToInt(pts[0].z * 10f);
         }
 
-        void AddDashes(Vector3 a, Vector3 b)
+        void AddDashes(Vector3 a, Vector3 b, float spacing)
         {
             a.y += Lift; b.y += Lift;
             Vector3 delta = b - a;
             float dist = delta.magnitude;
             if (dist < 0.05f) return;
-            int count = Mathf.Max(1, Mathf.FloorToInt(dist / DashSpacing));
+            int count = Mathf.Max(1, Mathf.FloorToInt(dist / spacing));
             float step = dist / count;
+            float dashLen = Mathf.Min(Mathf.Max(DashLength, spacing * 0.48f), step * 0.6f);
             Quaternion rot = Quaternion.LookRotation(delta / dist);
-            for (int i = 0; i < count && _dashUsed < _dashes.Count; i++)
+            for (int i = 0; i < count && _dashUsed < MaxDashesCap; i++)
             {
+                if (_dashUsed >= _dashes.Count)
+                {
+                    _dashes.Add(MakePart(PrimitiveType.Cube, "Dash", new Vector3(0.1f, 0.05f, 0.3f)));
+                }
                 var d = _dashes[_dashUsed++];
                 if (!d.gameObject.activeSelf) d.gameObject.SetActive(true);
                 d.position = a + delta / dist * (step * (i + 0.5f));
                 d.rotation = rot;
-                d.localScale = new Vector3(0.1f, 0.05f, Mathf.Min(DashLength, step * 0.6f));
+                d.localScale = new Vector3(0.1f, 0.05f, dashLen);
             }
         }
 
         void AddMarker(Vector3 p)
         {
-            if (_markerUsed >= _markers.Count) return;
+            if (_markerUsed >= MaxMarkersCap) return;
+            if (_markerUsed >= _markers.Count)
+            {
+                _markers.Add(MakePart(PrimitiveType.Cylinder, "Waypoint", new Vector3(0.6f, 0.02f, 0.6f)));
+            }
             var m = _markers[_markerUsed++];
             if (!m.gameObject.activeSelf) m.gameObject.SetActive(true);
             m.position = p + Vector3.up * 0.06f;
@@ -200,8 +226,8 @@ namespace Emberfront.Gameplay
             if (_mat.HasProperty("_BaseColor")) _mat.SetColor("_BaseColor", PathColor);
 
             _root = new GameObject("WaypointPathView");
-            for (int i = 0; i < MaxDashes; i++) _dashes.Add(MakePart(PrimitiveType.Cube, "Dash", new Vector3(0.1f, 0.05f, 0.3f)));
-            for (int i = 0; i < MaxMarkers; i++) _markers.Add(MakePart(PrimitiveType.Cylinder, "Waypoint", new Vector3(0.6f, 0.02f, 0.6f)));
+            for (int i = 0; i < InitialDashes; i++) _dashes.Add(MakePart(PrimitiveType.Cube, "Dash", new Vector3(0.1f, 0.05f, 0.3f)));
+            for (int i = 0; i < InitialMarkers; i++) _markers.Add(MakePart(PrimitiveType.Cylinder, "Waypoint", new Vector3(0.6f, 0.02f, 0.6f)));
         }
 
         Transform MakePart(PrimitiveType type, string partName, Vector3 scale)

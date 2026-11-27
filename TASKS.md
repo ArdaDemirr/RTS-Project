@@ -191,9 +191,9 @@
   - Tarlalar ve duvarlar şu an yıkıldığında genel bina enkazı (`building_destroyed.prefab`) bırakıyor; tarla ve duvarlar için kendi yapılarına uygun yıkım/enkaz görseli ve efektiyle değiştirilecek.
 - [ ] **7.38. Oyun Dengelemesi (Birim, Bina, Ekonomi & Kaynak Dengelemesi) (Arda):**
   - Birim statları, bina maliyetleri/canları, kaynak toplama hızları ve ekonomi temposunun baştan sona dengelenmesi (tamamlanmadı, geri eklendi).
-- [ ] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
-  - `Shift + Sağ Tık` ile verilen çoklu hareket noktaları (waypoint) ve rota çizgisinin yalnızca 3D haritada değil, Minimap üzerinde de çoklu noktalar/yol olarak görünmesi sağlanacak.
-  - Çok sayıda/uzun mesafeli `Shift + Sağ Tık` rotası verildiğinde 3D haritada çizilen kesikli noktaların havuz limiti yüzünden yarım kalıp birim yürüdükçe yavaşça çizilmesi sorunu düzeltilecek; tüm rota anında eksiksiz çizilecek.
+- [x] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
+  - `MinimapUI.UpdatePathLines()` içinde `SelectionManager.Routes` okunarak `Shift + Sağ Tık` çoklu rotalarının tüm bacakları ve her ara/son waypoint elmas noktası Minimap'te anlık çiziliyor.
+  - `WaypointPathView` dinamik havuz genişletme (`1200` dash / `64` marker) + uzun rotalarda uyarlanabilir adım aralığı (`effectiveSpacing`) ile tüm rotayı tıklandığı anda eksiksiz çiziyor.
 - [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda):**
   - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil).
 

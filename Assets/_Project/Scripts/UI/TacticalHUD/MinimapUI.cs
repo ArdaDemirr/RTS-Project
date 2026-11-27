@@ -1185,6 +1185,55 @@ namespace Emberfront.UI.TacticalHUD
             return imgComp;
         }
 
+        private readonly List<Image> _waypointMarkerPool = new List<Image>();
+        private int _activeWaypointMarkerCount;
+        private readonly Dictionary<string, (Vector3 sum, int n, List<Vector3> pts)> _minimapRouteGroups =
+            new Dictionary<string, (Vector3, int, List<Vector3>)>();
+
+        private Image GetWaypointMarker()
+        {
+            if (_pathsContainer == null) EnsureMinimapContainers();
+            if (_activeWaypointMarkerCount < _waypointMarkerPool.Count)
+            {
+                var existing = _waypointMarkerPool[_activeWaypointMarkerCount++];
+                if (existing != null)
+                {
+                    existing.gameObject.SetActive(true);
+                    return existing;
+                }
+            }
+
+            var go = new GameObject("WaypointDot", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_pathsContainer, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            var img = go.GetComponent<Image>();
+            img.sprite = MinimapArt.Diamond();
+            img.raycastTarget = false;
+            _waypointMarkerPool.Add(img);
+            _activeWaypointMarkerCount = _waypointMarkerPool.Count;
+            return img;
+        }
+
+        private void DrawMinimapSegment(Vector3 worldA, Vector3 worldB, Color col, float thickness = 1.6f)
+        {
+            Vector2 localA = WorldToMinimapLocal(worldA);
+            Vector2 localB = WorldToMinimapLocal(worldB);
+            Vector2 diff = localB - localA;
+            float dist = diff.magnitude;
+            if (dist <= 2f) return;
+
+            var lineImg = GetLine();
+            var rt = lineImg.rectTransform;
+            rt.sizeDelta = new Vector2(dist, thickness);
+            rt.anchoredPosition = localA + diff * 0.5f;
+            float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
+            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            lineImg.color = col;
+        }
+
         private void ResetLines()
         {
             for (int i = 0; i < _linePool.Count; i++)
@@ -1192,6 +1241,11 @@ namespace Emberfront.UI.TacticalHUD
                 if (_linePool[i] != null && _linePool[i].gameObject.activeSelf) _linePool[i].gameObject.SetActive(false);
             }
             _activeLineCount = 0;
+            for (int i = 0; i < _waypointMarkerPool.Count; i++)
+            {
+                if (_waypointMarkerPool[i] != null && _waypointMarkerPool[i].gameObject.activeSelf) _waypointMarkerPool[i].gameObject.SetActive(false);
+            }
+            _activeWaypointMarkerCount = 0;
             if (_destinationMarker != null) _destinationMarker.gameObject.SetActive(false);
         }
 
@@ -1203,6 +1257,8 @@ namespace Emberfront.UI.TacticalHUD
             var selectedList = selMgr != null ? selMgr.SelectedUnits : null;
             if (selectedList == null || selectedList.Count == 0) return;
 
+            var routeBook = selMgr.Routes;
+            _minimapRouteGroups.Clear();
             Vector3? lastDest = null;
 
             for (int i = 0; i < selectedList.Count; i++)
@@ -1211,6 +1267,22 @@ namespace Emberfront.UI.TacticalHUD
                 if (sel == null) continue;
                 if (!sel.TryGetComponent<Unit>(out var u) || u.IsDead || u.Owner != GameAuthority.LocalSlot) continue;
 
+                // 1. Queued Shift+Right-Click multi-waypoint route: group shared routes & draw all legs + dots
+                var queuedRoute = routeBook != null ? routeBook.Get(sel) : null;
+                if (queuedRoute != null && queuedRoute.Queued && queuedRoute.Points.Count > 0)
+                {
+                    var pts = queuedRoute.Points;
+                    var last = pts[pts.Count - 1];
+                    string key = pts.Count + ":" + Mathf.RoundToInt(last.x * 10f) + ":" + Mathf.RoundToInt(last.z * 10f) + ":" +
+                                 Mathf.RoundToInt(pts[0].x * 10f) + ":" + Mathf.RoundToInt(pts[0].z * 10f);
+                    if (_minimapRouteGroups.TryGetValue(key, out var grp))
+                        _minimapRouteGroups[key] = (grp.sum + u.transform.position, grp.n + 1, grp.pts);
+                    else
+                        _minimapRouteGroups[key] = (u.transform.position, 1, pts);
+                    continue;
+                }
+
+                // 2. Standard single-leg move order
                 var mov = u.Movement;
                 if (mov != null)
                 {
@@ -1222,27 +1294,35 @@ namespace Emberfront.UI.TacticalHUD
                     if (hasActivePath)
                     {
                         lastDest = endWorld;
-
-                        Vector2 localA = WorldToMinimapLocal(startWorld);
-                        Vector2 localB = WorldToMinimapLocal(endWorld);
-
-                        Vector2 diff = localB - localA;
-                        float dist = diff.magnitude;
-                        if (dist > 3f)
-                        {
-                            var lineImg = GetLine();
-                            var rt = lineImg.rectTransform;
-                            rt.sizeDelta = new Vector2(dist, 1.5f);
-                            rt.anchoredPosition = localA + diff * 0.5f;
-                            float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
-                            rt.localRotation = Quaternion.Euler(0f, 0f, angle);
-                            lineImg.color = pathLineColor;
-                        }
+                        DrawMinimapSegment(startWorld, endWorld, pathLineColor, 1.5f);
                     }
                 }
             }
 
-            // destination waypoint gem
+            // Render multi-waypoint routes (lines + diamond dot at every waypoint)
+            Color queuedLineCol = new Color(0.32f, 1.0f, 0.56f, 0.92f);
+            Color intermediateDotCol = new Color(0.35f, 1.0f, 0.58f, 1.0f);
+            foreach (var grp in _minimapRouteGroups.Values)
+            {
+                Vector3 from = grp.sum / grp.n;
+                for (int p = 0; p < grp.pts.Count; p++)
+                {
+                    Vector3 to = grp.pts[p];
+                    DrawMinimapSegment(from, to, queuedLineCol, 1.8f);
+
+                    bool isFinal = p == grp.pts.Count - 1;
+                    var dot = GetWaypointMarker();
+                    var drt = dot.rectTransform;
+                    drt.anchoredPosition = WorldToMinimapLocal(to);
+                    drt.sizeDelta = isFinal ? new Vector2(9.5f, 9.5f) : new Vector2(7f, 7f);
+                    dot.color = isFinal ? destinationColor : intermediateDotCol;
+                    dot.transform.SetAsLastSibling();
+
+                    from = to;
+                }
+            }
+
+            // Standard single-order destination waypoint gem
             if (lastDest.HasValue)
             {
                 if (_destinationMarker == null)
