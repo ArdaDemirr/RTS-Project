@@ -576,7 +576,7 @@ namespace Emberfront.Gameplay
             mr.sharedMaterial = soilMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            // 2 low burning crop fires + dark smoke wisps that burn and die down smoothly
+            // 2 low burning crop fires + dark smoke wisps + 3D fire crackle audio that burn and die down smoothly
             if (Application.isPlaying)
             {
                 for (int i = 0; i < 2; i++)
@@ -589,7 +589,19 @@ namespace Emberfront.Gameplay
                         tier: 0,
                         useFloorFire: false);
                 }
-                ruinsRoot.AddComponent<RuinFireFader>().Begin(null, sc * 0.75f);
+
+                AudioSource src = null;
+                var clip = ResolveMediumFireClip();
+                if (clip != null)
+                {
+                    src = ruinsRoot.AddComponent<AudioSource>();
+                    FireFxStyle.ConfigureFireSource(src);
+                    src.clip = clip;
+                    src.volume = FireFxStyle.RuinFireVolume(sc * 0.75f, 1f);
+                    src.Play();
+                }
+
+                ruinsRoot.AddComponent<RuinFireFader>().Begin(src, sc * 0.75f);
                 ruinsRoot.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 12f, sinkSeconds: 2.5f);
             }
             return ruinsRoot;
