@@ -88,7 +88,7 @@ namespace Emberfront.Network.Sync
             if (_garrison != null) _garrison.ReleaseNetworkGarrison();
             if (!hasState) return;
             if (!ShouldPlayDestructionOnDespawn(Ready, Hp, _fx != null && _fx.DestructionPlayed)) return;
-            BuildingDamageFX.PlayDestructionVisuals(transform.position, transform.rotation, _building.SizeInTiles, Owner);
+            BuildingDamageFX.PlayDestructionVisuals(transform.position, transform.rotation, _building.SizeInTiles, Owner, _building.CanonicalBuildingId);
             if (_fx != null) _fx.MarkDestructionPlayed();
         }
 

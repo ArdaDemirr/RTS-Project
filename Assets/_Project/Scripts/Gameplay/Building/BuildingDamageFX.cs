@@ -304,6 +304,16 @@ namespace Emberfront.Gameplay
         /// <summary>True once this building's destruction visuals ran on this peer (guards against playing them twice).</summary>
         public bool DestructionPlayed => _destructionPlayed;
 
+        public static bool IsFarmId(string buildingId) =>
+            !string.IsNullOrEmpty(buildingId) && buildingId.Equals("farm", System.StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsWallId(string buildingId) =>
+            !string.IsNullOrEmpty(buildingId) &&
+            (buildingId.Equals("wall", System.StringComparison.OrdinalIgnoreCase) ||
+             buildingId.Equals("walldoor", System.StringComparison.OrdinalIgnoreCase) ||
+             buildingId.Equals("gate", System.StringComparison.OrdinalIgnoreCase) ||
+             buildingId.Equals("wall_gate", System.StringComparison.OrdinalIgnoreCase));
+
         private void HandleBuildingDestroyed(Building bldg)
         {
             if (_isCollapsing) return;
@@ -323,36 +333,71 @@ namespace Emberfront.Gameplay
             if (obs != null) obs.enabled = false;
 
             _destructionPlayed = true;
+            string bid = bldg != null ? bldg.CanonicalBuildingId : null;
 
             if (Application.isPlaying)
             {
-                // Spawn thick collapse smoke curtain & collapse SFX first, then swap intact model -> ruins inside the smoke!
-                StartCoroutine(CollapseAndSwapRoutine(bldg.SizeInTiles, bldg.Owner));
+                // Spawn thick collapse smoke/dust curtain & SFX first, then swap intact model -> custom ruins!
+                StartCoroutine(CollapseAndSwapRoutine(bldg.SizeInTiles, bldg.Owner, bid));
                 StartCoroutine(RemoveAfterCollapse());
             }
             else
             {
                 if (_visualRoot != null) _visualRoot.gameObject.SetActive(false);
-                PlayDestructionVisuals(transform.position, transform.rotation, bldg.SizeInTiles, bldg.Owner);
+                PlayDestructionVisuals(transform.position, transform.rotation, bldg.SizeInTiles, bldg.Owner, bid);
             }
         }
 
-        private IEnumerator CollapseAndSwapRoutine(Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner)
+        private IEnumerator CollapseAndSwapRoutine(Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner, string buildingId)
         {
             Vector3 pos = transform.position;
             Quaternion rot = transform.rotation;
             float footprint = Mathf.Max(sizeInTiles.x, sizeInTiles.y);
             float sc = Mathf.Clamp(footprint / 4.0f, 0.75f, 2.2f);
 
-            // 1. Immediate collapse sound + explosion + thick masking smoke cloud
-            PlayCollapseAudio(pos, sc);
-            SpawnCollapseMaskCloud(pos, sc);
-
-            // Wait 0.45s while the explosion and dense billowing smoke completely mask the intact building -> ruins swap
-            yield return new WaitForSeconds(0.45f);
+            if (IsFarmId(buildingId))
+            {
+                // Farm: warm soil/straw dust cloud + light swap (no stone collapse roar)
+                SpawnFarmCollapseBurst(pos, sc);
+                yield return new WaitForSeconds(0.18f);
+            }
+            else if (IsWallId(buildingId))
+            {
+                // Wall/Gate: crisp rock-wall crumble SFX + grey stone dust cloud
+                SpawnWallCollapseBurst(pos, sc);
+                yield return new WaitForSeconds(0.22f);
+            }
+            else
+            {
+                // Standard building: immediate collapse sound + explosion + thick masking smoke cloud
+                PlayCollapseAudio(pos, sc);
+                SpawnCollapseMaskCloud(pos, sc);
+                yield return new WaitForSeconds(0.45f);
+            }
 
             if (_visualRoot != null) _visualRoot.gameObject.SetActive(false);
-            PlayDestructionVisuals(pos, rot, sizeInTiles, owner, alreadyPlayedBurst: true);
+            PlayDestructionVisuals(pos, rot, sizeInTiles, owner, buildingId, alreadyPlayedBurst: true);
+        }
+
+        private static void SpawnFarmCollapseBurst(Vector3 position, float sc)
+        {
+            RTSVfxUtility.SpawnDepletionPuff(position + Vector3.up * 0.4f, new Color(0.58f, 0.44f, 0.24f, 0.88f), 1.8f * sc);
+            RTSVfxUtility.SpawnDepletionPuff(position + Vector3.up * 0.7f, new Color(0.76f, 0.64f, 0.30f, 0.80f), 1.5f * sc);
+            RTSVfxUtility.SpawnPlasticShards(position + Vector3.up * 0.5f, new Color(0.72f, 0.58f, 0.24f, 1f), 14, 1.1f * sc);
+            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * 0.4f, 1.2f * sc, 10));
+        }
+
+        private static void SpawnWallCollapseBurst(Vector3 position, float sc)
+        {
+            if (Application.isPlaying && SoundEffectCatalog.IsWithinEarshot(position, 85f))
+            {
+                var cat = RuntimeAssetCatalog.Instance;
+                var stoneClip = cat != null ? (cat.buildingCollapseClipAlt ?? cat.buildingCollapseClip) : null;
+                SpawnCollapseOneShot(stoneClip, position, 0.90f, 1.05f);
+            }
+            RTSVfxUtility.SpawnDepletionPuff(position + Vector3.up * 0.6f, new Color(0.55f, 0.54f, 0.52f, 0.90f), 1.6f * sc);
+            RTSVfxUtility.SpawnPlasticShards(position + Vector3.up * 0.8f, new Color(0.58f, 0.57f, 0.54f, 1f), 16, 1.25f * sc);
+            FireFxStyle.Apply(RTSVfxUtility.SpawnSmokeBurst(position + Vector3.up * 0.6f, 1.4f * sc, 14));
         }
 
         private static void PlayCollapseAudio(Vector3 position, float sc)
@@ -452,14 +497,31 @@ namespace Emberfront.Gameplay
         /// Returns the ruins instance (null when the catalog has no ruins prefab).
         /// </summary>
         public static GameObject PlayDestructionVisuals(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner)
-            => PlayDestructionVisuals(position, rotation, sizeInTiles, owner, alreadyPlayedBurst: false);
+            => PlayDestructionVisuals(position, rotation, sizeInTiles, owner, buildingId: null, alreadyPlayedBurst: false);
 
-        private static GameObject PlayDestructionVisuals(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner, bool alreadyPlayedBurst)
+        public static GameObject PlayDestructionVisuals(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner, string buildingId)
+            => PlayDestructionVisuals(position, rotation, sizeInTiles, owner, buildingId, alreadyPlayedBurst: false);
+
+        private static GameObject PlayDestructionVisuals(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, Emberfront.Core.PlayerSlot owner, string buildingId, bool alreadyPlayedBurst)
         {
             float footprint = Mathf.Max(sizeInTiles.x, sizeInTiles.y);
             float sc = Mathf.Clamp(footprint / 4.0f, 0.75f, 2.2f);
 
-            // Shards + collapse smoke & sound (if called directly from network fallback)
+            // 1. Custom Farm Destruction (scorched dirt patch + light smoldering crop wisps — no stone house rubble!)
+            if (IsFarmId(buildingId))
+            {
+                if (!alreadyPlayedBurst) SpawnFarmCollapseBurst(position, sc);
+                return SpawnFarmRuins(position, rotation, sc);
+            }
+
+            // 2. Custom Wall / WallGate Destruction (crumbled stone chunks pile — no wooden house rubble or bonfire!)
+            if (IsWallId(buildingId))
+            {
+                if (!alreadyPlayedBurst) SpawnWallCollapseBurst(position, sc);
+                return SpawnWallRuins(position, rotation, sizeInTiles, sc);
+            }
+
+            // 3. Standard Building Destruction (generic building ruins + 3-stage fire & dark smoke)
             RTSVfxUtility.SpawnPlasticShards(position + Vector3.up * 1.2f, RTSVfxUtility.TeamShardColor(owner),
                 Mathf.Clamp(Mathf.RoundToInt(14 * sc), 10, 30), 1.6f * sc);
             if (!alreadyPlayedBurst)
@@ -468,7 +530,7 @@ namespace Emberfront.Gameplay
                 SpawnCollapseMaskCloud(position, sc);
             }
 
-            // Burning ruin: continuous Vefects ground fires + dense dark smoke + roaring crackle until rubble disappears
+            // Burning ruin: continuous ground fires + dense dark smoke + roaring crackle until rubble disappears
             SpawnRuinFire(position, sizeInTiles, sc);
 
             GameObject destroyedPrefab = null;
@@ -485,17 +547,110 @@ namespace Emberfront.Gameplay
             ruinsInstance.name = "Ruins_Building";
             ruinsInstance.transform.localScale = Vector3.one * sc;
 
-            // Strip any colliders or non-cosmetic components from cosmetic rubble
-            foreach (var fx in ruinsInstance.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
-            foreach (var hp in ruinsInstance.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
-            foreach (var ind in ruinsInstance.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
-            foreach (var sel in ruinsInstance.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
-            foreach (var b in ruinsInstance.GetComponentsInChildren<Building>()) SafeDestroy(b);
-            foreach (var o in ruinsInstance.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(o);
-            foreach (var c in ruinsInstance.GetComponentsInChildren<Collider>()) SafeDestroy(c);
-
-            if (Application.isPlaying) ruinsInstance.AddComponent<RuinsLifetime>().Begin(sc);
+            StripNonCosmeticComponents(ruinsInstance);
+            if (Application.isPlaying) ruinsInstance.AddComponent<RuinsLifetime>().Begin(sc, RuinsDebrisSeconds, RuinsDebrisSinkSeconds);
             return ruinsInstance;
+        }
+
+        private static GameObject SpawnFarmRuins(Vector3 position, Quaternion rotation, float sc)
+        {
+            GameObject dirtPrefab = RuntimeAssetCatalog.FarmStagePrefab(0);
+            GameObject ruinsInstance;
+            if (dirtPrefab != null)
+            {
+                ruinsInstance = Instantiate(dirtPrefab, position, rotation);
+                ruinsInstance.name = "Ruins_Farm";
+                StripNonCosmeticComponents(ruinsInstance);
+
+                // Darken farm dirt slightly so it reads as scorched/razed soil
+                Color scorch = new Color(0.52f, 0.44f, 0.36f, 1f);
+                foreach (var r in ruinsInstance.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null) continue;
+                    var mats = r.materials;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == null) continue;
+                        if (mats[m].HasProperty("_BaseColor")) mats[m].SetColor("_BaseColor", mats[m].GetColor("_BaseColor") * scorch);
+                        else if (mats[m].HasProperty("_Color")) mats[m].color = mats[m].color * scorch;
+                    }
+                }
+            }
+            else
+            {
+                ruinsInstance = new GameObject("Ruins_Farm");
+                ruinsInstance.transform.SetPositionAndRotation(position, rotation);
+            }
+
+            // Low smoldering crop wisp (brief, subtle — not a house bonfire)
+            if (Application.isPlaying)
+            {
+                var cat = RuntimeAssetCatalog.Instance;
+                if (cat != null && cat.smokePlumePrefab != null)
+                {
+                    var wisp = Instantiate(cat.smokePlumePrefab, ruinsInstance.transform, false);
+                    wisp.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+                    wisp.transform.localScale = Vector3.one * (0.85f * sc);
+                    StripPrefabAudioAndLights(wisp);
+                    wisp.AddComponent<ShortBurstStopper>().Begin(6.5f, 11.5f);
+                }
+                ruinsInstance.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 12f, sinkSeconds: 2.5f);
+            }
+            return ruinsInstance;
+        }
+
+        private static GameObject SpawnWallRuins(Vector3 position, Quaternion rotation, Vector2Int sizeInTiles, float sc)
+        {
+            var ruinsRoot = new GameObject("Ruins_Wall");
+            ruinsRoot.transform.SetPositionAndRotation(position, rotation);
+
+            var cat = RuntimeAssetCatalog.Instance;
+            GameObject largeChunk = cat != null ? cat.wallRubbleLargePrefab : null;
+            GameObject smallChunk = cat != null ? cat.wallRubbleSmallPrefab : null;
+
+            float halfSpan = Mathf.Clamp(Mathf.Max(sizeInTiles.x, sizeInTiles.y) * 0.45f, 0.6f, 1.8f);
+            int count = largeChunk != null || smallChunk != null ? 4 : 0;
+            for (int i = 0; i < count; i++)
+            {
+                GameObject prefab = (i % 2 == 0) ? (largeChunk ?? smallChunk) : (smallChunk ?? largeChunk);
+                if (prefab == null) continue;
+
+                float along = Mathf.Lerp(-halfSpan, halfSpan, count > 1 ? (float)i / (count - 1) : 0.5f);
+                float cross = Random.Range(-0.35f, 0.35f);
+                var piece = Instantiate(prefab, ruinsRoot.transform, false);
+                piece.transform.localPosition = new Vector3(along, 0f, cross);
+                piece.transform.localRotation = Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(0f, 360f), Random.Range(-10f, 10f));
+                piece.transform.localScale = prefab.transform.localScale * Random.Range(0.85f, 1.25f);
+                StripNonCosmeticComponents(piece);
+            }
+
+            // Brief settling stone dust cloud (no wood fire on a stone wall)
+            if (Application.isPlaying)
+            {
+                if (cat != null && cat.smokePlumePrefab != null)
+                {
+                    var dust = Instantiate(cat.smokePlumePrefab, ruinsRoot.transform, false);
+                    dust.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+                    dust.transform.localScale = Vector3.one * (0.75f * sc);
+                    StripPrefabAudioAndLights(dust);
+                    dust.AddComponent<ShortBurstStopper>().Begin(4.0f, 8.5f);
+                }
+                ruinsRoot.AddComponent<RuinsLifetime>().Begin(1f, holdSeconds: 14f, sinkSeconds: 2.5f);
+            }
+            return ruinsRoot;
+        }
+
+        private static void StripNonCosmeticComponents(GameObject go)
+        {
+            if (go == null) return;
+            foreach (var fx in go.GetComponentsInChildren<BuildingDamageFX>()) SafeDestroy(fx);
+            foreach (var hp in go.GetComponentsInChildren<UnitHealthBar>()) SafeDestroy(hp);
+            foreach (var ind in go.GetComponentsInChildren<SelectionIndicator>()) SafeDestroy(ind);
+            foreach (var sel in go.GetComponentsInChildren<Selectable>()) SafeDestroy(sel);
+            foreach (var b in go.GetComponentsInChildren<Building>()) SafeDestroy(b);
+            foreach (var rn in go.GetComponentsInChildren<ResourceNode>()) SafeDestroy(rn);
+            foreach (var o in go.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) SafeDestroy(o);
+            foreach (var c in go.GetComponentsInChildren<Collider>()) SafeDestroy(c);
         }
 
         private static void SpawnRuinFire(Vector3 position, Vector2Int sizeInTiles, float sc)
@@ -544,20 +699,22 @@ namespace Emberfront.Gameplay
         /// <summary>Debris lingers, then sinks and dissolves into the ground and is removed.</summary>
         private class RuinsLifetime : MonoBehaviour
         {
-            public void Begin(float scale) => StartCoroutine(Run(scale));
+            public void Begin(float scale, float holdSeconds = RuinsDebrisSeconds, float sinkSeconds = RuinsDebrisSinkSeconds)
+                => StartCoroutine(Run(scale, holdSeconds, sinkSeconds));
 
-            private IEnumerator Run(float sc)
+            private IEnumerator Run(float sc, float holdSeconds, float sinkSeconds)
             {
-                yield return new WaitForSeconds(RuinsDebrisSeconds);
+                yield return new WaitForSeconds(holdSeconds);
 
                 float elapsed = 0f;
                 Vector3 startPos = transform.position;
-                while (elapsed < RuinsDebrisSinkSeconds)
+                Vector3 baseScale = transform.localScale;
+                while (elapsed < sinkSeconds)
                 {
                     elapsed += Time.deltaTime;
-                    float t = Mathf.Clamp01(elapsed / RuinsDebrisSinkSeconds);
+                    float t = Mathf.Clamp01(elapsed / sinkSeconds);
                     transform.position = startPos - new Vector3(0f, t * 1.8f, 0f);
-                    transform.localScale = Vector3.one * (sc * Mathf.Lerp(1f, 0.1f, t));
+                    transform.localScale = baseScale * Mathf.Lerp(1f, 0.1f, t);
                     yield return null;
                 }
                 Destroy(gameObject);

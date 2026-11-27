@@ -22,7 +22,7 @@ namespace Emberfront.Editor
         {
             var cat = AssetDatabase.LoadAssetAtPath<RuntimeAssetCatalog>(CatalogPath);
             if (cat == null) return;
-            if (cat.fireMediumPrefab == null || cat.smokePlumePrefab == null || cat.moveMarkerRingPrefab == null || cat.buildingCollapseClip == null)
+            if (cat.fireMediumPrefab == null || cat.smokePlumePrefab == null || cat.moveMarkerRingPrefab == null || cat.buildingCollapseClip == null || cat.wallRubbleLargePrefab == null)
             {
                 PopulateCatalog();
             }
@@ -49,6 +49,9 @@ namespace Emberfront.Editor
             cat.destructionSparksPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Explosion_01.prefab");
             cat.moveMarkerRingPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_Shockwave_01.prefab");
             cat.rallyPointBeamPrefab = Load<GameObject>("Assets/_Project/Art/VFX/GabrielAguiarProductions/FreeQuickEffectsVol1/Prefabs/vfx_LootDrop_01.prefab");
+
+            cat.wallRubbleLargePrefab = Load<GameObject>("Assets/_Project/Prefabs/ResourceBits/P_ResBit_Stone_Chunks_Large.prefab");
+            cat.wallRubbleSmallPrefab = Load<GameObject>("Assets/_Project/Prefabs/ResourceBits/P_ResBit_Stone_Bricks_Stack_Small.prefab");
 
             cat.buildingCollapseClip = Load<AudioClip>("Assets/_Project/Audio/SFX/Free Fantasy SFX Pack By TomMusic/Free Fantasy SFX Pack By TomMusic/WAV Files/SFX/Spells/Rock Meteor Swarm 1.wav");
             cat.buildingCollapseClipAlt = Load<AudioClip>("Assets/_Project/Audio/SFX/Free Fantasy SFX Pack By TomMusic/Free Fantasy SFX Pack By TomMusic/OGG Files/SFX/Spells/Rock Wall 1.ogg");

@@ -12,6 +12,8 @@ namespace Emberfront.Gameplay
     {
         [Header("Buildings")]
         public GameObject destroyedBuildingPrefab;
+        public GameObject wallRubbleLargePrefab;
+        public GameObject wallRubbleSmallPrefab;
         public GameObject scaffoldPrefab;
         [Tooltip("Construction stage visuals 1..4 (building_stage_N).")]
         public GameObject[] constructionStagePrefabs = new GameObject[4];
