@@ -168,8 +168,8 @@
   - Tam Türkçe karakter setini (`ÇçĞğİıÖöŞşÜü`) ve okunaklı koyu alt gölgeyi (`UNDERLAY_ON`) içeren `2048×2048` statik `EmberfrontUI_Roboto SDF` (`SDFAA`, 90pt) font varlığı oluşturuldu; `HudTypography` yardımcısıyla tüm `TacticalHUD_Canvas` metinlerine otomatik uygulanıp `canvas.pixelPerfect = true` ve `extraPadding = true` etkinleştirildi.
 - [x] **7.28. Tarla (Farm) Özel İnşaat Animasyon Aşamaları (Arda):**
   - `RuntimeAssetCatalog.farmStagePrefabs` (5 aşama: `farm_dirt_stage_1..3` → `farm_wheat_stage_1..2`) eklendi ve `ConstructionSite.IsFarm` üzerinden jenerik bina inşaat aşamaları yerine tarlaya özel 5 aşamalı toprak sürme/ekin büyüme geçişi (`SwitchFarmStage`) uygulandı; her aşama `farm_red` footprint'ine dinamik ölçeklenir.
-- [ ] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
-  - Ormanların içindeki ağaç sayısının ve haritadaki (world) toplam orman sayısı ile yoğunluğunun artırılması.
+- [x] **7.29. Orman & Ağaç Yoğunluğunun Artırılması (Arda):**
+  - `RTSMapGenerator` Perlin-carved jittered hex-lattice çok loblu woodline sistemine geçirildi (iç delikler kapatıldı, kubbe boy profili, hafif doğal eğim, biyom tür uyumu, TC etrafı 5 straggler tree, üs başı 3 başlangıç woodline'ı, harita kenar orman kuşağı; `map_childroom.unity` 2.123 ağaçla yeniden üretildi).
 - [ ] **7.30. Harita (Map) Tasarımı:**
   - Oyun haritasının (`map_childroom` vb.) stratejik kaynak dağılımı, ormanlar, yükseltiler ve görsel düzen açısından baştan sona tasarlanması.
 - [x] **7.31. Sohbet Penceresindeki Tüm Sistem Bildirimlerinin Kaldırılması (Arda):**
