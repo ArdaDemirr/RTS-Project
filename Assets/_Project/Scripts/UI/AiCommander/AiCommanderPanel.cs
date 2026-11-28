@@ -232,7 +232,7 @@ namespace Emberfront.UI.AiCommander
             if (_awaitHost.Count > 0) ResolveAwaitedAsOk();
             bool fieldFocused = (_input != null && _input.isFocused) || (_teachNote != null && _teachNote.isFocused);
             if (_inputFocused && !fieldFocused && Time.frameCount - _inputFocusFrame > 2) _inputFocused = false;   // a hidden field never sends onDeselect
-            if (fieldFocused) _inputFocusFrame = Time.frameCount;
+            if (fieldFocused) { _inputFocusFrame = Time.frameCount; TextInputFocus.MarkTyping(); }
 
             var kb = Keyboard.current;
             if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
@@ -433,14 +433,7 @@ namespace Emberfront.UI.AiCommander
             }
         }
 
-        static bool IsTypingSomewhere()
-        {
-            var es = EventSystem.current;
-            var sel = es != null ? es.currentSelectedGameObject : null;
-            if (sel == null) return false;
-            var f = sel.GetComponent<TMP_InputField>();
-            return f != null && f.isFocused;
-        }
+        static bool IsTypingSomewhere() => TextInputFocus.IsTyping;
 
         void Toggle()
         {

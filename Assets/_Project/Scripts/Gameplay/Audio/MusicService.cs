@@ -252,7 +252,7 @@ namespace Emberfront.Gameplay
             if (!enableDebugHotkeys || !(Application.isEditor || Debug.isDebugBuild)) return;
 
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (keyboard == null) return;
+            if (keyboard == null || TextInputFocus.IsTyping) return;
 
             if (keyboard.f5Key.wasPressedThisFrame)
             {

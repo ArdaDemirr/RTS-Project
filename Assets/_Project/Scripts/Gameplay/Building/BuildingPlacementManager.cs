@@ -479,6 +479,7 @@ namespace Emberfront.Gameplay
         {
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
+            if (TextInputFocus.IsTyping) return;   // Esc/letters belong to the focused text field
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {

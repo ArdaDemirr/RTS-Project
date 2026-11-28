@@ -717,17 +717,7 @@ namespace Emberfront.Gameplay
         private void HandleControlGroupInput(Keyboard keyboard)
         {
             if (keyboard == null) return;
-
-            if (UnityEngine.EventSystems.EventSystem.current != null &&
-                UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject != null)
-            {
-                var currentObj = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
-                if (currentObj.GetComponent<UnityEngine.UI.InputField>() != null ||
-                    currentObj.GetComponent("TMP_InputField") != null)
-                {
-                    return;
-                }
-            }
+            if (TextInputFocus.IsTyping) return;
 
             // Delete / Ctrl+Delete: clears active control group
             if (keyboard.deleteKey.wasPressedThisFrame)
@@ -898,8 +888,9 @@ namespace Emberfront.Gameplay
                 return;
             }
 
-            var keyboard = Keyboard.current;
-            bool isShiftHeld = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+            var rawKeyboard = Keyboard.current;
+            bool isShiftHeld = rawKeyboard != null && (rawKeyboard.leftShiftKey.isPressed || rawKeyboard.rightShiftKey.isPressed);
+            var keyboard = TextInputFocus.IsTyping ? null : rawKeyboard;   // typing in a field: no stance/group/delete hotkeys
 
             // Hotkeys for Tactical Stance Modes (Z: Aggressive, X: Defensive, C: Stand Ground, V: Passive)
             if (keyboard != null)

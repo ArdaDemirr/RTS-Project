@@ -26,11 +26,20 @@ namespace Emberfront.Gameplay
         [SerializeField] private Camera targetCamera;
 
         [Header("Pan Settings (Keyboard & Edge)")]
-        [Tooltip("Horizontal pan speed across the terrain (units/second)")]
-        [SerializeField] private float panSpeed = 40.0f;
+        [Tooltip("Base horizontal pan speed at default zoom height (units/second)")]
+        [SerializeField] private float panSpeed = 44.0f;
+
+        [Tooltip("Scale pan speed smoothly with zoom height (slower close-up for micro, faster zoomed-out for map traversal)")]
+        [SerializeField] private bool scalePanWithHeight = true;
+
+        [Tooltip("Pan speed multiplier at minimum zoom height")]
+        [SerializeField] private float minHeightPanMultiplier = 0.55f;
+
+        [Tooltip("Pan speed multiplier at maximum zoom height")]
+        [SerializeField] private float maxHeightPanMultiplier = 1.65f;
 
         [Tooltip("Speed multiplier applied when holding Left or Right Shift")]
-        [SerializeField] private float fastPanMultiplier = 2.0f;
+        [SerializeField] private float fastPanMultiplier = 1.75f;
 
         [Tooltip("Enable keyboard keys (Arrow keys) for panning")]
         [SerializeField] private bool enableKeyboardPan = true;
@@ -76,13 +85,16 @@ namespace Emberfront.Gameplay
 
         [Header("Zoom Settings")]
         [Tooltip("Zoom speed per scroll step")]
-        [SerializeField] private float zoomSpeed = 4.0f;
+        [SerializeField] private float zoomSpeed = 5.5f;
 
         [Tooltip("Minimum camera height above ground (maximum zoom-in)")]
-        [SerializeField] private float minHeight = 10.0f;
+        [SerializeField] private float minHeight = 12.0f;
+
+        [Tooltip("Default startup camera height above ground (also used by camera reset key 2)")]
+        [SerializeField] private float defaultHeight = 28.0f;
 
         [Tooltip("Maximum camera height above ground (maximum zoom-out)")]
-        [SerializeField] private float maxHeight = 30.0f;
+        [SerializeField] private float maxHeight = 54.0f;
 
         [Header("Zoom-Coupled Pitch (Rig mode)")]
         [Tooltip("Tilt the camera steeper when zoomed out and flatter when zoomed in (AoE3 style)")]
@@ -90,7 +102,7 @@ namespace Emberfront.Gameplay
 
         [Tooltip("Camera pitch in degrees at minimum height (zoomed in)")]
         [Range(20f, 85f)]
-        [SerializeField] private float zoomedInPitch = 45.0f;
+        [SerializeField] private float zoomedInPitch = 42.0f;
 
         [Tooltip("Camera pitch in degrees at maximum height (zoomed out)")]
         [Range(20f, 85f)]
@@ -146,6 +158,7 @@ namespace Emberfront.Gameplay
             }
         }
         public float MinHeight => minHeight;
+        public float DefaultHeight => defaultHeight;
         public float MaxHeight => maxHeight;
         public bool CoupleZoomPitch { get => coupleZoomPitch; set => coupleZoomPitch = value; }
         public float ZoomedInPitch => zoomedInPitch;
@@ -210,15 +223,19 @@ namespace Emberfront.Gameplay
 
             if (IsRigMode)
             {
-                _targetCameraLocalPos = targetCamera.transform.localPosition;
+                float startH = Mathf.Clamp(defaultHeight, minHeight, maxHeight);
+                float startPitch = coupleZoomPitch ? PitchForHeight(startH) : targetCamera.transform.localEulerAngles.x;
+                float startZ = -startH / Mathf.Tan(Mathf.Max(15f, startPitch) * Mathf.Deg2Rad);
+                _targetCameraLocalPos = new Vector3(0f, startH, startZ);
                 _initialCameraLocalPos = _targetCameraLocalPos;
             }
             else
             {
-                _initialHeight = transform.position.y;
+                _initialHeight = Mathf.Clamp(defaultHeight, minHeight, maxHeight);
             }
 
             ClampTargetHeight();
+            if (IsRigMode) ApplyCameraPose(-1f);
         }
 
         private void OnDestroy()
@@ -328,7 +345,7 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = TextInputFocus.IsTyping ? null : Keyboard.current;   // typing in a field: no key pan/rotate
             var mouse = Mouse.current;
 
             // 1. Gather pan input (Keyboard + Edge scrolling)
@@ -349,9 +366,13 @@ namespace Emberfront.Gameplay
                 panInput.Normalize();
             }
 
-            // 2. Fast pan modifier (Shift)
+            // 2. Height-scaled pan speed + fast pan modifier (Shift)
             bool isFastPan = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
-            float currentPanSpeed = panSpeed * (isFastPan ? fastPanMultiplier : 1.0f);
+            float curH = IsRigMode && targetCamera != null ? targetCamera.transform.localPosition.y : transform.position.y;
+            float heightFactor = scalePanWithHeight
+                ? Mathf.Lerp(minHeightPanMultiplier, maxHeightPanMultiplier, Mathf.InverseLerp(minHeight, maxHeight, curH))
+                : 1.0f;
+            float currentPanSpeed = panSpeed * heightFactor * (isFastPan ? fastPanMultiplier : 1.0f);
 
             // 3. Move along the horizontal XZ plane oriented to the Rig's current heading
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;

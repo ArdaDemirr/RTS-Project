@@ -250,7 +250,7 @@ namespace Emberfront.Gameplay
             UpdateClusters();
 
             // Spacebar jump to last alert (classic RTS mechanic)
-            if (enableSpacebarJump && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+            if (enableSpacebarJump && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && !TextInputFocus.IsTyping)
             {
                 JumpToLastAlert();
             }

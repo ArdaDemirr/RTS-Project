@@ -105,16 +105,7 @@ namespace Emberfront.UI.Menu
             var bpm = BuildingPlacementManager.Instance;
             if (bpm != null && (bpm.IsPlacing || bpm.IsDraggingWall)) return true;
             if (MosqueHealService.IsTargetingActive) return true;
-            var es = EventSystem.current;
-            var sel = es != null ? es.currentSelectedGameObject : null;
-            if (sel != null)
-            {
-                var tmp = sel.GetComponent<TMP_InputField>();
-                if (tmp != null && tmp.isFocused) return true;
-                var legacy = sel.GetComponent<InputField>();
-                if (legacy != null && legacy.isFocused) return true;
-            }
-            return false;
+            return TextInputFocus.IsTyping;
         }
 
         // The HUD's "Menü" button had no action: it now opens this menu. Launched from the main menu, the old
