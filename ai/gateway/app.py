@@ -379,7 +379,8 @@ async def ask(body: AskBody, request: Request, service: AgentService = Depends(g
     write_log({**log_entry, "status": 200, "plan_id": envelope["plan_id"], "llm": envelope["llm"],
                "tools": [t["tool"] for t in result.tool_trace],
                "tool_errors": sum(t["status"] == "ERROR" for t in result.tool_trace),
-               "llm_calls": result.llm_calls, "plan_valid": result.plan_valid,
+               "llm_calls": result.llm_calls, "mode": result.mode, "tokens": result.tokens,
+               "plan_valid": result.plan_valid,
                "actions": len(result.plan["actions"]), "confidence": result.plan["confidence"],
                "evidence": [e["source_id"] for e in result.evidence],
                "warnings": result.warnings, "latency_ms": latency_ms})

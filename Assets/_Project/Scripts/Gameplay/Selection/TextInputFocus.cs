@@ -44,6 +44,19 @@ namespace Emberfront.Gameplay
             return legacy != null && legacy.isFocused;
         }
 
+        /// <summary>
+        /// A TMP field stays the EventSystem's selected object after it loses focus, and its OnCancel/OnSubmit
+        /// RE-ACTIVATE an unfocused field: Esc (UI Cancel) meant for a building ghost re-focused the AI box.
+        /// True when <paramref name="selected"/> is such an idle text field, unfocused for more than 2 frames
+        /// (the grace keeps a fresh click, which focuses on the next LateUpdate, from being undone).
+        /// </summary>
+        public static bool ShouldReleaseIdleField(GameObject selected, int idleFrames)
+        {
+            if (selected == null || idleFrames <= 2) return false;
+            bool isField = selected.GetComponent<TMP_InputField>() != null || selected.GetComponent<InputField>() != null;
+            return isField && !IsFocusedTextField(selected);
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => s_lastTypingFrame = -10;
     }

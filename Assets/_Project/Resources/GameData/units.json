@@ -244,9 +244,7 @@
         "spearman",
         "swordsman"
       ],
-      "weaknesses": [
-        "spearman"
-      ],
+      "weaknesses": [],
       "description": "Fast mounted archer capable of hit-and-run harassment."
     },
     {

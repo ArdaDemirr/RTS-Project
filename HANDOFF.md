@@ -245,20 +245,11 @@ Gösterim: ✅ doğrulandı (test + canlı) · 🟡 testlerle doğrulandı, 2 PC
 
 ---
 
-## 7. ŞU ANKİ DURUM (2026-11-28 gece) — nereden devam edilecek
+## 7. ŞU ANKİ DURUM (2026-11-28) — nereden devam edilecek
 
-- **main:** PR #80 (`815f3cca`) — menü + AI 4-çağ uyarlaması + MP şifa/HP düzeltmeleri dahil.
-- **Aktif branch:** `feat/p-release-prep` (main'den). **Commit edilmemiş** "Batch P" değişiklikleri içinde:
-  1. Geçici test commit'i `ed4d633f` geri alındı (staged): başlangıç kaynakları 200/200/100/100, Harika 60 sn, TC nüfus bonusu 10, sahnedeki hazır test binaları kaldırıldı. `town_center.age = 3` korundu.
-  2. KB gerçek değerlerle yeniden üretildi; `BuildingPlacementManager.cs` yedek katalog maliyetleri GameData ile eşlendi.
-  3. Tehdit kartı: `AiThreatWatcher.cs` (yeni), `AiCommanderPanel.cs`, `MenuUi.cs` (Ayarlar'da "AI tehdit önerileri" aç/kapa), `AiThreatSuggestionTests.cs`; Laya tehdit tepkisi (`ai/agent/semantic.py`, `ai/laya/*`).
-  4. AI cevap kalitesi düzeltmeleri (`ai/rag/names_tr.py` yeni, `build_kb.py`, `search.py`, `turkish.py`, `ai/agent/loop.py`, `router.py`, `rules.py`, `entities.py`, `texts_tr.py`, `validation.py`) + yeni testler.
-  5. Değerlendirme dosyaları: `evaluation/adversarial_heldout4.jsonl`, `heldout5.jsonl`, `probe_p4.jsonl`, `results/adversarial_heldout4_*`, `heldout5_*`, `results/adversarial.md` (Doğrulama 4 ve 5 bölümleri).
-  6. **P6 (bitti):** `AiCommanderPanel.cs` Laya kart satırları doğru başlığa düşüyor (AiActionTypes sabitleri), eylemi olmayan başlık "[-] Eylem yok" gösteriyor; tehdit kartı Laya emin değilse 10 sn sonra tekrar deniyor, panel açıkken gelen kart 20 sn'de kaybolmuyor (`AiThreatWatcher.cs`, testler).
-  7. **P7 (bitti):** oyuncunun açık ve geçerli emri strateji filtresine takılmıyor; geçerli varlığa "böyle bina yok" notu eklenmiyor (0 yanlış alarm); maliyet kontrolü teknoloji/onarım/şifa/ticaret/oranları hariç tutuyor; sahte "onaylandı / kaynak eklendi" mesajları engelleniyor ve cevaptan siliniyor; KB'de zafer koşulları (TC yıkımı, beraberlik, Harika 60 sn, teslim, hükmen, 20 sn bekleme) ve her teknolojinin TR+EN "nerede araştırılır + çağ" satırı.
-- **Doğrulama (28 Kasım gece):** Unity derleme 0 hata, EditMode **788/789 (1 atlanan), 0 hata**; pytest **716 passed**; Play (MainMenu → Tek Oyuncu): kaynaklar 200/200/100/100, TC Çağ I'de işçi üretiyor, TC inşası "Gereksinim: Çağ 3", menü aç/kapa, Türkçe soru → Laya kartı + Groq cevabı 3.5 sn, tehdit kartı (karşı birim + garnizon, Reddet durum değiştirmedi), Ana Menüye Dön temiz. Gerçek Esc tuşu ve 2 PC **doğrulanmadı**. Held-out değerlendirme P6/P7 sonrası **koşulmadı** (heldout6, Groq kotası yenilenince).
-- **Bu değişiklikler stage edildi**, commit Can'da.
-- **Stage sonrası Can'ın yapacağı:** commit → push → PR → merge. Sonra yeni iş için main'den yeni branch.
+- **main:** PR #84 — menü, tehdit kartı, AI düzeltmeleri, rastgele harita (#83), kamera (#82), yazarken kısayol düzeltmesi.
+- **Aktif branch:** `docs/n1-n2-deliverables` — teslim dokümanları (checklist, runbook, SETUP, MCP README, rapor/slayt taslakları) + batch R cilası.
+- **Kalan:** `heldout6` (Groq kotası), 2 PC testi, son docx/pptx.
 
 ---
 

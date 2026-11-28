@@ -8,7 +8,7 @@ from typing import Any
 
 from .config import env
 from .llm import make_llm
-from .loop import AgentResult, run_agent
+from .loop import INJECT_MODE, TOOLS_MODE, AgentResult, run_agent
 from .mcp_client import MCPConnection, MCPPool
 from .semantic import analyze
 
@@ -26,6 +26,12 @@ def load_situation(session_file: Path) -> dict[str, Any] | None:
     except Exception as e:  # noqa: BLE001  the agent still works without it
         log.warning("semantic state unavailable: %s", e)
         return None
+
+
+def agent_mode() -> str:
+    """AGENT_MODE: "tools" (default, the live in-game path: dynamic MCP tool calls) or "inject" (state + rules in
+    the prompt, one answer turn). Unknown values mean "tools"."""
+    return INJECT_MODE if env("AGENT_MODE", TOOLS_MODE).strip().lower() == INJECT_MODE else TOOLS_MODE
 
 
 def load_snapshot(session_file: Path) -> dict[str, Any] | None:
@@ -49,8 +55,10 @@ class AgentService:
 
     async def ask(self, question: str, route: str, session_file: Path) -> AgentResult:
         conn = await self.pool.get(session_file)
+        # AGENT_MODE=tools (default): the model calls the MCP tools it needs; =inject: state + rules in the prompt
         result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1",
-                                 situation=load_situation(session_file), snapshot=load_snapshot(session_file))
+                                 situation=load_situation(session_file), snapshot=load_snapshot(session_file),
+                                 mode=agent_mode())
         if conn.tool_count is not None:
             self.mcp_tools = conn.tool_count
         return result

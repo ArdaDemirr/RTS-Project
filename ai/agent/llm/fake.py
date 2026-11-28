@@ -39,7 +39,8 @@ class FakeLLM:
                            "response_schema": response_schema})
         item = self.script[min(len(self.calls) - 1, len(self.script) - 1)]
         reply = item(messages, tools) if callable(item) else item
-        return LLMReply(content=reply.content, tool_calls=list(reply.tool_calls), provider=self.name)
+        return LLMReply(content=reply.content, tool_calls=list(reply.tool_calls), provider=self.name,
+                        usage=dict(reply.usage))
 
     async def ping(self) -> bool:
         return True

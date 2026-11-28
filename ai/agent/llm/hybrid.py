@@ -57,6 +57,12 @@ class HybridLLM:
                     use_fallback = True
         _on_fallback.set(use_fallback)
 
+    def request_provider(self) -> str:
+        """Name ("provider:model") of the member that answers this question (after start_request)."""
+        if self.fallback is not None and (_on_fallback.get() or time.monotonic() < self._primary_down_until):
+            return self.fallback.name
+        return self.primary.name
+
     async def _call(self, llm, messages, tools, response_schema):
         if response_schema is not None and getattr(llm, "supports_response_schema", False):
             return await llm.chat(messages, tools, response_schema=response_schema)

@@ -15,7 +15,8 @@
 > - **Testler bittikten sonra bu commit mutlaka geri alınacaktır (`git revert ed4d633f`);** geri alma sonrasında `buildings.json` içindeki `town_center.age: 3` (Çağ 3 inşa kilidi) kalıcı olarak korunmalıdır.
 
 ### 🖥️ 1. Kullanıcı Arayüzü & HUD (UI)
-- [ ] **1.11. Ana Menü & Oyun İçi Menü Ekranları (Can):**
+- [x] **1.11. Ana Menü & Oyun İçi Menü Ekranları (Can):**
+  - Yapıldı (Can): Ana menü ve oyun içi menü (Esc) tamamlandı, PR #84 ile main'e alındı.
   - Ana menü, oyun içi menü vb. ekranlar Can tarafından yapılacak (sorun yok, takip amaçlı eklendi).
 - [x] **1.6. UI Okunabilirlik İyileştirmesi:** (Can)
   - Tüm arayüz panellerindeki (HUD, bilgi kartları, kuyruk, butonlar, bildirimler) yazı boyutu, kontrast ve yerleşimlerin rahat okunabilir hale getirilmesi.
@@ -33,12 +34,14 @@
 ---
 
 ### 🎥 2. Kamera Sistemi Revizyonu (AoE3 Dinamik Eğim & Zoom)
-- [ ] **2.1. Kamera & Zoom Sistemi Dengelemesi (Arda — Ayrı Branch + Commit ZORUNLU):**
+- [x] **2.1. Kamera & Zoom Sistemi Dengelemesi (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - Yapıldı (Can): Kamera Arda'nın PR #82'si ile yapıldı ve main'e alındı.
   - Daha önce listeye eklenen şekilde kamera ve zoom sistemi değiştirilerek dengeleme sağlanacak.
   - Eski kameraya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
   - Tamamlandığında **Can'a eskisi mi yenisi mi daha iyi olduğu sorulacak**.
 
-- [ ] **2.2. Doğal AoE Harita & Arazi Engebeleri (Arda — Ayrı Branch + Commit ZORUNLU):**
+- [x] **2.2. Doğal AoE Harita & Arazi Engebeleri (Arda — Ayrı Branch + Commit ZORUNLU):**
+  - İPTAL (takım kararı 27 Kasım): Arazi tepeleri yapılmayacak.
   - Haritada doğal engebeler/yükseltiler eklenerek harita doğal Age of Empires haritasına dönüştürülmeye çalışılacak.
   - Beğenilmezse eski haritaya doğrudan geri dönebilmek için **kesinlikle ayrı bir git branch'inde ve ayrı commit** ile uygulanacak.
   - Tamamlandığında **Can'a sorulacak**; olmazsa eskiye geri dönülecek.
@@ -82,7 +85,8 @@
   - Herhangi bir bina seçildiğinde `SoundEffectCatalog.GetBuildingSelectClip()` ile ilgili binanın AoE2:DE seçim sesinin çalınması.
 - [x] **6.8. Birim Doğma (Eğitim Tamamlanma) Sesleri — İşçi ve Asker Ayrı (Tamamlandı):**
   - Üretim kuyruğundan yeni birim doğduğunda işçiler için `unit_created_worker.ogg`, askeri birimler için `unit_created_military.ogg` seslerinin `SfxService` üzerinden çalınması.
-- [ ] **6.9. Müzik Ses Seviyesi Kontrolü (Can'a sorulacak):**
+- [x] **6.9. Müzik Ses Seviyesi Kontrolü (Can'a sorulacak):**
+  - Yapıldı (Can): Müzik sesi Can tarafından dinlendi, "iyi, kalsın" dedi; değişiklik yok.
   - Oyun içi müzik sesinin çok yüksek olup olmadığı Can'a sorulacak; gerekirse ses seviyesi Can'ın geri bildirimine göre dengelenecek.
 - [x] **6.2. Birim Seslendirmeleri (Voice Lines) & SFX Genişletmesi:**
   - `UnitVoiceService`: Tüm insansı birimlere (`Worker`, `Spearman`, `Archer`, `Swordsman`, `Cavalry`, `Knight`, `Rifleman`, `Horse Archer`, `Horse Rifleman`) gerçek insan erkek sesleri (`Voices - Essentials`):
@@ -188,7 +192,8 @@
   - `MiniTooltipUI` kart boyutları (`DefaultCardWidth = 300`, `MinCardHeight = 52`, `maxW = 340`, `minW = 240`, padding `14/10`), başlık (`19pt`) ve açıklama (`15.5pt`) yazı boyutları büyütüldü; açıklama genişliği de hesaplamaya dahil edilerek sıkışma giderildi.
 - [x] **7.22. 3D Viewport Askeri & Açılır Panelin Birleştirilmesi (Arda):**
   - Canlı 3D asker portresi (`4× MSAA`, mipmap + trilinear filtreli `RenderTexture`), sol kenar ok açma/kapama sekmesi (`<`/`>`), satır içi birleştirilmiş Laya onay/red düzeni ve ortaçağ `Gui_parts` (`mid_background`, `button2`, `name_bar2`) temasıyla `AiCommanderPanel` altında tek çatıya alındı; alttaki eski `[MCP] Taktiksel Danışman` çekmecesi gizlenip 3D stüdyo motoru yeni panele bağlandı.
-- [ ] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
+- [x] **7.23. Çalışan Oyun Menüsü, Teslim Ol & Multiplayer Lobby Taşınması:**
+  - Yapıldı (Can): Çalışan oyun menüsü, Teslim Ol ve Lobby'nin menüye taşınması tamamlandı (PR #84).
   - Çalışan bir oyun menüsü oluşturulması; Teslim Ol vb. seçeneklerin buraya konulması ve Multiplayer Lobby kısmının da bu oyun menüsüne taşınması.
 - [x] **7.24. Çoklu Çağ (Multi-Age) Sistemi, AoE Wiki Stat Güncellemesi & Oyun Dengelemesi (Arda):** *(7.38 ile birleştirildi — 4 Çağ sistemi, 17 bina, 9 birim ve dünya kaynakları/yaban hayatı Wiki dengelemesi tamamlandı)*
   - **Bina & Çoklu Çağ Kısmı:** 4 Çağ (`Çağ I–IV`) ilerleyişi, bina çağ kilitleri (`Okçu/Ahır/Demirci/Cami → Çağ II`, `Kale → Çağ III`, `Harika → Çağ IV`) ve çağ atlandıkça binaların Can/Zırh/Saldırı değerlerinin `hp_by_age` / `armor_by_age` / `attack_by_age` tablolarından dinamik yükselmesi (`Building.ApplyAgeAndTechStats`) eklendi.
@@ -224,12 +229,15 @@
 - [x] **7.39. Shift+Sağ Tık Çoklu Waypoint Rotasının Minimap Üzerinde Gösterilmesi & Uzun Rota Kesikli Çizgi Düzeltmesi (Arda):**
   - `MinimapUI.UpdatePathLines()` içinde `SelectionManager.Routes` okunarak `Shift + Sağ Tık` çoklu rotalarının tüm bacakları ve her ara/son waypoint elmas noktası Minimap'te anlık çiziliyor.
   - `WaypointPathView` dinamik havuz genişletme (`1200` dash / `64` marker) + uzun rotalarda uyarlanabilir adım aralığı (`effectiveSpacing`) ile tüm rotayı tıklandığı anda eksiksiz çiziyor.
-- [ ] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda — EN SON YAPILACAK):**
+- [x] **7.40. Her Maç Başlangıcında Rastgele Seed & Rastgele TC Konumu (Arda — EN SON YAPILACAK):**
+  - Yapıldı (Can): Arda yaptı (PR #83), entegre edildi ve test edildi.
   - Oyun her başladığında `RTSMapGenerator` üzerinden rastgele seed ile harita ve P1/P2 Şehir Merkezi konumlarının dinamik üretilmesi (çok oyunculu maçlarda host seed'inin istemciye senkronize edilmesi dahil). *(Planlanan sıra: en son)*
-- [ ] **7.41. Kamera Zoom Ayarlarının İyileştirilmesi (Arda):**
+- [x] **7.41. Kamera Zoom Ayarlarının İyileştirilmesi (Arda):**
+  - Yapıldı (Can): Kamera Arda'nın PR #82'si ile yapıldı ve main'e alındı.
   - Mevcut `384×384 m` harita / `4×4 m` TC oranında (`96 TC` genişliği) oynanış temposu (`~67 sn` TC-TC yürüyüşü) AoE 1v1 ile uyumlu olduğundan bina/birim ölçeğini bozmadan görsel ölçek hissini dengelemek için kamera zoom aralığının yeniden kalibre edilmesi.
   - `minZoom`, `maxZoom`, varsayılan başlangıç yüksekliği, FOV ve AoE3 tarzı dinamik eğim (pitch) eğrisi ayarlanarak ekranda her an ~`7–11 TC` genişliği (AoE2/AoE3 standart kadrajı) görünecek şekilde tavan zoom'un sınırlandırılması ve aşırı kuşbakışı boşluk hissinin giderilmesi.
-- [ ] **7.42. Haritaya Engebe / Yükselti (Terrain Elevation & Hills) Eklenmesi (Arda):**
+- [x] **7.42. Haritaya Engebe / Yükselti (Terrain Elevation & Hills) Eklenmesi (Arda):**
+  - İPTAL (takım kararı 27 Kasım): Arazi tepeleri yapılmayacak.
   - Düz zemin kaynaklı boşluk hissini kırmak ve taktiksel derinlik katmak için haritaya yumuşak tepeler, sırtlar, vadiler ve doğal boğazlar (chokepoints) eklenmesi.
   - Yükselti eğimlerinin NavMesh yürünebilirliği (`maxSlope`), bina yerleşimi (düz plato alanları, TC/üs çevresi düzleştirme) ve kaynak/orman yüksekliğe oturtma (`SampleHeight`) kurallarıyla tam uyumlu olması.
 
@@ -283,7 +291,8 @@
 
 > **📌 Can İçin Koordinasyon Notu:** Laya ve MCP karar mimarisi üzerinde geliştirme yapmaya başlamadan önce tasarım ve önceden tanımlı durumlar (predefined states) konusunda **Arda'ya danışılması tavsiye edilir**. Aşağıdaki yapı, MCP/AI tarafında nihai (ultimate) olarak kurulması gereken mimariyi özetler.
 
-- [ ] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — ✅ ARDA ONAYLADI):**
+- [x] **9.1. Laya Kullanımı İçin Önceden Tanımlı Durumlar (Predefined States) (Can — ✅ ARDA ONAYLADI):**
+  - Yapıldı (Can): Önceden tanımlı durumlar 9.2 / batch G içinde uygulandı (`ai/laya/states.py`); Arda onayladı.
   - Laya kullanılmak istenirse, Laya'nın seçebileceği önceden tanımlı durumların (predefined states) belirlenip sisteme eklenmesi.
   - Taslak (Can): evreler `EARLY_ECONOMY`, `UNDER_ATTACK`, `ARMY_ADVANTAGE`, `ENEMY_ARMY_DESTROYED`, `EXPAND`; başlıklar `Üretim/İşçi/Ordu` — **Arda onayladı (2026-11-27), Can uygulamaya geçebilir.**
 - [x] **9.2. Ultimate MCP & Laya Hibrit Karar Mimarisi — MCP Kısmında Ne Yapılmalı? (Can İçin Nihai Mimari):**

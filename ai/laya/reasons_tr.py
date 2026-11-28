@@ -39,6 +39,19 @@ def _cost_tr(cost: dict[str, int]) -> str:
     return ", ".join(f"{c} {RES_TR.get(r, r)}" for r, c in cost.items() if c > 0)
 
 
+def _pop_blocked(unit: str, ctx: Any) -> bool:
+    """True when the unit is paid for but the population cap leaves no room for it (not a resource shortage)."""
+    from .heads import affordable, pop_fits
+    return affordable(unit, ctx.res) > 0 and pop_fits(unit, ctx) == 0
+
+
+def _pop_full_reason(units: dict[str, int], want: str, ctx: Any) -> str:
+    from .heads import unit_cost
+    pop = ctx.snap.get("population") or {}
+    return (f"{enemy_dative(units)} karşı {unit_tr(want)} gerekir ama nüfus sınırı dolu "
+            f"({pop.get('current', 0)}/{pop.get('cap', 0)}); ev inşa et ({_cost_tr(unit_cost('house'))}).")
+
+
 def threat_reason(head: str, option: str | None, ctx: Any) -> str | None:
     """Turkish reason under a visible threat at / next to the base (None: no threat, use the normal text)."""
     from .heads import COUNTER_MIN, _train_unit, missing_resource, res_after_production, threat_target_unit, unit_cost
@@ -57,6 +70,8 @@ def threat_reason(head: str, option: str | None, ctx: Any) -> str | None:
                 return f"{enemy_dative(units)} karşı {n} {unit_tr(u)} üret; {unit_tr(u)} bunlara karşı güçlü."
             return f"{enemy_dative(units)} karşı daha iyi birlik yok; savunma için {n} {unit_tr(u)} üret."
         want = threat_target_unit(ctx)
+        if want and option in ("BUILD_TOWER", "NONE") and _pop_blocked(want, ctx):
+            return _pop_full_reason(units, want, ctx)
         if want and option in ("BUILD_TOWER", "NONE"):
             r = missing_resource(want, ctx)
             short = f"{RES_TR.get(r, r)} yetmiyor (elde {res.get(r, 0)})" if r else "kaynak yetmiyor"
@@ -73,6 +88,8 @@ def threat_reason(head: str, option: str | None, ctx: Any) -> str | None:
         if option.startswith("GATHER_"):
             k = option[7:].lower()
             want = threat_target_unit(ctx)
+            if want and _pop_blocked(want, ctx):
+                return f"Nüfus sınırı dolu; ev kurulana kadar işçiler {RES_TR.get(k, k)} toplasın."
             if want and k in unit_cost(want):
                 left = res_after_production(ctx).get(k, 0)
                 trained = ctx.sem.get("threat") and left != int(res.get(k, 0) or 0)
