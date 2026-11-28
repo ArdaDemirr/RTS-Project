@@ -1,12 +1,12 @@
 ---
 source_id: building_barracks
 type: building
-title: Barracks
+title: Barracks (Kışla)
 ---
-Barracks is an Age 1 building. Trains infantry (Swordsman requires Age II) and researches Iron Weapons. Prerequisite for the Archery Range and Stable.
-Cost: 150 wood. HP: 700. Build time: 30 s.
+Barracks (Turkish: Kışla) is an Age I building. Trains infantry (Spearman in Age I, Swordsman in Age II) and researches infantry logistics and tactics.
+Build cost: 175 wood. HP: 1200. Build time: 35 s.
 Population bonus: +0.
 Requires: Town Center.
 Trains: Spearman, Swordsman.
-Researches: Iron Weapons.
+Researches: Iron Weapons, Supplies, Arson, Squires, Infantry Breastplate.
 Resource drop-off: none.

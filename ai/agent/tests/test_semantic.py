@@ -222,3 +222,41 @@ def test_temperature_env(monkeypatch):
     monkeypatch.setenv("LLM_TEMPERATURE", "0")
     monkeypatch.setenv("OLLAMA_URL", "http://127.0.0.1:1")
     assert make_llm("ollama").temperature == 0.0
+
+
+# ---------------------------------------------------------------- P4b: visible threat next to the base
+
+def _near_threat(count, zone="south"):
+    s = snap("under_attack")
+    s["own_army"] = [{"unit_id": "worker", "count": 12, "avg_hp_pct": 100, "zones": ["south_west"]},
+                     {"unit_id": "spearman", "count": 2, "avg_hp_pct": 100, "zones": ["south_west"]}]
+    s["visible_enemies"] = [{"kind": "unit", "def_id": "archer", "count": count, "zone": zone}]
+    s["recent_events"] = []
+    return s
+
+
+def test_neighbor_zones_grid():
+    assert S.neighbor_zones("south_west") == {"south", "west", "center"}
+    assert len(S.neighbor_zones("center")) == 8 and S.neighbor_zones("nowhere") == set()
+
+
+def test_enemy_army_next_to_base_is_a_threat_before_any_damage():
+    sem = S.analyze(_near_threat(4))
+    assert sem["phase"] == "UNDER_ATTACK"
+    assert sem["threat"] == {"units": {"archer": 4}, "count": 4, "zones": ["south"], "at_base": False}
+    assert "threat: 4 archer next to the base" in S.situation_line(sem)
+
+
+def test_small_or_far_or_weaker_enemy_next_to_base_is_no_threat():
+    assert S.analyze(_near_threat(3))["phase"] != "UNDER_ATTACK"           # below the card threshold
+    assert S.analyze(_near_threat(6, "north_east"))["phase"] != "UNDER_ATTACK"  # not next to the base
+    s = _near_threat(4)
+    s["own_army"].append({"unit_id": "knight", "count": 6, "avg_hp_pct": 100, "zones": ["south_west"]})
+    assert S.analyze(s)["phase"] == "ARMY_ADVANTAGE"  # clearly stronger: no defense needed
+    assert S.analyze(s)["threat"] is None
+
+
+def test_threat_in_base_and_on_attack_is_at_base():
+    sem = S.analyze(snap("under_attack"))
+    assert sem["threat"]["at_base"] is True and sem["threat"]["units"] == {"cavalry": 6}
+    assert S.analyze(snap("enemy_army_destroyed"))["threat"] is None

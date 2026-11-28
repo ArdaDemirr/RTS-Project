@@ -33,6 +33,14 @@ Heads (the game picks concrete targets):
 
 ## How a decision is made
 
+**Threat rule** (`heads.threat_choice`): when `semantic` sees enemy military inside a base zone, or >= 4 in a zone next
+to it (phase UNDER_ATTACK, `sem["threat"]`), each head takes a rule option with head confidence 1.0: production = the
+affordable, age-unlocked unit that best counters the visible enemy (units.json strengths/weaknesses + combat.json
+multipliers; `TRAIN_SOLDIER` then trains from the barracks or the stable, the count fits resources and pop), else any
+defender, else a tower, else NONE; workers = shelter in the town center when the enemy is inside the base and not
+clearly weaker, else gather what the counter unit lacks; army = DEFEND_BASE. A full-weight human teach of the very
+same state (sim >= 0.98) still overrides it. Reasons are Turkish ("4 okçuya karşı 2 süvari üret ...").
+
 `features = semantic.features(snapshot)` (34 numbers) -> embedding -> cosine similarity to every move-book example ->
 k = 7 nearest. Per head, neighbors whose label is illegal right now are skipped (the mask comes first), the others vote
 with weight `source_weight * exp((sim - 1) / 0.05)` (human 5, llm 2, rule 1). Choice = largest weight; head

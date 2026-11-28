@@ -1,12 +1,12 @@
 ---
 source_id: building_lumber_camp
 type: building
-title: Lumber Camp
+title: Lumber Camp (Kereste Kampı)
 ---
-Lumber Camp is an Age 1 building. Wood drop-off point near forests (COULD).
-Cost: 60 wood. HP: 300. Build time: 12 s.
+Lumber Camp (Turkish: Kereste Kampı) is an Age I building. Wood drop-off point near forests that researches woodcutting upgrades.
+Build cost: 100 wood. HP: 600. Build time: 25 s.
 Population bonus: +0.
 Requires: Town Center.
 Trains: none.
-Researches: none.
+Researches: Gang Saw, Log Flume, Two-Man Saw.
 Resource drop-off: wood.

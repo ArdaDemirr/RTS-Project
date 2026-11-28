@@ -9,6 +9,13 @@ An option is legal when (1) the head's own precondition holds (a building to tra
 (2) the plan action it converts to is neither illegal nor soft-masked by agent.semantic for the current phase.
 Extra sanity rule (professor's example): no military production while the visible enemy army strength is 0 and the
 phase is ENEMY_ARMY_DESTROYED or ARMY_ADVANTAGE (press the advantage instead).
+
+Threat rule (threat_choice): when agent.semantic reports a visible enemy army at / next to the base (sem["threat"]),
+each head gets a preferred legal option: production = the affordable unit that best counters the visible enemy
+(GameData units.json strengths/weaknesses + combat.json multipliers), else any affordable defender, else a tower,
+else NONE; workers = shelter in the town center when the enemy is inside the base and not clearly weaker, else gather
+the resource the counter unit lacks most; army = DEFEND_BASE. TRAIN_SOLDIER then trains the counter from the barracks
+or the stable, TRAIN_ARCHER from the archery range. runtime.decide uses it unless the player taught this exact state.
 """
 from __future__ import annotations
 
@@ -31,6 +38,49 @@ MILITARY_PRODUCTION = ("TRAIN_ARCHER", "TRAIN_SOLDIER")
 TRAIN_COUNT_MAX = 5
 FARM_FOOD_LOW = 150  # GATHER_FOOD becomes BUILD farm when there is no farm, food is below this ...
 FARM_AFTER_S = 180   # ... and the game is at least this old (early berries/animals assumed gone)
+
+
+@lru_cache(maxsize=4)
+def _unit_rows(path: str) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
+    """(units.json rows by id, combat.json multipliers attacker -> armor class -> x)."""
+    rows: dict[str, dict[str, Any]] = {}
+    mult: dict[str, dict[str, float]] = {}
+    try:
+        with open(f"{path}/units.json", encoding="utf-8-sig") as f:
+            rows = {u["id"]: u for u in json.load(f)["units"]}
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        with open(f"{path}/combat.json", encoding="utf-8-sig") as f:
+            mult = json.load(f).get("multipliers") or {}
+    except (OSError, ValueError, KeyError):
+        pass
+    return rows, mult
+
+
+def units_data() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
+    return _unit_rows(str(gamedata_dir()))
+
+
+def counter_score(unit: str, enemies: dict[str, int]) -> float:
+    """How well `unit` fights this enemy mix (count-weighted): combat multiplier vs the enemy armor class,
+    +1 when the enemy is in the unit's strengths, -1 when it is in its weaknesses. 1.0 = neutral."""
+    rows, mult = units_data()
+    me = rows.get(unit) or {}
+    total = n_all = 0.0
+    for e, n in enemies.items():
+        cls = (rows.get(e) or {}).get("armor_class", "")
+        x = float((mult.get(unit) or {}).get(cls, 1.0))
+        x += 1.0 if e in (me.get("strengths") or []) else 0.0
+        x -= 1.0 if e in (me.get("weaknesses") or []) else 0.0
+        total += n * x
+        n_all += n
+    return total / n_all if n_all else 1.0
+
+
+COUNTER_MIN = 1.5  # counter_score from which a unit really counters the enemy (strength, or a 1.5x multiplier)
+# which production option trains which units while under threat (by the building that trains them)
+_OPTION_BUILDINGS = {"TRAIN_SOLDIER": ("barracks", "stable"), "TRAIN_ARCHER": ("archery_range",)}
 
 
 @lru_cache(maxsize=4)
@@ -94,14 +144,42 @@ class Ctx:
                                  for e in snap.get("visible_enemies") or [])
         base = self.sem["base_zones"]
         self.base_zone = base[0] if base else None
+        self.threat = self.sem.get("threat")
+        self._counter: dict[str, tuple[str, float] | None] = {}
+        self._threat_choice: dict[str, str] | None = None
 
 
 _TRAIN_UNIT = {"TRAIN_VILLAGER": S.WORKER, "TRAIN_ARCHER": "archer", "TRAIN_SOLDIER": "swordsman"}
 
 
+def _candidates(option: str, ctx: Ctx, need_money: bool = True) -> list[str]:
+    """Military units this option can train now: building finished, age reached (and paid for at least once)."""
+    rows, _ = units_data()
+    blds = _OPTION_BUILDINGS.get(option, ())
+    return [u for u, r in rows.items() if u != S.WORKER and r.get("trained_at") in blds and r.get("trained_at") in ctx.done
+            and age_allows(u, ctx.age) and (not need_money or (affordable(u, ctx.res) > 0 and pop_fits(u, ctx) > 0))]
+
+
+def best_counter(option: str, ctx: Ctx, need_money: bool = True) -> tuple[str, float] | None:
+    """(unit, counter_score) of the best unit this option can train against the visible threat; ties -> cheaper."""
+    key = f"{option}:{need_money}"
+    if key not in ctx._counter:
+        enemies = (ctx.threat or {}).get("units") or {}
+        cands = _candidates(option, ctx, need_money)
+        best = max(cands, key=lambda u: (round(counter_score(u, enemies), 3), -sum(unit_cost(u).values()), u),
+                   default=None)
+        ctx._counter[key] = (best, counter_score(best, enemies)) if best else None
+    return ctx._counter[key]
+
+
 def _train_unit(option: str, ctx: Ctx) -> str:
-    """The unit an option trains. Soldier: spearman against cavalry, else swordsman, but the swordsman needs its
-    age (Age II), so before that the soldier is the spearman."""
+    """The unit an option trains. Under a visible threat: the best affordable counter of that building family.
+    Soldier otherwise: spearman against cavalry, else swordsman, but the swordsman needs its age (Age II), so before
+    that the soldier is the spearman."""
+    if ctx.threat and option in _OPTION_BUILDINGS:
+        best = best_counter(option, ctx)
+        if best:
+            return best[0]
     if option != "TRAIN_SOLDIER":
         return _TRAIN_UNIT[option]
     if ctx.enemy_cavalry or not age_allows("swordsman", ctx.age):
@@ -109,9 +187,20 @@ def _train_unit(option: str, ctx: Ctx) -> str:
     return "swordsman"
 
 
+def unit_pop(unit: str) -> int:
+    """Population one unit takes (units.json `pop`, e.g. cavalry 2, knight 3; unknown: 1)."""
+    return max(1, int((units_data()[0].get(unit) or {}).get("pop", 1) or 1))
+
+
+def pop_fits(unit: str, ctx: Ctx) -> int:
+    """How many of this unit the free population room holds."""
+    return ctx.pop_room // unit_pop(unit)
+
+
 def train_count(unit: str, ctx: Ctx) -> int:
-    """Units to order: at most TRAIN_COUNT_MAX, the pop room and what the resources pay for (never 0 here)."""
-    return max(1, min(TRAIN_COUNT_MAX, ctx.pop_room, affordable(unit, ctx.res)))
+    """Units to order: at most TRAIN_COUNT_MAX, the pop room (in units of this unit's pop) and what the resources
+    pay for (never 0 here)."""
+    return max(1, min(TRAIN_COUNT_MAX, pop_fits(unit, ctx), affordable(unit, ctx.res)))
 
 
 def to_action(head: str, option: str, ctx: Ctx, reason: str = "") -> dict[str, Any] | None:
@@ -164,9 +253,10 @@ def _precondition(head: str, option: str, ctx: Ctx) -> bool:
     if option in ("NONE", "HOLD"):
         return True
     if option in _TRAIN_UNIT:  # needs the building, its age, pop room and money for at least one unit
-        need = {"TRAIN_VILLAGER": "town_center", "TRAIN_ARCHER": "archery_range", "TRAIN_SOLDIER": "barracks"}[option]
         unit = _train_unit(option, ctx)
-        return need in ctx.done and age_allows(unit, ctx.age) and ctx.pop_room > 0 and affordable(unit, ctx.res) > 0
+        need = (units_data()[0].get(unit) or {}).get("trained_at") or \
+            {"TRAIN_VILLAGER": "town_center", "TRAIN_ARCHER": "archery_range", "TRAIN_SOLDIER": "barracks"}[option]
+        return need in ctx.done and age_allows(unit, ctx.age) and pop_fits(unit, ctx) > 0 and affordable(unit, ctx.res) > 0
     if option in ("BUILD_HOUSE", "BUILD_TOWER") or head == "workers":
         if ctx.workers <= 0:
             return False
@@ -209,6 +299,74 @@ def option_block(head: str, option: str, ctx: Ctx) -> str | None:
         if why:
             return tr_reason(why)
     return sanity_reason(option, ctx)
+
+
+def res_after_production(ctx: Ctx) -> dict[str, int]:
+    """Resources left once the threat rule's production order is paid (what the workers should refill)."""
+    res = {r: int(ctx.res.get(r, 0) or 0) for r in S.RESOURCES}
+    prod = (ctx._threat_choice or {}).get("production")
+    a = to_action("production", prod, ctx) if prod else None
+    if a:
+        cost = unit_cost(a.get("unit_type") or a.get("building_type") or "")
+        n = a.get("count", 1)
+        for r, c in cost.items():
+            if r in res:
+                res[r] = max(0, res[r] - c * n)
+    return res
+
+
+def missing_resource(unit: str | None, ctx: Ctx) -> str | None:
+    """The resource that limits `unit` most after the production order (lowest coverage of its cost)."""
+    cost = {r: c for r, c in unit_cost(unit).items() if c > 0} if unit else {}
+    if not cost:
+        return None
+    res = res_after_production(ctx)
+    return min(cost, key=lambda r: (res.get(r, 0) / cost[r], r))
+
+
+def threat_target_unit(ctx: Ctx) -> str | None:
+    """The unit the defense wants: the best affordable counter, else the best one the buildings could train (unpaid)."""
+    best = None
+    for o in MILITARY_PRODUCTION:
+        c = best_counter(o, ctx, need_money=True) or best_counter(o, ctx, need_money=False)
+        if c and (best is None or c[1] > best[1]):
+            best = c
+    return best[0] if best else None
+
+
+def threat_choice(ctx: Ctx) -> dict[str, str]:
+    """Preferred legal option per head under a visible threat ({} when there is none). Computed once per Ctx."""
+    if ctx._threat_choice is not None:
+        return ctx._threat_choice
+    out: dict[str, str] = {}
+    t = ctx.threat
+    if t:
+        def ok(h: str, o: str) -> bool:
+            return option_block(h, o, ctx) is None
+
+        trains = [(o, best_counter(o, ctx)[1]) for o in MILITARY_PRODUCTION if best_counter(o, ctx) and ok("production", o)]
+        if trains:
+            out["production"] = max(trains, key=lambda x: x[1])[0]
+        elif ok("production", "BUILD_TOWER"):
+            out["production"] = "BUILD_TOWER"
+        else:
+            out["production"] = "NONE"
+        if ctx.workers > 0:
+            sem = ctx.sem
+            weaker = sem["my_army_strength"] < S.ADVANTAGE_RATIO * sem["enemy_army_strength"]
+            if t.get("at_base") and weaker and ok("workers", "FLEE_TO_BASE"):
+                out["workers"] = "FLEE_TO_BASE"
+            else:
+                ctx._threat_choice = out  # production is decided: missing_resource subtracts its cost
+                r = missing_resource(threat_target_unit(ctx), ctx)
+                left = res_after_production(ctx)
+                order = ([r] if r else []) + sorted(S.RESOURCES, key=lambda k: left.get(k, 0))
+                w = next((f"GATHER_{k.upper()}" for k in order if ok("workers", f"GATHER_{k.upper()}")), None)
+                if w:
+                    out["workers"] = w
+        out["army"] = "DEFEND_BASE" if ok("army", "DEFEND_BASE") else "HOLD"
+    ctx._threat_choice = out
+    return out
 
 
 def legal_mask(ctx: Ctx) -> dict[str, dict[str, bool]]:

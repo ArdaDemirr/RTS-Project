@@ -1820,34 +1820,37 @@ namespace Emberfront.Gameplay
         {
             availableBuildings.Clear();
 
+            // Costs below are only the fallback (CostBag reads buildings.json). They mirror the json wood/gold
+            // amounts; the entry has no stone field, so stone parts live only in buildings.json (noted per line).
+
             // Category: Economy (Civilian)
             // Row 1: house (Q), market (W), minecamp (E), lumbermill (R)
             AddCatalogEntry("house", "Ev", $"{FinalBuildingsFolder}/red/home_A_red.prefab", Key.Q, 50, new Vector2Int(3, 3), "Economy");
-            AddCatalogEntry("market", "Pazar", $"{FinalBuildingsFolder}/red/market_red.prefab", Key.W, 100, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("market", "Pazar", $"{FinalBuildingsFolder}/red/market_red.prefab", Key.W, 125,new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("minecamp", "Maden Kampı", $"{FinalBuildingsFolder}/red/minecamp_red.prefab", Key.E, 100, new Vector2Int(4, 4), "Economy");
             AddCatalogEntry("lumbermill", "Kereste", $"{FinalBuildingsFolder}/red/lumbermill_red.prefab", Key.R, 100, new Vector2Int(5, 5), "Economy");
 
             // Row 2: windmill (A), church (S), towncenter (D), wonder (F)
             AddCatalogEntry("windmill", "Değirmen", $"{FinalBuildingsFolder}/red/windmill_red.prefab", Key.A, 100, new Vector2Int(5, 4), "Economy");
-            AddCatalogEntry("church", "Cami", $"{FinalBuildingsFolder}/red/church_red.prefab", Key.S, 150, new Vector2Int(4, 4), "Economy");
-            AddCatalogEntry("town_center", "Şehir Mrkz", $"{FinalBuildingsFolder}/home tower.prefab", Key.D, 350, new Vector2Int(4, 4), "Economy");
-            AddCatalogEntry("wonder", "Harika", $"{FinalBuildingsFolder}/Wonder.prefab", Key.F, 1000, new Vector2Int(8, 8), "Economy");
+            AddCatalogEntry("church", "Cami", $"{FinalBuildingsFolder}/red/church_red.prefab", Key.S, 175, new Vector2Int(4, 4), "Economy");
+            AddCatalogEntry("town_center", "Şehir Mrkz", $"{FinalBuildingsFolder}/home tower.prefab", Key.D, 275, new Vector2Int(4, 4), "Economy");   // + 100 stone (json only)
+            AddCatalogEntry("wonder", "Harika", $"{FinalBuildingsFolder}/Wonder.prefab", Key.F, 1000, new Vector2Int(8, 8), "Economy", goldCost: 1000);   // + 1000 stone (json only)
 
             // Row 3: wall (Z), walldoor (X)
-            AddCatalogEntry("wall", "Sur", $"{FinalBuildingsFolder}/Walls/Wall_Age_1.prefab", Key.Z, 10, new Vector2Int(6, 2), "Economy");
-            AddCatalogEntry("walldoor", "Sur Kapısı", $"{FinalBuildingsFolder}/Walls/Wall_Door_Age_1.prefab", Key.X, 50, new Vector2Int(8, 3), "Economy");
+            AddCatalogEntry("wall", "Sur", $"{FinalBuildingsFolder}/Walls/Wall_Age_1.prefab", Key.Z, 0, new Vector2Int(6, 2), "Economy");   // 5 stone (json only)
+            AddCatalogEntry("walldoor", "Sur Kapısı", $"{FinalBuildingsFolder}/Walls/Wall_Door_Age_1.prefab", Key.X, 0, new Vector2Int(8, 3), "Economy");   // 30 stone (json only)
             // farm (C): infinite food field for its owner's workers (FarmField child = ResourceNode farm_field)
             AddCatalogEntry("farm", "Çiftlik", $"{FinalBuildingsFolder}/red/farm_red.prefab", Key.C, 60, new Vector2Int(5, 4), "Economy");
 
             // Category: Military
             // Row 1: barracks (Q), archery (W), blacksmith (E), watchtower (R)
-            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 150, new Vector2Int(5, 5), "Military");
-            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 150, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("barracks", "Kışla", $"{FinalBuildingsFolder}/red/barracks_red.prefab", Key.Q, 175, new Vector2Int(5, 5), "Military");
+            AddCatalogEntry("archery", "Okçu Alanı", $"{FinalBuildingsFolder}/red/archery_red.prefab", Key.W, 175,new Vector2Int(5, 5), "Military");
             AddCatalogEntry("blacksmith", "Demirci", $"{FinalBuildingsFolder}/red/blacksmith_red.prefab", Key.E, 150, new Vector2Int(5, 5), "Military");
-            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 125, new Vector2Int(4, 4), "Military");
+            AddCatalogEntry("watchtower", "Gözetleme", $"{FinalBuildingsFolder}/red/watchtower_A_red.prefab", Key.R, 50, new Vector2Int(4, 4), "Military");   // + 125 stone (json only)
 
             // Row 2: castle (A)
-            AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 350, new Vector2Int(6, 6), "Military");
+            AddCatalogEntry("castle", "Kale", $"{FinalBuildingsFolder}/red/castle_red.prefab", Key.A, 0, new Vector2Int(6, 6), "Military");   // 650 stone (json only)
             // stable (S): trains the cavalry line from units.json (trained_at = stable)
             AddCatalogEntry("stable", "Ahır", $"{FinalBuildingsFolder}/red/stable_red.prefab", Key.S, 175, new Vector2Int(6, 4), "Military");
 
@@ -1855,7 +1858,7 @@ namespace Emberfront.Gameplay
             Debug.Log($"[BuildingPlacementManager] Setup final building catalog completed with {availableBuildings.Count} entries.");
         }
 
-        private void AddCatalogEntry(string id, string displayName, string prefabPath, Key hotkey, int woodCost, Vector2Int size, string category = "Economy")
+        private void AddCatalogEntry(string id, string displayName, string prefabPath, Key hotkey, int woodCost, Vector2Int size, string category = "Economy", int goldCost = 0)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefab == null)
@@ -1870,6 +1873,7 @@ namespace Emberfront.Gameplay
                 prefab = prefab,
                 hotkey = hotkey,
                 woodCost = woodCost,
+                goldCost = goldCost,
                 size = size,
                 category = category
             });

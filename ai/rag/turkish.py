@@ -30,7 +30,7 @@ STEMS: dict[str, str] = {
     # resources
     "yiyecek": "food", "yemek": "food", "gida": "food", "av": "food", "altin": "gold", "tas": "stone", "kaynak": "resource economy",
     "toplam": "gather economy", "topla": "gather economy", "ekonomi": "economy", "uret": "train", "egit": "train",
-    "insa": "build", "yap": "build", "kur": "build", "maliyet": "cost", "fiyat": "cost", "ucret": "cost",
+    "insa": "build", "yap": "build", "kur": "build", "maliyet": "cost", "fiyat": "cost price", "ucret": "cost",
     # rules / techs
     "cag": "age", "atla": "advance age 2 up", "ilerle": "advance age", "yukselt": "upgrade age", "cagi": "age",
     "nufus": "population house", "sinir": "cap limit", "limit": "cap limit", "artir": "increase more",
@@ -38,7 +38,8 @@ STEMS: dict[str, str] = {
     "el": "hand", "araba": "cart wheelbarrow", "geli": "upgrade tech", "gelistir": "upgrade tech",
     "arastir": "research tech", "teknoloji": "tech", "demir": "iron weapons", "silah": "weapons",
     "zirh": "armor", "ok": "arrow fletching", "kazan": "win victory", "zafer": "victory", "yen": "win victory",
-    "kaybet": "lose victory", "oyun": "game", "mac": "match game", "harita": "map", "karanlik": "fog war",
+    "kaybet": "lose victory", "kaybed": "lose victory defeat", "yenil": "lose defeat victory",
+    "teslim": "surrender victory", "berabere": "draw victory", "oyun": "game", "mac": "match game", "harita": "map", "karanlik": "fog war",
     "sis": "fog war", "gorun": "visible fog vision", "gorus": "vision fog", "gormek": "vision fog", "kesif": "vision fog scout",
     "uzak": "ranged distance", "uzaktan": "ranged distance", "menzilli": "ranged archer",
     "vur": "shoot attack", "ates": "shoot attack", "saldir": "attack stance", "savun": "defend defence",
@@ -58,7 +59,8 @@ STEMS: dict[str, str] = {
     "takas": "trade market exchange", "ticaret": "trade market", "satin": "buy trade market",
     "satis": "sell trade market", "sat": "sell trade market", "alim": "buy trade market",
     "yerlestir": "garrison inside building", "sakla": "garrison shelter hide", "mimari": "architecture gateway",
-    "otomatik": "stance automatic", "pasif": "passive stance", "agresif": "aggressive stance",
+    "otomatik": "automatic auto", "ekim": "reseed farm", "ekil": "reseed farm", "tarla": "farm field",
+    "tuken": "exhausted farm field", "oldur": "kill delete population", "pasif": "passive stance", "agresif": "aggressive stance",
     # the AI Commander itself (rule_ai_commander)
     "karar": "decision decide laya", "model": "model llm laya", "yapay": "ai commander", "zeka": "ai commander",
     "komutan": "ai commander", "kimsin": "ai commander laya", "danisman": "ai commander advisor",
@@ -67,15 +69,50 @@ STEMS: dict[str, str] = {
 # the word plus a plural/case suffix ("taslar", "taslari", "evde").
 _SUFFIX = {"lar", "ler", "i", "si", "lari", "leri", "in", "un", "da", "de", "dan", "den", "a", "e", "ni", "ini", "u"}
 _EXACT_ONLY = {"ev", "el", "ok", "av", "tas", "sur", "ana", "kur", "yap", "yen", "geli", "alan", "uret", "sok", "gir", "don", "alim"}
-_BY_LEN = sorted(STEMS, key=len, reverse=True)
+# Common words that are also one word of a game name ("Düzenli Ordu", "Yüksek Fırın"): never expanded on their own
+# (the KB doc titles still hold the full Turkish name, so the exact name is found by BM25 anyway).
+_NAME_STOP = {"ordu", "piyade", "yuksek", "kalin", "cift", "kollu", "deri", "duzenli", "celik", "kaya", "part", "yaban",
+              "korkunc", "ikmal", "hatlari", "altin", "demir", "ates", "ucuz", "buyuk", "kucuk", "agir", "safkan",
+              "ejderha"}  # "ejderha" alone is a dragon, not the Dragoon (entities._NOT_ALONE)
+
+
+def _name_stems() -> dict[str, str]:
+    """Folded word of a Turkish game name (UiNames.cs + aliases, rag.names_tr) -> the English name and id of that
+    unit / building / tech, for every word (4+ letters) that belongs to exactly one name ("demirhane" -> blacksmith,
+    "ocagi" -> archery range, "tuyleme" -> fletching). Generated, so a renamed UI entry needs no edit here."""
+    from rag.names_tr import ALIASES, game_names, ui_names
+    english = game_names()
+    owners: dict[str, set[str]] = {}
+    names = ui_names()
+    for i in english:
+        for n in (names.get(i, ""), *ALIASES.get(i, ())):
+            for w in re.findall(r"[a-z]+", fold(n)):
+                owners.setdefault(w, set()).add(i)
+    out = {}
+    for w, ids in owners.items():
+        if len(ids) != 1 or len(w) < 4 or w in STEMS or w in _NAME_STOP:
+            continue
+        # an inflected form of another name's word ("süvarisi" of "Ejderha Süvarisi" vs the unit "Süvari") would
+        # map that other thing's questions here: skip it
+        if any(o != w and owners[o] != ids and (w.startswith(o) or o.startswith(w)) and abs(len(w) - len(o)) <= 3
+               for o in owners if len(o) >= 4):
+            continue
+        out[w] = english[next(iter(ids))].lower()  # the English name only: "dragoon", not "horse rifleman"
+    return out
+
+
 
 
 def fold(word: str) -> str:
     return word.replace("İ", "i").replace("I", "ı").lower().translate(_FOLD)
 
 
+STEMS.update(_name_stems())
+_BY_LEN = sorted(STEMS, key=len, reverse=True)
+
 # everyday words that a short stem would swallow ("yeni" = new, not "yen" = beat; "ana" = main only as an adjective)
-_NOT_TERMS = {"kararsiz", "kararsizim", "yeni", "yeniden", "yenilik", "yenisi", "anaya", "kuran", "toplam", "toplamda"}
+_NOT_TERMS = {"kararsiz", "kararsizim", "yeni", "yeniden", "yenilik", "yenisi", "anaya", "kuran", "toplam", "toplamda",
+             "sistem", "sistemi", "sistemde", "sisteme", "sistemin", "sistemler"}  # system, not "sis" (fog)
 
 
 def _lookup(word: str) -> str:

@@ -1,12 +1,12 @@
 ---
 source_id: building_wall
 type: building
-title: Wall
+title: Wall (Sur, Duvar)
 ---
-Wall is an Age 1 building. Defensive perimeter wall.
-Cost: 5 stone. HP: 900. Build time: 5 s.
+Wall (Turkish: Sur) is an Age I building. Defensive stone perimeter wall; can be converted into a Gate or upgraded to Fortified Wall.
+Build cost: 5 stone. HP: 900. Build time: 7 s.
 Population bonus: +0.
 Requires: none.
 Trains: none.
-Researches: none.
+Researches: Fortified Wall.
 Resource drop-off: none.

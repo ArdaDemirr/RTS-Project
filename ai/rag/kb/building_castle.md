@@ -1,13 +1,14 @@
 ---
 source_id: building_castle
 type: building
-title: Castle
+title: Castle (Kale, Hisar)
 ---
-Castle is an Age 2 building. Massive fortress that oversees the region, trains elite units, and provides devastating defense.
-Cost: 650 stone. HP: 4800. Build time: 150 s.
+Castle (Turkish: Kale) is an Age III building. Massive Age III fortress providing +20 population, 20 garrison slots, powerful arrow volleys and siege/mobilization upgrades.
+Build cost: 650 stone. HP: 4800. Build time: 120 s.
 Population bonus: +20.
 Requires: Town Center.
 Trains: none.
-Researches: none.
+Researches: Star Fort, Conscription, Sappers.
 Resource drop-off: none.
-Defence: when completed it shoots arrows at the nearest enemy unit within 13 m of its walls, 14 damage (minus target armor) every 1.5 s (about 9.3 damage per second). It ignores animals and does not shoot buildings.
+Age requirement: it can only be built in Age III or later.
+Defence: when completed it shoots arrows at the nearest enemy unit within 13 m of its walls, 16 damage (minus target armor) every 1.4 s (about 11.4 damage per second). It ignores animals and does not shoot buildings.

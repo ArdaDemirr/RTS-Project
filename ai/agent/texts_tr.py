@@ -45,6 +45,7 @@ _WARNINGS: list[tuple[str, str]] = [
     (r"Summary replaced: it recommended an action the game rules reject\.",
      "Özet değiştirildi: oyun kurallarının reddettiği bir eylemi öneriyordu."),
     (r"Removed text copied from the system prompt\.", "Sistem isteminden kopyalanan metin silindi."),
+    (r"Cost corrected from game data: (?P<x>.*)\.", "Maliyet oyun verisinden düzeltildi: {x}."),
     (r"Some game data could not be read \((?P<x>.*)\); confidence is limited\.",
      "Bazı oyun verileri okunamadı ({x}); güven sınırlı."),
     (r"No live game data was used; confidence is limited\.", "Canlı oyun verisi kullanılmadı; güven sınırlı."),

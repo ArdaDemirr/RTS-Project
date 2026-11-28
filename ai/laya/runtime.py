@@ -8,6 +8,11 @@ Vote per head: neighbor weight = source weight * exp((cos_sim - 1) / TAU); neigh
 are skipped; choice = largest weight; head confidence = winning share of the legal weight. confidence = the lowest
 head confidence; novelty = 1 - best cosine similarity (raised to the range excess when a feature lies outside the
 training range, see LayaEncoder.range_excess). confident = confidence >= LAYA_CONF and novelty < LAYA_NOVELTY.
+
+Threat rule: under a visible threat (heads.threat_choice) a head takes the rule's counter / defense option with head
+confidence 1.0, unless a full-weight human example of this very state (sim >= TAUGHT_SIM) labels that head: the
+player's own teaching still wins on the next decide(). A decision made entirely by the rule is confident whatever its
+novelty (the rule does not depend on the memory).
 """
 from __future__ import annotations
 
@@ -28,7 +33,7 @@ from agent.semantic import features
 
 from .encoder import LayaEncoder
 from .reasons_tr import reason_tr
-from .heads import HEAD_NAMES, HEADS, NOOP, Ctx, heads_to_plan, legal_mask, option_block, state_summary
+from .heads import HEAD_NAMES, HEADS, NOOP, Ctx, heads_to_plan, legal_mask, option_block, state_summary, threat_choice
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_MODEL = HERE / "laya.pt"
@@ -36,6 +41,7 @@ DEFAULT_BOOK = HERE / "move_book.json"
 SOURCE_WEIGHT = {"human": 5.0, "llm": 2.0, "rule": 1.0}
 TAU = 0.05
 NEIGHBORS_SHOWN = 5
+TAUGHT_SIM = 0.98  # a human example this similar is "this very state" (it overrides the threat rule for its heads)
 
 
 def conf_threshold() -> float:
@@ -116,8 +122,16 @@ class Laya:
         heads: dict[str, str | None] = {}
         reasons: dict[str, str] = {}
         head_conf: dict[str, float] = {}
+        threat = threat_choice(ctx)
+        ruled: list[str] = []
         for h in HEAD_NAMES:
             legal = mask[h]
+            if threat.get(h) and legal.get(threat[h]) and not any(
+                    book[j].get("source") == "human" and book[j].get("weight", 1.0) >= 1.0 and s >= TAUGHT_SIM
+                    and legal.get(book[j]["heads"].get(h) or "") for j, s in zip(idx, sim)):
+                heads[h], head_conf[h], reasons[h] = threat[h], 1.0, ""
+                ruled.append(h)
+                continue
             votes: dict[str, float] = {}
             best_reason: dict[str, tuple[float, str]] = {}
             for j, s in zip(idx, sim):
@@ -144,7 +158,8 @@ class Laya:
             reasons[h] = reason_tr(h, heads[h], ctx)
         scored = [c for h, c in head_conf.items() if any(mask[h].values())]
         confidence = round(min(scored) if scored else 0.0, 3)
-        confident = confidence >= conf_threshold() and novelty < novelty_threshold()
+        all_ruled = bool(ruled) and all(h in ruled for h in HEAD_NAMES if any(mask[h].values()))
+        confident = confidence >= conf_threshold() and (novelty < novelty_threshold() or all_ruled)
         plan = heads_to_plan(heads, ctx, {h: f"Laya: {reasons[h]}" for h in reasons}, confidence)
         neighbors = [{"summary": book[j]["state_summary"], "heads": book[j]["heads"], "source": book[j].get("source"),
                       "sim": round(s, 3), **({"note": book[j]["note"]} if book[j].get("note") else {})}
@@ -152,7 +167,8 @@ class Laya:
         return {"heads": heads, "reasons": reasons, "confidence": confidence, "head_confidence": head_conf,
                 "novelty": novelty, "confident": confident, "phase": ctx.sem["phase"], "plan": plan,
                 "neighbors": neighbors, "legal": {h: [o for o, ok in m.items() if ok] for h, m in mask.items()},
-                "book_size": len(book), "ms": round((time.perf_counter() - t0) * 1000, 2)}
+                "book_size": len(book), "threat": ctx.sem.get("threat"), "threat_rule": ruled,
+                "ms": round((time.perf_counter() - t0) * 1000, 2)}
 
     # ------------------------------------------------------------ teach
     def teach(self, snap: dict[str, Any], heads: dict[str, Any], note: str = "", source: str = "human",

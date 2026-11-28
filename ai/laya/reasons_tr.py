@@ -8,6 +8,83 @@ from __future__ import annotations
 from typing import Any
 
 RES_TR = {"food": "yemek", "wood": "odun", "gold": "altın", "stone": "taş"}
+# unit names as in the game UI (agent/rules.py TR_NAME) + their dative ("-e karşı") form
+UNIT_TR = {"worker": "işçi", "spearman": "mızraklı", "archer": "okçu", "cavalry": "süvari", "swordsman": "kılıçlı",
+           "knight": "şövalye", "rifleman": "tüfekçi", "horse_archer": "atlı okçu", "horse_rifleman": "ejderha süvarisi"}
+UNIT_TR_DAT = {"worker": "işçiye", "spearman": "mızraklıya", "archer": "okçuya", "cavalry": "süvariye",
+               "swordsman": "kılıçlıya", "knight": "şövalyeye", "rifleman": "tüfekçiye", "horse_archer": "atlı okçuya",
+               "horse_rifleman": "ejderha süvarisine"}
+
+
+def unit_tr(u: str | None) -> str:
+    return UNIT_TR.get(u or "", (u or "birlik").replace("_", " "))
+
+
+def enemy_dative(units: dict[str, int]) -> str:
+    """{"archer": 4, "spearman": 2} -> "4 okçu ve 2 mızraklıya" (only the last name takes the dative)."""
+    items = list(units.items())[:3]
+    if not items:
+        return "düşmana"
+    head = [f"{n} {unit_tr(u)}" for u, n in items[:-1]]
+    u, n = items[-1]
+    last = f"{n} {UNIT_TR_DAT.get(u, unit_tr(u) + 'e')}"
+    return (", ".join(head) + " ve " + last) if head else last
+
+
+def enemy_text(units: dict[str, int]) -> str:
+    return ", ".join(f"{n} {unit_tr(u)}" for u, n in list(units.items())[:3]) or "düşman ordusu"
+
+
+def _cost_tr(cost: dict[str, int]) -> str:
+    return ", ".join(f"{c} {RES_TR.get(r, r)}" for r, c in cost.items() if c > 0)
+
+
+def threat_reason(head: str, option: str | None, ctx: Any) -> str | None:
+    """Turkish reason under a visible threat at / next to the base (None: no threat, use the normal text)."""
+    from .heads import COUNTER_MIN, _train_unit, missing_resource, res_after_production, threat_target_unit, unit_cost
+    t = ctx.sem.get("threat")
+    if not t or not option:
+        return None
+    units, ratio = t["units"], ctx.sem.get("army_ratio")
+    where = "üste" if t.get("at_base") else "üssün yakınında"
+    res = ctx.snap.get("resources") or {}
+    if head == "production":
+        if option in ("TRAIN_ARCHER", "TRAIN_SOLDIER"):
+            from .heads import counter_score, to_action
+            a = to_action(head, option, ctx) or {}
+            u, n = a.get("unit_type") or _train_unit(option, ctx), a.get("count", 1)
+            if counter_score(u, units) >= COUNTER_MIN:
+                return f"{enemy_dative(units)} karşı {n} {unit_tr(u)} üret; {unit_tr(u)} bunlara karşı güçlü."
+            return f"{enemy_dative(units)} karşı daha iyi birlik yok; savunma için {n} {unit_tr(u)} üret."
+        want = threat_target_unit(ctx)
+        if want and option in ("BUILD_TOWER", "NONE"):
+            r = missing_resource(want, ctx)
+            short = f"{RES_TR.get(r, r)} yetmiyor (elde {res.get(r, 0)})" if r else "kaynak yetmiyor"
+            tail = "; şimdilik gözetleme kulesi inşa et." if option == "BUILD_TOWER" else "; önce kaynak topla."
+            return f"{enemy_dative(units)} karşı {unit_tr(want)} gerekir ({_cost_tr(unit_cost(want))}) ama {short}{tail}"
+        if option == "BUILD_TOWER":
+            return f"{enemy_text(units)} {where}; askerî birlik üretilemiyor, gözetleme kulesi inşa et."
+        if option == "NONE":
+            return f"{enemy_text(units)} {where}; şu an üretilebilecek savunmacı yok."
+        return None
+    if head == "workers":
+        if option == "FLEE_TO_BASE":
+            return f"{enemy_text(units)} üste ve ordu zayıf ({ratio}); işçileri Şehir Merkezi'ne sığdır."
+        if option.startswith("GATHER_"):
+            k = option[7:].lower()
+            want = threat_target_unit(ctx)
+            if want and k in unit_cost(want):
+                left = res_after_production(ctx).get(k, 0)
+                trained = ctx.sem.get("threat") and left != int(res.get(k, 0) or 0)
+                have = f"üretimden sonra {left} kalır" if trained else f"elde {left}"
+                return f"{unit_tr(want).capitalize()} için {RES_TR.get(k, k)} gerekli ({have}); işçiler {RES_TR.get(k, k)} toplasın."
+        return None
+    if head == "army":
+        if option == "DEFEND_BASE":
+            return f"{enemy_text(units)} {where} ({ratio}); ordunla üssü savun."
+        if option == "HOLD":
+            return f"{enemy_text(units)} {where}; savunacak ordu yok, önce birlik üret."
+    return None
 
 _STATIC = {
     "TRAIN_VILLAGER": "Ekonomiyi büyütmek için köylü üret.",
@@ -30,6 +107,9 @@ def reason_tr(head: str, option: str | None, ctx: Any) -> str:
     """Turkish one-liner for `option` chosen on `head` given the Ctx (state read only)."""
     if not option:
         return "Uygun seçenek yok."
+    t = threat_reason(head, option, ctx)
+    if t:
+        return t
     sem = ctx.sem
     ratio = sem.get("army_ratio")
     res = (ctx.snap.get("resources") or {})

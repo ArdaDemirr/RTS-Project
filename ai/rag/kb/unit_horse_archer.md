@@ -1,12 +1,12 @@
 ---
 source_id: unit_horse_archer
 type: unit
-title: Horse Archer
+title: Horse Archer (Atlı Okçu)
 ---
-Horse Archer is an Age 2 cavalry unit trained at the Stable. Fast mounted archer capable of hit-and-run harassment.
-Cost: 60 food, 40 gold, 50 wood. Population: 2. Train time: 18 s.
-Stats: 90 HP, 10 damage, 1 armor, speed 8.1, range 8.0, attack interval 1.4 s, vision 26.
+Horse Archer (Turkish: Atlı Okçu) is an Age III cavalry unit trained at the Stable (Ahır). Fast mounted archer capable of hit-and-run harassment.
+Cost: 50 food, 45 gold, 40 wood. Population: 2. Train time: 19 s.
+Stats: 95 HP, 10 damage, 1 armor, speed 7.5, range 9.0, attack interval 1.45 s, vision 26.
 Strengths (good against): spearman, swordsman.
 Weaknesses (weak against): spearman.
-Counters: to beat Horse Archer, use Spearman.
-Requirement: Age II must be researched first.
+Counters: to beat Horse Archer, use Dragoon, Spearman.
+Requirement: Age III must be researched first (it cannot be trained before that).

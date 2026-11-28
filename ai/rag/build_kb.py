@@ -11,12 +11,19 @@ import re
 import sys
 from pathlib import Path
 
+try:
+    from rag import names_tr
+except ImportError:  # run as a plain script from ai/rag
+    import names_tr  # type: ignore
+
 HERE = Path(__file__).resolve().parent
 KB_DIR = HERE / "kb"
 DEFAULT_DATA = HERE.parent.parent / "Assets" / "_Project" / "Resources" / "GameData"
 # The Mosque (Cami = the church building) area heal is a building ability, not GameData: its numbers are the constants
 # of this Unity script, read from the source so the KB follows the code.
 MOSQUE_HEAL_CS = HERE.parent.parent / "Assets" / "_Project" / "Scripts" / "Gameplay" / "Building" / "MosqueHealService.cs"
+# Market trade constants (prices, step, limits) live in this Unity script; read from the source like the heal above.
+MARKET_CS = HERE.parent.parent / "Assets" / "_Project" / "Scripts" / "Gameplay" / "Economy" / "MarketService.cs"
 ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V"}
 AGE_ERA = {1: "Dark Age", 2: "Feudal Age", 3: "Castle Age", 4: "Imperial Age"}  # as in the age techs' descriptions
 
@@ -107,7 +114,8 @@ def _effect(e: dict, names: dict) -> str:
 
 def _mosque_heal() -> dict:
     """Constants of the Mosque area heal from MosqueHealService.cs (fallback: the values at the time of writing)."""
-    vals = {"RadiusMeters": 12.0, "DurationSeconds": 2.0, "CooldownSeconds": 25.0, "TotalHealAmount": 80, "GoldCost": 75}
+    vals = {"RadiusMeters": 12.0, "DurationSeconds": 2.0, "CooldownSeconds": 25.0, "TotalHealAmount": 80, "GoldCost": 75,
+            "MaxCastRangeMeters": 30.0}
     try:
         src = MOSQUE_HEAL_CS.read_text(encoding="utf-8-sig")
         for name in vals:
@@ -119,6 +127,50 @@ def _mosque_heal() -> dict:
     return {k: (int(v) if float(v).is_integer() else v) for k, v in vals.items()}
 
 
+def _market() -> dict:
+    """Trade constants of MarketService.cs (fallback: the values at the time of writing)."""
+    vals = {"StandardBundleAmount": 100, "PriceShiftStep": 5, "MinBuyPrice": 50, "MaxBuyPrice": 250,
+            "MinSellPrice": 25, "MaxSellPrice": 200, "buyPrice": 120, "sellPrice": 80}
+    try:
+        src = MARKET_CS.read_text(encoding="utf-8-sig")
+        for name in vals:
+            m = re.search(rf"\b(?:const\s+)?int\s+{name}\s*=\s*(\d+)\s*;", src)
+            if m:
+                vals[name] = int(m.group(1))
+    except OSError:
+        pass
+    return vals
+
+
+def _tr(i: str) -> str:
+    """Turkish UI name of an id (UiNames.cs), "" when the UI has none."""
+    return names_tr.name(i) or ""
+
+
+def _title(i: str, english: str) -> str:
+    """Doc title: the English name plus the Turkish UI name and the names players also use ("Blacksmith (Demirci,
+    Demirhane)"), so a Turkish question that names the thing finds its doc."""
+    tr = [n for n in (_tr(i), *names_tr.aliases(i)) if n and n != english]
+    return f"{english} ({', '.join(tr)})" if tr else english
+
+
+def _named(i: str, english: str) -> str:
+    """"Stable (Turkish: Ahır)" for the first sentence of a doc."""
+    tr = _tr(i)
+    return f"{english} (Turkish: {tr})" if tr and tr != english else english
+
+
+def _with_tr(i: str, english: str) -> str:
+    """"Barracks (Kışla)" inside a sentence."""
+    tr = _tr(i)
+    return f"{english} ({tr})" if tr and tr != english else english
+
+
+def _cost_tr(c: dict) -> str:
+    tr = {"food": "yemek", "wood": "odun", "gold": "altın", "stone": "taş"}
+    return ", ".join(f"{v} {tr.get(k, k)}" for k, v in sorted(c.items())) or "yok"
+
+
 def _doc(source_id: str, kind: str, title: str, body: str) -> str:
     return f"---\nsource_id: {source_id}\ntype: {kind}\ntitle: {title}\n---\n{body.strip()}\n"
 
@@ -128,9 +180,18 @@ def _describe(b: dict, res: dict) -> str:
     if b["id"] == "farm":
         node = next((n for n in res["node_types"] if n["id"] == "farm_field"), None)
         if node and not node["infinite"]:
-            return (f"Provides a finite food source for workers: a farm field holds {node['amount']} {node['resource']} "
-                    "and is gone when exhausted.")
+            return (f"Provides a finite food source for workers: a farm field holds {node['amount']} {node['resource']}. "
+                    + _reseed_text(b))
     return b["description"]
+
+
+def _reseed_text(farm: dict) -> str:
+    """Farm Auto-Reseed (Otomatik Ekim, PlayerState.AutoReseedFarms / ResourceNode.Deplete): one toggle per player."""
+    return ("Farm Auto-Reseed (Turkish: Otomatik Ekim) is a toggle button on any finished Farm or Windmill, off at "
+            "the start. When Auto-Reseed is ON, an exhausted farm is re-sown in place automatically for the farm cost "
+            f"({_cost(farm['cost'])} per reseed) if the player has it. When it is OFF, or that cost cannot be paid, "
+            "the exhausted farm is gone and must be built again. Only the player switches Auto-Reseed; the AI "
+            "Commander cannot.")
 
 
 def _defence_text(buildings, units) -> str:
@@ -168,7 +229,8 @@ def build_docs(data_dir: Path) -> dict[str, str]:
             o["name"] for o in units if u["armor_class"] in o["strengths"] or u["id"] in o["strengths"]
         )
         body = (
-            f"{u['name']} is an {_age(u['age'])} {u['armor_class']} unit trained at the {names[u['trained_at']]}. "
+            f"{_named(u['id'], u['name'])} is an {_age(u['age'])} {u['armor_class']} unit trained at the "
+            f"{_with_tr(u['trained_at'], names[u['trained_at']])}. "
             f"{u['description']}\n"
             f"Cost: {_cost(u['cost'])}. Population: {u['pop']}. Train time: {u['train_time']} s.\n"
             f"Stats: {u['hp']} HP, {u['damage']} damage, {u['armor']} armor, speed {u['speed']}, "
@@ -179,28 +241,34 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         )
         if u["age"] > 1:
             body += f"\nRequirement: {_age(u['age'])} must be researched first (it cannot be trained before that)."
-        docs[f"unit_{u['id']}"] = _doc(f"unit_{u['id']}", "unit", u["name"], body)
+        docs[f"unit_{u['id']}"] = _doc(f"unit_{u['id']}", "unit", _title(u["id"], u["name"]), body)
 
     for b in buildings:
         body = (
-            f"{b['name']}{' (in the game: Mosque, Turkish Cami)' if b['id'] == 'church' else ''} is an "
-            f"{_age(b['age'])} building. {_describe(b, res)}\n"
-            f"Cost: {_cost(b['cost'])}. HP: {b['hp']}. Build time: {b['build_time']} s.\n"
+            f"{_named(b['id'], b['name'])}{' (in the game: the Mosque)' if b['id'] == 'church' else ''} is "
+            + (f"the starting building every player has from Age I (a new one can be built from {_age(b['age'])}). "
+               if b.get("starter") else f"an {_age(b['age'])} building. ")
+            + f"{_describe(b, res)}\n"
+            f"Build cost: {_cost(b['cost'])}. HP: {b['hp']}. Build time: {b['build_time']} s.\n"
             f"Population bonus: +{b['pop_bonus']}.\n"
             f"Requires: {_join(names[r] for r in b['requires'])}.\n"
             f"Trains: {_join(names[t] for t in b['trains'])}.\n"
             f"Researches: {_join(names[t] for t in b['researches'])}.\n"
             f"Resource drop-off: {_join(b['dropoff'])}."
         )
-        if b["age"] > 1:
+        if b["age"] > 1 and b.get("starter"):
+            body += (f"\nEvery player starts the match with one {b['name']} already standing, and that starting "
+                     f"{b['name']} works from Age I (it is not illegal and needs no age). Only building a NEW, "
+                     f"additional {b['name']} needs {_age(b['age'])} or later.")
+        elif b["age"] > 1:
             body += f"\nAge requirement: it can only be built in {_age(b['age'])} or later."
         if b.get("build_limit"):
             body += f"\nBuild limit: at most {b['build_limit']} per player."
         if b["id"] == "church":
             h = _mosque_heal()
-            body += (f"\nIn the game this building is the Mosque (Turkish: Cami). Area heal ability (Şifa Duası, hotkey Q): "
-                     f"costs {h['GoldCost']} gold, heals every friendly living unit inside a {h['RadiusMeters']} m circle "
-                     f"chosen by the player for a total of +{h['TotalHealAmount']} HP over {h['DurationSeconds']} s, then "
+            body += (f"\nBuild cost and ability cost are different: building the Mosque (Cami) costs {_cost(b['cost'])}; "
+                     f"its Area Heal ability (Şifa Duası, hotkey Q) costs {h['GoldCost']} gold per cast and heals every friendly living unit inside a {h['RadiusMeters']} m circle "
+                     f"chosen by the player (its center at most {h['MaxCastRangeMeters']} m from the Mosque) for a total of +{h['TotalHealAmount']} HP over {h['DurationSeconds']} s, then "
                      f"has a {h['CooldownSeconds']} s cooldown. The Mosque must be finished; it is cast by the player "
                      "(the AI Commander has no heal action).")
         atk = b.get("attack") or {}
@@ -211,7 +279,18 @@ def build_docs(data_dir: Path) -> dict[str, str]:
                 f"(about {atk['damage'] / atk['interval']:.1f} damage per second). It ignores animals"
                 + ("." if atk.get("vs_building") else " and does not shoot buildings.")
             )
-        docs[f"building_{b['id']}"] = _doc(f"building_{b['id']}", "building", b["name"], body)
+        if b["id"] == "market":
+            body += ("\nTrading resources needs the player's OWN finished Market: without one, build a Market first "
+                     "(see the Market trade rule).")
+        if b["id"] == "windmill":
+            body += "\n" + _reseed_text(next(x for x in buildings if x["id"] == "farm"))
+        if b["id"] == "wonder":
+            secs = cfg["match"]["wonder_victory_seconds"]
+            body += (f"\nWonder victory: when the Wonder is finished a {secs} second countdown starts; if the Wonder "
+                     f"is still standing after {secs} seconds, its owner wins the match. Destroying it cancels the "
+                     f"countdown (see the victory rule).\nTürkçe: Harika bitince {secs} saniyelik geri sayım başlar; "
+                     f"Harika {secs} saniye ayakta kalırsa sahibi maçı kazanır. Harika yıkılırsa geri sayım iptal olur.")
+        docs[f"building_{b['id']}"] = _doc(f"building_{b['id']}", "building", _title(b["id"], b["name"]), body)
 
     for t in techs:
         eff = [_effect(e, names) for e in t["effects"]]
@@ -219,14 +298,24 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         age = _age(t["requires_age"])
         where = names[t["researched_at"]]
         body = (
-            f"{t['name']} is a technology researched at the {where}. {t['description']}\n"
+            f"{_named(t['id'], t['name'])} is a technology that can be researched at the {where}"
+            + (f" (Turkish: {names_tr.locative(_tr(t['researched_at']))} araştırılır)" if _tr(t['researched_at']) else "")
+            + f". {t['description']}\n"
             f"Cost: {_cost(t['cost'])}. Research time: {t['time']} s.\n"
             f"Prerequisite and requirements: {_join(prereq)}. Requires {age} (age {t['requires_age']}).\n"
             f"Unlock condition: have {_join(prereq) if prereq else 'no extra building or tech'} "
             f"and be in {age} or later, then research at the {where}.\n"
             f"Effect: {'; '.join(eff)}."
         )
-        docs[f"tech_{t['id']}"] = _doc(f"tech_{t['id']}", "tech", t["name"], body)
+        # one unambiguous line per tech: which building researches it and which age it needs, English and Turkish
+        tr_where = _tr(t["researched_at"])
+        tr_age = f"Çağ {ROMAN.get(t['requires_age'], t['requires_age'])}"
+        body += (f"\nResearched at (building): {where}" + (f" (Turkish: {tr_where})" if tr_where else "")
+                 + f"; required age: {age} ({tr_age}).")
+        if _tr(t["id"]) and tr_where:
+            body += (f"\nTürkçe: {_tr(t['id'])} {names_tr.locative(tr_where)} araştırılır; {tr_age} gerekir. "
+                     f"Maliyet: {_cost_tr(t['cost'])}.")
+        docs[f"tech_{t['id']}"] = _doc(f"tech_{t['id']}", "tech", _title(t["id"], t["name"]), body)
 
     mult = combat["multipliers"]
     lines = []
@@ -263,7 +352,8 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"Resource nodes:\n{nodes}\n"
         f"Population cap: {pop_text}; the maximum "
         f"population is {m['max_population']}. To get more population, build Houses ({_cost(house['cost'])}) before the "
-        "cap blocks training. Units that use more than 1 population: "
+        "cap blocks training. Population full (nüfus dolu): build a House (Ev, +" + str(house["pop_bonus"]) + " each); "
+        "never kill or delete your own units to make room. Units that use more than 1 population: "
         + _join(f"{u['name']} {u['pop']}" for u in units if u["pop"] > 1) + ".\n"
         f"Production queues hold up to {m['queue_max_items']} items."))
 
@@ -328,7 +418,9 @@ def build_docs(data_dir: Path) -> dict[str, str]:
                      f"in {_age(t['requires_age'])}; costs {_cost(t['cost'])}, takes {t['time']} s, needs {need}.")
     for n in range(1, max_age + 1):
         un = [u["name"] for u in units if int(u["age"]) == n]
-        bn = [b["name"] + (" (Cami)" if b["id"] == "church" else "") for b in buildings if int(b["age"]) == n]
+        bn = [b["name"] + (" (Cami)" if b["id"] == "church" else "")
+              + (" (a new one; the starting one works from Age I)" if b.get("starter") else "")
+              for b in buildings if int(b["age"]) == n]
         tn = [t["name"] for t in techs if int(t["requires_age"]) == n and t not in age_techs]
         per_age.append(f"- {_age(n)}: units {_join(un)}; buildings {_join(bn)}; technologies {_join(tn)}.")
     tc = next((b for b in buildings if b["id"] == "town_center"), None)
@@ -339,6 +431,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
                    "and units get stronger base stats per age.\n")
     docs["rule_ages"] = _doc("rule_ages", "rule",
                              "Ages and advancing (Çağ atlama: Çağ I, Çağ II, Çağ III, Çağ IV)", (
+        "How advancing ages works (Turkish: çağ atlama sistemi, çağ nasıl atlanır). "
         f"The game has {max_age} ages: " + ", ".join(f"{_age(n)} ({AGE_ERA.get(n, '')})" for n in range(1, max_age + 1))
         + ". Everyone starts in Age I. Ages go up one at a time, only by researching the next age technology at the "
         f"Town Center; there is no other way to change age and nothing after {_age(max_age)}.\n"
@@ -349,11 +442,20 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "while the army holds; advancing too early with no army leaves the base open to a rush."))
 
     market = next(b for b in buildings if b["id"] == "market")
+    mk = _market()
+    n = mk["StandardBundleAmount"]
+    guild = [(t, e["value"]) for t in techs for e in t["effects"] if e["type"] == "market_fee_discount"]
     docs["rule_market"] = _doc("rule_market", "rule", "Market trade (Pazar, takas, alım satım)", (
-        "A finished Market lets the player trade food, wood and stone against gold, in bundles of 100. "
-        "Buy: pay gold, get 100 of the resource (starts at 120 gold). Sell: give 100 of the resource, get gold "
-        "(starts at 80 gold). Every buy raises that resource's prices by 5 and every sell lowers them by 5 "
-        "(buy price stays between 50 and 250, sell price between 25 and 200), so trading a lot gets expensive. "
+        # first sentence = the prices (search.focus always keeps it), then the own-Market requirement
+        f"Market prices (Pazar fiyatları): buying {n} food, wood or stone starts at {mk['buyPrice']} gold and selling "
+        f"{n} starts at {mk['sellPrice']} gold; every buy raises that resource's buy and sell price by "
+        f"{mk['PriceShiftStep']} and every sell lowers both by {mk['PriceShiftStep']} (buy price {mk['MinBuyPrice']}-"
+        f"{mk['MaxBuyPrice']}, sell price {mk['MinSellPrice']}-{mk['MaxSellPrice']}), so trading a lot gets expensive. "
+        "Trading needs the player's OWN finished Market (Pazar): with no Market of your own (or only one under "
+        f"construction) there is no trade at all; build a Market first ({_cost(market['cost'])}). "
+        f"Trades are in bundles of {n}: buy = pay gold, get {n} of the resource; sell = give {n}, get gold. "
+        + "".join(f"{t['name']} ({_tr(t['id']) or t['name']}) makes every trade {v:g} gold better (buy cheaper, sell "
+                  "higher). " for t, v in guild) +
         "Gold itself cannot be bought or sold, and one resource cannot be swapped directly for another (food to "
         "stone is two trades: sell food for gold, then buy stone with gold).\n"
         f"The Market ({_cost(market['cost'])}, {_age(market['age'])}"
@@ -374,12 +476,27 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Walls, gates and Town Centers are placed by the player; the AI Commander cannot build them (its BUILD "
         "action covers the other buildings)."))
 
-    docs["rule_victory"] = _doc("rule_victory", "rule", "Victory and defeat", (
-        "A player wins when the enemy Town Center is destroyed. A player can also surrender "
-        f"(surrender enabled: {str(m['surrender_enabled']).lower()}). Wonder victory: when a player's Wonder "
-        f"finishes, a {m['wonder_victory_seconds']} second countdown starts; if the Wonder survives the countdown, "
-        "that player wins. Destroying the Wonder cancels the countdown. A disconnected player has a "
-        f"{m['disconnect_grace_seconds']} second grace period to reconnect. Protect your Town Center."))
+    # victory conditions as MatchController.cs / MatchRules.cs / WonderCountdown.cs judge them (host side)
+    wsec, grace = m["wonder_victory_seconds"], m["disconnect_grace_seconds"]
+    surrender = ("A player can surrender at any time from the in-game menu (Esc, Surrender); the opponent then "
+                 "wins." if m["surrender_enabled"] else "Surrender is disabled in this match setup.")
+    docs["rule_victory"] = _doc("rule_victory", "rule",
+                                "Victory and defeat: how to win (Zafer, yenilgi, nasıl kazanılır, Harika, teslim olmak)", (
+        "How to win (nasıl kazanılır) - there are four ways a match ends:\n"
+        "1. Town Center destroyed: a player whose Town Center (Şehir Merkezi) is destroyed loses, and the other "
+        "player wins. If both Town Centers fall at the same time the match is a draw. Protect your Town Center.\n"
+        f"2. Wonder victory: build a Wonder (Harika, Age IV). When it is finished a {wsec} second countdown starts; "
+        f"if the Wonder is still standing after {wsec} seconds, its owner wins. Destroying the Wonder cancels the "
+        "countdown.\n"
+        f"3. Surrender: {surrender}\n"
+        "4. Opponent leaves: if the other player leaves the match, the player who stays wins by forfeit. A "
+        f"disconnected player has a {grace} second grace period to reconnect.\n"
+        "Türkçe: Rakibin Şehir Merkezi'ni yıkarsan kazanırsın; kendi Şehir Merkezin yıkılırsa kaybedersin (ikisi "
+        f"birden yıkılırsa berabere). Harika (Çağ IV) bitince {wsec} saniyelik geri sayım başlar; Harika {wsec} "
+        "saniye ayakta kalırsa maçı kazanırsın, Harika yıkılırsa geri sayım iptal olur. "
+        + ("Oyun menüsünden (Esc) teslim olabilirsin; teslim olan kaybeder. " if m["surrender_enabled"] else "")
+        + f"Rakip oyundan ayrılırsa kalan oyuncu kazanır; bağlantısı kopan oyuncunun geri dönmek için {grace} "
+        "saniyesi vardır."))
 
     # Static (not from GameData): what the AI Commander itself is, so "Laya nedir?", "sen kimsin?",
     # "hangi modeli kullanıyorsun?" and "nasıl karar veriyorsun?" get a correct, short answer.

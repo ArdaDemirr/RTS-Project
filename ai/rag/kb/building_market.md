@@ -1,12 +1,14 @@
 ---
 source_id: building_market
 type: building
-title: Market
+title: Market (Pazar, Çarşı)
 ---
-Market is an Age 1 building. Pazar Yeri: Kaynak takasi ve temel ekonomik/toplayici arastirmalarin yapildigi ticaret merkezi.
-Cost: 100 wood. HP: 2000. Build time: 15 s.
+Market (Turkish: Pazar) is an Age I building. Market for dynamic resource trading, hunting and settler survival technologies, and Guilds.
+Build cost: 125 wood. HP: 1400. Build time: 30 s.
 Population bonus: +0.
 Requires: none.
 Trains: none.
-Researches: Hunting Dogs, Steel Traps, Gang Saw, Log Flume, Placer Mines, Amalgamation, Stone Chisels, Blast Mining, Great Coat, Blunderbuss.
+Researches: Hunting Dogs, Steel Traps, Great Coat, Blunderbuss, Guilds.
 Resource drop-off: none.
+Build limit: at most 1 per player.
+Trading resources needs the player's OWN finished Market: without one, build a Market first (see the Market trade rule).
