@@ -338,30 +338,36 @@ namespace Emberfront.Gameplay.Map
             float mapSizeX, float mapSizeZ, float margin, MapSpawnLayout mode,
             int variantRoll, bool swapPlayers, out Rect zoneP1, out Rect zoneP2)
         {
-            // Outer-mid corner pockets for diagonals (14%..30% and 70%..86%: keeps bases away from dead center while preserving back-base room)
-            float diagLowX  = Mathf.Max(margin, mapSizeX * 0.14f);
-            float diagSpanX = Mathf.Max(20f, mapSizeX * 0.30f - diagLowX);
-            float diagHighX = mapSizeX - diagLowX - diagSpanX;
-            float diagLowZ  = Mathf.Max(margin, mapSizeZ * 0.14f);
-            float diagSpanZ = Mathf.Max(20f, mapSizeZ * 0.30f - diagLowZ);
-            float diagHighZ = mapSizeZ - diagLowZ - diagSpanZ;
+            // Exact 40% (outer corner) / 60% (center line) quadrant placement with small organic jitter (±3.5% of map):
+            // Quadrant spans 0..50% (or 50%..100%), so 40% from outer border = 0.40 * 0.50 = 20% (and 80% on opposite side).
+            float jitterX = mapSizeX * 0.035f;
+            float jitterZ = mapSizeZ * 0.035f;
 
-            Rect qTopLeft     = new Rect(diagLowX,  diagHighZ, diagSpanX, diagSpanZ);
-            Rect qTopRight    = new Rect(diagHighX, diagHighZ, diagSpanX, diagSpanZ);
-            Rect qBottomLeft  = new Rect(diagLowX,  diagLowZ,  diagSpanX, diagSpanZ);
-            Rect qBottomRight = new Rect(diagHighX, diagLowZ,  diagSpanX, diagSpanZ);
+            float diagLowX  = Mathf.Max(margin, mapSizeX * 0.20f - jitterX);
+            float diagHighX = Mathf.Min(mapSizeX - margin, mapSizeX * 0.80f + jitterX) - (jitterX * 2f);
+            float diagLowZ  = Mathf.Max(margin, mapSizeZ * 0.20f - jitterZ);
+            float diagHighZ = Mathf.Min(mapSizeZ - margin, mapSizeZ * 0.80f + jitterZ) - (jitterZ * 2f);
 
-            // Same-side neighbor boxes: moderately inward (18%..31% or 69%..82%) so bases stay well outside map center
-            // without leaving excessive dead space behind them, while pushed near opposite corners on the split axis.
-            float leftInMinX  = mapSizeX * 0.18f, leftInW  = mapSizeX * 0.13f; // 18%..31% X
-            float rightInMinX = mapSizeX * 0.69f, rightInW = mapSizeX * 0.13f; // 69%..82% X
-            float botInMinZ   = mapSizeZ * 0.18f, botInH   = mapSizeZ * 0.13f; // 18%..31% Z
-            float topInMinZ   = mapSizeZ * 0.69f, topInH   = mapSizeZ * 0.13f; // 69%..82% Z
+            Rect qTopLeft     = new Rect(diagLowX,  diagHighZ, jitterX * 2f, jitterZ * 2f);
+            Rect qTopRight    = new Rect(diagHighX, diagHighZ, jitterX * 2f, jitterZ * 2f);
+            Rect qBottomLeft  = new Rect(diagLowX,  diagLowZ,  jitterX * 2f, jitterZ * 2f);
+            Rect qBottomRight = new Rect(diagHighX, diagLowZ,  jitterX * 2f, jitterZ * 2f);
 
-            float cornerLowX  = Mathf.Max(margin, mapSizeX * 0.15f), cornerSpanX = mapSizeX * 0.15f; // 15%..30% X
-            float cornerHighX = mapSizeX - cornerLowX - cornerSpanX;                                  // 70%..85% X
-            float cornerLowZ  = Mathf.Max(margin, mapSizeZ * 0.15f), cornerSpanZ = mapSizeZ * 0.15f; // 15%..30% Z
-            float cornerHighZ = mapSizeZ - cornerLowZ - cornerSpanZ;                                  // 70%..85% Z
+            // Same-side neighbor boxes:
+            // - Split axis (facing the other TC): 40% from outer border / 60% toward the other TC (20% ± 3% vs 80% ± 3%)
+            // - Shared axis: quadrant midpoint shifted slightly inward (26% ± 3% vs 74% ± 3%) so the opposite half stays balanced
+            float sJitterX = mapSizeX * 0.03f;
+            float sJitterZ = mapSizeZ * 0.03f;
+
+            float leftInMinX  = mapSizeX * 0.26f - sJitterX, leftInW  = sJitterX * 2f; // 23%..29% X
+            float rightInMinX = mapSizeX * 0.74f - sJitterX, rightInW = sJitterX * 2f; // 71%..77% X
+            float botInMinZ   = mapSizeZ * 0.26f - sJitterZ, botInH   = sJitterZ * 2f; // 23%..29% Z
+            float topInMinZ   = mapSizeZ * 0.74f - sJitterZ, topInH   = sJitterZ * 2f; // 71%..77% Z
+
+            float cornerLowX  = Mathf.Max(margin, mapSizeX * 0.20f - sJitterX), cornerSpanX = sJitterX * 2f; // 17%..23% X
+            float cornerHighX = Mathf.Min(mapSizeX - margin, mapSizeX * 0.80f + sJitterX) - cornerSpanX;     // 77%..83% X
+            float cornerLowZ  = Mathf.Max(margin, mapSizeZ * 0.20f - sJitterZ), cornerSpanZ = sJitterZ * 2f; // 17%..23% Z
+            float cornerHighZ = Mathf.Min(mapSizeZ - margin, mapSizeZ * 0.80f + sJitterZ) - cornerSpanZ;     // 77%..83% Z
 
             int resolvedVariant;
             switch (mode)
