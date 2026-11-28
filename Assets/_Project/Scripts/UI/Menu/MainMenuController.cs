@@ -23,9 +23,11 @@ namespace Emberfront.UI.Menu
         bool _launching;
         Page _page;
         Sprite _bgSprite, _vignetteSprite;   // fallback procedural sprites if Resources textures missing
+        Material _titleMat;
 
         void OnDestroy()
         {
+            if (_titleMat != null) Destroy(_titleMat);
             foreach (var sp in new[] { _bgSprite, _vignetteSprite })
             {
                 if (sp == null) continue;
@@ -52,12 +54,13 @@ namespace Emberfront.UI.Menu
             var canvas = MenuUi.CreateCanvas("MainMenuCanvas", 10, transform);
             var root = canvas.transform;
 
-            // background: Thomas Cole - The Course of Empire: Destruction (1836), full-bleed envelope fit
+            // background: Thomas Cole - The Course of Empire: Destruction (1836), top-pinned so the statue & shield are never cut off
             var bgTex = Resources.Load<Texture2D>("UI/MainMenuBg");
             if (bgTex != null)
             {
-                var bgRt = MenuUi.Rect("Background", root, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                var bgRt = MenuUi.Rect("Background", root, new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
                 MenuUi.Stretch(bgRt);
+                bgRt.pivot = new Vector2(0.5f, 1f);
                 var raw = bgRt.gameObject.AddComponent<RawImage>();
                 raw.texture = bgTex;
                 raw.color = Color.white;
@@ -92,20 +95,33 @@ namespace Emberfront.UI.Menu
             // Left-aligned layout (x = 490 on 1920x1080) leaving the statue & burning city on the right unobstructed
             const float leftColumnX = 490f;
 
-            // title: WAR OF TOYS in our UI crimson red with dark outline & shadow
-            var uiCrimson = new Color(0.68f, 0.13f, 0.12f, 1f);
-            var title = MenuUi.Text(root, "Title", "WAR OF TOYS", 96f, uiCrimson, TextAlignmentOptions.Center, true);
+            // title: WAR OF TOYS in our UI crimson red with thick black SDF border + deep drop shadow
+            var title = MenuUi.Text(root, "Title", "WAR OF TOYS", 98f, Color.white, TextAlignmentOptions.Center, true);
+            title.enableVertexGradient = true;
+            title.colorGradient = new VertexGradient(
+                new Color(0.86f, 0.19f, 0.16f, 1f), new Color(0.86f, 0.19f, 0.16f, 1f),
+                new Color(0.48f, 0.06f, 0.06f, 1f), new Color(0.48f, 0.06f, 0.06f, 1f));
             var trt = title.rectTransform;
             trt.anchorMin = trt.anchorMax = new Vector2(0f, 1f);
             trt.pivot = new Vector2(0.5f, 1f);
-            trt.anchoredPosition = new Vector2(leftColumnX, -150f);
-            trt.sizeDelta = new Vector2(840f, 130f);
-            title.characterSpacing = 6f;
-            title.outlineWidth = 0.24f;
-            title.outlineColor = new Color32(18, 6, 6, 245);
-            var shadow = title.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
-            shadow.effectDistance = new Vector2(4f, -4f);
+            trt.anchoredPosition = new Vector2(leftColumnX, -145f);
+            trt.sizeDelta = new Vector2(860f, 132f);
+            title.characterSpacing = 7f;
+            if (title.fontSharedMaterial != null)
+            {
+                _titleMat = new Material(title.fontSharedMaterial);
+                _titleMat.EnableKeyword("OUTLINE_ON");
+                _titleMat.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0.04f, 0.02f, 0.02f, 1f));
+                _titleMat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.24f);
+                _titleMat.SetFloat(ShaderUtilities.ID_FaceDilate, 0.08f);
+                _titleMat.EnableKeyword("UNDERLAY_ON");
+                _titleMat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.88f));
+                _titleMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.65f);
+                _titleMat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.75f);
+                _titleMat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.35f);
+                _titleMat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.22f);
+                title.fontMaterial = _titleMat;
+            }
 
             // main buttons card (directly below WAR OF TOYS on the left)
             _mainCard = MenuUi.Card("MainCard", root, new Vector2(440f, 420f), new Vector2(leftColumnX, -75f));
