@@ -74,7 +74,7 @@ namespace Emberfront.Tests.EditMode
                 var alpha = td.GetAlphamaps(0, 0, 128, 128);
                 int p1Ax = Mathf.RoundToInt((p1.x / 384f) * 127f);
                 int p1Az = Mathf.RoundToInt((p1.z / 384f) * 127f);
-                Assert.Greater(alpha[p1Az, p1Ax, 0], 0.5f, "Existing base terrain layer must be preserved at base");
+                Assert.Greater(alpha[p1Az, p1Ax, 0] + alpha[p1Az, p1Ax, 6], 0.75f, "Default 25% clover_grass + 75% sandy_grass base must be preserved");
 
                 float maxRock = 0f, maxSnow = 0f;
                 for (int z = 0; z < 128; z += 2)

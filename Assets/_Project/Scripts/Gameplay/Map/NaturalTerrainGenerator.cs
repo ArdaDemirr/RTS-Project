@@ -327,25 +327,16 @@ namespace Emberfront.Gameplay.Map
                     float nx = ax / (float)(aRes - 1);
                     float wx = nx * sizeX;
 
-                    // Preserve ALL existing terrain layers verbatim so Arda's handcrafted base ground is untouched!
-                    for (int l = 0; l < numLayers; l++) w[l] = alpha[az, ax, l];
+                    // Start with Arda's exact default terrain blend (25% clover_grass [0] + 75% sandy grass [6])
+                    // This preserves his exact default grass look 100% while cleanly erasing the old circular test-brush marks.
+                    for (int l = 0; l < numLayers; l++) w[l] = 0f;
+                    w[LayerClover] = 0.25f;
+                    if (numLayers > LayerSandyGrass) w[LayerSandyGrass] = 0.75f;
+                    else w[LayerClover] = 1f;
 
                     float slope = td.GetSteepness(nx, nz);
                     float h = td.GetInterpolatedHeight(nx, nz);
                     float meadowNoise = Mathf.PerlinNoise(wx * 0.022f + ox1, wz * 0.022f + oz1);
-
-                    // Softly heal only the harsh old test-brush circles (where a single non-grass test layer > 0.65 on flat ground)
-                    float nonGrassSum = 0f;
-                    for (int l = 2; l < numLayers; l++) nonGrassSum += w[l];
-                    bool modified = false;
-                    if (nonGrassSum > 0.62f && slope < 3.5f && h < MountainImpassableThresholdMeters)
-                    {
-                        float heal = Smoothstep((nonGrassSum - 0.62f) / 0.30f) * 0.72f;
-                        for (int l = 2; l < numLayers; l++) w[l] *= (1f - heal);
-                        w[LayerClover] += heal * Mathf.Lerp(0.55f, 0.80f, meadowNoise);
-                        w[LayerGrass]  += heal * Mathf.Lerp(0.45f, 0.20f, meadowNoise);
-                        modified = true;
-                    }
 
                     // Domain-warped coordinates for painterly brushed terrain patches (never round circles!)
                     float dwX = wx + (Mathf.PerlinNoise(wx * 0.018f + ox2, wz * 0.018f + oz2) - 0.5f) * 34f;
@@ -356,32 +347,23 @@ namespace Emberfront.Gameplay.Map
                     float mudBrush   = Mathf.PerlinNoise(dwX * 0.020f + ox2, dwZ * 0.020f + oz1);
                     float detail     = Mathf.PerlinNoise(wx * 0.055f + ox3, wz * 0.055f + oz2);
 
-                    // 1. Selective organic brushed bald/dry/steppe clearings on top of the preserved base
+                    // 1. Selective organic brushed bald/dry/sand/mud clearings on top of the exact default base
                     if (h < MountainImpassableThresholdMeters)
                     {
                         if (numLayers > LayerDry && dryBrush > 0.62f)
                         {
                             float dt = Smoothstep((dryBrush - 0.62f) / 0.22f);
-                            w[LayerDry] += dt * (0.65f + detail * 0.35f);
-                            modified = true;
+                            w[LayerDry] += dt * (0.75f + detail * 0.35f);
                         }
-                        if (numLayers > LayerSandyGrass && sandBrush > 0.64f)
+                        if (numLayers > LayerSand && sandBrush > 0.70f)
                         {
-                            float st = Smoothstep((sandBrush - 0.64f) / 0.20f);
-                            w[LayerSandyGrass] += st * (0.70f + detail * 0.30f);
-                            modified = true;
+                            float sd = Smoothstep((sandBrush - 0.70f) / 0.18f);
+                            w[LayerSand] += sd * (0.85f + detail * 0.25f);
                         }
-                        if (numLayers > LayerSand && sandBrush > 0.74f)
+                        if (numLayers > LayerMud && mudBrush > 0.72f && dryBrush > 0.54f)
                         {
-                            float sd = Smoothstep((sandBrush - 0.74f) / 0.16f);
-                            w[LayerSand] += sd * (0.75f + detail * 0.25f);
-                            modified = true;
-                        }
-                        if (numLayers > LayerMud && mudBrush > 0.73f && dryBrush > 0.55f)
-                        {
-                            float mt = Smoothstep((mudBrush - 0.73f) / 0.16f);
-                            w[LayerMud] += mt * 0.45f;
-                            modified = true;
+                            float mt = Smoothstep((mudBrush - 0.72f) / 0.16f);
+                            w[LayerMud] += mt * 0.50f;
                         }
                     }
 
@@ -391,7 +373,6 @@ namespace Emberfront.Gameplay.Map
                         float dep = Smoothstep(((BaseElevationMeters - 0.65f) - h) / 1.9f);
                         if (numLayers > LayerMud) w[LayerMud] += dep * (0.70f + detail * 0.25f);
                         w[LayerGrass] += dep * 0.65f;
-                        modified = true;
                     }
 
                     // 3. Foothills & walkable hills: rocky grass + warm dry ridges
@@ -400,7 +381,6 @@ namespace Emberfront.Gameplay.Map
                         float st = Smoothstep((slope - 4.5f) / 11f);
                         if (numLayers > LayerRockyGrass) w[LayerRockyGrass] += st * 1.55f;
                         if (numLayers > LayerDry) w[LayerDry] += st * 0.45f;
-                        modified = true;
                     }
 
                     // 4. Steep impassable mountain cliffs: weathered rock face
@@ -413,7 +393,6 @@ namespace Emberfront.Gameplay.Map
                             for (int l = 0; l < numLayers; l++) w[l] *= damp;
                             w[LayerRocky] += rockT * 3.0f;
                             if (numLayers > LayerRockyGrass) w[LayerRockyGrass] += rockT * 0.55f;
-                            modified = true;
                         }
                     }
 
@@ -424,7 +403,7 @@ namespace Emberfront.Gameplay.Map
                         float snowHeightT = Smoothstep((h - snowLine) / 5.5f);
                         float slopeStick = Mathf.Clamp01(1f - (slope - 36f) / 30f);
                         float snowW = snowHeightT * (0.45f + 0.55f * slopeStick);
-                        if (snowW > 0.02f) { w[LayerSnow] += snowW * 3.6f; modified = true; }
+                        if (snowW > 0.02f) w[LayerSnow] += snowW * 3.6f;
                     }
 
                     // 6. Domain-warped organic resource footprints (no round circles under mines or forests!)
@@ -445,19 +424,15 @@ namespace Emberfront.Gameplay.Map
                                 {
                                     if (numLayers > LayerRocky) w[LayerRocky] += ft * 1.15f;
                                     if (numLayers > LayerDry) w[LayerDry] += ft * 0.65f;
-                                    modified = true;
                                 }
                                 else if (numLayers > LayerMud)
                                 {
                                     w[LayerMud] += ft * 0.40f;
                                     w[LayerGrass] += ft * 0.50f;
-                                    modified = true;
                                 }
                             }
                         }
                     }
-
-                    if (!modified) continue;
 
                     float sum = 0f;
                     for (int l = 0; l < numLayers; l++) sum += w[l];
