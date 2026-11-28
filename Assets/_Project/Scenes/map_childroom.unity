@@ -2484,7 +2484,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 4672
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 1618733716}
+  m_TargetTexture: {fileID: 246850453}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -22160,6 +22160,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 190907564250860735, guid: 1668770d9cff5a142b3bd4e00e4d7eda, type: 3}
   m_PrefabInstance: {fileID: 246472563}
   m_PrefabAsset: {fileID: 0}
+--- !u!84 &246850453
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 1024
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 1
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 2
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &247227458
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -74260,7 +74297,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 1618733716}
+  m_Texture: {fileID: 246850453}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -113072,8 +113109,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 88e45a45696423d4c9d475a357be5144, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.Map.RTSMapGenerator
-  seed: 459922
-  generateOnStart: 0
+  seed: 0
+  generateOnStart: 1
   targetTerrain: {fileID: 1604122508}
   layoutMode: 0
   mapMargin: 40
@@ -146209,43 +146246,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7516334172395954742, guid: 1cc49b54e0308a64186ab055cfa0e664, type: 3}
   m_PrefabInstance: {fileID: 1616198833}
   m_PrefabAsset: {fileID: 0}
---- !u!84 &1618733716
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 1024
-  m_Height: 1024
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 94
-  m_ColorFormat: 4
-  m_MipMap: 1
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 2
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1001 &1619343217
 PrefabInstance:
   m_ObjectHideFlags: 0
