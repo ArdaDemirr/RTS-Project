@@ -31,6 +31,8 @@ namespace Emberfront.Gameplay.Map
         [Tooltip("0 = Randomized seed every run, or specify integer for reproducible map generation.")]
         [SerializeField] private int seed = 0;
         [SerializeField] private bool generateOnStart = false;
+        [Tooltip("Sculpt AoE4 Mountain Pass ridge (impassable rock/snow mountains with central pass), walkable hills, basins, and overlay textures without wiping base terrain")]
+        [SerializeField] private bool generateMountainPass = true;
         [SerializeField] private Terrain targetTerrain;
 
         [Header("Spawn Layout Strategy")]
@@ -148,12 +150,23 @@ namespace Emberfront.Gameplay.Map
         }
 
         private List<OccupiedZone> _occupiedZones = new List<OccupiedZone>();
+        private readonly List<NaturalTerrainGenerator.FootprintSpec> _terrainFootprints = new List<NaturalTerrainGenerator.FootprintSpec>();
+        private TerrainData _runtimeTerrainData;
 
         private void Awake()
         {
             if (generateOnStart && Application.isPlaying)
             {
                 GenerateMap();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_runtimeTerrainData != null)
+            {
+                Destroy(_runtimeTerrainData);
+                _runtimeTerrainData = null;
             }
         }
 
@@ -293,11 +306,22 @@ namespace Emberfront.Gameplay.Map
             Debug.Log($"[RTSMapGenerator] Generating map with Seed: {activeSeed}, Layout: {layoutMode}");
 
             _occupiedZones.Clear();
+            _terrainFootprints.Clear();
 
             // 1. Calculate Player Spawn Points
             CalculateSpawnPoints(out p1SpawnPoint, out p2SpawnPoint);
             _occupiedZones.Add(new OccupiedZone(p1SpawnPoint, spawnProtectionRadius));
             _occupiedZones.Add(new OccupiedZone(p2SpawnPoint, spawnProtectionRadius));
+
+            // 1b. Sculpt AoE4 Mountain Pass ridge + walkable hills + basins (clones TerrainData at runtime, preserves base terrain layers)
+            TerrainData activeTd = null;
+            if (generateMountainPass)
+            {
+                activeTd = NaturalTerrainGenerator.EnsureWritableTerrainData(targetTerrain, ref _runtimeTerrainData);
+                NaturalTerrainGenerator.SculptMountainPass(targetTerrain, activeTd, activeSeed, p1SpawnPoint, p2SpawnPoint);
+                p1SpawnPoint.y = targetTerrain.SampleHeight(p1SpawnPoint) + targetTerrain.transform.position.y;
+                p2SpawnPoint.y = targetTerrain.SampleHeight(p2SpawnPoint) + targetTerrain.transform.position.y;
+            }
 
             // 2. Create Containers
             GameObject basesRoot = CreateContainer("--- MAP_BASES ---");
@@ -314,6 +338,13 @@ namespace Emberfront.Gameplay.Map
 
             // 5. Spawn Global World Resources
             SpawnWorldResources(worldResRoot.transform);
+
+            // 6. Paint selective overlay textures (rock/snow mountains, hill slopes, basins, bald patches, mine/forest ground)
+            // while preserving the terrain's existing base grass splatmap
+            if (generateMountainPass && activeTd != null)
+            {
+                NaturalTerrainGenerator.PaintOverlayTextures(activeTd, activeSeed, _terrainFootprints);
+            }
 
             Debug.Log("[RTSMapGenerator] Map Generation Completed Successfully!");
         }
@@ -757,7 +788,9 @@ namespace Emberfront.Gameplay.Map
 
                     float normX = rx / mapSizeX;
                     float normZ = rz / mapSizeZ;
-                    if (targetTerrain.terrainData.GetSteepness(normX, normZ) < 25f)
+                    float localH = targetTerrain.SampleHeight(candidate);
+                    if (targetTerrain.terrainData.GetSteepness(normX, normZ) < 20f &&
+                        localH < NaturalTerrainGenerator.MountainImpassableThresholdMeters)
                     {
                         result = candidate;
                         return true;
@@ -773,6 +806,12 @@ namespace Emberfront.Gameplay.Map
         private void SpawnRockCluster(Vector3 center, List<GameObject> pool, int rockCount, float clusterRadius, string clusterName, Transform parent)
         {
             if (pool == null || pool.Count == 0) return;
+            _terrainFootprints.Add(new NaturalTerrainGenerator.FootprintSpec
+            {
+                Center = new Vector2(center.x, center.z),
+                Radius = clusterRadius + 4.5f,
+                IsMine = true
+            });
 
             GameObject clusterRoot = new GameObject(clusterName);
             clusterRoot.transform.SetParent(parent);
@@ -840,6 +879,12 @@ namespace Emberfront.Gameplay.Map
         private void SpawnForestGrove(Vector3 center, int treeCount, float groveRadius, string groveName, Transform parent, int lobes = 2)
         {
             if (treePrefabs == null || treePrefabs.Count == 0) return;
+            _terrainFootprints.Add(new NaturalTerrainGenerator.FootprintSpec
+            {
+                Center = new Vector2(center.x, center.z),
+                Radius = groveRadius * 0.90f,
+                IsMine = false
+            });
 
             GameObject groveRoot = new GameObject(groveName);
             groveRoot.transform.SetParent(parent);
@@ -909,6 +954,8 @@ namespace Emberfront.Gameplay.Map
                     float jx = x + UnityEngine.Random.Range(-jitterMax, jitterMax);
                     float jz = z + UnityEngine.Random.Range(-jitterMax, jitterMax);
                     if (jx < 6f || jx > mapSizeX - 6f || jz < 6f || jz > mapSizeZ - 6f) continue;
+                    if (targetTerrain.terrainData.GetSteepness(jx / mapSizeX, jz / mapSizeZ) > 24f) continue;
+                    if (targetTerrain.SampleHeight(new Vector3(jx, 0f, jz)) >= NaturalTerrainGenerator.MountainImpassableThresholdMeters) continue;
 
                     // Smooth metaball union across all lobes
                     float field = 0f;
