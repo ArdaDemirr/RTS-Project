@@ -1276,43 +1276,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2340195229030944978, guid: 3e636d7aaa6b1bb44a462217e74351d7, type: 3}
   m_PrefabInstance: {fileID: 11782373}
   m_PrefabAsset: {fileID: 0}
---- !u!84 &12279479
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 1024
-  m_Height: 1024
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 94
-  m_ColorFormat: 4
-  m_MipMap: 1
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 2
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1001 &12465302
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2521,7 +2484,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 4672
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 12279479}
+  m_TargetTexture: {fileID: 1548309354}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -74961,7 +74924,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 12279479}
+  m_Texture: {fileID: 1548309354}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -105540,8 +105503,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Emberfront.Gameplay::Emberfront.Gameplay.RTSCameraController
   targetCamera: {fileID: 330585545}
-  panSpeed: 40
-  fastPanMultiplier: 2
+  panSpeed: 44
+  scalePanWithHeight: 1
+  minHeightPanMultiplier: 0.55
+  maxHeightPanMultiplier: 1.65
+  fastPanMultiplier: 1.75
   enableKeyboardPan: 1
   allowWasdPan: 0
   enableKeyboardRotation: 1
@@ -105554,11 +105520,12 @@ MonoBehaviour:
   uiCornerTolerance: 32
   allowOffscreenEdgeScroll: 1
   requireFocusForEdgeScroll: 0
-  zoomSpeed: 4
-  minHeight: 10
-  maxHeight: 45
+  zoomSpeed: 5.5
+  minHeight: 12
+  defaultHeight: 28
+  maxHeight: 54
   coupleZoomPitch: 1
-  zoomedInPitch: 45
+  zoomedInPitch: 42
   zoomedOutPitch: 60
   smoothingSpeed: 14
   clampToMapBounds: 1
@@ -140505,6 +140472,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8675493842237723672, guid: bba80b8549296e94eb33335db632f741, type: 3}
   m_PrefabInstance: {fileID: 1547911507}
   m_PrefabAsset: {fileID: 0}
+--- !u!84 &1548309354
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 1024
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 1
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 2
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &1548322801
 PrefabInstance:
   m_ObjectHideFlags: 0
