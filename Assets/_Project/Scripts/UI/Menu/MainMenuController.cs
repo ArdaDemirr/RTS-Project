@@ -92,8 +92,8 @@ namespace Emberfront.UI.Menu
                 vignette.sprite = _vignetteSprite = MakeVignetteSprite();
             }
 
-            // Left-aligned layout (x = 490 on 1920x1080) leaving the statue & burning city on the right unobstructed
-            const float leftColumnX = 490f;
+            // Left-center open sky pocket (33% from left) so title & menu sit cleanly between the left temple and the mountain/statue
+            const float columnAnchorX = 0.33f;
 
             // title: WAR OF TOYS in our UI crimson red with thick black SDF border + deep drop shadow
             var title = MenuUi.Text(root, "Title", "WAR OF TOYS", 98f, Color.white, TextAlignmentOptions.Center, true);
@@ -102,9 +102,9 @@ namespace Emberfront.UI.Menu
                 new Color(0.86f, 0.19f, 0.16f, 1f), new Color(0.86f, 0.19f, 0.16f, 1f),
                 new Color(0.48f, 0.06f, 0.06f, 1f), new Color(0.48f, 0.06f, 0.06f, 1f));
             var trt = title.rectTransform;
-            trt.anchorMin = trt.anchorMax = new Vector2(0f, 1f);
+            trt.anchorMin = trt.anchorMax = new Vector2(columnAnchorX, 1f);
             trt.pivot = new Vector2(0.5f, 1f);
-            trt.anchoredPosition = new Vector2(leftColumnX, -145f);
+            trt.anchoredPosition = new Vector2(0f, -145f);
             trt.sizeDelta = new Vector2(860f, 132f);
             title.characterSpacing = 7f;
             if (title.fontSharedMaterial != null)
@@ -123,9 +123,9 @@ namespace Emberfront.UI.Menu
                 title.fontMaterial = _titleMat;
             }
 
-            // main buttons card (directly below WAR OF TOYS on the left)
-            _mainCard = MenuUi.Card("MainCard", root, new Vector2(440f, 420f), new Vector2(leftColumnX, -75f));
-            _mainCard.anchorMin = _mainCard.anchorMax = new Vector2(0f, 0.5f);
+            // main buttons card (directly below WAR OF TOYS in the open sky pocket)
+            _mainCard = MenuUi.Card("MainCard", root, new Vector2(440f, 420f), new Vector2(0f, -75f));
+            _mainCard.anchorMin = _mainCard.anchorMax = new Vector2(columnAnchorX, 0.5f);
             float y = 152f;
             const float step = 76f;
             var size = new Vector2(340f, 58f);
@@ -136,8 +136,8 @@ namespace Emberfront.UI.Menu
             MenuUi.Button(_mainCard, "QuitBtn", "Çıkış", new Vector2(0f, y), size, MenuUi.Quit, null, 22f);
 
             // room page (host / join)
-            _roomCard = MenuUi.Card("RoomCard", root, new Vector2(560f, 340f), new Vector2(leftColumnX, -75f));
-            _roomCard.anchorMin = _roomCard.anchorMax = new Vector2(0f, 0.5f);
+            _roomCard = MenuUi.Card("RoomCard", root, new Vector2(560f, 340f), new Vector2(0f, -75f));
+            _roomCard.anchorMin = _roomCard.anchorMax = new Vector2(columnAnchorX, 0.5f);
             var header = MenuUi.Header(_roomCard);
             _roomTitle = MenuUi.StretchText(header, "Title", "ODA KUR", 30f, MenuUi.Gold, TextAlignmentOptions.Center, true);
             _roomHint = MenuUi.Text(_roomCard, "Hint", "", 18f, MenuUi.Parchment, TextAlignmentOptions.Center);
@@ -151,8 +151,8 @@ namespace Emberfront.UI.Menu
 
             // settings page
             _settingsCard = VolumeSettingsPanel.Build(root, () => Show(Page.Main));
-            _settingsCard.anchorMin = _settingsCard.anchorMax = new Vector2(0f, 0.5f);
-            _settingsCard.anchoredPosition = new Vector2(leftColumnX, -75f);
+            _settingsCard.anchorMin = _settingsCard.anchorMax = new Vector2(columnAnchorX, 0.5f);
+            _settingsCard.anchoredPosition = new Vector2(0f, -75f);
 
             // status line (connection errors from NetworkBootstrap, "Bağlanılıyor...")
             _status = MenuUi.Text(root, "Status", "", 20f, MenuUi.Parchment, TextAlignmentOptions.Center, true);
