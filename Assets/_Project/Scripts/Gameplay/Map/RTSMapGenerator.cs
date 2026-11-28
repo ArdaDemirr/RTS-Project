@@ -338,27 +338,30 @@ namespace Emberfront.Gameplay.Map
             float mapSizeX, float mapSizeZ, float margin, MapSpawnLayout mode,
             int variantRoll, bool swapPlayers, out Rect zoneP1, out Rect zoneP2)
         {
-            float halfX = mapSizeX * 0.5f;
-            float halfZ = mapSizeZ * 0.5f;
-            float innerPad = 28f;
+            // Outer-mid corner pockets for diagonals (14%..30% and 70%..86%: keeps bases away from dead center while preserving back-base room)
+            float diagLowX  = Mathf.Max(margin, mapSizeX * 0.14f);
+            float diagSpanX = Mathf.Max(20f, mapSizeX * 0.30f - diagLowX);
+            float diagHighX = mapSizeX - diagLowX - diagSpanX;
+            float diagLowZ  = Mathf.Max(margin, mapSizeZ * 0.14f);
+            float diagSpanZ = Mathf.Max(20f, mapSizeZ * 0.30f - diagLowZ);
+            float diagHighZ = mapSizeZ - diagLowZ - diagSpanZ;
 
-            // Classic quadrant boxes (used for diagonals)
-            Rect qTopLeft     = new Rect(margin, halfZ + innerPad, halfX - margin - innerPad, halfZ - margin - innerPad);
-            Rect qTopRight    = new Rect(halfX + innerPad, halfZ + innerPad, halfX - margin - innerPad, halfZ - margin - innerPad);
-            Rect qBottomLeft  = new Rect(margin, margin, halfX - margin - innerPad, halfZ - margin - innerPad);
-            Rect qBottomRight = new Rect(halfX + innerPad, margin, halfX - margin - innerPad, halfZ - margin - innerPad);
+            Rect qTopLeft     = new Rect(diagLowX,  diagHighZ, diagSpanX, diagSpanZ);
+            Rect qTopRight    = new Rect(diagHighX, diagHighZ, diagSpanX, diagSpanZ);
+            Rect qBottomLeft  = new Rect(diagLowX,  diagLowZ,  diagSpanX, diagSpanZ);
+            Rect qBottomRight = new Rect(diagHighX, diagLowZ,  diagSpanX, diagSpanZ);
 
-            // Same-side neighbor boxes: pulled inward toward map center on the shared axis so the opposite half is not empty,
-            // while pushed toward opposite corners on the split axis for strong base separation.
-            float leftInMinX  = mapSizeX * 0.24f, leftInW  = mapSizeX * 0.20f; // 24%..44% X
-            float rightInMinX = mapSizeX * 0.56f, rightInW = mapSizeX * 0.20f; // 56%..76% X
-            float botInMinZ   = mapSizeZ * 0.24f, botInH   = mapSizeZ * 0.20f; // 24%..44% Z
-            float topInMinZ   = mapSizeZ * 0.56f, topInH   = mapSizeZ * 0.20f; // 56%..76% Z
+            // Same-side neighbor boxes: moderately inward (18%..31% or 69%..82%) so bases stay well outside map center
+            // without leaving excessive dead space behind them, while pushed near opposite corners on the split axis.
+            float leftInMinX  = mapSizeX * 0.18f, leftInW  = mapSizeX * 0.13f; // 18%..31% X
+            float rightInMinX = mapSizeX * 0.69f, rightInW = mapSizeX * 0.13f; // 69%..82% X
+            float botInMinZ   = mapSizeZ * 0.18f, botInH   = mapSizeZ * 0.13f; // 18%..31% Z
+            float topInMinZ   = mapSizeZ * 0.69f, topInH   = mapSizeZ * 0.13f; // 69%..82% Z
 
-            float cornerLowX  = margin + 8f, cornerSpanX = mapSizeX * 0.22f;
-            float cornerHighX = mapSizeX - margin - 8f - cornerSpanX;
-            float cornerLowZ  = margin + 8f, cornerSpanZ = mapSizeZ * 0.22f;
-            float cornerHighZ = mapSizeZ - margin - 8f - cornerSpanZ;
+            float cornerLowX  = Mathf.Max(margin, mapSizeX * 0.15f), cornerSpanX = mapSizeX * 0.15f; // 15%..30% X
+            float cornerHighX = mapSizeX - cornerLowX - cornerSpanX;                                  // 70%..85% X
+            float cornerLowZ  = Mathf.Max(margin, mapSizeZ * 0.15f), cornerSpanZ = mapSizeZ * 0.15f; // 15%..30% Z
+            float cornerHighZ = mapSizeZ - cornerLowZ - cornerSpanZ;                                  // 70%..85% Z
 
             int resolvedVariant;
             switch (mode)
