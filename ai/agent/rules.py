@@ -18,38 +18,28 @@ from .config import gamedata_dir
 
 RES = ("food", "wood", "gold", "stone")
 TR_RES = {"food": "yemek", "wood": "odun", "gold": "altın", "stone": "taş"}
-TR_NAME = {  # Turkish names for the notes (id fallback); the same names as the game UI (UiNames.cs)
-    "worker": "işçi", "spearman": "mızraklı", "archer": "okçu", "cavalry": "süvari", "swordsman": "kılıçlı",
-    "knight": "şövalye", "rifleman": "tüfekçi", "horse_archer": "atlı okçu", "horse_rifleman": "ejderha süvarisi",
-    "town_center": "şehir merkezi", "house": "ev", "barracks": "kışla", "archery_range": "okçuluk alanı",
-    "stable": "ahır", "farm": "çiftlik", "lumber_camp": "kereste kampı", "mining_camp": "maden kampı",
-    "watch_tower": "gözetleme kulesi", "blacksmith": "demirci", "windmill": "değirmen", "church": "cami",
-    "market": "pazar", "castle": "kale", "wonder": "harika", "wall": "sur", "wall_door": "sur kapısı",
-    "age_2": "Çağ II", "age_3": "Çağ III", "age_4": "Çağ IV", "iron_weapons": "Demir Silahlar",
-    "loom": "Dokuma Tezgahı", "wheelbarrow": "El Arabası", "hand_cart": "Çekçek Arabası",
-    "town_watch": "Şehir Nöbeti", "town_patrol": "Şehir Devriyesi", "horse_collar": "At Boyunduruğu",
-    "heavy_plow": "Ağır Saban", "crop_rotation": "Ekin Nöbeti", "gang_saw": "Çift Kollu Bıçkı",
-    "log_flume": "Tomruk Kanalı", "two_man_saw": "İki Kişilik Testere", "placer_mines": "Altın Havzası",
-    "amalgamation": "Amalgamasyon", "stone_chisels": "Taş Keskisi", "blast_mining": "Kaya Patlatma",
-    "hunting_dogs": "Av Köpekleri", "steel_traps": "Çelik Kapanlar", "great_coat": "Kalın Palto",
-    "blunderbuss": "Harlı Piştov", "guilds": "Loncalar", "forging": "Dövme Demir", "iron_casting": "Demir Döküm",
-    "blast_furnace": "Yüksek Fırın", "fletching": "Ok Tüyleme", "bodkin_arrow": "Zırh Delen Ok", "bracer": "Kolçak",
-    "scale_mail": "Pullu Zırh", "chain_mail": "Zincir Zırh", "plate_mail": "Plaka Zırh",
-    "scale_barding": "At Pullu Zırhı", "chain_barding": "At Zincir Zırhı", "plate_barding": "At Plaka Zırhı",
-    "padded_archer_armor": "Dolgulu Okçu Zırhı", "leather_archer_armor": "Deri Okçu Zırhı",
-    "ring_archer_armor": "Halkalı Okçu Zırhı", "supplies": "İkmal Hatları", "arson": "Kundakçılık",
-    "squires": "Silahtarlar", "infantry_breastplate": "Piyade Göğüs Zırhı", "thumb_ring": "Okçu Yüzüğü",
-    "counter_rifling": "Yivli Namlu", "parthian_tactics": "Part Taktiği", "bloodlines": "Safkan Atlar",
-    "husbandry": "At Yetiştiriciliği", "cavalry_cuirass": "Süvari Göğüs Zırhı", "herbal_medicine": "Şifalı Otlar",
-    "treadmill_crane": "İnşaat Vinci", "masonry": "Taş İşçiliği", "standing_army": "Düzenli Ordu",
-    "architecture": "Mimarlık", "guard_tower": "Muhafız Kulesi", "fortified_outpost": "Tahkimli Kule",
-    "fortified_wall": "Tahkimli Sur", "star_fort": "Yıldız Tabya", "conscription": "Seferberlik", "sappers": "Lağımcılar",
-}
+# Turkish names for the notes (id fallback): the game UI's own names, read from UiNames.cs (rag.names_tr); units and
+# buildings in lower case for running text ("önce bitmiş bir kışla gerekiyor"), techs as shown ("Ok Tüyleme").
+def _tr_names() -> dict[str, str]:
+    from rag.names_tr import tr_lower, ui_names
+    techs = set()
+    try:
+        techs = set(tables()[2])
+    except Exception:  # noqa: BLE001  GameData missing: ages / techs are recognised by their UiNames entry below
+        pass
+    out = {}
+    for i, n in ui_names().items():
+        tech = i in techs or i.startswith("age_")
+        out[i] = n if tech else tr_lower(n)
+    return out
+
+
 # Older / everyday Turkish names still understood in questions (never written by the AI)
-TR_ALIASES = {
-    "spearman": ("mızrakçı",), "horse_rifleman": ("atlı tüfekçi",), "archery_range": ("okçu poligonu",),
-    "windmill": ("yel değirmeni",),
-}
+def _tr_aliases() -> dict[str, tuple[str, ...]]:
+    from rag.names_tr import ALIASES, tr_lower
+    return {i: tuple(tr_lower(n) for n in names) for i, names in ALIASES.items()}
+
+
 AGE_ROMAN = {1: "I", 2: "II", 3: "III", 4: "IV"}
 MILITARY_ORDERS = ("MOVE_GROUP", "DEFEND_BASE", "RAID_ENEMY_VILLAGERS", "ATTACK_TOWN_CENTER")
 DEFAULT_SHIFT_WORKERS = 5
@@ -61,6 +51,10 @@ def tables() -> tuple[dict[str, dict], dict[str, dict], dict[str, dict]]:
         with open(gamedata_dir() / f"{name}.json", encoding="utf-8-sig") as f:
             return {x["id"]: x for x in json.load(f)[key]}
     return load("units", "units"), load("buildings", "buildings"), load("techs", "techs")
+
+
+TR_NAME: dict[str, str] = _tr_names()
+TR_ALIASES: dict[str, tuple[str, ...]] = _tr_aliases()
 
 
 def tr(i: str | None) -> str:
@@ -301,7 +295,8 @@ def state_text(snap: dict[str, Any], buildable_ids: set[str] | None = None) -> s
         if uc > 0:
             blds.append(f"{uc} {b['def_id']} under construction")
     lines.append("Own buildings: " + (", ".join(blds) if blds else "none") + ".")
-    lines.append(f"Researched: {', '.join(sorted(researched)) or 'none'}; researching: {', '.join(researching) or 'none'}.")
+    lines.append(f"Researched: {', '.join(sorted(researched)) or 'none'}; being researched right now: "
+                 f"{', '.join(researching) or 'none'}.")
     trainable = [i for i, u in units.items() if u.get("trained_at") in done and age >= int(u.get("age", 1))]
     can_build = [i for i, b in buildings.items() if (buildable_ids is None or i in buildable_ids)
                  and age >= int(b.get("age", 1)) and all(q in done for q in b.get("requires", []))]
@@ -333,6 +328,8 @@ def state_text(snap: dict[str, Any], buildable_ids: set[str] | None = None) -> s
                  f"research {', '.join(res_ok) or 'nothing'}.")
     if train_no or build_no or res_no:
         lines.append("Possible but not affordable now: " + "; ".join(train_no + build_no + res_no) + ".")
+    if room <= 0:
+        lines.append("Population is full: " + population_advice() + ".")
     shelters = [b for b in ("town_center", "watch_tower", "castle") if b in done]
     lines.append(f"Garrison (shelter) possible in: {', '.join(shelters) or 'no building'}.")
     enemies = [f"{e.get('count', 0)} {e.get('def_id')}" + (f" in {e['zone']}" if e.get("zone") else "")
@@ -351,3 +348,81 @@ def state_text(snap: dict[str, Any], buildable_ids: set[str] | None = None) -> s
     if counters:
         lines.append("Counters to the visible enemy units: " + "; ".join(counters) + ".")
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- population and player-only abilities
+
+def population_advice() -> str:
+    """Where more population comes from (GameData pop_bonus), and that units are never killed for room."""
+    _, buildings, _ = tables()
+    src = sorted(((i, b) for i, b in buildings.items() if int(b.get("pop_bonus", 0)) > 0),
+                 key=lambda x: (int(x[1].get("age", 1)), -int(x[1]["pop_bonus"])))
+    parts = [f"{b['name']} +{b['pop_bonus']} ({', '.join(f'{v} {k}' for k, v in sorted(b['cost'].items()))}, "
+             f"Age {b.get('age', 1)})" for _, b in src]
+    return ("more population only comes from buildings: " + "; ".join(parts)
+            + "; the usual answer is to build Houses. Never advise killing or deleting own units to make room")
+
+
+# Things only the player does in a building of their own (no AI action exists): the building each one needs.
+# The words are matched on the folded question (ç->c ...); the building's own name is checked separately.
+_PLAYER_ABILITIES = (
+    ("trade", "market", r"\b(takas|ticaret|trade|trading)\w*|\b(pazar|market|carsi)\w*\b.{0,40}\b(al|sat|satin|buy|sell|degis)\w*"),
+    # "iyileş" alone is also garrison healing: only with the Mosque named
+    ("heal", "church", r"\b(sifa|heal)\w*|\b(cami|mosque|church|mescit)\w*.{0,40}\b(iyiles|tedavi)\w*"
+                       r"|\b(iyiles|tedavi)\w*.{0,40}\b(cami|mosque|church|mescit)"),
+    ("reseed", "farm", r"\b(otomatik ekim|auto.?reseed|reseed)\w*"),
+)
+_ABILITY_TR = {"trade": "ticaret (alım satım)", "heal": "Alan Şifası", "reseed": "Otomatik Ekim"}
+_ABILITY_EN = {"trade": "trading", "heal": "the Area Heal", "reseed": "Auto-Reseed"}
+
+
+def needed_buildings(question: str, snap: dict[str, Any], ordered: list[str] | None = None) -> list[tuple[str, str]]:
+    """[(ability, building id)] for what the question asks that needs a building the player does not have finished
+    in the snapshot: a player-only ability (trade, heal, auto-reseed), or, for `ordered` ids (the techs / units an
+    order in the question names), the building that researches / trains it. ability = "trade" | "heal" | "reseed"
+    or the ordered id. The answer must say that building is needed."""
+    import re
+    from rag.turkish import fold
+    q = fold(question or "")
+    done = finished_buildings(snap or {})
+    out = []
+    for ability, bid, rx in _PLAYER_ABILITIES:
+        alt = {"farm": {"farm", "windmill"}}.get(bid, {bid})
+        if re.search(rx, q) and not (alt & done):
+            out.append((ability, bid))
+    units, _, techs = tables()
+    for i in ordered or []:
+        bid = (techs.get(i) or {}).get("researched_at") or (units.get(i) or {}).get("trained_at")
+        if bid and bid not in done and all(b != bid for _, b in out):
+            out.append((i, bid))
+    return out
+
+
+def needed_building_fact(found: list[tuple[str, str]], turkish: bool) -> str:
+    """One sentence per missing building: what it is needed for, and its cost / age (GameData)."""
+    _, buildings, _ = tables()
+    out = []
+    for ability, bid in found:
+        b = buildings.get(bid, {})
+        cost = ", ".join(f"{v} {TR_RES.get(k, k) if turkish else k}" for k, v in sorted((b.get("cost") or {}).items()))
+        age = int(b.get("age", 1))
+        if turkish:
+            name = TR_NAME.get(bid, bid)
+            name = name[:1].upper() + name[1:]
+            extra = f", Çağ {AGE_ROMAN.get(age, age)}" if age > 1 else ""
+            if ability == "reseed":  # the toggle is on any finished Farm or Windmill
+                out.append(f"Bitmiş bir Çiftlik ya da Değirmen binan yok: Otomatik Ekim düğmesi bunlarda; önce bir "
+                           f"Çiftlik kur ({cost}).")
+            elif ability in _ABILITY_TR:
+                out.append(f"Bitmiş bir {name} binan yok: {_ABILITY_TR[ability]} için önce kendi {name} binanı "
+                           f"kurmalısın ({cost}{extra}); bunu oyuncu yapar, AI Komutanı yapamaz.")
+            else:
+                out.append(f"Bitmiş bir {name} binan yok: {tr(ability)} için önce bir {name} kurulmalı ({cost}{extra}).")
+        else:
+            extra = f", Age {age}" if age > 1 else ""
+            if ability in _ABILITY_EN:
+                out.append(f"You have no finished {b.get('name', bid)}: {_ABILITY_EN[ability]} needs your own "
+                           f"{b.get('name', bid)} ({cost}{extra}); the player does it, the AI Commander cannot.")
+            else:
+                out.append(f"You have no finished {b.get('name', bid)}: {ability} needs one first ({cost}{extra}).")
+    return " ".join(out)

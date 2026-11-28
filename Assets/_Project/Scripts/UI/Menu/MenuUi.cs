@@ -288,6 +288,19 @@ namespace Emberfront.UI.Menu
             music = MenuUi.SliderRow(card, "Müzik", -150f, 480f, v.Music, Changed);
             sfx = MenuUi.SliderRow(card, "Efektler", -200f, 480f, v.Sfx, Changed);
 
+            // "AI tehdit önerileri: Açık/Kapalı" (proactive threat card of the AI Commander), PlayerPrefs, default on
+            var aiRow = MenuUi.Rect("Row_AiThreat", card, new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(480f, 40f));
+            var aiLbl = MenuUi.Text(aiRow, "Label", "AI tehdit önerileri", 19f, MenuUi.Parchment, TMPro.TextAlignmentOptions.MidlineLeft, true);
+            aiLbl.rectTransform.anchorMin = new Vector2(0f, 0f); aiLbl.rectTransform.anchorMax = new Vector2(0.6f, 1f);
+            aiLbl.rectTransform.offsetMin = aiLbl.rectTransform.offsetMax = Vector2.zero;
+            UnityEngine.UI.Button aiBtn = null;
+            string AiLabel() => Emberfront.UI.AiCommander.AiThreatSettings.Enabled ? "Açık" : "Kapalı";
+            aiBtn = MenuUi.Button(aiRow, "AiThreatToggle", AiLabel(), Vector2.zero, new Vector2(140f, 40f), () =>
+            {
+                Emberfront.UI.AiCommander.AiThreatSettings.Enabled = !Emberfront.UI.AiCommander.AiThreatSettings.Enabled;
+                MenuUi.SetLabel(aiBtn, AiLabel());
+            }, new Vector2(1f, 0.5f));
+
             MenuUi.Button(card, "BackBtn", "Geri", new Vector2(0f, 28f), new Vector2(200f, 50f), onBack, new Vector2(0.5f, 0f));
             card.pivot = new Vector2(0.5f, 0.5f);
             return card;

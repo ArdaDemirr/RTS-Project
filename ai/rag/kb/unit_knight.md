@@ -1,12 +1,12 @@
 ---
 source_id: unit_knight
 type: unit
-title: Knight
+title: Knight (Şövalye)
 ---
-Knight is an Age 2 cavalry unit trained at the Stable. Heavy cavalry with high health and armor. Expensive; still countered by spearmen. Requires Age II.
-Cost: 100 food, 90 gold. Population: 3. Train time: 22 s.
-Stats: 160 HP, 16 damage, 3 armor, speed 7.5, range 1.8, attack interval 1.4 s, vision 24.
+Knight (Turkish: Şövalye) is an Age III cavalry unit trained at the Stable (Ahır). Heavy cavalry with high health and armor. Expensive; still countered by spearmen. Requires Age III.
+Cost: 90 food, 80 gold. Population: 3. Train time: 24 s.
+Stats: 165 HP, 15 damage, 2 armor, speed 6.9, range 1.8, attack interval 1.45 s, vision 24.
 Strengths (good against): archer, worker.
 Weaknesses (weak against): spearman.
-Counters: to beat Knight, use Spearman.
-Requirement: Age II must be researched first.
+Counters: to beat Knight, use Dragoon, Spearman.
+Requirement: Age III must be researched first (it cannot be trained before that).

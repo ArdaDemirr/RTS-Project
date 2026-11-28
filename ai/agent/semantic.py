@@ -13,7 +13,9 @@ Army strength (workers and buildings excluded):
 
 Phase rules (first match wins):
     UNDER_ATTACK          an under_attack / building_lost event <= 20 s ago (unless the enemy army was destroyed
-                          since and no enemy military is visible), or visible enemy military in an own base zone
+                          since and no enemy military is visible), or visible enemy military in an own base zone,
+                          or >= THREAT_NEAR_MIN visible enemy military in a zone next to a base zone (not yet attacking)
+                          unless the own army is clearly stronger (the ARMY_ADVANTAGE ratio)
     ENEMY_ARMY_DESTROYED  enemy_army_destroyed event <= 60 s ago (or >= 2 enemy_unit_killed <= 60 s ago) and no
                           enemy military visible now
     ARMY_ADVANTAGE        enemy military visible, own strength >= 3 and >= 2x the visible enemy strength
@@ -44,6 +46,18 @@ SURPLUS_FACTOR = 1.5      # ... and at least 1.5x the second-largest resource
 WORKER = "worker"
 GARRISON_BUILDINGS = {"town_center", "watch_tower", "castle"}
 MAX_EVENT_LINES = 5
+THREAT_NEAR_MIN = 4       # visible enemy military next to the base that counts as a threat (Unity card threshold)
+_GRID = ("south_west", "south", "south_east", "west", "center", "east", "north_west", "north", "north_east")
+
+
+def neighbor_zones(zone: str) -> set[str]:
+    """The 3x3 zone grid (GameData zones.json): zones touching `zone`, diagonals included."""
+    if zone not in _GRID:
+        return set()
+    i = _GRID.index(zone)
+    x, z = i % 3, i // 3
+    return {_GRID[zz * 3 + xx] for xx in range(x - 1, x + 2) for zz in range(z - 1, z + 2)
+            if 0 <= xx < 3 and 0 <= zz < 3 and (xx, zz) != (x, z)}
 
 
 @lru_cache(maxsize=1)
@@ -134,13 +148,17 @@ def analyze(snap: dict[str, Any]) -> dict[str, Any]:
     destroyed = bool(destroyed_ev or len(kills) >= 2) and en == 0
     attacked_after_destroyed = bool(attacks) and (not destroyed_ev or attacks[0]["seconds_ago"] < destroyed_ev[0]["seconds_ago"])
     enemy_in_base = any(e.get("zone") in base_zones for e in enemy_mil)
+    near = set().union(*(neighbor_zones(z) for z in base_zones)) - base_zones if base_zones else set()
+    near_count = sum(e.get("count", 0) for e in enemy_mil if e.get("zone") in near)
+    advantage = en > 0 and my >= MIN_ARMY and my >= ADVANTAGE_RATIO * en
+    near_threat = near_count >= THREAT_NEAR_MIN and not advantage
     surplus = _resource_surplus(res)
 
-    if enemy_in_base or (attacks and not (destroyed and not attacked_after_destroyed)):
+    if enemy_in_base or near_threat or (attacks and not (destroyed and not attacked_after_destroyed)):
         phase = "UNDER_ATTACK"
     elif destroyed:
         phase = "ENEMY_ARMY_DESTROYED"
-    elif en > 0 and my >= MIN_ARMY and my >= ADVANTAGE_RATIO * en:
+    elif advantage:
         phase = "ARMY_ADVANTAGE"
     elif surplus != "NONE" and free_zones:
         phase = "EXPAND"
@@ -167,7 +185,21 @@ def analyze(snap: dict[str, Any]) -> dict[str, Any]:
         "free_zones": free_zones,
         "base_zones": sorted(base_zones),
         "recent_events_text": texts,
+        "threat": None,
     }
+    # the visible enemy military at / next to the base while UNDER_ATTACK (what the defense must counter)
+    if phase == "UNDER_ATTACK":
+        close = [e for e in enemy_mil if e.get("zone") in base_zones or e.get("zone") in near]
+        if close:
+            units: dict[str, int] = {}
+            for e in close:
+                units[e["def_id"]] = units.get(e["def_id"], 0) + e.get("count", 0)
+            sem["threat"] = {
+                "units": dict(sorted(units.items(), key=lambda kv: (-kv[1], kv[0]))),
+                "count": sum(units.values()),
+                "zones": sorted({e["zone"] for e in close}),
+                "at_base": enemy_in_base or bool(attacks),  # inside a base zone or already hitting something
+            }
     construction = any(b.get("under_construction", 0) > 0 for b in snap.get("buildings") or [])
     legal = legal_actions(sem, workers=workers, military=my_military, buildings=set(buildings), tc_known=tc_known,
                           construction=construction)
@@ -223,11 +255,20 @@ def soft_mask(sem: dict[str, Any]) -> list[dict[str, str]]:
     return out
 
 
-def masked_reason(action: dict[str, Any], sem: dict[str, Any]) -> str | None:
-    """Why the post-plan filter drops this action (illegal or soft-masked), else None."""
+_ORDER_FIELD = {"TRAIN_UNIT": "unit_type", "BUILD": "building_type", "EXPAND_TERRITORY": "building_type",
+                "RESEARCH": "tech_id"}
+
+
+def masked_reason(action: dict[str, Any], sem: dict[str, Any],
+                  explicit: dict[str, set[str]] | None = None) -> str | None:
+    """Why the post-plan filter drops this action (illegal or soft-masked), else None.
+    `explicit` = what the player ordered himself ({"ids": ..., "actions": ...}): the soft mask is a strategy
+    preference for the AI's own suggestions, so an explicit order skips it; the hard mask (legal_actions) never."""
     t = action.get("action_type")
     if t not in sem.get("legal_actions", ACTION_TYPES):
         return "not possible in the current game state"
+    if explicit and (t in explicit.get("actions", ()) or action.get(_ORDER_FIELD.get(t, "")) in explicit.get("ids", ())):
+        return None
     for m in sem.get("soft_masked_actions", []):
         if m["action_type"] != t:
             continue
@@ -247,6 +288,10 @@ def situation_line(sem: dict[str, Any]) -> str:
         parts.append(f"enemy town center{hp} in {sem['enemy_town_center_zone'] or 'unknown zone'}")
     parts.append(f"resource surplus {sem['resource_surplus']}")
     parts.append(f"free zones: {', '.join(sem['free_zones']) or 'none'}")
+    if sem.get("threat"):
+        t = sem["threat"]
+        parts.append("threat: " + ", ".join(f"{n} {u}" for u, n in t["units"].items())
+                     + f" {'in' if t['at_base'] else 'next to'} the base ({', '.join(t['zones'])})")
     if sem["recent_events_text"]:
         parts.append("events: " + "; ".join(sem["recent_events_text"][:2]))
     line = "Situation (computed from the snapshot): " + "; ".join(parts) + "."

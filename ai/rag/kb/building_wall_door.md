@@ -1,12 +1,12 @@
 ---
 source_id: building_wall_door
 type: building
-title: Gate
+title: Gate (Sur Kapısı, Kapı)
 ---
-Gate is an Age 1 building. Reinforced gate allowing friendly passage.
-Cost: 30 stone. HP: 2700. Build time: 30 s.
+Gate (Turkish: Sur Kapısı) is an Age I building. Reinforced stone gate allowing friendly passage while blocking enemies.
+Build cost: 30 stone. HP: 1350. Build time: 30 s.
 Population bonus: +0.
 Requires: Wall.
 Trains: none.
-Researches: none.
+Researches: Fortified Wall.
 Resource drop-off: none.

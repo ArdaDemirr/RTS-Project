@@ -1,12 +1,12 @@
 ---
 source_id: building_mining_camp
 type: building
-title: Mining Camp
+title: Mining Camp (Maden Kampı)
 ---
-Mining Camp is an Age 1 building. Gold and stone drop-off point near mines (COULD).
-Cost: 60 wood. HP: 300. Build time: 12 s.
+Mining Camp (Turkish: Maden Kampı) is an Age I building. Gold and stone drop-off point near mines that researches mining upgrades.
+Build cost: 100 wood. HP: 600. Build time: 25 s.
 Population bonus: +0.
 Requires: Town Center.
 Trains: none.
-Researches: none.
+Researches: Placer Mines, Amalgamation, Stone Chisels, Blast Mining.
 Resource drop-off: gold, stone.

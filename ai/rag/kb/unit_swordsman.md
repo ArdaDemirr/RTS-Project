@@ -1,12 +1,12 @@
 ---
 source_id: unit_swordsman
 type: unit
-title: Swordsman
+title: Swordsman (Kılıçlı)
 ---
-Swordsman is an Age 2 infantry unit trained at the Barracks. Sturdy melee infantry with double damage against buildings. Requires Age II.
-Cost: 70 food, 40 gold. Population: 1. Train time: 16 s.
-Stats: 90 HP, 12 damage, 2 armor, speed 4.5, range 1.6, attack interval 1.4 s, vision 20.
+Swordsman (Turkish: Kılıçlı) is an Age II infantry unit trained at the Barracks (Kışla). Sturdy melee infantry with double damage against buildings. Requires Age II.
+Cost: 65 food, 30 gold. Population: 1. Train time: 16 s.
+Stats: 85 HP, 10 damage, 1 armor, speed 4.6, range 1.6, attack interval 1.4 s, vision 20.
 Strengths (good against): buildings.
 Weaknesses (weak against): archer.
-Counters: to beat Swordsman, use Archer, Dragoon, Horse Archer, Rifleman.
-Requirement: Age II must be researched first.
+Counters: to beat Swordsman, use Archer, Horse Archer, Rifleman.
+Requirement: Age II must be researched first (it cannot be trained before that).

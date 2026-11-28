@@ -167,7 +167,8 @@ namespace Emberfront.UI.Menu
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && _page != Page.Main && !_launching) Show(Page.Main);
+            bool typing = Emberfront.Gameplay.TextInputFocus.IsTyping;   // read every frame: Esc in a text field only ends the edit
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && _page != Page.Main && !_launching && !typing) Show(Page.Main);
         }
 
         void Show(Page page)

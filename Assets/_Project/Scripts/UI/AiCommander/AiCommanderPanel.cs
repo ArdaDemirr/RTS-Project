@@ -8,6 +8,7 @@ using Emberfront.AI.Gateway;
 using Emberfront.AI.Snapshot;
 using Emberfront.AI.Validation;
 using Emberfront.Core;
+using Emberfront.Gameplay;
 using Emberfront.UI.TacticalHUD;
 using TMPro;
 using UnityEngine;
@@ -87,6 +88,20 @@ namespace Emberfront.UI.AiCommander
         bool _llmWaiting;
         readonly List<(string text, Color color)> _layaResultLines = new List<(string, Color)>();
 
+        // proactive threat suggestion: Laya only (never the LLM on its own), shown as the Laya card with a threat header
+        const float ThreatScanInterval = 0.5f;
+        const float ThreatAutoDismiss = 20f;
+        const int ThreatLayaTimeoutMs = 3000;
+        readonly ThreatTrigger _threatTrigger = new ThreatTrigger();
+        readonly ThreatSensor _threatSensor = new ThreatSensor();
+        float _nextThreatScan;
+        bool _threatInFlight;
+        CancellationTokenSource _threatCts;
+        string _threatHeader;      // non-null while the current Laya card is a threat suggestion
+        float _threatShownAt;
+        bool _threatTouched;
+        Button _threatToast;
+
         // teach panel (key T)
         GameObject _teachRoot;
         bool _teachOpen;
@@ -112,6 +127,7 @@ namespace Emberfront.UI.AiCommander
             BuildUi();
             // [AI: K] TopBar hint text removed per UI polish request; K shortcut remains active in Update().
             BuildTeachPanel();
+            BuildThreatToast();
             _slide = 0f;
             Apply();
             RebuildContent();
@@ -203,6 +219,8 @@ namespace Emberfront.UI.AiCommander
             CommandBus.OnResult -= OnHostResult;
             try { _cts?.Cancel(); } catch { /* ignore */ }
             try { _teachCts?.Cancel(); } catch { /* ignore */ }
+            try { _threatCts?.Cancel(); } catch { /* ignore */ }
+            if (_threatToast != null) Destroy(_threatToast.gameObject);
             if (_hintTxt != null) Destroy(_hintTxt.gameObject);
             if (_teachRoot != null) Destroy(_teachRoot);
         }
@@ -214,7 +232,7 @@ namespace Emberfront.UI.AiCommander
             if (_awaitHost.Count > 0) ResolveAwaitedAsOk();
             bool fieldFocused = (_input != null && _input.isFocused) || (_teachNote != null && _teachNote.isFocused);
             if (_inputFocused && !fieldFocused && Time.frameCount - _inputFocusFrame > 2) _inputFocused = false;   // a hidden field never sends onDeselect
-            if (fieldFocused) _inputFocusFrame = Time.frameCount;
+            if (fieldFocused) { _inputFocusFrame = Time.frameCount; TextInputFocus.MarkTyping(); }
 
             var kb = Keyboard.current;
             if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
@@ -254,6 +272,150 @@ namespace Emberfront.UI.AiCommander
 
             if (_hintTxt != null) _hintTxt.color = _open ? Gold : Dim;
             SyncSoldierPortrait();
+
+            if (Time.unscaledTime >= _nextThreatScan)
+            {
+                _nextThreatScan = Time.unscaledTime + ThreatScanInterval;
+                TickThreat();
+            }
+            UpdateThreatCard();
+        }
+
+        // ── proactive threat suggestion ────────────────────────────────────
+
+        static bool MatchIsOver() => MatchController.Instance != null && MatchController.Instance.IsOver;
+
+        void TickThreat()
+        {
+            var slot = GameAuthority.LocalSlot;
+            bool isPlayer = slot == PlayerSlot.P1 || slot == PlayerSlot.P2;
+            ThreatScan scan = default;
+            try { if (isPlayer) scan = _threatSensor.Scan(slot); }
+            catch (Exception e) { Debug.LogWarning("[AI] threat scan failed: " + e.Message); return; }
+
+            var input = new ThreatInput
+            {
+                Now = Time.unscaledTime,
+                Enabled = AiThreatSettings.Enabled,
+                IsLocalPlayer = isPlayer,
+                MatchOver = MatchIsOver(),
+                RequestInFlight = _busy || _threatInFlight || _teachBusy || _layaPending || _planPending,
+                Typing = InputFocused || IsTypingSomewhere() || Emberfront.UI.Menu.InGameMenu.IsOpen,
+                UnderAttack = scan.UnderAttack,
+                NearEnemyMilitary = scan.NearMilitary,
+            };
+            var reason = _threatTrigger.Tick(input);
+            if (reason != ThreatReason.None) AskThreatAsync(reason, scan);
+        }
+
+        async void AskThreatAsync(ThreatReason reason, ThreatScan scan)
+        {
+            var slot = GameAuthority.LocalSlot;
+            string header = ThreatText.Header(reason, scan);
+            string question = ThreatText.Question(reason, scan);
+            string snapshot;
+            try { snapshot = AiSnapshotBuilder.BuildJson(slot, AiCommanderStats.MatchId); }
+            catch (Exception e) { Debug.LogWarning("[AI] threat snapshot failed: " + e.Message); _threatTrigger.Skipped(Time.unscaledTime); return; }
+
+            _threatInFlight = true;
+            var cts = new CancellationTokenSource(ThreatLayaTimeoutMs);
+            _threatCts = cts;
+            LayaResult lr;
+            try { lr = await _client.AskLaya(question, snapshot, AiCommanderStats.MatchId, cts.Token); }
+            catch (Exception e) { lr = LayaResult.From(AskResult.Fail(GatewayErrors.BadResponse, e.GetType().Name)); }
+            if (this == null) return;
+            _threatInFlight = false;
+            if (_threatCts == cts) _threatCts = null;
+            cts.Dispose();
+
+            var r = lr != null ? lr.Response : null;
+            if (lr == null || !lr.Ok || r == null || !r.IsGameRoute || !r.Confident || !r.HasActions)
+            {
+                string why = lr == null ? "null" : !lr.Ok ? (lr.ErrorCode ?? "error") : r == null ? "no response" : !r.IsGameRoute ? "not a game route" : !r.Confident ? "not confident" : "no actions";
+                // the episode stays open: retry soon (a gateway error waits a full cooldown so a dead gateway is not hammered)
+                bool gatewayError = lr == null || !lr.Ok || r == null;
+                _threatTrigger.Skipped(Time.unscaledTime, gatewayError ? _threatTrigger.Cooldown : -1f);
+                Debug.Log($"[AI] threat suggestion skipped ({why}), retry later: {question}");
+                return;
+            }
+            // the player started something meanwhile, or the match ended: keep their screen as it is
+            if (_busy || _layaPending || _planPending || MatchIsOver())
+            {
+                _threatTrigger.Skipped(Time.unscaledTime);
+                Debug.Log("[AI] threat suggestion dropped (panel busy)");
+                return;
+            }
+            _threatTrigger.Shown(Time.unscaledTime);
+
+            _env = null; _planPending = false; _report = null; _resultLines.Clear(); _notice = null; _whyText = null;
+            _threatHeader = header;
+            _threatShownAt = Time.unscaledTime;
+            _threatTouched = _open;   // panel already open: the player sees the card, so no auto-dismiss
+            Debug.Log($"[AI] threat suggestion shown: {header} | {question} | {r.Production}/{r.Workers}/{r.Army} conf={r.Confidence:0.00}");
+            ShowLaya(r);
+            PostToMcp("Tehdit: " + header);
+        }
+
+        void UpdateThreatCard()
+        {
+            if (_threatHeader != null && _laya == null) _threatHeader = null;
+            bool pending = _threatHeader != null && _layaPending;
+            if (pending && !_threatTouched && !_whyAsking && Time.unscaledTime - _threatShownAt >= ThreatAutoDismiss)
+            {
+                Debug.Log("[AI] threat suggestion auto-dismissed (untouched)");
+                DismissThreat(null);
+                pending = false;
+            }
+            if (_threatToast != null)
+            {
+                bool show = pending && !_open;
+                if (_threatToast.gameObject.activeSelf != show)
+                {
+                    _threatToast.gameObject.SetActive(show);
+                    if (show) _threatToast.transform.SetAsLastSibling();
+                }
+            }
+        }
+
+        /// <summary>Removes the threat card. No game state changes; only UI fields are cleared.</summary>
+        void DismissThreat(string resultLine)
+        {
+            _laya = null; _layaPending = false; _layaReport = null; _layaResultLines.Clear();
+            _threatHeader = null; _whyText = null;
+            if (resultLine != null) { _resultLines.Clear(); _resultLines.Add((resultLine, Dim)); }
+            RebuildContent();
+        }
+
+        void OnThreatReject()
+        {
+            if (_threatHeader == null) return;
+            AiCommanderStats.Rejected++;
+            Debug.Log("[AI] threat suggestion rejected by player");
+            DismissThreat("Öneri reddedildi. Hiçbir şey değişmedi.");
+        }
+
+        void OnThreatWhy()
+        {
+            if (_busy || _laya == null || !_layaPending || _threatHeader == null) return;
+            _threatTouched = true;
+            var l = _laya;
+            string q = $"Tehdit: {_threatHeader}. Önerin: Üretim {LayaHeads.Label(l.Production)}, İşçiler {LayaHeads.Label(l.Workers)}, Ordu {LayaHeads.Label(l.Army)}. Bu planı neden öneriyorsun? Kısaca açıkla.";
+            q = q.Replace("\n", " ");
+            if (q.Length > AiGatewayClient.MaxQuestionLength) q = q.Substring(0, AiGatewayClient.MaxQuestionLength - 3) + "...";
+            AskAsync(q, true);
+        }
+
+        void BuildThreatToast()
+        {
+            if (_rt.parent == null) return;
+            _threatToast = MakeButton(_rt.parent, "AI önerisi var — K", new Color(0.55f, 0.16f, 0.14f));
+            _threatToast.gameObject.name = "AiThreatToast";
+            var trt = (RectTransform)_threatToast.transform;
+            trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(1f, 1f);
+            trt.anchoredPosition = new Vector2(-44f, -(TopMargin + 12f));
+            trt.sizeDelta = new Vector2(220f, 38f);
+            _threatToast.onClick.AddListener(() => { if (!_open) Toggle(); });
+            _threatToast.gameObject.SetActive(false);
         }
 
         void SyncSoldierPortrait()
@@ -271,18 +433,12 @@ namespace Emberfront.UI.AiCommander
             }
         }
 
-        static bool IsTypingSomewhere()
-        {
-            var es = EventSystem.current;
-            var sel = es != null ? es.currentSelectedGameObject : null;
-            if (sel == null) return false;
-            var f = sel.GetComponent<TMP_InputField>();
-            return f != null && f.isFocused;
-        }
+        static bool IsTypingSomewhere() => TextInputFocus.IsTyping;
 
         void Toggle()
         {
             _open = !_open;
+            if (_open && _threatHeader != null) _threatTouched = true;   // the player looks at the suggestion: no auto-dismiss
             if (_open) _rt.SetAsLastSibling();
             else if (_input != null) { _input.DeactivateInputField(); _inputFocused = false; }
             UpdateToggleArrowGlyph();
@@ -369,6 +525,8 @@ namespace Emberfront.UI.AiCommander
             var cts = _cts;
             if (!why)
             {
+                try { _threatCts?.Cancel(); } catch { /* ignore */ }   // the player's own question wins over a threat suggestion
+                _threatHeader = null;
                 _laya = null; _layaPending = false; _layaReport = null; _layaResultLines.Clear();
                 _env = null; _planPending = false; _report = null; _resultLines.Clear(); _notice = null; _whyText = null;
                 _llmWaiting = true;
@@ -561,23 +719,34 @@ namespace Emberfront.UI.AiCommander
             return string.IsNullOrWhiteSpace(message) ? tr : $"{tr} <size=85%>({message})</size>";
         }
 
-        static string HeadKeyForAction(AiAction action)
+        /// <summary>Laya head (production / workers / army) that produced this plan action; null when it is not a head
+        /// action. BUILD comes from production (BUILD_HOUSE / BUILD_TOWER) except the farm, which the workers head
+        /// builds instead of GATHER_FOOD when there is no farm.</summary>
+        public static string HeadKeyForAction(AiAction action)
         {
-            if (action == null || string.IsNullOrEmpty(action.action_type)) return LayaHeads.Army;
+            if (action == null || string.IsNullOrEmpty(action.action_type)) return null;
             switch (action.action_type)
             {
-                case "TRAIN_UNIT":
-                case "BUILD_STRUCTURE":
-                case "RESEARCH_TECH":
-                case "UPGRADE_AGE":
+                case AiActionTypes.TrainUnit:
+                case AiActionTypes.Research:
                     return LayaHeads.Production;
-                case "GATHER_RESOURCE":
-                case "GARRISON_UNITS":
-                case "UNGARRISON_UNITS":
-                case "ASSIST_CONSTRUCTION":
+                case AiActionTypes.Build:
+                    return action.building_type == "farm" ? LayaHeads.Workers : LayaHeads.Production;
+                case AiActionTypes.GatherResource:
+                case AiActionTypes.AssistBuild:
+                case AiActionTypes.Garrison:
+                case AiActionTypes.Ungarrison:
+                case AiActionTypes.ShiftToEconomy:
                     return LayaHeads.Workers;
-                default:
+                case AiActionTypes.DefendBase:
+                case AiActionTypes.Scout:
+                case AiActionTypes.MoveGroup:
+                case AiActionTypes.RaidEnemyVillagers:
+                case AiActionTypes.AttackTownCenter:
+                case AiActionTypes.ExpandTerritory:
                     return LayaHeads.Army;
+                default:
+                    return null;
             }
         }
 
@@ -587,8 +756,15 @@ namespace Emberfront.UI.AiCommander
             bool sure = l.Confident;
             Color main = sure ? Color.white : Dim;
             double sec = Math.Max(0.1, l.Ms / 1000.0);
+            if (_threatHeader != null)
+            {
+                Header("AI tehdit önerisi");
+                Line($"<b>Tehdit:</b> {_threatHeader}", 16, Red);
+            }
             Header($"Laya · {sec.ToString("0.0", CultureInfo.InvariantCulture)} sn");
             if (!sure) Line(_llmWaiting ? "Laya emin değil — LLM düşünüyor…" : "Laya emin değil — ayrıntılı LLM önerisi aşağıda.", 14, _llmWaiting ? Yellow : Dim);
+
+            if (_threatHeader != null) Line("Önerilen plan:", 14, Gold);
 
             var rep = (_layaPending && _layaReport != null) ? _layaReport : null;
             bool anyOk = false;
@@ -604,12 +780,15 @@ namespace Emberfront.UI.AiCommander
                     sb.Append($"\n    <size=85%><color=#B5AE9E>{reason}</color></size>");
                 }
 
-                // Inline matching validation status right under its own head (no duplicate list below)
+                // Inline matching validation status right under its own head (no duplicate list below);
+                // a head without an action (e.g. Ordu: Pozisyonu koru) gets a neutral marker, never [OK]
                 if (rep != null)
                 {
+                    bool headHasAction = false;
                     foreach (var a in rep.Actions)
                     {
                         if (HeadKeyForAction(a.Action) != key) continue;
+                        headHasAction = true;
                         if (a.Ok)
                         {
                             anyOk = true;
@@ -621,6 +800,7 @@ namespace Emberfront.UI.AiCommander
                             sb.Append($"\n    <size=85%><color=#FF6659>[X] {TrReason(a.ErrorCode, a.Message)}</color></size>");
                         }
                     }
+                    if (!headHasAction) sb.Append("\n    <size=85%><color=#B5AE9E>[-] Eylem yok</color></size>");
                 }
 
                 Line(sb.ToString(), 15, main);
@@ -628,6 +808,19 @@ namespace Emberfront.UI.AiCommander
 
             if (rep != null)
             {
+                // actions that belong to no head (not a Laya head action): shown once, below the heads
+                foreach (var a in rep.Actions)
+                {
+                    if (HeadKeyForAction(a.Action) != null) continue;
+                    string what = a.Action != null ? a.Action.ToString() : "?";
+                    if (a.Ok) { anyOk = true; Line($"[OK] {what}", 13, Green); }
+                    else
+                    {
+                        if (!string.IsNullOrEmpty(a.ErrorCode)) shownErrorCodes.Add(a.ErrorCode);
+                        Line($"[X] {what}: {TrReason(a.ErrorCode, a.Message)}", 13, Red);
+                    }
+                }
+
                 // Show plan-level issues only if not already explained by an inline action error
                 foreach (var i in rep.PlanIssues)
                 {
@@ -638,7 +831,31 @@ namespace Emberfront.UI.AiCommander
 
             Line($"güven: {l.Confidence * 100:0}%   yenilik: {l.Novelty * 100:0}%", 13, Dim);
 
-            if (rep != null)
+            if (rep != null && _threatHeader != null)
+            {
+                // threat suggestion: same validator + executor path as UYGULA, plus explicit reject and why
+                var row = new GameObject("ThreatButtons", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                row.transform.SetParent(_content, false);
+                var h = row.GetComponent<HorizontalLayoutGroup>();
+                h.spacing = 8; h.childControlWidth = true; h.childControlHeight = true;
+                h.childForceExpandWidth = true; h.childForceExpandHeight = true;
+                row.GetComponent<LayoutElement>().preferredHeight = 42;
+                var approve = MakeButton(row.transform, "ONAYLA", new Color(0.18f, 0.5f, 0.2f));
+                approve.interactable = rep.SchemaOk && anyOk;
+                approve.onClick.AddListener(() => { _threatTouched = true; OnLayaApply(); });
+                var reject = MakeButton(row.transform, "REDDET", new Color(0.6f, 0.17f, 0.15f));
+                reject.onClick.AddListener(OnThreatReject);
+                var why = MakeButton(row.transform, "NEDEN?", new Color(0.25f, 0.33f, 0.5f));
+                why.interactable = !_busy && !_whyAsking;
+                why.onClick.AddListener(OnThreatWhy);
+                if (_whyAsking) Line("Neden öneriliyor? Cevap bekleniyor...", 13, Yellow);
+                else if (!string.IsNullOrEmpty(_whyText))
+                {
+                    Header("Neden bu plan?");
+                    Line(_whyText, 14, Color.white);
+                }
+            }
+            else if (rep != null)
             {
                 var apply = MakeButton(_content, rep.IsValid ? "UYGULA" : "GEÇERLİ OLANLARI UYGULA", new Color(0.55f, 0.16f, 0.14f));
                 apply.gameObject.AddComponent<LayoutElement>().preferredHeight = 46;

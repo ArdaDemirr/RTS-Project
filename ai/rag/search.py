@@ -17,7 +17,9 @@ W_DENSE = 2.0
 MIN_RAW_SNIPPET = 6.0  # BM25 score below which no rule is injected (measured: real matches 7-25, noise 0-4)
 W_DENSE_TR = 0.5  # Turkish question with expanded game terms
 DENSE_ONLY_FLOOR = 0.6  # with no BM25 hit at all, nomic scores nonsense queries 0.43-0.55, so demand more
-MIN_COSINE = 0.4  # dense-only hits below this are ignored (the KB is small, so every doc would otherwise rank)
+MIN_COSINE = 0.4
+NAMED_BOOST = 0.5  # a doc whose unit / building / tech the question names gets this share of the best BM25 score
+W_NAMED = 1.0  # ... and, with embeddings, its own RRF ranking  # dense-only hits below this are ignored (the KB is small, so every doc would otherwise rank)
 
 SYNONYMS = {
     "horse": "cavalry", "horseman": "cavalry", "horsemen": "cavalry", "rider": "cavalry", "mounted": "cavalry",
@@ -111,12 +113,18 @@ def search(query: str, top_k: int = 3, dense_ok: bool = True, min_raw: float = 0
     if bm25 is None:
         return []
     scores = bm25.get_scores(tokens)
+    named = named_docs(query, ids)
+    if named and max(scores) > 0:
+        # entity linking: "Okçu nedir?" is about the Archer doc, not about every "Archer Armor" tech that shares words
+        top = max(scores)
+        for i in named:
+            scores[i] += NAMED_BOOST * top
     order = sorted(range(len(ids)), key=lambda i: (-scores[i], ids[i]))
     dscores = dense.dense_scores(f"{query} {extra}".strip(), ids, bodies) if dense_ok and dense.mode() != "bm25" else None
     if dscores is not None:
         # the embedder is English-centric: on a Turkish question with game terms found (extra), BM25 over the
         # expanded terms is the better ranker, so the dense side only breaks ties there
-        return _fused(ids, bodies, scores, order, dscores, top_k, W_DENSE_TR if extra else W_DENSE)
+        return _fused(ids, bodies, scores, order, dscores, top_k, W_DENSE_TR if extra else W_DENSE, named)
     best = scores[order[0]]
     if best <= 0 or best < min_raw:
         return []
@@ -169,12 +177,26 @@ def rrf(rankings: list[list[int]], k: int | None = None, weights: list[float] | 
     return out
 
 
-def _fused(ids, bodies, scores, bm_order, dscores, top_k, w_dense=W_DENSE):
+def named_docs(query: str, ids: list[str]) -> list[int]:
+    """Indexes of the unit / building / tech docs whose thing the query names (Turkish UI name, alias or English
+    name, with suffixes: "Ahır'da", "Demirhane"), in the order named."""
+    from rag.names_tr import mentions
+    pos = {sid: n for n, sid in enumerate(ids)}
+    out = []
+    for _, _, i in mentions(query):
+        for kind in ("unit", "building", "tech"):
+            n = pos.get(f"{kind}_{i}")
+            if n is not None and n not in out:
+                out.append(n)
+    return out
+
+
+def _fused(ids, bodies, scores, bm_order, dscores, top_k, w_dense=W_DENSE, named=()):
     bm_rank = [i for i in bm_order if scores[i] > 0]
     d_order = sorted(range(len(ids)), key=lambda i: (-dscores[i], ids[i]))
     floor = MIN_COSINE if bm_rank else max(MIN_COSINE, DENSE_ONLY_FLOOR)
     d_rank = [i for i in d_order if dscores[i] >= floor][:max(top_k, 5)]
-    fused = rrf([bm_rank, d_rank], weights=[W_BM25, w_dense])
+    fused = rrf([bm_rank, d_rank, list(named)], weights=[W_BM25, w_dense, W_NAMED])
     if not fused:
         return []
     order = sorted(fused, key=lambda i: (-fused[i], ids[i]))

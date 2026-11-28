@@ -46,6 +46,19 @@ def canonical_key(text: str) -> str:
     return "_".join(_ROMAN.get(p, p) if i else p for i, p in enumerate(parts))
 
 
+def _turkish_id(value: str) -> str | None:
+    """The id whose whole Turkish UI name or alias (rag.names_tr) the value is, ignoring case, '_' and accents."""
+    try:
+        from rag.names_tr import mentions
+    except ImportError:  # pragma: no cover
+        return None
+    text = value.replace("_", " ").strip()
+    found = mentions(text)
+    if len(found) == 1 and found[0][0] == 0 and found[0][1] >= len(text):
+        return found[0][2]
+    return None
+
+
 def resolve_id(value: Any, allowed: Iterable[str]) -> Any:
     """Map a near-miss id onto one of `allowed`; unmappable values come back unchanged."""
     if not isinstance(value, str):
@@ -58,6 +71,9 @@ def resolve_id(value: Any, allowed: Iterable[str]) -> Any:
     for v in _variants(key):
         if v in allowed:
             return v
+    tr = _turkish_id(value)  # the model wrote the Turkish UI name ("ev", "kışla", "ok_tüyleme")
+    if tr in allowed:
+        return tr
     close = difflib.get_close_matches(key, sorted(allowed), n=1, cutoff=_CLOSE_CUTOFF)
     return close[0] if close else value
 

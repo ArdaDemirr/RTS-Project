@@ -404,7 +404,7 @@ namespace Emberfront.Gameplay
             }
 
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && !TextInputFocus.IsTyping)
             {
                 CancelTargeting();
                 return;

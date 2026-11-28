@@ -319,3 +319,74 @@ def test_weak_states_taught(laya):
     assert cav["heads"]["army"] == "DEFEND_BASE" and cav["heads"]["production"] != "TRAIN_VILLAGER"
     poor = laya.decide(fx("poor_economy"))
     assert poor["heads"]["army"] == "HOLD" and poor["heads"]["production"] == "NONE"
+
+
+# ---------------------------------------------------------------- P4b: threat response (counter unit, defense)
+def _threat_snap(**over):
+    s = {"match_id": "t", "slot": 0, "game_time": 600.0,
+         "resources": {"food": 500, "wood": 300, "gold": 200, "stone": 100},
+         "population": {"current": 20, "cap": 40},
+         "own_army": [{"unit_id": "worker", "count": 16, "avg_hp_pct": 100, "zones": ["south_west"]},
+                      {"unit_id": "spearman", "count": 2, "avg_hp_pct": 100, "zones": ["south_west"]}],
+         "visible_enemies": [{"kind": "unit", "def_id": "archer", "count": 4, "zone": "south"}],
+         "tech": {"age": 2, "researched": ["age_2"], "researching": []},
+         "buildings": [{"def_id": d, "count": 1, "hp_pct": 100, "under_construction": 0}
+                       for d in ("town_center", "barracks", "stable", "house")],
+         "recent_events": [{"type": "enemy_spotted", "zone": "south", "def_id": "archer", "seconds_ago": 3}]}
+    s.update(over)
+    assert not list(SNAP_VALIDATOR.iter_errors(s))
+    return s
+
+
+def test_threat_near_base_trains_the_counter_unit(laya):
+    from laya.heads import affordable
+    s = _threat_snap()
+    d = laya.decide(s)
+    assert d["phase"] == "UNDER_ATTACK" and d["confident"] and d["threat_rule"] == ["production", "workers", "army"]
+    assert d["heads"] == {"production": "TRAIN_SOLDIER", "workers": "GATHER_FOOD", "army": "DEFEND_BASE"}
+    train = d["plan"]["actions"][0]
+    assert train["unit_type"] == "cavalry" and 1 <= train["count"] <= affordable("cavalry", s["resources"])
+    assert "4 okçuya karşı" in d["reasons"]["production"] and "süvari" in d["reasons"]["production"]
+    assert validate_plan(d["plan"]) is None and d["ms"] < 100
+
+
+def test_threat_broke_gathers_the_missing_resource(laya):
+    s = _threat_snap(resources={"food": 40, "wood": 30, "gold": 10, "stone": 0})
+    d = laya.decide(s)
+    assert d["heads"] == {"production": "NONE", "workers": "GATHER_GOLD", "army": "DEFEND_BASE"} and d["confident"]
+    assert "altın" in d["reasons"]["production"] and "süvari" in d["reasons"]["production"]
+    assert not any(a["action_type"] == "TRAIN_UNIT" for a in d["plan"]["actions"])
+
+
+def test_threat_attacking_the_town_center_shelters_workers(laya):
+    s = _threat_snap()
+    s["visible_enemies"][0]["zone"] = "south_west"
+    s["recent_events"].insert(0, {"type": "under_attack", "zone": "south_west", "seconds_ago": 1})
+    d = laya.decide(s)
+    assert d["heads"] == {"production": "TRAIN_SOLDIER", "workers": "FLEE_TO_BASE", "army": "DEFEND_BASE"}
+    assert "Şehir Merkezi" in d["reasons"]["workers"]
+
+
+def test_threat_without_a_true_counter_still_trains_defenders():
+    s = _threat_snap(tech={"age": 1, "researched": [], "researching": []})
+    s["buildings"] = [b for b in s["buildings"] if b["def_id"] != "stable"]
+    a = to_action("production", "TRAIN_SOLDIER", Ctx(s))
+    assert a["unit_type"] == "spearman"  # Age I: the only soldier
+    from laya.heads import threat_choice
+    assert threat_choice(Ctx(s))["production"] == "TRAIN_SOLDIER"
+
+
+def test_threat_rule_yields_to_the_players_teaching(laya):
+    s = _threat_snap()
+    assert laya.decide(s)["heads"]["production"] == "TRAIN_SOLDIER"
+    laya.teach(s, {"production": "TRAIN_VILLAGER"}, persist=False)
+    d = laya.decide(s)
+    assert d["heads"]["production"] == "TRAIN_VILLAGER" and "production" not in d["threat_rule"]
+
+
+def test_train_count_respects_unit_pop():
+    s = _threat_snap(population={"current": 5, "cap": 10})  # cavalry takes 2 pop: 5 free -> 2 cavalry
+    a = to_action("production", "TRAIN_SOLDIER", Ctx(s))
+    assert a["unit_type"] == "cavalry" and a["count"] == 2
+    s = _threat_snap(population={"current": 9, "cap": 10})  # 1 free: no cavalry fits, the spearman does
+    assert to_action("production", "TRAIN_SOLDIER", Ctx(s))["unit_type"] == "spearman"

@@ -286,6 +286,8 @@ namespace Emberfront.UI.TacticalHUD
                 Refresh();
             }
 
+            if (TextInputFocus.IsTyping) return;   // letters typed into a text field are not build hotkeys
+
             if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && tabHeaderRow != null && tabHeaderRow.activeSelf)
             {
                 var activeSelectable = SelectionManager.Instance != null ? SelectionManager.Instance.PrimarySelected : null;

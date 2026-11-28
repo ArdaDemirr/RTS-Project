@@ -121,6 +121,6 @@ def test_placeable_false_building_is_not_ai_buildable(monkeypatch, tmp_path):
 
 def test_town_center_cost_matches_unity_fallback():
     tc = next(b for b in _building_rows() if b["id"] == "town_center")
-    # 4-Age balance (a5b43c1e): 275 wood + 100 stone. The editor-only BuildingPlacementManager catalog fallback still
-    # says 350 wood (C#, not read when GameData loads); the AI follows GameData.
+    # 4-Age balance (a5b43c1e): 275 wood + 100 stone. The editor-only BuildingPlacementManager catalog fallback says
+    # 275 wood (it has no stone field; C#, not read when GameData loads); the AI follows GameData.
     assert tc["cost"] == {"wood": 275, "stone": 100}

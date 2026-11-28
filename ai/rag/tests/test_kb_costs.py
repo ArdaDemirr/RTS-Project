@@ -33,9 +33,10 @@ def docs():
 def test_own_cost_lines_match_data(docs):
     items, _ = _data()
     for name, text in docs.items():
-        title = re.search(r"^title: (.+)$", text, re.M).group(1).lower()
+        # the title holds the English name, then the Turkish UI names in brackets: "Stable (Ahır)"
+        title = re.search(r"^title: (.+)$", text, re.M).group(1).split(" (")[0].lower()
         if name.split("_")[0] in ("unit", "building", "tech") and title in items:
-            m = re.search(r"^Cost: (.+?)\.", text, re.M)
+            m = re.search(r"^(?:Build )?[Cc]ost: (.+?)\.", text, re.M)
             claimed = {r: int(n) for n, r in CLAIM.findall(m.group(1))} if m else {}
             assert claimed == {k: v for k, v in items[title].items()}, (name, claimed, items[title])
 

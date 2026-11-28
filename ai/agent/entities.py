@@ -40,7 +40,8 @@ _VERB_SUFFIX = re.compile(  # "y" = buffer consonant after a vowel stem ("toplay
 _BY_LEN = sorted(ORDER_STEMS, key=len, reverse=True)
 _EN_VERBS = {"train": "unit", "recruit": "unit", "produce": "unit", "spawn": "unit", "build": "building",
              "construct": "building", "research": "tech", "gather": "resource", "collect": "resource", "mine": "resource",
-             "make": "any", "create": "any", "attack": "move", "send": "move", "move": "move", "scout": "move"}
+             "make": "any", "create": "any", "attack": "move", "send": "move", "move": "move", "scout": "move",
+             "defend": "move", "raid": "move"}
 _EN_WH = {"what", "which", "how", "where", "when", "why", "whether", "whatever"}
 _QUANTITY_TR = {"iki", "uc", "dort", "bes", "alti", "yedi", "sekiz", "dokuz", "on", "yirmi", "otuz", "elli", "yuz", "bin",
                 "tane", "adet", "birkac", "kac"}
@@ -231,6 +232,7 @@ def unknown_entities(question: str) -> list[tuple[str, str]]:
     words = _WORD.findall(question or "")
     folded = [fold(w) for w in words]
     found: list[tuple[str, str]] = []
+    named = _named_words(question or "")
     for i, f in enumerate(folded):
         kind = verb_kind(words[i], words[i + 1] if i + 1 < len(words) else "")
         if kind is None or kind == "move" or not _is_order_here(words, i):
@@ -245,9 +247,25 @@ def unknown_entities(question: str) -> list[tuple[str, str]]:
             phrase = _tr_object(words, folded, i, kind)
         else:
             continue
+        if phrase and any(fold(w) in named for w in phrase.split()):
+            continue  # part of a full game name in any form ("Evleri", "Zırh Delen Okları", "Two-Man Saw'ı")
         if phrase and (kind, phrase) not in found:
             found.append((kind, phrase))
     return found
+
+
+def _named_words(text: str) -> set[str]:
+    """Folded words of the question that lie inside a full unit / building / tech name (canonical id, GameData name,
+    Turkish UI name or alias, with Turkish suffixes: rag.names_tr.mentions). Such a word always names a real thing,
+    so it can never be the "unknown" object of an order."""
+    spans = mentions(text)
+    if not spans:
+        return set()
+    out = set()
+    for m in _WORD.finditer(text):
+        if any(s <= m.start() < e for s, e, _ in spans):
+            out.add(fold(m.group(0)))
+    return out
 
 
 def _counted(folded: list[str], i: int) -> bool:
@@ -473,3 +491,137 @@ def already_said(text: str, found: list[tuple[str, str]]) -> bool:
     low = (text or "").lower()
     return all(re.search(rf"{re.escape(n.lower().split()[-1][:5])}\w*(\s+\S+){{0,2}}?\s+(yok|bulunmuyor|mevcut değil|"
                          r"does not exist)|böyle bir|no such", low) for _, n in found)
+
+
+# ---------------------------------------------------------------- entity mentions, Turkish glossary, cost check
+
+from rag.names_tr import folded_same_length as _folded_same_length, mentions  # noqa: E402  (shared with rag.search)
+
+
+GLOSSARY_MAX = 14
+
+
+def glossary(question: str, kb: list[dict] | None = None, limit: int = GLOSSARY_MAX) -> str:
+    """Compact Turkish name list for the things this question and its retrieved rules are about ("Stable=Ahır"), so
+    a Turkish answer uses the UI names instead of inventing translations. "" when nothing has a Turkish name."""
+    from rag.names_tr import ui_names
+    units, buildings, techs = tables()
+    english = {i: row.get("name", i) for t in (units, buildings, techs) for i, row in t.items()}
+    ids: list[str] = [i for _, _, i in mentions(question)]
+    for h in kb or []:
+        kind, _, rest = str(h.get("source_id", "")).partition("_")
+        if kind in ("unit", "building", "tech") and rest in english:
+            ids.append(rest)
+    for h in kb or []:
+        ids += [i for _, _, i in mentions(str(h.get("text", "")))]
+    tr = ui_names()
+    pairs = []
+    for i in dict.fromkeys(ids):
+        if i in tr and tr[i] != english.get(i):
+            pairs.append(f"{english[i]}={tr[i]}")
+        if len(pairs) >= limit:
+            break
+    if not pairs:
+        return ""
+    return ("\nTurkish game names (write exactly these in a Turkish answer; never translate names yourself): "
+            + ", ".join(pairs) + ".")
+
+
+_AMOUNT = re.compile(r"(?<![\d.,])(\d{1,5})\s*(yemek|gida|yiyecek|odun|altin|tas|food|wood|gold|stone)(?![a-z])")
+_RES_OF = {"yemek": "food", "gida": "food", "yiyecek": "food", "odun": "wood", "altin": "gold", "tas": "stone",
+           "food": "food", "wood": "wood", "gold": "gold", "stone": "stone"}
+# a sentence about something other than what a unit / building / tech costs: ability casts, market prices, reseeds,
+# what the player has or misses, totals, discounts, what a farm holds ... (numbers there are never checked)
+_NOT_COST = re.compile(
+    r"(sifa|heal|yetenek|ability|kullanim|cast|takas|trade|ticaret|alis|satis|(?<![a-z])sat|satin|buy|sell|fiyat|price|"
+    r"ekim|reseed|yenilen|eksik|kalan|(?<![a-z])elde|elinde|mevcut|missing|(?<![a-z])left|toplam|total|ucuz|"
+    r"indir|azal|discount|bonus|tasi|carry|kapasite|(?<![a-z])ver(ir|ilir|en|iyor)|sagla|holds|gives|provides|yields|"
+    r"\+|biriktir|depola|tarla|field|daha fazla|(?<![a-z])have|(?<![a-z])var(?![a-z])|kazan|earn|gain|(?<![a-z])per |"
+    r"basina|karsilig|degis|cevir|(?<![a-z])al(mak|ir|irsan|irsin|insa|abilir\w*|ip|mali\w*)?(?![a-z])|"
+    # repairs, heals, market prices, rates per second / minute: never the build / train / research cost
+    r"onar|tamir|repair|iyilestir|tedavi|regen|pazarda|pazardan|market price|at the market|in the market|exchange|"
+    r"(?<![a-z])oran|saniye|(?<![a-z])sn(?![a-z])|/\s*s(?![a-z])|per sec|per min|second|"
+    r"dakika|minute|(?<![a-z])hiz|(?<![a-z])rate)")
+# a tech / upgrade / research word: an amount in that sentence may be the tech's cost even next to a building name
+_UPGRADE_WORD = re.compile(r"(yukselt|upgrade|guclendir|arastir|research|gelistir|teknoloji|(?<![a-z])tech(?![a-z])|"
+                           r"(?<![a-z])cag(?![a-z])|(?<![a-z])age(?![a-z]))")
+# a clause break between the thing and the amount: the amount belongs to another statement
+_CLAUSE_BREAK = re.compile(r"(;|(?<![a-z])(ama|fakat|ancak|sonra|ardindan|but|however|then|while|whereas)(?![a-z]))")
+_COST_WORD = re.compile(r"(maliyet|mal ol|tutar|kaca|ucret|gerek|ister|harca|(?<![a-z])ode|cost|pay|require|"
+                        r"need|lazim|insa|kur|uret|egit|arastir|build|train|research)")
+
+
+def cost_corrections(text: str, snapshot: dict | None = None) -> list[tuple[int, int, str, str, int]]:
+    """[(start, end, id, resource, stated)] for "<n> <resource>" in the text that is stated as the cost of a unit,
+    building or tech and is not that GameData cost. Conservative: the amount must follow the thing directly ("Ahır
+    175 odun", "Kale (650 taş)") or sit in a sentence that talks about cost, with nothing between that names another
+    thing; a count before the name, a sentence about abilities, prices, missing or owned resources, and any amount
+    that equals a cost of another thing in the same sentence or a multiple of the right cost are never flagged."""
+    units, buildings, techs = tables()
+    cost = {i: {k: int(v) for k, v in (row.get("cost") or {}).items()} for t in (units, buildings, techs)
+            for i, row in t.items()}
+    have = {k: int(v) for k, v in ((snapshot or {}).get("resources") or {}).items() if isinstance(v, (int, float))}
+    f = _folded_same_length(text or "")
+    out = []
+    for sm in re.finditer(r"[^.!?;\n]+", f):
+        sent, base = sm.group(0), sm.start()
+        if _NOT_COST.search(sent):
+            continue
+        ments = [(s - base, e - base, i) for s, e, i in mentions(text[base:sm.end()])]
+        if not ments:
+            continue
+        in_sentence = {(r, n) for _, _, i in ments for r, n in cost.get(i, {}).items()}
+        amounts = list(_AMOUNT.finditer(sent))
+        upgrade_talk = _UPGRADE_WORD.search(sent) is not None or any(i in techs for _, _, i in ments)
+        for am in amounts:
+            n, r = int(am.group(1)), _RES_OF[am.group(2)]
+            before = [m for m in ments if m[1] <= am.start()]
+            if not before:
+                continue
+            s, e, i = before[-1]  # the nearest thing named before the amount
+            if upgrade_talk and i not in techs:
+                continue  # "Sur ve Güçlendirilmiş Sur yükseltmesi 200 taş": the amount may be the upgrade's cost
+            gap = sent[e:am.start()]
+            if len(gap) > 45 or not cost.get(i) or _CLAUSE_BREAK.search(gap):
+                continue
+            adjacent = re.fullmatch(r"[\s:(=,'-]*", gap) is not None
+            if not adjacent and not _COST_WORD.search(sent):
+                continue
+            if re.search(r"(\d+|x)\s*$", sent[max(0, s - 6):s]):
+                continue  # "3 mızraklı 180 yemek": a count before the name, the amount is a total
+            right = cost[i].get(r)
+            if right is None and sum(1 for x in amounts if x.start() > e and _RES_OF[x.group(2)] not in cost[i]) >= 2:
+                continue  # "Pazarda 100 taş 100 altın": an exchange of two resources the thing does not cost
+            if right == n or (r, n) in in_sentence or have.get(r) == n:
+                continue
+            if right and n % right == 0 and 2 <= n // right <= 50:
+                continue
+            out.append((base + am.start(1), base + am.end(1), i, r, n))
+    return out
+
+
+def cost_text(i: str, turkish: bool) -> str:
+    units, buildings, techs = tables()
+    row = next((t[i] for t in (units, buildings, techs) if i in t), {})
+    tr_res = {"food": "yemek", "wood": "odun", "gold": "altın", "stone": "taş"}
+    return ", ".join(f"{v} {tr_res[k] if turkish else k}" for k, v in sorted((row.get("cost") or {}).items()))
+
+
+def fix_cost_numbers(text: str, snapshot: dict | None, turkish: bool) -> tuple[str, list[str], list[tuple[str, str, int]]]:
+    """(text with wrong cost numbers replaced where the resource is right, notes for the rest, every correction).
+    A wrong number of a resource the thing does cost is swapped in place ("Şövalye 90 yemek 70 altın" -> 80 altın);
+    a resource it does not cost at all ("Cami 75 altın") gets a note with the real cost."""
+    units, buildings, techs = tables()
+    cost = {i: row.get("cost") or {} for t in (units, buildings, techs) for i, row in t.items()}
+    notes, fixed = [], []
+    for s, e, i, r, n in sorted(cost_corrections(text, snapshot), reverse=True):
+        right = cost[i].get(r)
+        fixed.append((i, r, n))
+        if right is not None:
+            text = text[:s] + str(int(right)) + text[e:]
+        else:
+            name = TR_NAME.get(i, i) if turkish else i
+            if turkish:
+                name = name[:1].upper() + name[1:]
+            notes.append(f"{name} maliyeti: {cost_text(i, True)}" if turkish else f"{name} costs {cost_text(i, False)}")
+    return text, list(dict.fromkeys(reversed(notes))), list(reversed(fixed))

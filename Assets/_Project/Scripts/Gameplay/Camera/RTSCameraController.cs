@@ -345,7 +345,7 @@ namespace Emberfront.Gameplay
 
         private void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = TextInputFocus.IsTyping ? null : Keyboard.current;   // typing in a field: no key pan/rotate
             var mouse = Mouse.current;
 
             // 1. Gather pan input (Keyboard + Edge scrolling)
