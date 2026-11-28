@@ -262,6 +262,7 @@ class OpenAICompatLLM:
         except (KeyError, IndexError, TypeError):
             raise LLMUnavailable(f"{self.name} returned no choices") from None
         usage = data.get("usage") if isinstance(data, dict) else None
+        counted: dict[str, int] = {}
         if isinstance(usage, dict):
             details = usage.get("prompt_tokens_details") or {}
             cached = details.get("cached_tokens") if isinstance(details, dict) else None
@@ -270,6 +271,10 @@ class OpenAICompatLLM:
                      bool(tools), bool(response_schema and not tools))
             if isinstance(usage.get("prompt_tokens"), int):
                 self._last_prompt = (usage["prompt_tokens"], time.monotonic())
+            for key, src in (("prompt", usage.get("prompt_tokens")), ("cached", cached),
+                             ("completion", usage.get("completion_tokens"))):
+                if isinstance(src, int):
+                    counted[key] = src
         calls = []
         for tc in msg.get("tool_calls") or []:
             fn = tc.get("function") or {}
@@ -283,7 +288,7 @@ class OpenAICompatLLM:
                     args = {}
             calls.append(ToolCall(id=tc.get("id") or f"call_{uuid.uuid4().hex[:8]}",
                                   name=fn.get("name", ""), arguments=args if isinstance(args, dict) else {}))
-        return LLMReply(content=msg.get("content"), tool_calls=calls, provider=self.name)
+        return LLMReply(content=msg.get("content"), tool_calls=calls, provider=self.name, usage=counted)
 
     async def ping(self) -> bool:
         try:

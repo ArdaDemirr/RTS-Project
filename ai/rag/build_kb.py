@@ -477,7 +477,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "action covers the other buildings)."))
 
     # victory conditions as MatchController.cs / MatchRules.cs / WonderCountdown.cs judge them (host side)
-    wsec, grace = m["wonder_victory_seconds"], m["disconnect_grace_seconds"]
+    wsec = m["wonder_victory_seconds"]  # disconnect_grace_seconds exists in config.json but no script reads it
     surrender = ("A player can surrender at any time from the in-game menu (Esc, Surrender); the opponent then "
                  "wins." if m["surrender_enabled"] else "Surrender is disabled in this match setup.")
     docs["rule_victory"] = _doc("rule_victory", "rule",
@@ -489,14 +489,13 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         f"if the Wonder is still standing after {wsec} seconds, its owner wins. Destroying the Wonder cancels the "
         "countdown.\n"
         f"3. Surrender: {surrender}\n"
-        "4. Opponent leaves: if the other player leaves the match, the player who stays wins by forfeit. A "
-        f"disconnected player has a {grace} second grace period to reconnect.\n"
+        "4. Opponent leaves: if the other player leaves or disconnects, the player who stays wins by forfeit "
+        "immediately (there is no reconnect grace period).\n"
         "Türkçe: Rakibin Şehir Merkezi'ni yıkarsan kazanırsın; kendi Şehir Merkezin yıkılırsa kaybedersin (ikisi "
         f"birden yıkılırsa berabere). Harika (Çağ IV) bitince {wsec} saniyelik geri sayım başlar; Harika {wsec} "
         "saniye ayakta kalırsa maçı kazanırsın, Harika yıkılırsa geri sayım iptal olur. "
         + ("Oyun menüsünden (Esc) teslim olabilirsin; teslim olan kaybeder. " if m["surrender_enabled"] else "")
-        + f"Rakip oyundan ayrılırsa kalan oyuncu kazanır; bağlantısı kopan oyuncunun geri dönmek için {grace} "
-        "saniyesi vardır."))
+        + "Rakip oyundan ayrılırsa veya bağlantısı kopsa kalan oyuncu hemen hükmen kazanır (bekleme süresi yok)."))
 
     # Static (not from GameData): what the AI Commander itself is, so "Laya nedir?", "sen kimsin?",
     # "hangi modeli kullanıyorsun?" and "nasıl karar veriyorsun?" get a correct, short answer.

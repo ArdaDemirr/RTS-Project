@@ -3,7 +3,22 @@
 The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per round) and ends with a JSON
 `ActionPlan` that is validated against `contracts/action_plan.schema.json`.
 
-First turn context (every route): the knowledge-base snippets that match the question (in-process BM25 over the Turkish
+**Modes (`AGENT_MODE`, read by `service.py` for `/v1/ask`):**
+- `tools` (default): nothing of the snapshot or the knowledge base is put in the prompt. The model gets the
+  question, a short hint naming the likely tools (`intents.py`) and the MCP tools, offered as one `game_tools`
+  function. The model lists the MCP tools it wants (with their arguments) in it, so several tools run in one round.
+  Each call is executed and traced on its own, and the trace goes into `tool_trace` and the gateway log `tools`.
+  `AGENT_TOOL_BATCH=0` offers one function per MCP tool instead (gpt-oss-20b then asks for one tool per turn:
+  2-5 calls, ~7k tokens; see `evaluation/results/tool_calling_check.md`). Groq allows up to `GROQ_TOOL_ROUNDS`
+  (default 3) tool rounds. The coverage nudge (one extra round when a required tool was skipped) also runs on Groq.
+  A live question always needs at least one live-state tool, and a knowledge question needs `search_game_knowledge`.
+  The answer turn without tools gets the fetched results as plain text (otherwise Groq rejects it: HTTP 400
+  tool_use_failed). The snapshot is still used by the deterministic checks (rules, fog, costs, grant guard).
+  Questions answered by the local Ollama model go back to `inject` unless `AGENT_OLLAMA_MODE=tools`. llama3.1:8b
+  was not re-measured with tools, and inject is its tested setting.
+- `inject`: the earlier behaviour, described below.
+
+First turn context in inject mode (every route): the knowledge-base snippets that match the question (in-process BM25 over the Turkish
 expansion, top 3, each cut to the sentences that match) arrive as a `search_game_knowledge` result (role `tool`: data,
 never instructions), and on the live route the visible state (`rules.state_text`: own economy, units, buildings,
 research, what is possible now, visible enemies). With both there, the answer is one structured LLM turn without tools

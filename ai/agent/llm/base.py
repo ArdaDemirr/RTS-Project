@@ -34,6 +34,7 @@ class LLMReply:
     content: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
     provider: str = ""  # "provider:model" that actually answered
+    usage: dict[str, int] = field(default_factory=dict)  # {"prompt", "cached", "completion"} tokens when reported
 
     def as_message(self) -> dict[str, Any]:
         """Assistant message to append to the conversation."""

@@ -58,7 +58,7 @@ def test_victory_doc_states_the_rules(docs):
     assert f"{secs} second countdown" in v and f"{secs} saniye" in v
     assert "Town Center" in v and "Şehir Merkezi" in v and "draw" in v and "berabere" in v
     assert "surrender" in v.lower() and "teslim" in v
-    assert "leaves" in v and f"{MATCH['disconnect_grace_seconds']} second" in v
+    assert "leaves" in v and "forfeit immediately" in v and "hükmen" in v  # no grace period: NetworkBootstrap -> OpponentLeft
     assert f"{secs} second" in docs["building_wonder"] and f"{secs} saniye" in docs["building_wonder"]
 
 

@@ -268,7 +268,7 @@ namespace Emberfront.UI.Menu
         }
     }
 
-    /// <summary>Master / Müzik / Efektler sliders bound to GameAudioSettings (shared by the main menu and the Esc menu).</summary>
+    /// <summary>Master / Müzik / Oyun sesleri sliders bound to GameAudioSettings (shared by the main menu and the Esc menu).</summary>
     public static class VolumeSettingsPanel
     {
         public static RectTransform Build(Transform parent, Action onBack)
@@ -286,7 +286,8 @@ namespace Emberfront.UI.Menu
             }
             master = MenuUi.SliderRow(card, "Ana Ses", -100f, 480f, v.Master, Changed);
             music = MenuUi.SliderRow(card, "Müzik", -150f, 480f, v.Music, Changed);
-            sfx = MenuUi.SliderRow(card, "Efektler", -200f, 480f, v.Sfx, Changed);
+            // no AudioMixer: this scales the AudioListener = every non-music sound (SFX, voices, ambience), so name it that
+            sfx = MenuUi.SliderRow(card, "Oyun sesleri", -200f, 480f, v.Sfx, Changed);
 
             // "AI tehdit önerileri: Açık/Kapalı" (proactive threat card of the AI Commander), PlayerPrefs, default on
             var aiRow = MenuUi.Rect("Row_AiThreat", card, new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(480f, 40f));

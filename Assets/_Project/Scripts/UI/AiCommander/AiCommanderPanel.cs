@@ -233,6 +233,7 @@ namespace Emberfront.UI.AiCommander
             bool fieldFocused = (_input != null && _input.isFocused) || (_teachNote != null && _teachNote.isFocused);
             if (_inputFocused && !fieldFocused && Time.frameCount - _inputFocusFrame > 2) _inputFocused = false;   // a hidden field never sends onDeselect
             if (fieldFocused) { _inputFocusFrame = Time.frameCount; TextInputFocus.MarkTyping(); }
+            ReleaseIdleFieldSelection();
 
             var kb = Keyboard.current;
             if (kb != null && kb.kKey.wasPressedThisFrame && !IsTypingSomewhere()) Toggle();
@@ -279,6 +280,22 @@ namespace Emberfront.UI.AiCommander
                 TickThreat();
             }
             UpdateThreatCard();
+        }
+
+        GameObject _selTracked;
+        int _selSinceFrame;
+
+        // An unfocused AI/teach field that is still the EventSystem selection would be re-focused by the next Esc
+        // (TMP OnCancel), e.g. the Esc that cancels a building ghost. Drop the selection once the field is idle.
+        void ReleaseIdleFieldSelection()
+        {
+            var es = EventSystem.current;
+            var sel = es != null ? es.currentSelectedGameObject : null;
+            if (sel != _selTracked) { _selTracked = sel; _selSinceFrame = Time.frameCount; }
+            bool ours = sel != null && ((_input != null && sel == _input.gameObject) || (_teachNote != null && sel == _teachNote.gameObject));
+            if (!ours) return;
+            int idle = Time.frameCount - Math.Max(_selSinceFrame, _inputFocusFrame);
+            if (TextInputFocus.ShouldReleaseIdleField(sel, idle)) es.SetSelectedGameObject(null);
         }
 
         // ── proactive threat suggestion ────────────────────────────────────

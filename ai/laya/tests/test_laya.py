@@ -390,3 +390,16 @@ def test_train_count_respects_unit_pop():
     assert a["unit_type"] == "cavalry" and a["count"] == 2
     s = _threat_snap(population={"current": 9, "cap": 10})  # 1 free: no cavalry fits, the spearman does
     assert to_action("production", "TRAIN_SOLDIER", Ctx(s))["unit_type"] == "spearman"
+
+
+def test_pop_cap_reason_says_population_full_not_food_short():
+    from laya.heads import threat_choice, unit_cost
+    from laya.reasons_tr import reason_tr
+    s = _threat_snap(population={"current": 40, "cap": 40})  # food 500 is plenty for the counter unit
+    c = Ctx(s)
+    ch = threat_choice(c)
+    assert ch["production"] in ("NONE", "BUILD_TOWER")
+    r = reason_tr("production", ch["production"], c)
+    assert "nüfus sınırı dolu" in r and "ev inşa et" in r and "yemek yetmiyor" not in r
+    assert f"{unit_cost('house')['wood']} odun" in r
+    assert "yemek yetmiyor" not in reason_tr("workers", ch["workers"], c)

@@ -66,6 +66,27 @@ namespace Emberfront.Tests.EditMode
         }
 
         [Test]
+        public void IdleUnfocusedField_IsReleased_AfterGrace()
+        {
+            var f = MakeField();
+            SetFocused(f, false);
+            Assert.IsFalse(TextInputFocus.ShouldReleaseIdleField(_fieldGo, 2), "fresh click: focus lands next LateUpdate");
+            Assert.IsTrue(TextInputFocus.ShouldReleaseIdleField(_fieldGo, 3), "idle selected field would be re-focused by Esc");
+        }
+
+        [Test]
+        public void FocusedOrNonField_IsNeverReleased()
+        {
+            var f = MakeField();
+            SetFocused(f, true);
+            Assert.IsFalse(TextInputFocus.ShouldReleaseIdleField(_fieldGo, 100));
+            Assert.IsFalse(TextInputFocus.ShouldReleaseIdleField(null, 100));
+            var go = new GameObject("Plain");
+            try { Assert.IsFalse(TextInputFocus.ShouldReleaseIdleField(go, 100)); }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void MarkTyping_CountsAsTypingThisFrame()
         {
             TextInputFocus.MarkTyping();
