@@ -105,6 +105,35 @@ namespace Emberfront.Gameplay.Map
         // Generated State
         [HideInInspector] public Vector3 p1SpawnPoint;
         [HideInInspector] public Vector3 p2SpawnPoint;
+        public int LastGeneratedSeed { get; private set; }
+
+        /// <summary>
+        /// Optional one-shot seed override set by MatchLaunch before loading the match scene
+        /// (0 = fresh random seed for SinglePlayer; room-derived hash for Multiplayer Host & Client).
+        /// </summary>
+        public static int NextMatchSeedOverride;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            NextMatchSeedOverride = 0;
+        }
+
+        /// <summary>Deterministic positive map seed derived from a multiplayer room name (case-insensitive).</summary>
+        public static int ComputeRoomSeed(string room)
+        {
+            string key = string.IsNullOrWhiteSpace(room) ? "ODA" : room.Trim().ToUpperInvariant();
+            unchecked
+            {
+                uint hash = 2166136261u;
+                for (int i = 0; i < key.Length; i++)
+                {
+                    hash ^= key[i];
+                    hash *= 16777619u;
+                }
+                return (int)(hash % 9000000u) + 100000;
+            }
+        }
 
         private struct OccupiedZone
         {
@@ -120,9 +149,9 @@ namespace Emberfront.Gameplay.Map
 
         private List<OccupiedZone> _occupiedZones = new List<OccupiedZone>();
 
-        private void Start()
+        private void Awake()
         {
-            if (generateOnStart)
+            if (generateOnStart && Application.isPlaying)
             {
                 GenerateMap();
             }
@@ -220,9 +249,12 @@ namespace Emberfront.Gameplay.Map
                 while (obj != null)
                 {
 #if UNITY_EDITOR
-                    Undo.DestroyObjectImmediate(obj);
+                    if (!Application.isPlaying)
+                        Undo.DestroyObjectImmediate(obj);
+                    else
+                        DestroyImmediate(obj);
 #else
-                    Destroy(obj);
+                    DestroyImmediate(obj);
 #endif
                     obj = GameObject.Find(name);
                 }
@@ -242,7 +274,21 @@ namespace Emberfront.Gameplay.Map
 
             ClearGenerated();
 
-            int activeSeed = seed == 0 ? UnityEngine.Random.Range(10000, 999999) : seed;
+            int activeSeed;
+            if (NextMatchSeedOverride > 0)
+            {
+                activeSeed = NextMatchSeedOverride;
+                NextMatchSeedOverride = 0;
+            }
+            else if (seed != 0)
+            {
+                activeSeed = seed;
+            }
+            else
+            {
+                activeSeed = (Guid.NewGuid().GetHashCode() & 0x7FFFFFFF) % 9000000 + 100000;
+            }
+            LastGeneratedSeed = activeSeed;
             UnityEngine.Random.InitState(activeSeed);
             Debug.Log($"[RTSMapGenerator] Generating map with Seed: {activeSeed}, Layout: {layoutMode}");
 
@@ -276,99 +322,101 @@ namespace Emberfront.Gameplay.Map
         {
             GameObject container = new GameObject(name);
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(container, $"Create {name}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(container, $"Create {name}");
 #endif
             return container;
         }
 
         #region Spawn Point Calculation
+        /// <summary>
+        /// Computes P1 and P2 TC spawn zones across all 6 balanced 2-player layouts:
+        /// 0: Diagonal TL <-> BR, 1: Diagonal BL <-> TR,
+        /// 2: Same-Side Left (pulled inward toward center X), 3: Same-Side Right (pulled inward),
+        /// 4: Same-Side Bottom (pulled inward toward center Z), 5: Same-Side Top (pulled inward).
+        /// </summary>
+        public static void ComputeSpawnZones(
+            float mapSizeX, float mapSizeZ, float margin, MapSpawnLayout mode,
+            int variantRoll, bool swapPlayers, out Rect zoneP1, out Rect zoneP2)
+        {
+            float halfX = mapSizeX * 0.5f;
+            float halfZ = mapSizeZ * 0.5f;
+            float innerPad = 28f;
+
+            // Classic quadrant boxes (used for diagonals)
+            Rect qTopLeft     = new Rect(margin, halfZ + innerPad, halfX - margin - innerPad, halfZ - margin - innerPad);
+            Rect qTopRight    = new Rect(halfX + innerPad, halfZ + innerPad, halfX - margin - innerPad, halfZ - margin - innerPad);
+            Rect qBottomLeft  = new Rect(margin, margin, halfX - margin - innerPad, halfZ - margin - innerPad);
+            Rect qBottomRight = new Rect(halfX + innerPad, margin, halfX - margin - innerPad, halfZ - margin - innerPad);
+
+            // Same-side neighbor boxes: pulled inward toward map center on the shared axis so the opposite half is not empty,
+            // while pushed toward opposite corners on the split axis for strong base separation.
+            float leftInMinX  = mapSizeX * 0.24f, leftInW  = mapSizeX * 0.20f; // 24%..44% X
+            float rightInMinX = mapSizeX * 0.56f, rightInW = mapSizeX * 0.20f; // 56%..76% X
+            float botInMinZ   = mapSizeZ * 0.24f, botInH   = mapSizeZ * 0.20f; // 24%..44% Z
+            float topInMinZ   = mapSizeZ * 0.56f, topInH   = mapSizeZ * 0.20f; // 56%..76% Z
+
+            float cornerLowX  = margin + 8f, cornerSpanX = mapSizeX * 0.22f;
+            float cornerHighX = mapSizeX - margin - 8f - cornerSpanX;
+            float cornerLowZ  = margin + 8f, cornerSpanZ = mapSizeZ * 0.22f;
+            float cornerHighZ = mapSizeZ - margin - 8f - cornerSpanZ;
+
+            int resolvedVariant;
+            switch (mode)
+            {
+                case MapSpawnLayout.DiagonalOpposite:
+                    resolvedVariant = Mathf.Abs(variantRoll) % 2; // 0 or 1
+                    break;
+                case MapSpawnLayout.FlankWar:
+                case MapSpawnLayout.CardinalOpposite:
+                    resolvedVariant = 2 + (Mathf.Abs(variantRoll) % 4); // 2, 3, 4, or 5
+                    break;
+                default: // RandomMode: uniform across all 6 layouts
+                    resolvedVariant = Mathf.Abs(variantRoll) % 6;
+                    break;
+            }
+
+            switch (resolvedVariant)
+            {
+                case 0: // Diagonal Top-Left <-> Bottom-Right
+                    zoneP1 = qTopLeft;
+                    zoneP2 = qBottomRight;
+                    break;
+                case 1: // Diagonal Bottom-Left <-> Top-Right
+                    zoneP1 = qBottomLeft;
+                    zoneP2 = qTopRight;
+                    break;
+                case 2: // Same-Side Left (TL & BL, pulled toward center X)
+                    zoneP1 = new Rect(leftInMinX, cornerHighZ, leftInW, cornerSpanZ);
+                    zoneP2 = new Rect(leftInMinX, cornerLowZ, leftInW, cornerSpanZ);
+                    break;
+                case 3: // Same-Side Right (TR & BR, pulled toward center X)
+                    zoneP1 = new Rect(rightInMinX, cornerHighZ, rightInW, cornerSpanZ);
+                    zoneP2 = new Rect(rightInMinX, cornerLowZ, rightInW, cornerSpanZ);
+                    break;
+                case 4: // Same-Side Bottom (BL & BR, pulled toward center Z)
+                    zoneP1 = new Rect(cornerLowX, botInMinZ, cornerSpanX, botInH);
+                    zoneP2 = new Rect(cornerHighX, botInMinZ, cornerSpanX, botInH);
+                    break;
+                default: // 5: Same-Side Top (TL & TR, pulled toward center Z)
+                    zoneP1 = new Rect(cornerLowX, topInMinZ, cornerSpanX, topInH);
+                    zoneP2 = new Rect(cornerHighX, topInMinZ, cornerSpanX, topInH);
+                    break;
+            }
+
+            if (swapPlayers)
+            {
+                (zoneP1, zoneP2) = (zoneP2, zoneP1);
+            }
+        }
+
         private void CalculateSpawnPoints(out Vector3 p1, out Vector3 p2)
         {
             float mapSizeX = targetTerrain.terrainData.size.x;
             float mapSizeZ = targetTerrain.terrainData.size.z;
-            float halfX = mapSizeX * 0.5f;
-            float halfZ = mapSizeZ * 0.5f;
 
-            // Define 4 Quadrants
-            Rect qTopLeft = new Rect(mapMargin, halfZ + 25f, halfX - mapMargin - 25f, halfZ - mapMargin - 25f);
-            Rect qTopRight = new Rect(halfX + 25f, halfZ + 25f, halfX - mapMargin - 25f, halfZ - mapMargin - 25f);
-            Rect qBottomLeft = new Rect(mapMargin, mapMargin, halfX - mapMargin - 25f, halfZ - mapMargin - 25f);
-            Rect qBottomRight = new Rect(halfX + 25f, mapMargin, halfX - mapMargin - 25f, halfZ - mapMargin - 25f);
-
-            // Define 2 Halves (West vs East, North vs South)
-            Rect hWest = new Rect(mapMargin, mapMargin + 25f, halfX - mapMargin - 35f, mapSizeZ - mapMargin * 2f - 50f);
-            Rect hEast = new Rect(halfX + 35f, mapMargin + 25f, halfX - mapMargin - 35f, mapSizeZ - mapMargin * 2f - 50f);
-            Rect hNorth = new Rect(mapMargin + 25f, halfZ + 35f, mapSizeX - mapMargin * 2f - 50f, halfZ - mapMargin - 35f);
-            Rect hSouth = new Rect(mapMargin + 25f, mapMargin, mapSizeX - mapMargin * 2f - 50f, halfZ - mapMargin - 35f);
-
-            MapSpawnLayout resolvedLayout = layoutMode;
-            if (resolvedLayout == MapSpawnLayout.RandomMode)
-            {
-                int r = UnityEngine.Random.Range(0, 3);
-                resolvedLayout = r switch
-                {
-                    0 => MapSpawnLayout.DiagonalOpposite,
-                    1 => MapSpawnLayout.CardinalOpposite,
-                    _ => MapSpawnLayout.FlankWar
-                };
-            }
-
-            Rect zoneP1 = qBottomLeft;
-            Rect zoneP2 = qTopRight;
-
-            switch (resolvedLayout)
-            {
-                case MapSpawnLayout.DiagonalOpposite:
-                    if (UnityEngine.Random.value < 0.5f)
-                    {
-                        zoneP1 = qBottomLeft;
-                        zoneP2 = qTopRight;
-                    }
-                    else
-                    {
-                        zoneP1 = qTopLeft;
-                        zoneP2 = qBottomRight;
-                    }
-                    break;
-
-                case MapSpawnLayout.CardinalOpposite:
-                    if (UnityEngine.Random.value < 0.5f)
-                    {
-                        // West vs East
-                        zoneP1 = hWest;
-                        zoneP2 = hEast;
-                    }
-                    else
-                    {
-                        // North vs South
-                        zoneP1 = hSouth;
-                        zoneP2 = hNorth;
-                    }
-                    break;
-
-                case MapSpawnLayout.FlankWar:
-                    int flankChoice = UnityEngine.Random.Range(0, 4);
-                    switch (flankChoice)
-                    {
-                        case 0: // Left flank neighbors
-                            zoneP1 = qBottomLeft;
-                            zoneP2 = qTopLeft;
-                            break;
-                        case 1: // Right flank neighbors
-                            zoneP1 = qBottomRight;
-                            zoneP2 = qTopRight;
-                            break;
-                        case 2: // Bottom flank neighbors
-                            zoneP1 = qBottomLeft;
-                            zoneP2 = qBottomRight;
-                            break;
-                        default: // Top flank neighbors
-                            zoneP1 = qTopLeft;
-                            zoneP2 = qTopRight;
-                            break;
-                    }
-                    break;
-            }
+            int variantRoll = UnityEngine.Random.Range(0, 6);
+            bool swapPlayers = UnityEngine.Random.value < 0.5f;
+            ComputeSpawnZones(mapSizeX, mapSizeZ, mapMargin, layoutMode, variantRoll, swapPlayers, out Rect zoneP1, out Rect zoneP2);
 
             p1 = SampleValidPointInZone(zoneP1);
             p2 = SampleValidPointInZone(zoneP2);
@@ -412,7 +460,7 @@ namespace Emberfront.Gameplay.Map
             baseRoot.transform.SetParent(parent);
             baseRoot.transform.position = center;
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(baseRoot, $"Create {baseName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(baseRoot, $"Create {baseName}");
 #endif
 
             // Town Center — match BuildingPlacementManager's isometric -45 deg front-right angle
@@ -439,7 +487,7 @@ namespace Emberfront.Gameplay.Map
                 GameObject workersGroup = new GameObject("Workers");
                 workersGroup.transform.SetParent(baseRoot.transform);
 #if UNITY_EDITOR
-                Undo.RegisterCreatedObjectUndo(workersGroup, "Create Workers Group");
+                if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(workersGroup, "Create Workers Group");
 #endif
 
                 float baseAngle = Mathf.Atan2(lookDir.x, lookDir.z) * Mathf.Rad2Deg;
@@ -473,7 +521,7 @@ namespace Emberfront.Gameplay.Map
             GameObject root = new GameObject(groupName);
             root.transform.SetParent(parent);
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(root, $"Create {groupName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(root, $"Create {groupName}");
 #endif
 
             // Distribute resource angles evenly around the base to prevent clustering in one spot
@@ -545,7 +593,7 @@ namespace Emberfront.Gameplay.Map
             stragglerRoot.transform.SetParent(parent);
             stragglerRoot.transform.position = baseCenter;
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(stragglerRoot, $"Create {groupName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(stragglerRoot, $"Create {groupName}");
 #endif
 
             float step = 360f / count;
@@ -585,10 +633,10 @@ namespace Emberfront.Gameplay.Map
             forestContainer.transform.SetParent(parent);
 
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(goldContainer, "Create World Gold");
-            Undo.RegisterCreatedObjectUndo(stoneContainer, "Create World Stone");
-            Undo.RegisterCreatedObjectUndo(herdContainer, "Create World Wildlife");
-            Undo.RegisterCreatedObjectUndo(forestContainer, "Create World Forests");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(goldContainer, "Create World Gold");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(stoneContainer, "Create World Stone");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(herdContainer, "Create World Wildlife");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(forestContainer, "Create World Forests");
 #endif
 
             // 1. World Gold Mines
@@ -721,7 +769,7 @@ namespace Emberfront.Gameplay.Map
             clusterRoot.transform.SetParent(parent);
             clusterRoot.transform.position = center;
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(clusterRoot, $"Create {clusterName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(clusterRoot, $"Create {clusterName}");
 #endif
 
             for (int i = 0; i < rockCount; i++)
@@ -755,7 +803,7 @@ namespace Emberfront.Gameplay.Map
             herdRoot.transform.SetParent(parent);
             herdRoot.transform.position = center;
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(herdRoot, $"Create {herdName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(herdRoot, $"Create {herdName}");
 #endif
 
             // Pick one species per herd so herds look natural (e.g. all deer, or all cattle)
@@ -788,7 +836,7 @@ namespace Emberfront.Gameplay.Map
             groveRoot.transform.SetParent(parent);
             groveRoot.transform.position = center;
 #if UNITY_EDITOR
-            Undo.RegisterCreatedObjectUndo(groveRoot, $"Create {groveName}");
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(groveRoot, $"Create {groveName}");
 #endif
 
             // 1. Build 2-3 overlapping organic lobes along a curved heading (natural woodline belt)
@@ -913,17 +961,19 @@ namespace Emberfront.Gameplay.Map
         {
             if (prefab == null) return null;
 #if UNITY_EDITOR
-            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-            if (inst != null)
+            if (!Application.isPlaying)
             {
-                inst.transform.position = pos;
-                inst.transform.rotation = rot;
-                Undo.RegisterCreatedObjectUndo(inst, $"Spawn {prefab.name}");
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                if (inst != null)
+                {
+                    inst.transform.position = pos;
+                    inst.transform.rotation = rot;
+                    if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(inst, $"Spawn {prefab.name}");
+                }
+                return inst;
             }
-            return inst;
-#else
-            return Instantiate(prefab, pos, rot, parent);
 #endif
+            return Instantiate(prefab, pos, rot, parent);
         }
 
         private void ShuffleList<T>(List<T> list)

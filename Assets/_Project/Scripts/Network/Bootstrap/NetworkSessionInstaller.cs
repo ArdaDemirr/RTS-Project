@@ -164,9 +164,17 @@ namespace Emberfront.Network.Bootstrap
             Mode = mode;
             s_errorTitle = s_errorText = null;
             if (mode == LaunchMode.Host || mode == LaunchMode.Join)
-                NetworkBootstrap.QueueStart(mode == LaunchMode.Host, NormalizeRoom(room));
+            {
+                string normRoom = NormalizeRoom(room);
+                Emberfront.Gameplay.Map.RTSMapGenerator.NextMatchSeedOverride =
+                    Emberfront.Gameplay.Map.RTSMapGenerator.ComputeRoomSeed(normRoom);
+                NetworkBootstrap.QueueStart(mode == LaunchMode.Host, normRoom);
+            }
             else
+            {
+                Emberfront.Gameplay.Map.RTSMapGenerator.NextMatchSeedOverride = 0;
                 NetworkBootstrap.TakePendingStart(out _, out _);
+            }
             Time.timeScale = 1f;
             GameLog.Info("NET", $"Launching match: {mode} {(mode == LaunchMode.SinglePlayer ? "" : room)}");
             SceneManager.LoadScene(MatchSceneName);
