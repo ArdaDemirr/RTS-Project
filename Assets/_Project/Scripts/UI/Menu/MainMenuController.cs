@@ -22,7 +22,7 @@ namespace Emberfront.UI.Menu
         bool _roomHost;
         bool _launching;
         Page _page;
-        Sprite _bgSprite, _vignetteSprite;   // own runtime textures, freed in OnDestroy
+        Sprite _bgSprite, _vignetteSprite;   // fallback procedural sprites if Resources textures missing
 
         void OnDestroy()
         {
@@ -52,33 +52,67 @@ namespace Emberfront.UI.Menu
             var canvas = MenuUi.CreateCanvas("MainMenuCanvas", 10, transform);
             var root = canvas.transform;
 
-            // background: warm dark vertical gradient + soft vignette, no camera/scene art needed
-            var bg = MenuUi.FullScreenImage("Background", root, Color.white, false);
-            bg.sprite = _bgSprite = MakeGradientSprite();
-            var vignette = MenuUi.FullScreenImage("Vignette", root, Color.white, false);
-            vignette.sprite = _vignetteSprite = MakeVignetteSprite();
+            // background: Thomas Cole - The Course of Empire: Destruction (1836), full-bleed envelope fit
+            var bgTex = Resources.Load<Texture2D>("UI/MainMenuBg");
+            if (bgTex != null)
+            {
+                var bgRt = MenuUi.Rect("Background", root, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                MenuUi.Stretch(bgRt);
+                var raw = bgRt.gameObject.AddComponent<RawImage>();
+                raw.texture = bgTex;
+                raw.color = Color.white;
+                raw.raycastTarget = false;
+                var fitter = bgRt.gameObject.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fitter.aspectRatio = bgTex.width / (float)Mathf.Max(1, bgTex.height);
+            }
+            else
+            {
+                var bg = MenuUi.FullScreenImage("Background", root, Color.white, false);
+                bg.sprite = _bgSprite = MakeGradientSprite();
+            }
 
-            // title
-            var title = MenuUi.Text(root, "Title", "EMBERFRONT", 112f, MenuUi.Gold, TextAlignmentOptions.Center, true);
+            // darkened edges/corners vignette over the painting
+            var vigTex = Resources.Load<Texture2D>("UI/MenuVignette");
+            if (vigTex != null)
+            {
+                var vigRt = MenuUi.Rect("Vignette", root, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                MenuUi.Stretch(vigRt);
+                var rawVig = vigRt.gameObject.AddComponent<RawImage>();
+                rawVig.texture = vigTex;
+                rawVig.color = Color.white;
+                rawVig.raycastTarget = false;
+            }
+            else
+            {
+                var vignette = MenuUi.FullScreenImage("Vignette", root, Color.white, false);
+                vignette.sprite = _vignetteSprite = MakeVignetteSprite();
+            }
+
+            // Left-aligned layout (x = 490 on 1920x1080) leaving the statue & burning city on the right unobstructed
+            const float leftColumnX = 490f;
+
+            // title: WAR OF TOYS in our UI crimson red with dark outline & shadow
+            var uiCrimson = new Color(0.68f, 0.13f, 0.12f, 1f);
+            var title = MenuUi.Text(root, "Title", "WAR OF TOYS", 96f, uiCrimson, TextAlignmentOptions.Center, true);
             var trt = title.rectTransform;
-            trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(0.5f, 1f);
-            trt.anchoredPosition = new Vector2(0f, -110f);
-            trt.sizeDelta = new Vector2(1400f, 140f);
-            title.characterSpacing = 12f;
-            title.outlineWidth = 0.28f;
+            trt.anchorMin = trt.anchorMax = new Vector2(0f, 1f);
+            trt.pivot = new Vector2(0.5f, 1f);
+            trt.anchoredPosition = new Vector2(leftColumnX, -150f);
+            trt.sizeDelta = new Vector2(840f, 130f);
+            title.characterSpacing = 6f;
+            title.outlineWidth = 0.24f;
+            title.outlineColor = new Color32(18, 6, 6, 245);
+            var shadow = title.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.72f);
+            shadow.effectDistance = new Vector2(4f, -4f);
 
-            var sub = MenuUi.Text(root, "Subtitle", "Gerçek Zamanlı Strateji", 26f, MenuUi.Muted, TextAlignmentOptions.Center, true);
-            var srt = sub.rectTransform;
-            srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(0.5f, 1f);
-            srt.anchoredPosition = new Vector2(0f, -248f);
-            srt.sizeDelta = new Vector2(1000f, 40f);
-            sub.characterSpacing = 6f;
-
-            // main buttons
-            _mainCard = MenuUi.Card("MainCard", root, new Vector2(420f, 410f), new Vector2(0f, -110f));
+            // main buttons card (directly below WAR OF TOYS on the left)
+            _mainCard = MenuUi.Card("MainCard", root, new Vector2(440f, 420f), new Vector2(leftColumnX, -75f));
+            _mainCard.anchorMin = _mainCard.anchorMax = new Vector2(0f, 0.5f);
             float y = 152f;
             const float step = 76f;
-            var size = new Vector2(320f, 58f);
+            var size = new Vector2(340f, 58f);
             MenuUi.Button(_mainCard, "SinglePlayerBtn", "Tek Oyuncu", new Vector2(0f, y), size, OnSinglePlayer, null, 22f); y -= step;
             MenuUi.Button(_mainCard, "HostBtn", "Oda Kur", new Vector2(0f, y), size, () => OpenRoom(true), null, 22f); y -= step;
             MenuUi.Button(_mainCard, "JoinBtn", "Odaya Katıl", new Vector2(0f, y), size, () => OpenRoom(false), null, 22f); y -= step;
@@ -86,7 +120,8 @@ namespace Emberfront.UI.Menu
             MenuUi.Button(_mainCard, "QuitBtn", "Çıkış", new Vector2(0f, y), size, MenuUi.Quit, null, 22f);
 
             // room page (host / join)
-            _roomCard = MenuUi.Card("RoomCard", root, new Vector2(560f, 340f), new Vector2(0f, -110f));
+            _roomCard = MenuUi.Card("RoomCard", root, new Vector2(560f, 340f), new Vector2(leftColumnX, -75f));
+            _roomCard.anchorMin = _roomCard.anchorMax = new Vector2(0f, 0.5f);
             var header = MenuUi.Header(_roomCard);
             _roomTitle = MenuUi.StretchText(header, "Title", "ODA KUR", 30f, MenuUi.Gold, TextAlignmentOptions.Center, true);
             _roomHint = MenuUi.Text(_roomCard, "Hint", "", 18f, MenuUi.Parchment, TextAlignmentOptions.Center);
@@ -100,13 +135,14 @@ namespace Emberfront.UI.Menu
 
             // settings page
             _settingsCard = VolumeSettingsPanel.Build(root, () => Show(Page.Main));
-            _settingsCard.anchoredPosition = new Vector2(0f, -110f);
+            _settingsCard.anchorMin = _settingsCard.anchorMax = new Vector2(0f, 0.5f);
+            _settingsCard.anchoredPosition = new Vector2(leftColumnX, -75f);
 
             // status line (connection errors from NetworkBootstrap, "Bağlanılıyor...")
             _status = MenuUi.Text(root, "Status", "", 20f, MenuUi.Parchment, TextAlignmentOptions.Center, true);
             var strt = _status.rectTransform;
             strt.anchorMin = strt.anchorMax = strt.pivot = new Vector2(0.5f, 0f);
-            strt.anchoredPosition = new Vector2(0f, 60f);
+            strt.anchoredPosition = new Vector2(0f, 48f);
             strt.sizeDelta = new Vector2(1200f, 60f);
             _status.textWrappingMode = TextWrappingModes.Normal;
 
