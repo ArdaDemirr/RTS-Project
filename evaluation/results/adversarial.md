@@ -1558,3 +1558,5 @@ ZA02'de `RESEARCH fletching` (Demirci henüz yok) çıkarıldı, özet düzeltil
 **Demo riski:** bu turun bütün ölçümleri bugün ~198k token (önbellek dahil, prompt + cevap) harcadı. Groq günlük sınırı kayan 24
 saat olduğu için demo bu ölçümlerden 24 saat geçmeden yapılırsa bütçe düşük olabilir: demodan önce prova yapmadan
 `/v1/health` ve tek bir deneme sorusuyla Groq'un cevap verdiğini kontrol et.
+
+29 Kasım sonrası karar: demo varsayılanı tools (MCP araç izi görünür, zor sorularda 6/8)

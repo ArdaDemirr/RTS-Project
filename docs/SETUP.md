@@ -34,7 +34,7 @@
 
 ## 5. Sorun giderme
 - **Port kullanımda (`Errno 10048`)**: eski gateway süreci 8765'i tutuyor ve yeni kod çalışmıyor. Komut satırında `uvicorn gateway.app` geçen eski python sürecini kapatın (başka python süreçlerine dokunmayın) veya `scripts\run-gateway.ps1 -Port 8766` ve `EMBERFRONT_GATEWAY_URL` kullanın. `/v1/health` içindeki `agent_version` ile doğru sürümün çalıştığını kontrol edin.
-- **Groq 429**: ücretsiz katmanda dakikalık (TPM, ~8k) ve günlük (TPD, ~200k token) limit ayrıdır. `groq-first` ile Ollama devralır ama cevap kalitesi düşer; sorular arasında 20-25 sn bekleyin, günlük limit dolarsa saatlerce açılmaz.
+- **Groq 429**: ücretsiz katmanda dakikalık (TPM, ~8k) ve günlük (TPD, ~200k token) limit ayrıdır. `groq-first` ile Ollama devralır ama cevap kalitesi düşer; sorular arasında ~60 sn bekleyin (demo varsayılanı `AGENT_MODE=tools`: soru başına ~10k token, günde ~20 soru; `AGENT_MODE=inject` soru başına ~3k token ile hızlı alternatiftir, değiştirince gateway'i yeniden başlatın), günlük limit dolarsa saatlerce açılmaz.
 - **RAM (15-16 GB)**: Unity + Ollama `llama3.1:8b` birlikte derlemeyi çökertebilir; Unity ile iş yaparken `ollama stop llama3.1:8b`.
 - **Unity "modified externally → Reload?"**: dosya disk üzerinde değişti; **Reload** seçin, **Save** seçmeyin.
 - **AI "token yok / 401"**: gateway'in `ai/.env` token'ı ile Unity'nin okuduğu token aynı olmalı (build'de `gateway_token.txt`).

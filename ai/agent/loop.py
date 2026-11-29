@@ -92,7 +92,7 @@ ORDER_HINT = ("\nNote: this is a direct order. If it is possible now (see 'Possi
               "that action in actions with the asked count; if it is not, say why (missing building, age or resources) "
               "and suggest the step that makes it possible. A direct order overrides the 'Avoid now' list (that list "
               "is only for your own suggestions).")
-# mode="tools" (AGENT_MODE=tools; the gateway default is inject):no match state and no knowledge snippets in the prompt; the model
+# mode="tools" (AGENT_MODE=tools, the gateway default):no match state and no knowledge snippets in the prompt; the model
 # fetches what the question needs through the MCP tools (one round of parallel calls, then the answer).
 TOOLS_MODE, INJECT_MODE = "tools", "inject"
 LIVE_TOOLS_HINT = ("Hint: the match state is NOT in this message; read it with the game tools. Request every tool you "
