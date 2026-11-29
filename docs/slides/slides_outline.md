@@ -38,8 +38,8 @@
 - **Host Mode (Host-Authoritative):** Host (P1) simulates gameplay and judges match outcome (`MatchController`); client (P2) renders `[Networked]` proxies.
 - **Command Transport & Stamping:** Clients send serialized commands via Fusion `ReliableKey` stream (`FusionCommandTransport`); host stamps `cmd.Issuer` from `PlayerRef` so no player can spoof another.
 - **ID Partitioning & Proxy NavMesh Fix:** `EntityRegistry` splits IDs at `NetworkIdBase (1<<30)` (`NetworkId` vs. hashed scene IDs); `NavMeshAgentGate.MarkNetworkProxy` prevents frozen client units.
-- **Pending Verification:** Real 2-PC play was last tested on 2026-11-10; recent PR #80/#84 fixes are verified in single-PC build+Editor and pending final 2-PC test `[TODO: verify]`.
-- **Suggested Visual:** Sequence diagram: Client order -> `CommandCodec` -> `ReliableKey` -> Host stamps `Issuer` -> `CommandExecutor` -> `[Networked]` sync (and rejection path). Screenshot: `docs/evidence/s1_host_sees_p2_attack_on_tc.png`.
+- **Verification Status:** Host and client roles verified in build + Editor on one PC (combat, sync, Cami heal, MaxHp, surrender); final 2-PC run is part of the demo rehearsal.
+- **Suggested Visual:** Sequence diagram: Client order -> `CommandCodec` -> `ReliableKey` -> Host stamps `Issuer` -> `CommandExecutor` -> `[Networked]` sync (and rejection path). Screenshot: `docs/evidence/mp_red_vs_blue_fight.png`.
 - **Speaker Notes (TR):** Çok oyunculu kısımda Photon Fusion 2 Host Mode kullandık. Client bir emir verdiğinde bunu güvenilir veri akışıyla host'a yollar ve host komutu gönderen oyuncuyu kendi `PlayerRef` kimliğinden damgalar; yani kimse rakip adına emir veremez. Son güncellemeleri tek bilgisayarda build ve Editor ile denedik, iki PC testini ise teslimden önce yenileyeceğiz.
 
 ---

@@ -37,6 +37,7 @@ SLIDE_CROPS = {
     "v2_s4_rag_plus_live_state.png": (1290, 55, 1920, 720),
     "v2_s5_schema_valid_plan_card.png": (1290, 55, 1920, 720),
     "v2_s8_fog_hidden_info_refused.png": (1290, 55, 1920, 720),
+    "mp_red_vs_blue_fight.png": (300, 80, 1120, 455),
 }
 REPORT_MD = REPO_ROOT / "docs" / "report" / "report_draft.md"
 REPORT_DOCX = REPO_ROOT / "docs" / "report" / "Emberfront_Report.docx"
