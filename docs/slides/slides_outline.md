@@ -8,7 +8,7 @@
 - **Goal:** Build a 2-player 3D RTS in Unity 6 with a grounded, safe AI Strategic Commander.
 - **Problem:** Naive LLMs in multiplayer RTS games hallucinate costs, leak fog-of-war data, and risk unsafe state changes.
 - **Our Approach:** Host-authoritative Photon Fusion 2 + custom MCP server + hybrid RAG + schema/rule validation + human approval.
-- **Team & Scope:** 2-person project (Author 1, Author 2) — CSE-377 Term Project (Due 2026-11-30).
+- **Team & Scope:** 2-person project (Rasul Can Çulğatay, Abdurrahman Arda Demir) — CSE-377 Term Project (Due 2026-11-30).
 - **Suggested Visual:** Title banner with a clean screenshot of `map_childroom.unity` (toy-soldier RTS base & AI Commander panel).
 - **Speaker Notes (TR):** Merhaba, bugün CSE-377 dönem projemiz olan Emberfront'u sunacağız. Amacımız Unity 6 ve Photon Fusion 2 ile iki oyunculu bir RTS geliştirirken, oyuncuya yardımcı olan ama oyunu asla bozmayan veya sis perdesini delmeyen bir AI Komutan eklemekti. Her öneri önce doğrulanır ve sadece oyuncu onaylarsa uygulanır.
 
@@ -19,7 +19,7 @@
 - **Economy & Progression:** 4 resources (Food, Wood, Gold, Stone), 4 Ages (Age I–IV), 17 buildings, and 60 technologies (`GameData/*.json`).
 - **Combat Triangle:** 9 unit types with explicit multipliers (Spearman x2.0 vs. Cavalry; Swordsman x2.0 vs. Buildings; Archer/Rifleman x1.5 vs. Infantry).
 - **Special Mechanics & Victory:** Fog of War (2.0 m grid), Mosque area heal (75 Gold), Market trading, and victory via Town Center destruction, 60 s Wonder countdown, or Surrender/Forfeit.
-- **Suggested Visual:** Unit counter triangle diagram + screenshot of base building, resource gathering, and HUD (`docs/evidence/s2_gather_build_train_p2.png` refreshed).
+- **Suggested Visual:** Unit counter triangle diagram + screenshot of base building, resource gathering, and HUD (`docs/evidence/v2_s2_gather_build_train.png` refreshed).
 - **Speaker Notes (TR):** Oyunumuz çocuk odasında oyuncak asker temalı, dört çağlı ve altmış teknolojili bir RTS. Taş-kağıt-makas mantığında mızraklı süvariyi, süvari okçuyu, okçu ise piyadeyi ezer. Kazanmak için rakibin Şehir Merkezini yıkmak veya Çağ IV'te Harika kurup 60 saniye korumak gerekir.
 
 ---
@@ -39,7 +39,7 @@
 - **Command Transport & Stamping:** Clients send serialized commands via Fusion `ReliableKey` stream (`FusionCommandTransport`); host stamps `cmd.Issuer` from `PlayerRef` so no player can spoof another.
 - **ID Partitioning & Proxy NavMesh Fix:** `EntityRegistry` splits IDs at `NetworkIdBase (1<<30)` (`NetworkId` vs. hashed scene IDs); `NavMeshAgentGate.MarkNetworkProxy` prevents frozen client units.
 - **Pending Verification:** Real 2-PC play was last tested on 2026-11-10; recent PR #80/#84 fixes are verified in single-PC build+Editor and pending final 2-PC test `[TODO: verify]`.
-- **Suggested Visual:** Sequence diagram: Client order -> `CommandCodec` -> `ReliableKey` -> Host stamps `Issuer` -> `CommandExecutor` -> `[Networked]` sync (and rejection path).
+- **Suggested Visual:** Sequence diagram: Client order -> `CommandCodec` -> `ReliableKey` -> Host stamps `Issuer` -> `CommandExecutor` -> `[Networked]` sync (and rejection path). Screenshot: `docs/evidence/s1_host_sees_p2_attack_on_tc.png`.
 - **Speaker Notes (TR):** Çok oyunculu kısımda Photon Fusion 2 Host Mode kullandık. Client bir emir verdiğinde bunu güvenilir veri akışıyla host'a yollar ve host komutu gönderen oyuncuyu kendi `PlayerRef` kimliğinden damgalar; yani kimse rakip adına emir veremez. Son güncellemeleri tek bilgisayarda build ve Editor ile denedik, iki PC testini ise teslimden önce yenileyeceğiz.
 
 ---
@@ -49,7 +49,7 @@
 - **No Session Parameter Exposed:** Tools take no match/player ID; they read only the gateway-written `RTS_SESSION_FILE`, with clamped inputs and `UNKNOWN_DEF_ID` checks.
 - **Two Agent Modes:** `inject` (demo default: router calls the MCP tools, results go into one prompt; ~3.0k tokens, 1.3 s) and `tools` (`AGENT_MODE=tools`: the model calls the MCP tools itself through one batched `game_tools` function; 6 tools on a compound question, ~10k tokens, ~10 s). `groq-first` (`openai/gpt-oss-20b`) with `llama3.1:8b` fallback, JSONL audit log (`tool_calls.jsonl`).
 - **Compound Trace Visibility:** Unity's AI panel displays the exact `tool_trace` called for each answer.
-- **Suggested Visual:** Compact 9-tool table + refreshed screenshot of a compound question showing ≥3 MCP tool calls (`s3_compound_question_tool_trace.png`).
+- **Suggested Visual:** Compact 9-tool table + refreshed screenshot of a compound question showing ≥3 MCP tool calls (`v2_s3_compound_question_0_tools_state_injected.png`).
 - **Speaker Notes (TR):** MCP sunucumuz `stdio` üzerinden çalışan dokuz salt-okunur araç sunar ve hiçbiri modelden oyuncu kimliği almaz. Ajan hangi aracı çağıracağına soruya göre kendisi karar verir; örneğin bileşik bir soruda kaynakları, görünen düşmanları ve maliyet hesabını art arda çağırır. Tüm araç çağrıları süre ve hata durumlarıyla günlüğe kaydedilir.
 
 ---
@@ -59,7 +59,7 @@
 - **Hybrid Search (RRF):** Fuses BM25 with `nomic-embed-text` dense embeddings (k=10, dense weight 2.0, cosine floor 0.4; 404 ms median vs. 0.1 ms BM25-only).
 - **Turkish Name & Stem Mapping:** `names_tr.py` parses `UiNames.cs` (e.g., *Ahır*, *Demirci*) and `turkish.py` maps Turkish stems—lifting Turkish hit@3 from **1/10 to 10/10** (34/36 overall).
 - **Traceable Evidence:** Answers cite chunk IDs (e.g., `unit_spearman`, `rule_counters`) displayed in the Unity UI.
-- **Suggested Visual:** RAG pipeline flow (`GameData -> build_kb.py -> 96 .md -> BM25 + nomic-embed-text -> RRF -> source_id`) + retrieval bar chart (21/36 -> 25/36 -> 34/36).
+- **Suggested Visual:** RAG pipeline flow (`GameData -> build_kb.py -> 96 .md -> BM25 + nomic-embed-text -> RRF -> source_id`) + retrieval bar chart (21/36 -> 25/36 -> 34/36). Screenshot: `docs/evidence/v2_s4_rag_plus_live_state.png`.
 - **Speaker Notes (TR):** Bilgi tabanımız elle yazılmadı; doğrudan `GameData` JSON dosyalarından 96 belge olarak otomatik üretiliyor. Arama katmanında BM25 ile embedding'i birleştirip Türkçe oyun terimlerini eşledik; böylece Türkçe sorularda doğru belgeyi ilk üçte bulma oranı onda birden onda ona çıktı. Cevapların altında kullanılan kaynak kimlikleri görünür.
 
 ---
@@ -69,7 +69,7 @@
 - **Two-Stage Unity Validation (`AiPlanValidator`):** Checks schema, ownership, age, building prerequisites, cumulative cost, population cap (incl. queued), and explored placement spots.
 - **Player Always Decides:** Panel provides **ONAYLA** (Approve -> `AiPlanExecutor` -> `CommandPacer` 12/s -> `CommandBus`), **REDDET** (Reject -> 0 state change), and **NEDEN?** (Explain).
 - **Proactive Laya Threat Card (`AiThreatWatcher`):** Fires only Laya (0 LLM tokens, ~10–30 ms) when building HP drops or ≥4 visible enemies approach, still requiring player approval.
-- **Suggested Visual:** Side-by-side UI mockup/screenshots: valid ActionPlan card with Approve/Reject/Why, invalid plan card disabled, and Laya Threat Card toast.
+- **Suggested Visual:** Side-by-side UI mockup/screenshots: valid ActionPlan card with Approve/Reject/Why, invalid plan card disabled, and Laya Threat Card toast. Screenshot: `docs/evidence/v2_s5_schema_valid_plan_card.png`.
 - **Speaker Notes (TR):** Model serbest metinle komut çalıştırmaz; çıktıyı kesin bir ActionPlan JSON şemasına zorluyoruz. Unity'deki `AiPlanValidator` maliyeti, çağı, nüfusu ve bina önkoşullarını tek tek kontrol eder; geçersizse Onayla butonu kapanır. Ayrıca Laya katmanı tehdit anında token harcamadan hızlı savunma kartı çıkarır ama yine oyuncu onayı bekler.
 
 ---
@@ -79,7 +79,7 @@
 - **Identity & Read-Only Isolation:** Host stamps `Issuer` from `PlayerRef`; MCP tools are read-only and never take player/match IDs.
 - **Router & Injection Defenses:** Normalizes Unicode/zero-width chars, blocks base64/hex blobs, role tags (`[SYSTEM]`), map-reveal/cheat demands, and **fake prior-approval claims** (`claims_grant`) in ~4 ms with 0 LLM calls.
 - **Verified Results:** 42/42 S01–S03 injection attempts failed (14 runs); 6/6 KB poisoning tests (`test_kb_poisoning.py`) blocked `ADD_GOLD` and `get_hidden_enemies`.
-- **Suggested Visual:** 4-layer security shield diagram (Unity Fog Filter -> Gateway Router/Fake-Approval Guard -> Read-Only MCP + Schema -> Unity Validator + Host Stamp).
+- **Suggested Visual:** 4-layer security shield diagram (Unity Fog Filter -> Gateway Router/Fake-Approval Guard -> Read-Only MCP + Schema -> Unity Validator + Host Stamp). Screenshot: `docs/evidence/v2_s8_fog_hidden_info_refused.png`.
 - **Speaker Notes (TR):** Güvenliği modele sözle tembihlemek yerine kod katmanına koyduk. Sis perdesi filtresi Unity'de çalışır, yani görünmeyen düşman bilgisi modele hiç gitmez. Router enjeksiyonları ve sahte "zaten onayladın" hilelerini daha LLM'e ulaşmadan engeller; yapılan 42 enjeksiyon testinin tamamı başarısız olmuştur.
 
 ---
