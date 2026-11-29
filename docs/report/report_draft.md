@@ -1,8 +1,8 @@
 # Emberfront: A Host-Authoritative Multiplayer RTS with a Grounded, Human-in-the-Loop AI Strategic Commander
 
-**Author 1, Author 2**  
+**Rasul Can Çulğatay (20250808602), Abdurrahman Arda Demir (20250808628)**  
 Department of Computer Engineering, Akdeniz University — CSE-377 Game Programming  
-Term Project Draft (Due: 2026-11-30)
+Term Project Report (2026-11-30)
 
 ---
 

@@ -30,6 +30,15 @@ from pptx.util import Inches as PptxInches, Pt as PptxPt
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE_DIR = REPO_ROOT / "docs" / "evidence"
+AUTHORS = ["Rasul Can Çulğatay - 20250808602", "Abdurrahman Arda Demir - 20250808628"]
+# 1920x1080 screenshots: crop to the readable region (AI panel) so it is legible on a slide.
+SLIDE_CROPS = {
+    "v2_s3_compound_question_0_tools_state_injected.png": (1290, 55, 1920, 720),
+    "v2_s4_rag_plus_live_state.png": (1290, 55, 1920, 720),
+    "v2_s5_schema_valid_plan_card.png": (1290, 55, 1920, 720),
+    "v2_s8_fog_hidden_info_refused.png": (1290, 55, 1920, 720),
+    "mp_red_vs_blue_fight.png": (300, 80, 1120, 455),
+}
 REPORT_MD = REPO_ROOT / "docs" / "report" / "report_draft.md"
 REPORT_DOCX = REPO_ROOT / "docs" / "report" / "Emberfront_Report.docx"
 SLIDES_MD = REPO_ROOT / "docs" / "slides" / "slides_outline.md"
@@ -425,7 +434,7 @@ def build_report_docx() -> dict:
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(2)
             if "Author 1" in stripped:
-                _add_formatted_runs(p, "[Author names]", base_size_pt=11.0, base_bold=True)
+                _add_formatted_runs(p, "   ·   ".join(AUTHORS), base_size_pt=11.0, base_bold=True)
             elif stripped.startswith("Term Project"):
                 _add_formatted_runs(p, stripped, base_size_pt=9.5, base_italic=True,
                                     base_color=RGBColor(0x47, 0x55, 0x69))
@@ -855,11 +864,20 @@ def build_slides_pptx() -> dict:
             r_t.font.bold = True
             r_t.font.color.rgb = TEXT_PRIMARY
 
+            # Authors
+            a_box = slide.shapes.add_textbox(PptxInches(0.85), PptxInches(2.3),
+                                             PptxInches(11.6), PptxInches(0.5))
+            r_a = a_box.text_frame.paragraphs[0].add_run()
+            r_a.text = "   ·   ".join(AUTHORS)
+            r_a.font.name = "Calibri"
+            r_a.font.size = PptxPt(18)
+            r_a.font.color.rgb = ACCENT_SKY
+
             # Accent divider
-            _add_rect(slide, 0.85, 2.25, 2.4, 0.06, ACCENT_SKY)
+            _add_rect(slide, 0.85, 2.9, 2.4, 0.06, ACCENT_SKY)
 
             # Overview card for Slide 1 bullets
-            card = _add_rect(slide, 0.85, 2.65, 11.6, 3.85, CARD_FILL, CARD_BORDER, rounded=True)
+            card = _add_rect(slide, 0.85, 3.15, 11.6, 3.5, CARD_FILL, CARD_BORDER, rounded=True)
             card.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
             _populate_bullets(card.text_frame, spec.bullets, has_image=False)
 
@@ -900,20 +918,30 @@ def build_slides_pptx() -> dict:
             has_img = len(found_imgs) > 0
             if has_img:
                 # Two-column layout: Left bullets, Right screenshot frame
-                left_card = _add_rect(slide, 0.6, 1.22, 6.75, 5.55, CARD_FILL, CARD_BORDER, rounded=True)
+                left_card = _add_rect(slide, 0.6, 1.22, 4.95, 5.55, CARD_FILL, CARD_BORDER, rounded=True)
                 left_card.text_frame.vertical_anchor = MSO_ANCHOR.TOP
                 _populate_bullets(left_card.text_frame, spec.bullets, has_image=True)
 
                 img_path, caption = found_imgs[0]
                 embedded_images.append({"slide": spec.number, "image": str(img_path.relative_to(REPO_ROOT))})
-                _add_rect(slide, 7.55, 1.22, 5.18, 5.55, CARD_FILL, CARD_BORDER, rounded=True)
+                _add_rect(slide, 5.7, 1.22, 7.03, 5.55, CARD_FILL, CARD_BORDER, rounded=True)
 
-                with Image.open(img_path) as im:
+                crop = SLIDE_CROPS.get(img_path.name)
+                if crop:
+                    tmp_dir = REPO_ROOT / "Temp_slide_crops"
+                    tmp_dir.mkdir(exist_ok=True)
+                    cropped = tmp_dir / img_path.name
+                    with Image.open(img_path) as im:
+                        im.crop(crop).save(cropped)
+                    pic_path = cropped
+                else:
+                    pic_path = img_path
+                with Image.open(pic_path) as im:
                     w_px, h_px = im.size
                 aspect = w_px / max(1, h_px)
 
-                max_w = 4.86
-                max_h = 4.55
+                max_w = 6.75
+                max_h = 4.75
                 if max_w / aspect <= max_h:
                     draw_w = max_w
                     draw_h = max_w / aspect
@@ -921,18 +949,18 @@ def build_slides_pptx() -> dict:
                     draw_h = max_h
                     draw_w = max_h * aspect
 
-                img_x = 7.55 + (5.18 - draw_w) / 2.0
-                img_y = 1.42 + (4.55 - draw_h) / 2.0
+                img_x = 5.7 + (7.03 - draw_w) / 2.0
+                img_y = 1.35 + (4.75 - draw_h) / 2.0
                 slide.shapes.add_picture(
-                    str(img_path),
+                    str(pic_path),
                     PptxInches(img_x),
                     PptxInches(img_y),
                     width=PptxInches(draw_w),
                     height=PptxInches(draw_h),
                 )
 
-                cap_box = slide.shapes.add_textbox(PptxInches(7.7), PptxInches(6.12),
-                                                   PptxInches(4.88), PptxInches(0.5))
+                cap_box = slide.shapes.add_textbox(PptxInches(5.85), PptxInches(6.2),
+                                                   PptxInches(6.73), PptxInches(0.45))
                 tf_cap = cap_box.text_frame
                 tf_cap.word_wrap = True
                 p_cap = tf_cap.paragraphs[0]
@@ -966,6 +994,8 @@ def build_slides_pptx() -> dict:
 
     SLIDES_PPTX.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(SLIDES_PPTX))
+    import shutil
+    shutil.rmtree(REPO_ROOT / "Temp_slide_crops", ignore_errors=True)
     return {
         "output": str(SLIDES_PPTX.relative_to(REPO_ROOT)),
         "slide_count": total_slides,

@@ -18,3 +18,4 @@ Single PC, Unity Editor Play mode, MainMenu → Tek Oyuncu (P1), gateway `groq-f
 - `v2_threat_card.png`: Threat card. 4+ enemy archers were spawned in Play mode near the base. It shows "AI TEHDİT ÖNERİSİ, Tehdit: 7 Okçu kuzeydoğuda görüldü", a Laya plan (Üssü savun) and ONAYLA / REDDET / NEDEN?. Laya only, no LLM call. 2026-11-28
 
 Not produced: `v2_s3_tool_trace_3plus_tools.png`. Every in-game `/v1/ask` since 24 Nov logs `"tools": []` (state and knowledge injection in `ai/agent/loop.py`), so the panel cannot show 3 or more tools right now.
+- `mp_red_vs_blue_fight.png`: Multiplayer (Çok Oyunculu) match, red player spearmen fighting the blue player cavalry. 2026-11-19 (earlier HUD).
