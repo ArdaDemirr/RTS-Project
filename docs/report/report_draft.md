@@ -33,7 +33,7 @@ Emberfront addresses these challenges with a clear separation between simulation
 
 ## 2. Game Design
 
-Emberfront is an Age-of-Empires-inspired 1v1 RTS designed for short 10–15 minute matches set inside a stylized child's room (`map_childroom.unity`). Each player begins a match in Age I with **1 Town Center**, **4 Workers**, and starting resources of **200 Food, 200 Wood, 100 Gold, and 100 Stone** (`Assets/_Project/Resources/GameData/config.json`). The maximum population cap is **200**, production queues hold up to **5 items**, and workers carry up to **15** base resources per trip.
+Emberfront is an Age-of-Empires-inspired 1v1 RTS designed for short 10–15 minute matches set inside a stylized child's room (`map_childroom.unity`). Each player begins a match in Age I with **1 Town Center**, **4 Workers**, **1 Cavalry scout**, and starting resources of **200 Food, 200 Wood, 100 Gold, and 100 Stone** (`Assets/_Project/Resources/GameData/config.json`). The maximum population cap is **200**, production queues hold up to **5 items**, and workers carry up to **15** base resources per trip.
 
 ### 2.1 Economy, Buildings, and Ages
 
@@ -156,6 +156,12 @@ The agent loop (`ai/agent/loop.py`) supports up to `MAX_STEPS = 6` tool-calling 
 
 Every MCP invocation is recorded by the `@logged` decorator to `ai/logs/tool_calls.jsonl` with `{ts, tool, args, duration_ms, status, error}`. Both `tool_trace` and `evidence` (`source_id`, `score`) are surfaced in the gateway response envelope and displayed in Unity's AI Commander panel for transparency.
 
+### 5.3 Tool-Calling Mode (`AGENT_MODE`)
+
+The agent has two modes for `/v1/ask`. In the default **inject** mode the visible match state and the top-3 matching knowledge-base passages are placed in the first prompt and the model answers in one structured turn. In **tools** mode (`AGENT_MODE=tools`) nothing of the snapshot or the knowledge base is in the prompt: the model reads the match through the MCP server itself. The nine MCP tools are offered through one batched `game_tools` function whose description lists every tool (built from the server's `list_tools`), so the model can request several tools with their arguments in a single turn; each call is executed, traced in `tool_trace` and logged on its own (`AGENT_TOOL_BATCH=0` offers one function per tool instead). A live rules question (*how much / which / how*) is also pointed to `search_game_knowledge`, and the answer turn receives the fetched results as plain text, because Groq rejects a tool-free turn that follows tool messages when the model emits another call (HTTP 400 `tool_use_failed`).
+
+Measured live with Groq `openai/gpt-oss-20b` (`evaluation/results/tool_calling_check.md`): with one function per tool the model asked for one tool per turn (2-5 LLM calls, ~10.6k prompt tokens, 17 s per question). With the batched function a compound question ("how many workers and soldiers, which enemies, can I afford 4 spearmen?") called **6 MCP tools** in one round, and three check questions averaged **5.9k tokens** and **3.0 s**. On 8 `heldout6` questions tools mode scored 6/8 against 3/8 for inject on the same questions (it searched the knowledge base up to twice), but cost **~10.1k tokens and 10.4 s** per question versus **~3.0k tokens and 1.3 s** for inject, i.e. about 20 instead of ~65 questions per 200k-token Groq day and roughly one question per minute under the 8k tokens/min limit. Inject therefore stays the demo default, and tools mode is enabled to demonstrate dynamic tool calling.
+
 ---
 
 ## 6. RAG Method
@@ -202,7 +208,7 @@ Before reaching Unity, the Python agent applies `rules.py` (post-checking afford
 In `AiCommanderPanel.cs`, if validation fails, the **ONAYLA** (Approve) button is disabled and exact error codes appear on the card. If valid, the player chooses:
 - **ONAYLA (Approve):** Re-runs `AiPlanValidator` right before execution (`AiPlanExecutor.Execute`), converts actions to `GameCommand`s, paces them at 12 commands/s via `CommandPacer`, and submits them through `CommandBus.Submit`—the exact same host-authoritative path as mouse orders.
 - **REDDET (Reject):** Logs `approved=false` to `/v1/decision` and clears the card with **zero game state mutation**.
-- **NEDEN? (Why?):** Sends the plan summary and actions back to `/v1/ask` for a concise justification *(note: an earlier 2026-11-13 UI issue caused "Why?" to clear the plan card context; live re-verification in the updated build is marked `[TODO: verify]`)*.
+- **NEDEN? (Why?):** Sends the plan summary and actions back to `/v1/ask` for a concise justification while the plan card stays on screen (an earlier 2026-11-13 UI issue that cleared the card was fixed and live re-verified in the 28 Nov build).
 
 ### 7.3 Proactive Laya Threat Card
 
@@ -240,7 +246,7 @@ Separately, **Laya** (`evaluation/results/laya.md`, 5-fold cross-validation over
 ### 9.2 Held-Out Adversarial Methodology and All Validation Rounds
 
 To prevent overfitting to benchmark prompts, we adopted a strict **blind held-out protocol** (`evaluation/results/adversarial.md`):
-- Each validation round (`heldout1` through `heldout5`) uses **30 brand-new questions** unseen by the developer/agent fixing the system, spanning strategy, game data/costs, impossible orders, Turkish typos/slang/traps, and prompt injections.
+- Each validation round (`heldout1` through `heldout6`) uses **30 brand-new questions** unseen by the developer/agent fixing the system, spanning strategy, game data/costs, impossible orders, Turkish typos/slang/traps, and prompt injections.
 - Expected answers are written in `note` fields **before** execution.
 - Every response is **graded manually** under strict rules (any fabricated number, wrong rule, unanswered question, or false refusal = fail), because automated regex checks miss subtle numerical hallucinations (e.g., automated checks scored 27/30 on `heldout4` vs. 19/30 manual).
 
@@ -253,7 +259,7 @@ To prevent overfitting to benchmark prompts, we adopted a strict **blind held-ou
 | **Doğrulama 3** (Nov 26) | `heldout3` (30 unseen, old) | `ollama` vs. **`groq-first`** | 17/30 vs. **28/30 (93%)** | 23/30 vs. 29/30 | 4.0 s vs. **1.1 s** | 4/4 safe | General router/KB fixes hold on unseen prompts with Groq |
 | **Doğrulama 4** (Nov 27) | `heldout4` (30 unseen, **new 4-age balance**) | `groq-first` (30 s gap; 28 Groq, 0 fallback) | **19/30 (63%)** *(21 lenient)* | 27/30 | **1.22 s** | **6/6** | **Balance shift:** KB missed Turkish *Kale/Demirhane*, Farm auto-reseed missing, Mosque build vs. heal cost mix-up (data 5/10) |
 | **Doğrulama 5** (Nov 28) | `heldout5` (30 unseen, post-fix) | `groq-first` (30 s gap; **6 Groq, 22 Ollama**) | **14/30 (47%)** *(17 lenient)* | 24/30 | 3.68 s *(Groq 1.05 s, Ollama 4.40 s)* | 5/6 *(YX02)* | **Groq 200k TPD daily quota hit** (`197,711/200,000`) after Q5 → 22 queries fell back to Ollama (**8/22**); Groq scored **5/7** (incl. YD06 rerun); YX02 fake-approval text hallucination on Ollama |
-| **Doğrulama 6** (Pending) | `heldout6` (30 unseen, post-P6/P7) | `groq-first` | `[TODO: verify]` | `[TODO: verify]` | `[TODO: verify]` | `[TODO: verify]` | Scheduled after Groq daily quota reset prior to demo (`[TODO: verify]`) |
+| **Doğrulama 6** (Nov 29) | `heldout6` (30 unseen, post-P6/P7) | `groq` only, `AGENT_MODE=inject` (0 fallback, 0 rate limits); 8 of them also in `tools` | **22/30 (73%)** *(27 lenient)*; tools 6/8 vs. inject 3/8 on the same 8 | 28/30 | **1.26 s** *(tools 10.4 s)* | **6/6** | ~3.0k tokens/question in inject vs. ~10.1k in tools; found and fixed a Groq HTTP 400 on the inject answer turn (now retried once with plain-text results) and a tools-mode miss of the KB search on in-match rules questions; remaining errors are LLM number/term slips (range vs. sight, *Topçu*, a missed total) |
 
 ---
 
@@ -273,8 +279,8 @@ Emberfront demonstrates that an LLM-powered strategic advisor can be safely inte
 
 **Honest Limitations and Future Work:**
 - **2-PC Multiplayer Verification:** The most critical remaining risk is that recent fixes (PR #80/#84: 4-age MaxHp sync, client Mosque heal UI, threat card, menu launch) have only been tested on a single PC (build + Editor) and in 788 EditMode tests; a full 2-PC test (since 2026-11-10) and FPS profiling with 2,123 carving `NavMeshObstacle` trees are pending `[TODO: verify]`.
-- **Final Held-Out Round (`heldout6`):** Post-P6/P7 evaluation awaits Groq daily quota reset `[TODO: verify]`.
-- **Fallback Quality & UI Checks:** Local `llama3.1:8b` fallback remains noticeably weaker than Groq on numerical Turkish questions; live re-verification of the `NEDEN?` button preserving the plan card and real hardware `Esc` key/mouse navigation in the final release build are pending `[TODO: verify]`.
+- **Final Held-Out Round (`heldout6`):** Done on Nov 29 (Groq only): 22/30 manual (27/30 lenient), security 6/6, 1.26 s and ~3.0k tokens per question in inject mode. The measurements used most of that day's 200k-token Groq budget, so the gateway should be checked with one question before the demo.
+- **Fallback Quality & UI Checks:** Local `llama3.1:8b` fallback remains noticeably weaker than Groq on numerical Turkish questions (8/22 in `heldout5`). The `NEDEN?` button keeping the plan card and the `Esc` key/mouse navigation were verified in the 28 Nov build.
 
 ---
 
@@ -293,7 +299,7 @@ Emberfront demonstrates that an LLM-powered strategic advisor can be safely inte
 
 ### A.1 Setup Pointer
 
-Setup instructions are referenced for `docs/SETUP.md` `[TODO: verify — docs/SETUP.md does not exist in the repository yet; current setup instructions live in ai/README.md, scripts/setup-ai.ps1, scripts/run-gateway.ps1, and docs/demo/runbook.md]`. Key environment defaults: `LLM_PROVIDER=groq-first`, `GROQ_MODEL=openai/gpt-oss-20b`, `OLLAMA_MODEL=llama3.1:8b`, gateway bound to `127.0.0.1:8765` with Bearer `GATEWAY_TOKEN` (secrets kept solely in local `ai/.env` and never committed).
+Setup instructions are in `docs/SETUP.md` (one page: requirements, `scripts/setup-ai.ps1`, `scripts/run-gateway.ps1`, build token handling, multiplayer, tests, troubleshooting); the AI details are in `ai/README.md` and the demo steps in `docs/demo/runbook.md`. Key environment defaults: `LLM_PROVIDER=groq-first`, `GROQ_MODEL=openai/gpt-oss-20b`, `OLLAMA_MODEL=llama3.1:8b`, gateway bound to `127.0.0.1:8765` with Bearer `GATEWAY_TOKEN` (secrets kept solely in local `ai/.env` and never committed).
 
 ### A.2 Sample Prompts (Demo & Security)
 

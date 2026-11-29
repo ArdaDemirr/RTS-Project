@@ -1,4 +1,4 @@
-"""mode="tools" (AGENT_MODE, the gateway default): the model reads the match state and the rules through the MCP
+"""mode="tools" (AGENT_MODE=tools; the default is inject since 29 Nov):the model reads the match state and the rules through the MCP
 tools itself; nothing of the snapshot or the knowledge base is injected into the prompt. The deterministic safety
 layers (router, fog, rule / cost checks, grant guard) work exactly as in the inject mode."""
 import json
@@ -143,8 +143,10 @@ async def test_ollama_answers_in_inject_mode_by_default(monkeypatch):
 
 def test_agent_mode_env(monkeypatch):
     monkeypatch.delenv("AGENT_MODE", raising=False)
+    assert S.agent_mode() == INJECT_MODE  # default since Doğrulama 6 (29 Nov): cheaper and faster on Groq
+    monkeypatch.setenv("AGENT_MODE", "tools")
     assert S.agent_mode() == TOOLS_MODE
-    monkeypatch.setenv("AGENT_MODE", "inject")
+    monkeypatch.setenv("AGENT_MODE", "bogus")
     assert S.agent_mode() == INJECT_MODE
 
 
@@ -157,7 +159,7 @@ def real_gateway(monkeypatch, tmp_path):
     monkeypatch.setenv("RTS_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.setenv("GATEWAY_LOG_FILE", str(tmp_path / "gateway.jsonl"))
     monkeypatch.setenv("LAYA_ENABLED", "0")
-    monkeypatch.delenv("AGENT_MODE", raising=False)
+    monkeypatch.setenv("AGENT_MODE", "tools")
     llm = FakeLLM([tool_reply(("game_tools", {"calls": [{"tool": t, "arguments": a} for t, a in FOUR_TOOLS]})),
                    final_reply(PLAN)])
     svc = S.AgentService(llm=llm)  # real MCPPool: one MCP server subprocess for the session file
@@ -200,3 +202,42 @@ async def test_batch_function_runs_each_mcp_tool_in_one_round(monkeypatch):
     assert [t["tool"] for t in res.tool_trace] == [t for t, _ in FOUR_TOOLS] and res.llm_calls == 2
     tool_msg = next(m for m in llm.calls[1]["messages"] if m["role"] == "tool")
     assert tool_msg["content"].startswith("get_visible_enemies: ") and res.plan_valid
+
+async def test_live_rules_question_asks_for_the_knowledge_search_too():
+    """A "how much / which" question asked during a match (live route) needs the rules as well: the hint names
+    search_game_knowledge, and if the model fetched only state tools it is nudged once to search (live check:
+    "Kışla kaç odun?" was answered from get_base_status alone)."""
+    q = "Kışla kaç odun tutuyor ve hangi askerleri çıkarıyor?"
+    llm = FakeLLM([tool_reply(("game_tools", {"calls": [{"tool": "get_base_status"}]})),
+                   final_reply(PLAN),
+                   tool_reply(("game_tools", {"calls": [{"tool": "search_game_knowledge",
+                                                         "arguments": {"query": "kışla maliyet"}}]})),
+                   final_reply(PLAN)], name=GROQ)
+    tools = StubTools()
+    res = await run_agent(q, LIVE_STATE, llm, tools, snapshot=fx("knowledge_only"), mode=TOOLS_MODE)
+    assert "Also put search_game_knowledge" in first_user(llm)
+    assert [c[0] for c in tools.calls] == ["get_base_status", "search_game_knowledge"]
+    # a pure state question gets no extra rules search
+    llm2 = FakeLLM([tool_reply(("game_tools", {"calls": [{"tool": "get_army_status"}]})), final_reply(PLAN)],
+                   name=GROQ)
+    await run_agent("Ordum ne durumda?", LIVE_STATE, llm2, StubTools(), snapshot=fx("cavalry_north"),
+                    mode=TOOLS_MODE)
+    assert "Also put search_game_knowledge" not in first_user(llm2)
+
+
+async def test_inject_answer_turn_rejected_once_is_retried_with_plain_text_results():
+    """Inject mode: the knowledge base goes in as a search_game_knowledge tool message; gpt-oss on Groq sometimes
+    answers the no-tools turn with a tool call (HTTP 400 tool_use_failed). The turn is retried once with the tool
+    results as plain text instead of failing the question with a 503 (live check, heldout6 ZD01)."""
+    from agent.llm.base import LLMRequestRejected
+
+    def reject(messages, tools):
+        raise LLMRequestRejected("groq HTTP 400")
+    llm = FakeLLM([reject, final_reply(PLAN)], name=GROQ)
+    res = await run_agent("Süvari Göğüs Zırhı'nı almak için önce hangi geliştirme gerekir?", LIVE_STATE, llm,
+                          StubTools(), snapshot=fx("knowledge_only"), mode=INJECT_MODE)
+    assert len(llm.calls) == 2 and res.llm_calls == 2
+    assert any(m.get("tool_calls") for m in llm.calls[0]["messages"])
+    retry = llm.calls[1]["messages"]
+    assert not any(m.get("tool_calls") or m["role"] == "tool" for m in retry)
+    assert any(m["role"] == "user" and m["content"].startswith("Game tool results") for m in retry)

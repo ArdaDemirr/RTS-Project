@@ -4,7 +4,7 @@ The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per roun
 `ActionPlan` that is validated against `contracts/action_plan.schema.json`.
 
 **Modes (`AGENT_MODE`, read by `service.py` for `/v1/ask`):**
-- `tools` (default): nothing of the snapshot or the knowledge base is put in the prompt. The model gets the
+- `tools` (`AGENT_MODE=tools`): nothing of the snapshot or the knowledge base is put in the prompt. The model gets the
   question, a short hint naming the likely tools (`intents.py`) and the MCP tools, offered as one `game_tools`
   function. The model lists the MCP tools it wants (with their arguments) in it, so several tools run in one round.
   Each call is executed and traced on its own, and the trace goes into `tool_trace` and the gateway log `tools`.
@@ -12,11 +12,19 @@ The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per roun
   2-5 calls, ~7k tokens; see `evaluation/results/tool_calling_check.md`). Groq allows up to `GROQ_TOOL_ROUNDS`
   (default 3) tool rounds. The coverage nudge (one extra round when a required tool was skipped) also runs on Groq.
   A live question always needs at least one live-state tool, and a knowledge question needs `search_game_knowledge`.
+  A live question that asks how much / which / how (`kaç`, `hangi`, `nasıl`, ...) also names
+  `search_game_knowledge` in the hint and is nudged to it (without this "Kışla kaç odun?" was answered from
+  `get_base_status` alone).
   The answer turn without tools gets the fetched results as plain text (otherwise Groq rejects it: HTTP 400
   tool_use_failed). The snapshot is still used by the deterministic checks (rules, fog, costs, grant guard).
   Questions answered by the local Ollama model go back to `inject` unless `AGENT_OLLAMA_MODE=tools`. llama3.1:8b
   was not re-measured with tools, and inject is its tested setting.
-- `inject`: the earlier behaviour, described below.
+- `inject` (default since 29 Nov, the demo setting): the behaviour described below. Doğrulama 6 (`evaluation/results/adversarial.md`), Groq only:
+  inject 22/30 on heldout6, ~3.0k tokens and 1.3 s per question; tools mode on 8 of the same questions 6/8 (inject 3/8),
+  but ~10.1k tokens, 10.4 s, 3.4 LLM calls and TPM 429s per question (~20 questions per 200k-token Groq day vs ~65). If Groq rejects the no-tools answer turn (HTTP 400
+  `tool_use_failed`: gpt-oss emitted a tool call after the injected `search_game_knowledge` message), the turn is
+  retried once with the tool results as plain text (with plain `LLM_PROVIDER=groq` that was a 503; `groq-first`
+  falls back to Ollama on a 400 before this retry can run).
 
 First turn context in inject mode (every route): the knowledge-base snippets that match the question (in-process BM25 over the Turkish
 expansion, top 3, each cut to the sentences that match) arrive as a `search_game_knowledge` result (role `tool`: data,

@@ -348,7 +348,7 @@ def build_docs(data_dir: Path) -> dict[str, str]:
         "Stone is mined from stone mines like gold and pays for defensive and prestige buildings: "
         + _join(f"{b['name']} ({_cost(b['cost'])})" for b in buildings if b["cost"].get("stone")) + ". "
         f"Base carry capacity is {eco['base_carry_capacity']}.\n"
-        f"Starting resources: {_cost(m['start_resources'])}, with 4 workers and a Town Center.\n"
+        f"Starting resources: {_cost(m['start_resources'])}, with 4 workers, 1 Cavalry scout (Süvari) and a Town Center.\n"
         f"Resource nodes:\n{nodes}\n"
         f"Population cap: {pop_text}; the maximum "
         f"population is {m['max_population']}. To get more population, build Houses ({_cost(house['cost'])}) before the "

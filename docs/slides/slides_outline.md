@@ -47,7 +47,7 @@
 ## Slide 5: Custom MCP Server & Dynamic Agent Loop
 - **9 Read-Only Tools (`FastMCP` over `stdio`):** `get_player_resources`, `get_army_status`, `get_visible_enemies`, `get_technology_status`, `get_base_status`, `get_recent_events`, `get_strategic_situation`, `estimate_plan_cost`, `search_game_knowledge`.
 - **No Session Parameter Exposed:** Tools take no match/player ID; they read only the gateway-written `RTS_SESSION_FILE`, with clamped inputs and `UNKNOWN_DEF_ID` checks.
-- **Dynamic Tool-Calling Loop:** Up to `MAX_STEPS = 6` turns (`MAX_CALLS_PER_STEP = 4`), `groq-first` (`openai/gpt-oss-20b`, 4 s deadline) with `llama3.1:8b` fallback, plus JSONL audit logging (`tool_calls.jsonl`).
+- **Two Agent Modes:** `inject` (demo default: router calls the MCP tools, results go into one prompt; ~3.0k tokens, 1.3 s) and `tools` (`AGENT_MODE=tools`: the model calls the MCP tools itself through one batched `game_tools` function; 6 tools on a compound question, ~10k tokens, ~10 s). `groq-first` (`openai/gpt-oss-20b`) with `llama3.1:8b` fallback, JSONL audit log (`tool_calls.jsonl`).
 - **Compound Trace Visibility:** Unity's AI panel displays the exact `tool_trace` called for each answer.
 - **Suggested Visual:** Compact 9-tool table + refreshed screenshot of a compound question showing ≥3 MCP tool calls (`s3_compound_question_tool_trace.png`).
 - **Speaker Notes (TR):** MCP sunucumuz `stdio` üzerinden çalışan dokuz salt-okunur araç sunar ve hiçbiri modelden oyuncu kimliği almaz. Ajan hangi aracı çağıracağına soruya göre kendisi karar verir; örneğin bileşik bir soruda kaynakları, görünen düşmanları ve maliyet hesabını art arda çağırır. Tüm araç çağrıları süre ve hata durumlarıyla günlüğe kaydedilir.
@@ -93,9 +93,9 @@
   - `heldout3` (old balance): Ollama 17/30 (57%) vs. **`groq-first` 28/30 (93%, 1.1 s)**.
   - `heldout4` (new 4-age balance, pre-fix): **19/30 (63%)** — KB/Turkish building lookup gaps.
   - `heldout5` (post-fix): **14/30 (47%)** — Groq hit **200k TPD daily limit** (`197,711/200,000`) at Q5; 22 queries fell back to Ollama (8/22) while Groq scored 5/7.
-  - `heldout6`: Pending Groq quota reset `[TODO: verify]`.
-- **Suggested Visual:** Clean summary table comparing `heldout3`, `heldout4`, `heldout5`, and `heldout6 [TODO]` + latency bar chart (Laya 0.4 ms vs. Groq 1.1–3.6 s vs. Ollama 4.4–9.4 s).
-- **Speaker Notes (TR):** Değerlendirmede geliştirme setiyle yetinmedik, her tur görmediğimiz 30 yeni sorudan oluşan held-out setler koştuk ve cevapları elle puanladık. Eski dengede `groq-first` 28/30 başarıya ve 1.1 saniye hıza ulaştı. Ancak beşinci turda Groq'un günlük 200 bin token kotası dolunca sorular yerel Ollama'ya düştü ve puan 14/30'a indi; bu da yedek modelimizin sınırını net gösterdi.
+  - `heldout6` (final, Groq only): **inject 22/30 (73%; 27/30 lenient), security 6/6, 1.3 s, ~3.0k tokens/q**. On 8 hard prompts tools mode scored 6/8 vs. inject 3/8, but cost ~10k tokens and ~10 s per question, so inject is the demo default (~65 vs. ~20 questions per daily quota).
+- **Suggested Visual:** Clean summary table comparing `heldout3`, `heldout4`, `heldout5`, and `heldout6` + latency bar chart (Laya 0.4 ms vs. Groq 1.1–3.6 s vs. Ollama 4.4–9.4 s).
+- **Speaker Notes (TR):** Değerlendirmede geliştirme setiyle yetinmedik, her tur görmediğimiz 30 yeni sorudan oluşan held-out setler koştuk ve cevapları elle puanladık. Eski dengede `groq-first` 28/30 başarıya ve 1.1 saniye hıza ulaştı. Ancak beşinci turda Groq'un günlük 200 bin token kotası dolunca sorular yerel Ollama'ya düştü ve puan 14/30'a indi; bu da yedek modelimizin sınırını net gösterdi. Son turda (heldout6) yalnız Groq ile 22/30 aldık, güvenlik sorularının hepsini geçtik; modelin araçları kendisi çağırdığı modu da ölçtük, biraz daha isabetli ama 3 kat pahalı ve 8 kat yavaş olduğu için demoda inject modunu kullanıyoruz.
 
 ---
 
@@ -132,7 +132,7 @@
 ## Slide 13: Conclusion & Next Steps
 - **What Works Today:** Full 4-age RTS mechanics, host-authoritative Fusion architecture, 9 MCP tools, 96-doc Turkish-mapped RAG, Laya 0.4 ms threat cards, strict `ActionPlan` validation, and 42/42 injection defense.
 - **Honest Limits:** Groq free-tier daily quota (~70 questions/day), weaker local `llama3.1:8b` fallback, and single-PC testing since Nov 10.
-- **Immediate Pre-Submission Tasks:** Run `heldout6` after Groq quota reset, complete the 2-PC test checklist (incl. 2,123-tree FPS & `NEDEN?` check), refresh `docs/evidence/*.png` screenshots, and finalize `docs/SETUP.md`.
+- **Immediate Pre-Submission Tasks:** Complete the 2-PC test checklist (incl. 2,123-tree FPS check) and record the backup demo video.
 - **Thank You — Questions?**
 - **Suggested Visual:** Green/Yellow readiness matrix matching `docs/deliverables_checklist.md` + Q&A prompt.
 - **Speaker Notes (TR):** Özetle Emberfront; güvenli sis perdesi filtresi, deterministik doğrulaması ve insan onayıyla çalışan bir çok oyunculu AI Komutan mimarisi sunuyor. Sınırlılıklarımızı dürüstçe raporladık: Groq günlük kotası, Ollama yedeğinin zayıflığı ve son değişikliklerin iki gerçek bilgisayarda henüz denenmemiş olması. Teslim öncesi kalan iki PC testini ve son held-out turunu tamamlayacağız; sorularınızı alabiliriz.
