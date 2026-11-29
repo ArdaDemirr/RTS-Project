@@ -2484,7 +2484,7 @@ Camera:
     serializedVersion: 2
     m_Bits: 4672
   m_RenderingPath: -1
-  m_TargetTexture: {fileID: 1168939752}
+  m_TargetTexture: {fileID: 2051696507}
   m_TargetDisplay: 0
   m_TargetEye: 3
   m_HDR: 1
@@ -74260,7 +74260,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Texture: {fileID: 1168939752}
+  m_Texture: {fileID: 2051696507}
   m_UVRect:
     serializedVersion: 2
     x: 0
@@ -105311,43 +105311,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8599972554671091328, guid: 53da9ae2fdc744743badf4f2162140f9, type: 3}
   m_PrefabInstance: {fileID: 1167205863}
   m_PrefabAsset: {fileID: 0}
---- !u!84 &1168939752
-RenderTexture:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: RT_Minimap
-  m_ImageContentsHash:
-    serializedVersion: 2
-    Hash: 00000000000000000000000000000000
-  m_IsAlphaChannelOptional: 0
-  serializedVersion: 6
-  m_Width: 1024
-  m_Height: 1024
-  m_AntiAliasing: 1
-  m_MipCount: -1
-  m_DepthStencilFormat: 94
-  m_ColorFormat: 4
-  m_MipMap: 1
-  m_GenerateMips: 1
-  m_SRGB: 1
-  m_UseDynamicScale: 0
-  m_UseDynamicScaleExplicit: 0
-  m_BindMS: 0
-  m_EnableCompatibleFormat: 1
-  m_EnableRandomWrite: 0
-  m_TextureSettings:
-    serializedVersion: 2
-    m_FilterMode: 2
-    m_Aniso: 1
-    m_MipBias: 0
-    m_WrapU: 1
-    m_WrapV: 1
-    m_WrapW: 1
-  m_Dimension: 2
-  m_VolumeDepth: 1
-  m_ShadowSamplingMode: 2
 --- !u!1001 &1169699241
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -113119,7 +113082,9 @@ MonoBehaviour:
   minSpawnDistance: 80
   townCenterPrefab: {fileID: 2238967661147088813, guid: c621e55deb683e04fb7a9f5b7b296f79, type: 3}
   workerPrefab: {fileID: 6850445565316659010, guid: 2c9110e715f1c0b409889de5c9d3d23c, type: 3}
-  startingWorkerCount: 5
+  scoutPrefab: {fileID: 4927338091024010993, guid: 789c2af5f2a5bbf44965234dbe4f3a31, type: 3}
+  startingWorkerCount: 4
+  spawnStartingScout: 1
   workerSpawnRadius: 6
   localGoldMinesCount: 1
   goldRocksPerLocalMine: 3
@@ -133414,8 +133379,8 @@ MonoBehaviour:
   fallbackFill: {r: 0.3, g: 0.37, b: 0.22, a: 1}
   captureBackground: {r: 0.07, g: 0.065, b: 0.06, a: 1}
   fogRefreshInterval: 0.25
-  fogUnexplored: {r: 0.075, g: 0.065, b: 0.055, a: 0.97}
-  fogExplored: {r: 0.17, g: 0.155, b: 0.14, a: 0.58}
+  fogUnexplored: {r: 0, g: 0, b: 0, a: 1}
+  fogExplored: {r: 0.04, g: 0.045, b: 0.06, a: 0.65}
   fogVisible: {r: 0, g: 0, b: 0, a: 0}
   mapInset: 12
   backingColor: {r: 0.06, g: 0.055, b: 0.05, a: 1}
@@ -187831,6 +187796,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5639024725782450798, guid: 2ac0c4306eab7124bb28de256f3af56b, type: 3}
   m_PrefabInstance: {fileID: 2051496699}
   m_PrefabAsset: {fileID: 0}
+--- !u!84 &2051696507
+RenderTexture:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RT_Minimap
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 6
+  m_Width: 1024
+  m_Height: 1024
+  m_AntiAliasing: 1
+  m_MipCount: -1
+  m_DepthStencilFormat: 94
+  m_ColorFormat: 4
+  m_MipMap: 1
+  m_GenerateMips: 1
+  m_SRGB: 1
+  m_UseDynamicScale: 0
+  m_UseDynamicScaleExplicit: 0
+  m_BindMS: 0
+  m_EnableCompatibleFormat: 1
+  m_EnableRandomWrite: 0
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 2
+    m_Aniso: 1
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_Dimension: 2
+  m_VolumeDepth: 1
+  m_ShadowSamplingMode: 2
 --- !u!1001 &2052442723
 PrefabInstance:
   m_ObjectHideFlags: 0

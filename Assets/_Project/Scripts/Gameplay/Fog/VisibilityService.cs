@@ -13,7 +13,8 @@ namespace Emberfront.Gameplay
     public class VisibilityService : MonoBehaviour, IVisibilityService
     {
         const float DefaultVision = 8f;
-        const float OverlayHeight = 0.12f;   // the terrain is flat (height 0); a thin layer above it is enough
+        const float OverlayHeight = 0.28f;   // base clearance above flat terrain; steep mountain slopes add extra clearance
+        const int OverlayGridCells = 256;    // exact 1:1 match with 257x257 Terrain heightmap so steep ridges never poke through fog
 
         public static VisibilityService Instance { get; private set; }
 
@@ -27,11 +28,13 @@ namespace Emberfront.Gameplay
         readonly Dictionary<Component, bool> _skipByOtherRule = new Dictionary<Component, bool>(ReferenceComparer.Instance);
         float _interval = 0.25f, _nextRefresh;
         Texture2D _fogTexture;
+        Mesh _overlayMesh;
+        Vector2 _overlayOrigin, _overlaySize;
         Color32[] _pixels;
         // AoE-style dark shadow fog: unexplored = solid black, explored = deep dark shadow veil, visible = clear.
         // Visible keeps the dark shadow RGB (alpha 0) so bilinear edges fade cleanly without a milky grey halo.
         static readonly Color32 FogVisible = new Color32(10, 12, 16, 0);
-        static readonly Color32 FogExplored = new Color32(10, 12, 16, 140);
+        static readonly Color32 FogExplored = new Color32(8, 10, 14, 168);
         static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
         /// <summary>Wildlife rule: a moving animal is drawn only while its current cell is Visible.</summary>
@@ -59,6 +62,7 @@ namespace Emberfront.Gameplay
 
         void Start()
         {
+            RebuildOverlayForTerrain();
             Refresh();
         }
 
@@ -74,6 +78,7 @@ namespace Emberfront.Gameplay
             if (Instance == this) Instance = null;
             if (ReferenceEquals(GameServices.Visibility, this)) GameServices.Visibility = null;
             if (_fogTexture) Destroy(_fogTexture);
+            if (_overlayMesh) Destroy(_overlayMesh);
         }
 
         void Update()
@@ -372,6 +377,9 @@ namespace Emberfront.Gameplay
 
         void BuildOverlay(Vector2 origin, Vector2 size)
         {
+            _overlayOrigin = origin;
+            _overlaySize = size;
+
             var grid = _grids[0];
             _fogTexture = new Texture2D(grid.Width, grid.Height, TextureFormat.RGBA32, false)
             {
@@ -384,21 +392,119 @@ namespace Emberfront.Gameplay
             var shader = Resources.Load<Shader>("Shaders/FogOverlay");
             if (shader == null) { Debug.LogWarning("[Fog] Shaders/FogOverlay not found: ground overlay disabled."); return; }
 
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "FogOverlay";
-            Destroy(quad.GetComponent<Collider>());   // never block selection/placement raycasts
-            quad.transform.SetParent(transform, false);
-            quad.transform.position = new Vector3(origin.x + size.x * 0.5f, OverlayHeight, origin.y + size.y * 0.5f);
-            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var overlayGo = new GameObject("FogOverlay", typeof(MeshFilter), typeof(MeshRenderer));
+            overlayGo.transform.SetParent(transform, false);
+            overlayGo.transform.position = Vector3.zero;
+            overlayGo.transform.rotation = Quaternion.identity;
+            overlayGo.transform.localScale = Vector3.one;
 
             int groundLayer = LayerMask.NameToLayer("Ground");
-            if (groundLayer != -1) quad.layer = groundLayer;
+            if (groundLayer != -1) overlayGo.layer = groundLayer;
 
-            var mr = quad.GetComponent<MeshRenderer>();
+            _overlayMesh = BuildTerrainConformingMesh(origin, size, OverlayGridCells);
+            overlayGo.GetComponent<MeshFilter>().sharedMesh = _overlayMesh;
+
+            var mr = overlayGo.GetComponent<MeshRenderer>();
             mr.sharedMaterial = new Material(shader) { mainTexture = _fogTexture };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+        }
+
+        /// <summary>
+        /// Updates the FogOverlay mesh vertex heights to hug the sculpted terrain (hills, basins & mountains).
+        /// Called automatically by RTSMapGenerator after runtime terrain sculpting.
+        /// </summary>
+        public void RebuildOverlayForTerrain()
+        {
+            if (_overlayMesh == null) return;
+            UpdateOverlayVertexHeights(_overlayMesh, _overlayOrigin, _overlaySize, OverlayGridCells);
+        }
+
+        private static Mesh BuildTerrainConformingMesh(Vector2 origin, Vector2 size, int cells)
+        {
+            int vertsPerSide = cells + 1;
+            int vertCount = vertsPerSide * vertsPerSide;
+            var verts = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+            var tris = new int[cells * cells * 6];
+
+            var terrain = Terrain.activeTerrain;
+            float baseY = terrain != null ? terrain.transform.position.y : 0f;
+
+            for (int z = 0; z < vertsPerSide; z++)
+            {
+                float v = z / (float)cells;
+                float wz = origin.y + v * size.y;
+                for (int x = 0; x < vertsPerSide; x++)
+                {
+                    float u = x / (float)cells;
+                    float wx = origin.x + u * size.x;
+                    float wy = terrain != null ? (terrain.SampleHeight(new Vector3(wx, 0f, wz)) + baseY) : 0f;
+                    float slope = terrain != null ? terrain.terrainData.GetSteepness(u, v) : 0f;
+                    float clearance = OverlayHeight + Mathf.Clamp01(slope / 40f) * 0.75f;
+                    int idx = z * vertsPerSide + x;
+                    verts[idx] = new Vector3(wx, wy + clearance, wz);
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            int ti = 0;
+            for (int z = 0; z < cells; z++)
+            {
+                for (int x = 0; x < cells; x++)
+                {
+                    int bl = z * vertsPerSide + x;
+                    int br = bl + 1;
+                    int tl = bl + vertsPerSide;
+                    int tr = tl + 1;
+                    tris[ti++] = bl;
+                    tris[ti++] = tl;
+                    tris[ti++] = tr;
+                    tris[ti++] = bl;
+                    tris[ti++] = tr;
+                    tris[ti++] = br;
+                }
+            }
+
+            var mesh = new Mesh
+            {
+                name = "FogOverlay_TerrainMesh",
+                indexFormat = UnityEngine.Rendering.IndexFormat.UInt32
+            };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void UpdateOverlayVertexHeights(Mesh mesh, Vector2 origin, Vector2 size, int cells)
+        {
+            var terrain = Terrain.activeTerrain;
+            if (terrain == null) return;
+
+            int vertsPerSide = cells + 1;
+            var verts = mesh.vertices;
+            if (verts.Length != vertsPerSide * vertsPerSide) return;
+
+            float baseY = terrain.transform.position.y;
+            for (int z = 0; z < vertsPerSide; z++)
+            {
+                float v = z / (float)cells;
+                float wz = origin.y + v * size.y;
+                for (int x = 0; x < vertsPerSide; x++)
+                {
+                    float u = x / (float)cells;
+                    float wx = origin.x + u * size.x;
+                    float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + baseY;
+                    float slope = terrain.terrainData.GetSteepness(u, v);
+                    float clearance = OverlayHeight + Mathf.Clamp01(slope / 40f) * 0.75f;
+                    int idx = z * vertsPerSide + x;
+                    verts[idx].y = wy + clearance;
+                }
+            }
+            mesh.vertices = verts;
+            mesh.RecalculateBounds();
         }
 
         void UpdateOverlayTexture(FogGrid grid)
