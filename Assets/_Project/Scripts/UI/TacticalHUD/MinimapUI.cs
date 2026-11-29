@@ -48,8 +48,8 @@ namespace Emberfront.UI.TacticalHUD
 
         [Header("Fog Of War")]
         [SerializeField] private float fogRefreshInterval = 0.25f;
-        [SerializeField] private Color fogUnexplored = new Color(0.075f, 0.065f, 0.055f, 0.97f);
-        [SerializeField] private Color fogExplored = new Color(0.17f, 0.155f, 0.14f, 0.58f);
+        [SerializeField] private Color fogUnexplored = new Color(0f, 0f, 0f, 1f);
+        [SerializeField] private Color fogExplored = new Color(0.04f, 0.045f, 0.06f, 0.65f);
         [SerializeField] private Color fogVisible = new Color(0f, 0f, 0f, 0f);
 
         [Header("Frame")]

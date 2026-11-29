@@ -13,8 +13,8 @@ namespace Emberfront.Gameplay
     public class VisibilityService : MonoBehaviour, IVisibilityService
     {
         const float DefaultVision = 8f;
-        const float OverlayHeight = 0.22f;   // height offset above terrain surface so fog drapes cleanly over hills, basins & mountains
-        const int OverlayGridCells = 128;
+        const float OverlayHeight = 0.28f;   // base clearance above flat terrain; steep mountain slopes add extra clearance
+        const int OverlayGridCells = 256;    // exact 1:1 match with 257x257 Terrain heightmap so steep ridges never poke through fog
 
         public static VisibilityService Instance { get; private set; }
 
@@ -34,7 +34,7 @@ namespace Emberfront.Gameplay
         // AoE-style dark shadow fog: unexplored = solid black, explored = deep dark shadow veil, visible = clear.
         // Visible keeps the dark shadow RGB (alpha 0) so bilinear edges fade cleanly without a milky grey halo.
         static readonly Color32 FogVisible = new Color32(10, 12, 16, 0);
-        static readonly Color32 FogExplored = new Color32(10, 12, 16, 140);
+        static readonly Color32 FogExplored = new Color32(8, 10, 14, 168);
         static readonly Color32 FogUnexplored = new Color32(0, 0, 0, 255);
 
         /// <summary>Wildlife rule: a moving animal is drawn only while its current cell is Visible.</summary>
@@ -440,8 +440,10 @@ namespace Emberfront.Gameplay
                     float u = x / (float)cells;
                     float wx = origin.x + u * size.x;
                     float wy = terrain != null ? (terrain.SampleHeight(new Vector3(wx, 0f, wz)) + baseY) : 0f;
+                    float slope = terrain != null ? terrain.terrainData.GetSteepness(u, v) : 0f;
+                    float clearance = OverlayHeight + Mathf.Clamp01(slope / 40f) * 0.75f;
                     int idx = z * vertsPerSide + x;
-                    verts[idx] = new Vector3(wx, wy + OverlayHeight, wz);
+                    verts[idx] = new Vector3(wx, wy + clearance, wz);
                     uvs[idx] = new Vector2(u, v);
                 }
             }
@@ -495,8 +497,10 @@ namespace Emberfront.Gameplay
                     float u = x / (float)cells;
                     float wx = origin.x + u * size.x;
                     float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + baseY;
+                    float slope = terrain.terrainData.GetSteepness(u, v);
+                    float clearance = OverlayHeight + Mathf.Clamp01(slope / 40f) * 0.75f;
                     int idx = z * vertsPerSide + x;
-                    verts[idx].y = wy + OverlayHeight;
+                    verts[idx].y = wy + clearance;
                 }
             }
             mesh.vertices = verts;
