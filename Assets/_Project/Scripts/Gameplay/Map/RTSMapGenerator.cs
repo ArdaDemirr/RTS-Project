@@ -46,7 +46,9 @@ namespace Emberfront.Gameplay.Map
         [Header("Base Setup (P1 & P2)")]
         [SerializeField] private GameObject townCenterPrefab;
         [SerializeField] private GameObject workerPrefab;
-        [SerializeField] private int startingWorkerCount = 5;
+        [SerializeField] private GameObject scoutPrefab;
+        [SerializeField] private int startingWorkerCount = 4;
+        [SerializeField] private bool spawnStartingScout = true;
         [SerializeField] private float workerSpawnRadius = 6f;
 
         [Header("Starting Local Resources (Per Base)")]
@@ -188,6 +190,11 @@ namespace Emberfront.Gameplay.Map
                 workerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_Worker.prefab");
             }
 
+            if (scoutPrefab == null)
+            {
+                scoutPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Final Prefabs/Units/P_Toy_HorseSpearman.prefab");
+            }
+
             if (goldPrefabs == null || goldPrefabs.Count == 0)
             {
                 goldPrefabs = LoadPrefabsFromFolder("Assets/_Project/Prefabs/Final Prefabs/Nature/gold");
@@ -321,6 +328,10 @@ namespace Emberfront.Gameplay.Map
                 NaturalTerrainGenerator.SculptMountainPass(targetTerrain, activeTd, activeSeed, p1SpawnPoint, p2SpawnPoint);
                 p1SpawnPoint.y = targetTerrain.SampleHeight(p1SpawnPoint) + targetTerrain.transform.position.y;
                 p2SpawnPoint.y = targetTerrain.SampleHeight(p2SpawnPoint) + targetTerrain.transform.position.y;
+                if (VisibilityService.Instance != null)
+                {
+                    VisibilityService.Instance.RebuildOverlayForTerrain();
+                }
             }
 
             // 2. Create Containers
@@ -549,6 +560,23 @@ namespace Emberfront.Gameplay.Map
                         {
                             unit.SetOwner(slot);
                         }
+                    }
+                }
+            }
+
+            // 1 Starting Scout Cavalry (AoE2/AoE3 standard: Light Cavalry / Süvari for early map exploration)
+            if (spawnStartingScout && scoutPrefab != null)
+            {
+                Vector3 scoutPos = center + lookDir * (workerSpawnRadius + 3.2f);
+                scoutPos.y = targetTerrain.SampleHeight(scoutPos) + targetTerrain.transform.position.y;
+                Quaternion sRot = Quaternion.LookRotation(lookDir);
+                GameObject scoutInstance = InstantiateEntity(scoutPrefab, scoutPos, sRot, baseRoot.transform);
+                if (scoutInstance != null)
+                {
+                    var scoutUnit = scoutInstance.GetComponent<Unit>();
+                    if (scoutUnit != null)
+                    {
+                        scoutUnit.SetOwner(slot);
                     }
                 }
             }
