@@ -105,6 +105,57 @@ namespace Emberfront.Gameplay.Map
             return Smoothstep(Mathf.InverseLerp(1f, 0.30f, d));
         }
 
+        /// <summary>
+        /// Computes the Mountain Pass center along the dividing ridge segment clipped to the map bounds:
+        /// - Diagonal TC layout: middle 40% of the ridge (30%..70%, leaving 30% from each corner).
+        /// - Same-side TC layout: 14%..60% measured from the TC-side map edge (extends slightly past map center, never in far 40%).
+        /// </summary>
+        public static Vector2 ComputePassCenter(Vector2 p1, Vector2 p2, float sizeX, float sizeZ, float random01)
+        {
+            Vector2 mid = (p1 + p2) * 0.5f;
+            Vector2 toP2 = p2 - p1;
+            if (toP2.sqrMagnitude < 1f) toP2 = Vector2.right;
+            Vector2 axisAcross = toP2.normalized;
+            Vector2 axisRidge = new Vector2(-axisAcross.y, axisAcross.x);
+
+            // Clip line mid + t * axisRidge against [0..sizeX] x [0..sizeZ]
+            float tMin = -1e6f, tMax = 1e6f;
+            ClipAxis(mid.x, axisRidge.x, 0f, sizeX, ref tMin, ref tMax);
+            ClipAxis(mid.y, axisRidge.y, 0f, sizeZ, ref tMin, ref tMax);
+            if (tMin > tMax) return mid;
+
+            Vector2 endA = mid + axisRidge * tMin;
+            Vector2 endB = mid + axisRidge * tMax;
+
+            // Orient A -> B so endA is the map edge closer to the TCs' midpoint
+            if (Vector2.SqrMagnitude(endB - mid) < Vector2.SqrMagnitude(endA - mid))
+            {
+                (endA, endB) = (endB, endA);
+            }
+
+            Vector2 mapCenter = new Vector2(sizeX * 0.5f, sizeZ * 0.5f);
+            bool isDiagonal = Vector2.Distance(mid, mapCenter) < Mathf.Min(sizeX, sizeZ) * 0.14f;
+
+            float uMin = isDiagonal ? 0.30f : 0.14f;
+            float uMax = isDiagonal ? 0.70f : 0.60f;
+            float u = Mathf.Lerp(uMin, uMax, Mathf.Clamp01(random01));
+
+            Vector2 pass = Vector2.Lerp(endA, endB, u);
+            pass.x = Mathf.Clamp(pass.x, 54f, sizeX - 54f);
+            pass.y = Mathf.Clamp(pass.y, 54f, sizeZ - 54f);
+            return pass;
+        }
+
+        private static void ClipAxis(float origin, float dir, float minVal, float maxVal, ref float tMin, ref float tMax)
+        {
+            if (Mathf.Abs(dir) < 1e-5f) return;
+            float t1 = (minVal - origin) / dir;
+            float t2 = (maxVal - origin) / dir;
+            if (t1 > t2) (t1, t2) = (t2, t1);
+            if (t1 > tMin) tMin = t1;
+            if (t2 < tMax) tMax = t2;
+        }
+
         public static SculptResult SculptMountainPass(
             Terrain terrain, TerrainData td, int seed, Vector3 p1Spawn, Vector3 p2Spawn,
             float baseFlatRadius = 38f, float baseBlendWidth = 20f)
@@ -136,10 +187,7 @@ namespace Emberfront.Gameplay.Map
             Vector2 axisAcross = toP2.normalized;
             Vector2 axisRidge = new Vector2(-axisAcross.y, axisAcross.x);
 
-            float passOffsetAlong = Mathf.Lerp(-20f, 20f, (float)rng.NextDouble());
-            result.PassCenter = mid + axisRidge * passOffsetAlong;
-            result.PassCenter.x = Mathf.Clamp(result.PassCenter.x, 78f, sizeX - 78f);
-            result.PassCenter.y = Mathf.Clamp(result.PassCenter.y, 78f, sizeZ - 78f);
+            result.PassCenter = ComputePassCenter(p1, p2, sizeX, sizeZ, (float)rng.NextDouble());
             result.PassHalfWidth = Mathf.Lerp(23f, 28f, (float)rng.NextDouble());
 
             float ridgeCurveAmp = Mathf.Lerp(12f, 20f, (float)rng.NextDouble()) * (rng.NextDouble() < 0.5 ? 1f : -1f);

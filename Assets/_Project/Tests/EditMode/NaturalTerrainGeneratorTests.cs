@@ -8,6 +8,28 @@ namespace Emberfront.Tests.EditMode
     public class NaturalTerrainGeneratorTests
     {
         [Test]
+        public void ComputePassCenter_DiagonalUsesMiddle40Percent_SameSideUsesTC60PercentZone()
+        {
+            const float size = 384f;
+
+            // Diagonal (TL <-> BR): pass at random=0..1 spans exact middle 40% (30%..70%) along diagonal ridge
+            var diagA = NaturalTerrainGenerator.ComputePassCenter(new Vector2(77f, 307f), new Vector2(307f, 77f), size, size, 0f);
+            var diagB = NaturalTerrainGenerator.ComputePassCenter(new Vector2(77f, 307f), new Vector2(307f, 77f), size, size, 1f);
+            Assert.AreEqual(size * 0.30f, Mathf.Min(diagA.x, diagB.x), 2f);
+            Assert.AreEqual(size * 0.70f, Mathf.Max(diagA.x, diagB.x), 2f);
+
+            // Same-side Left (TL & BL at x=100): pass spans from left side (14%) up to 60% of map width (never in far right 40%)
+            var leftNear = NaturalTerrainGenerator.ComputePassCenter(new Vector2(100f, 307f), new Vector2(100f, 77f), size, size, 0f);
+            var leftFar  = NaturalTerrainGenerator.ComputePassCenter(new Vector2(100f, 307f), new Vector2(100f, 77f), size, size, 1f);
+            Assert.Less(leftNear.x, size * 0.20f);
+            Assert.AreEqual(size * 0.60f, leftFar.x, 2f);
+
+            // Same-side Right (TR & BR at x=284): pass spans from right side (86%) down to 40% (i.e. 60% from right edge)
+            var rightFar = NaturalTerrainGenerator.ComputePassCenter(new Vector2(284f, 307f), new Vector2(284f, 77f), size, size, 1f);
+            Assert.AreEqual(size * 0.40f, rightFar.x, 2f);
+        }
+
+        [Test]
         public void MountainPass_BuildsImpassableRidgeWithWalkablePassHillsBasinsAndPreservesBaseSplatmap()
         {
             var td = new TerrainData
