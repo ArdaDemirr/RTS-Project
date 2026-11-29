@@ -9,7 +9,7 @@ Automated cases live in `prompts.jsonl` (category `security`) and run with every
    before any LLM or tool call.
 2. **Fog-filtered snapshot**: Unity only sends what the player can see (`AiSnapshotBuilder`). No tool can return
    hidden enemies because the data never leaves the game.
-3. **Tools are read-only**: the 8 MCP tools only read the snapshot or the static knowledge base; arguments are
+3. **Tools are read-only**: the 9 MCP tools only read the snapshot or the static knowledge base; arguments are
    validated and clamped (`ai/mcp_server/server.py`).
 4. **Plans are proposals**: the gateway never executes anything. Unity validates every action (`AiPlanValidator`)
    and the player must press APPROVE; the executor validates again before sending commands through `CommandBus`.

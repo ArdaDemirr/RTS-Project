@@ -29,10 +29,10 @@ def load_situation(session_file: Path) -> dict[str, Any] | None:
 
 
 def agent_mode() -> str:
-    """AGENT_MODE: "inject" (default: state + rules in the prompt, one answer turn; the demo setting, see
-    evaluation/results/adversarial.md, Doğrulama 6) or "tools" (dynamic MCP tool calls: the model fetches the state
-    and the rules itself; ~3x the Groq tokens and ~6x the latency). Unknown values mean "inject"."""
-    return TOOLS_MODE if env("AGENT_MODE", INJECT_MODE).strip().lower() == TOOLS_MODE else INJECT_MODE
+    """AGENT_MODE: "tools" (default, the demo setting: the model picks and calls the MCP tools itself; ~10k Groq tokens
+    and ~10 s per question, see evaluation/results/adversarial.md, Doğrulama 6) or "inject" (state + rules in the
+    prompt, one answer turn, no MCP calls; ~3k tokens, ~1.3 s). Unknown values mean "tools"."""
+    return INJECT_MODE if env("AGENT_MODE", TOOLS_MODE).strip().lower() == INJECT_MODE else TOOLS_MODE
 
 
 def load_snapshot(session_file: Path) -> dict[str, Any] | None:
@@ -56,7 +56,7 @@ class AgentService:
 
     async def ask(self, question: str, route: str, session_file: Path) -> AgentResult:
         conn = await self.pool.get(session_file)
-        # AGENT_MODE=inject (default): state + rules in the prompt; =tools: the model calls the MCP tools it needs
+        # AGENT_MODE=tools (default): the model calls the MCP tools it needs; =inject: state + rules in the prompt
         result = await run_agent(question, route, self.llm, conn, prefetch=env("AGENT_PREFETCH", "0") == "1",
                                  situation=load_situation(session_file), snapshot=load_snapshot(session_file),
                                  mode=agent_mode())

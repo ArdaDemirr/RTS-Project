@@ -7,7 +7,7 @@
 - Repo bilgisayarda güncel olsun (`main` çekilmiş): `RTS-Project` klasörü.
 - **Python 3.12** kurulu olsun (kontrol: `py -3.12 --version`).
 - İnternet (Groq ve Photon için).
-- **Kendi ücretsiz Groq API anahtarın** (https://console.groq.com → API Keys → Create). *Neden kendi anahtarın?* Groq'un günlük kotası (~70 soru) anahtar başınadır; aynı anahtarı paylaşırsak ikimizin kotası birlikte biter.
+- **Kendi ücretsiz Groq API anahtarın** (https://console.groq.com → API Keys → Create). *Neden kendi anahtarın?* Groq'un günlük kotası (200k token; varsayılan tools modunda ~20 soru, `AGENT_MODE=inject` ile ~65) anahtar başınadır; aynı anahtarı paylaşırsak ikimizin kotası birlikte biter.
 - Ollama **gerekmez** (yedek model; disk ve RAM tasarrufu için kurmuyoruz).
 
 ## Adım 1 — AI ortamını kur (bir kez, ~5-10 dk)
@@ -44,11 +44,11 @@ $f="C:\Emberfront\gateway_token.txt"; if (Test-Path $f) { "var, uzunluk: " + (Ge
    ```
    `Uvicorn running on http://127.0.0.1:8765` yazınca hazır.
 2. `Emberfront.exe`'yi aç → **Odaya Katıl** (Can'ın verdiği oda adıyla) ya da **Oda Kur**.
-3. Oyunda **K** → soru yaz. Önce Laya kartı anında, birkaç (10-20) saniye sonra AI cevabı gelir; araç satırında çağrılan MCP araçları görünür.
+3. Oyunda **K** → soru yaz. Önce Laya kartı anında, birkaç (~10-20) saniye sonra AI cevabı gelir; varsayılan `tools` modunda araç satırında modelin çağırdığı MCP araçları görünür (`AGENT_MODE=inject` ise "Araç çağrılmadı" yazar).
 4. Bitince gateway penceresinde **Ctrl+C**.
 
 ## Kurallar
-- Sorular arası **20-30 sn** bekle; testte **az soru** sor (3-5 yeter). Demo günü prova için Groq harcama.
+- Sorular arası **~60 sn** bekle (dakikada 8k token, tools modunda soru başına ~10k token); testte **az soru** sor (3-5 yeter). Demo günü prova için Groq harcama.
 - Planlar ancak **Onayla** ile uygulanır; **Reddet** hiçbir şeyi değiştirmez.
 
 ## Sorun giderme

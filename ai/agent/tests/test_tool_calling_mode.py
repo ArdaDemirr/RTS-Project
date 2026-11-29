@@ -1,4 +1,4 @@
-"""mode="tools" (AGENT_MODE=tools; the default is inject since 29 Nov):the model reads the match state and the rules through the MCP
+"""mode="tools" (AGENT_MODE=tools, the default):the model reads the match state and the rules through the MCP
 tools itself; nothing of the snapshot or the knowledge base is injected into the prompt. The deterministic safety
 layers (router, fog, rule / cost checks, grant guard) work exactly as in the inject mode."""
 import json
@@ -143,11 +143,11 @@ async def test_ollama_answers_in_inject_mode_by_default(monkeypatch):
 
 def test_agent_mode_env(monkeypatch):
     monkeypatch.delenv("AGENT_MODE", raising=False)
-    assert S.agent_mode() == INJECT_MODE  # default since Doğrulama 6 (29 Nov): cheaper and faster on Groq
-    monkeypatch.setenv("AGENT_MODE", "tools")
-    assert S.agent_mode() == TOOLS_MODE
-    monkeypatch.setenv("AGENT_MODE", "bogus")
+    assert S.agent_mode() == TOOLS_MODE  # demo default (29 Nov): the model calls the MCP tools itself
+    monkeypatch.setenv("AGENT_MODE", "inject")
     assert S.agent_mode() == INJECT_MODE
+    monkeypatch.setenv("AGENT_MODE", "bogus")
+    assert S.agent_mode() == TOOLS_MODE
 
 
 # ---------------------------------------------------------------- through the gateway and the real MCP server

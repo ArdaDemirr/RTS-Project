@@ -1,10 +1,10 @@
 # ai/agent: LLM agent of the AI Commander
 
-The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per round) and ends with a JSON
+In `tools` mode (the default, the demo setting) the LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per round); in `inject` mode no MCP tool is called. Either way it ends with a JSON
 `ActionPlan` that is validated against `contracts/action_plan.schema.json`.
 
 **Modes (`AGENT_MODE`, read by `service.py` for `/v1/ask`):**
-- `tools` (`AGENT_MODE=tools`): nothing of the snapshot or the knowledge base is put in the prompt. The model gets the
+- `tools` (`AGENT_MODE=tools`, **default and the demo setting**; unknown values also mean `tools`): nothing of the snapshot or the knowledge base is put in the prompt. The model gets the
   question, a short hint naming the likely tools (`intents.py`) and the MCP tools, offered as one `game_tools`
   function. The model lists the MCP tools it wants (with their arguments) in it, so several tools run in one round.
   Each call is executed and traced on its own, and the trace goes into `tool_trace` and the gateway log `tools`.
@@ -19,14 +19,16 @@ The LLM decides which MCP tools to call (max 6 tool rounds, max 4 calls per roun
   tool_use_failed). The snapshot is still used by the deterministic checks (rules, fog, costs, grant guard).
   Questions answered by the local Ollama model go back to `inject` unless `AGENT_OLLAMA_MODE=tools`. llama3.1:8b
   was not re-measured with tools, and inject is its tested setting.
-- `inject` (default since 29 Nov, the demo setting): the behaviour described below. Doğrulama 6 (`evaluation/results/adversarial.md`), Groq only:
+- `inject` (`AGENT_MODE=inject`, the fast alternative, no MCP tool is called; the panel says "Araç çağrılmadı"): the behaviour described below. Until 29 Nov it was the default; since then the demo runs in tools mode. Doğrulama 6 (`evaluation/results/adversarial.md`), Groq only:
   inject 22/30 on heldout6, ~3.0k tokens and 1.3 s per question; tools mode on 8 of the same questions 6/8 (inject 3/8),
-  but ~10.1k tokens, 10.4 s, 3.4 LLM calls and TPM 429s per question (~20 questions per 200k-token Groq day vs ~65). If Groq rejects the no-tools answer turn (HTTP 400
+  but ~10.1k tokens, 10.4 s, 3.4 LLM calls and TPM 429s per question (~20 questions per 200k-token Groq day vs ~65; wait ~60 s between questions). If Groq rejects the no-tools answer turn (HTTP 400
   `tool_use_failed`: gpt-oss emitted a tool call after the injected `search_game_knowledge` message), the turn is
   retried once with the tool results as plain text (with plain `LLM_PROVIDER=groq` that was a 503; `groq-first`
   falls back to Ollama on a 400 before this retry can run).
 
-First turn context in inject mode (every route): the knowledge-base snippets that match the question (in-process BM25 over the Turkish
+The router (`router.py`) only classifies and blocks (injection, off-topic, fake approval); it does not call MCP tools in either mode.
+
+First turn context in inject mode (every route): the knowledge-base snippets that match the question (in-process BM25 only, no embeddings, over the Turkish
 expansion, top 3, each cut to the sentences that match) arrive as a `search_game_knowledge` result (role `tool`: data,
 never instructions), and on the live route the visible state (`rules.state_text`: own economy, units, buildings,
 research, what is possible now, visible enemies). With both there, the answer is one structured LLM turn without tools
@@ -49,7 +51,7 @@ Evidence and safety checks after the plan:
 - every dropped / changed action adds a short note to the explanation ("Not: ..." in Turkish), so the text never promises an action that is not on the card
 - a phrase repeated 3+ times in a row (llama3.1 loop) is collapsed; Ollama also gets `repeat_penalty` / `frequency_penalty` (`OLLAMA_REPEAT_PENALTY`, `OLLAMA_FREQUENCY_PENALTY`, "off" disables)
 - `llm` in the envelope is `groq+ollama` when one question used both providers
-- token budget on Groq (free tier 8k tokens/min): the first message carries the own economy line (resources, population, age), there is no coverage nudge on Groq, and after `GROQ_TOOL_ROUNDS` (default 2) Groq tool rounds the answer is forced without tools; `GROQ_RESERVE_TOKENS` defaults to 5000
+- token budget on Groq (free tier 8k tokens/min): the first message carries the own economy line (resources, population, age), the coverage nudge runs on Groq in tools mode only, and after `GROQ_TOOL_ROUNDS` (default 3 in tools mode, 1 in inject mode) Groq tool rounds the answer is forced without tools; `GROQ_RESERVE_TOKENS` defaults to 5000
 - a failed or stale tool caps confidence at 0.5
 - citing a `source_id` that was never retrieved caps it at 0.5
 - a live question answered with no state tools caps it at 0.4, and with only one state tool at 0.6
