@@ -165,6 +165,9 @@ namespace Emberfront.Network.Bootstrap
             s_errorTitle = s_errorText = null;
             if (mode == LaunchMode.Host || mode == LaunchMode.Join)
             {
+                // Set LocalSlot before loading the match scene so a joining client never focuses on
+                // or reveals the host's (P1) base while Fusion is connecting.
+                GameAuthority.LocalSlot = mode == LaunchMode.Join ? PlayerSlot.P2 : PlayerSlot.P1;
                 string normRoom = NormalizeRoom(room);
                 Emberfront.Gameplay.Map.RTSMapGenerator.NextMatchSeedOverride =
                     Emberfront.Gameplay.Map.RTSMapGenerator.ComputeRoomSeed(normRoom);
@@ -172,6 +175,7 @@ namespace Emberfront.Network.Bootstrap
             }
             else
             {
+                GameAuthority.LocalSlot = PlayerSlot.P1;
                 Emberfront.Gameplay.Map.RTSMapGenerator.NextMatchSeedOverride = 0;
                 NetworkBootstrap.TakePendingStart(out _, out _);
             }
