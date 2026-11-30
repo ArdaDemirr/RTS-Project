@@ -530,6 +530,12 @@ namespace Emberfront.Gameplay
             Vector3 baseSpawn = _rallyPoint != null ? _rallyPoint.GetDefaultSpawnPosition() : transform.position + transform.forward * 5f;
             Vector3 spawnPos = baseSpawn + offset;
 
+            var activeTerrain = Terrain.activeTerrain;
+            if (activeTerrain != null)
+            {
+                spawnPos.y = activeTerrain.SampleHeight(spawnPos) + activeTerrain.transform.position.y;
+            }
+
             if (NavMesh.SamplePosition(spawnPos, out NavMeshHit hit, 6.0f, NavMesh.AllAreas))
             {
                 spawnPos = hit.position;

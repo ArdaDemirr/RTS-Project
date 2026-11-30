@@ -287,6 +287,12 @@ namespace Emberfront.Gameplay.Map
             if (navSurface == null) navSurface = Object.FindAnyObjectByType<NavMeshSurface>();
             if (navSurface != null)
             {
+                // Only bake the Terrain itself (never room furniture or the y=0 table underneath!)
+                // Eliminates both underground unit spawning and RuntimeNavMeshBuilder Read/Write errors.
+                navSurface.collectObjects = CollectObjects.Children;
+                int groundMask = LayerMask.GetMask("Ground");
+                if (groundMask != 0 && ((1 << terrain.gameObject.layer) & groundMask) != 0)
+                    navSurface.layerMask = groundMask;
                 navSurface.BuildNavMesh();
             }
 
