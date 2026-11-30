@@ -1,4 +1,4 @@
-# Emberfront
+# WAR OF TOYS
 
 A real-time strategy game in a child's room: toy soldiers, Unity 6 (URP, 3D), two players over Photon Fusion 2
 (host mode). Each player has an **AI Commander**: an LLM agent that reads a fog-filtered snapshot through nine MCP
