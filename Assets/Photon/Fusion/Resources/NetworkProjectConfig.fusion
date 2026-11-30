@@ -32,7 +32,7 @@
         },
         "InputTransferMode": 0,
         "SimulationUpdateTimeMode": 0,
-        "PlayerCount": 10,
+        "PlayerCount": 2,
         "TickRateSelection": {
             "Client": 0,
             "ClientSendInterval": 0,
@@ -90,8 +90,8 @@
         "AdditionalLoss": 0.0
     },
     "Heap": {
-        "PageShift": 15,
-        "PageCount": 256,
+        "PageShift": 17,
+        "PageCount": 4096,
         "GlobalsSize": 0
     },
     "AssembliesToWeave": [
