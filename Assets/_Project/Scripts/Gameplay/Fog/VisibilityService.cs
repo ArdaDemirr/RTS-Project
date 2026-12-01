@@ -73,6 +73,24 @@ namespace Emberfront.Gameplay
             GameServices.Visibility = this;
         }
 
+        /// <summary>
+        /// Clears all explored/visible fog state and re-evaluates vision from scratch for the current LocalSlot.
+        /// Called when a multiplayer client finishes connecting so no pre-connect host base fog ever leaks.
+        /// </summary>
+        public void ResetFogGrids()
+        {
+            if (_grids == null) return;
+            for (int i = 0; i < _grids.Length; i++)
+            {
+                var g = _grids[i];
+                if (g == null) continue;
+                System.Array.Clear(g.Raw, 0, g.Raw.Length);
+                _trackers[i] = null;
+            }
+            _shown.Clear();
+            Refresh();
+        }
+
         void OnDestroy()
         {
             if (Instance == this) Instance = null;

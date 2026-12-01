@@ -207,6 +207,7 @@ namespace Emberfront.Network.Bootstrap
                 GameAuthority.LocalSlot = PlayerSlot.P2;
                 GameAuthority.IsOnline = true;
                 StartWorldSync();
+                Emberfront.Gameplay.VisibilityService.Instance?.ResetFogGrids();   // clear any pre-connect fog leaks
                 FindAnyObjectByType<Emberfront.Gameplay.RTSCameraController>()?.FocusOnLocalBase();   // P2's base is elsewhere
                 GameServices.Commands = new FusionCommandTransport(_runner);
                 ChatBus.Transport = new FusionChatTransport(_runner).Send;
