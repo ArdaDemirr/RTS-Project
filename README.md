@@ -49,6 +49,8 @@ tools, answers rules questions with hybrid RAG (BM25 + embeddings), and proposes
 the player approves or rejects. **Laya**, a small fast decision layer (ai/laya), answers routine situations from a
 taught move book and hands the harder ones to the LLM.
 
+educational purpose only
+
 ## Repo layout
 
 | Path | Content |
