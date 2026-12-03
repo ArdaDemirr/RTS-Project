@@ -1,16 +1,14 @@
 # WAR OF TOYS
 
-[![Gameplay preview: click to open the gameplay video](docs/media/gameplay_preview.gif)](docs/media/gameplay_1080p.mp4)
+### Gameplay showcase (1:53, 1080p)
 
-
-**Videos:** 
-[Gameplay showcase (1:53, 1080p)] 
 https://github.com/user-attachments/assets/d05ffa5c-1cbb-4f25-b4ad-907cc92141b1
 
-[Trailer (1:30, 1080p)]
+### Trailer (1:30, 1080p)
+
 https://github.com/user-attachments/assets/ef9f0c5d-3972-441a-a6e4-33f7ad751996
 
-<br><sub>GitHub serves the mp4 files as downloads (no inline player). The showcase is real gameplay with the HUD on, recorded in the Unity Editor.</sub>
+<sub>The showcase is real gameplay with the HUD on, recorded in the Unity Editor.</sub>
 
 ## What we built
 
