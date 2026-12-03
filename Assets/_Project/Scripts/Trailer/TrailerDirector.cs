@@ -67,8 +67,10 @@ namespace Emberfront.Trailer
         {
             RegisterShots();
             RegisterTakes();
+            RegisterGameplayTakes();
             if (!_shots.TryGetValue(Shot, out var script)) { Note = "unknown shot " + Shot; Debug.LogWarning("[TRAILER] " + Note); yield break; }
-            V2 = !Shot.StartsWith("S") && Shot != "scout";
+            Gameplay = Shot.StartsWith("G");
+            V2 = !Shot.StartsWith("S") && !Gameplay && Shot != "scout";
             int seed = 1377; foreach (char ch in Shot) seed = seed * 31 + ch;
             UnityEngine.Random.InitState(seed);
             TrailerStage.Spawned.Clear();
@@ -77,12 +79,16 @@ namespace Emberfront.Trailer
             if (V2) { CinematicLook.Apply(); CinematicLook.SilhouettesOff(); }
             bool hudTake = Shot == "S5" || Shot == "S7" || Shot == "I1" || Shot == "I2" || Shot == "I3" || Shot == "V2";
             int bank = hudTake ? 850 : 20000;   // HUD shots show believable numbers
-            if (Shot == "I1" || Shot == "I2" || Shot == "I3")
+            if (Shot == "I1" || Shot == "I2" || Shot == "I3" || Gameplay)
             {
                 // AI takes: real HUD numbers that stay consistent across I1 -> I2 -> I3 (I1 sets the economy itself)
                 KeepPop = false;   // before the first ApplyPresentation, or the HUD cap jumps to pop+200
+                if (Gameplay) { RevealMap = false; HideWorldUi = false; HideHud = false; }   // same reason: real fog, health bars
+                // gameplay takes: the real age (G6 researches the ages itself); P2 only gets pop room for the staged armies
                 var ps1 = PlayerState.Get(Emberfront.Core.PlayerSlot.P1);
-                if (ps1 != null && ps1.Age < 2) ps1.SetAge(2);
+                if (ps1 != null && ps1.Age < 2 && !Gameplay) ps1.SetAge(2);
+                var ps2 = PlayerState.Get(Emberfront.Core.PlayerSlot.P2);
+                if (Gameplay && ps2 != null && ps2.PopCap < ps2.Population + 40) ps2.SetPopulation(ps2.Population, ps2.Population + 60);
             }
             else
             {
@@ -104,7 +110,7 @@ namespace Emberfront.Trailer
             TimelineTime = 0f;
         }
 
-        void Update() { if (Started) TimelineTime += CinematicCamera.Dt; }
+        void Update() { if (Started) TimelineTime += CinematicCamera.Dt; PushMouse(); }
 
         void LateUpdate() => ApplyPresentation();
 
@@ -122,6 +128,12 @@ namespace Emberfront.Trailer
                 KeepPopRoom(Emberfront.Core.PlayerSlot.P2);
             }
             if (HideCursor) Cursor.visible = false;
+            if (Gameplay)
+            {
+                // staged spawns must not push the HUD past its cap (e.g. 64/50): keep a little room like a real base
+                var ps = PlayerState.Get(Emberfront.Core.PlayerSlot.P1);
+                if (ps != null && ps.Population > ps.PopCap - 2) ps.SetPopulation(ps.Population, Mathf.CeilToInt((ps.Population + 6) / 5f) * 5);
+            }
         }
 
         static void KeepPopRoom(Emberfront.Core.PlayerSlot slot)
