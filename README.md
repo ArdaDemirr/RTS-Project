@@ -1,5 +1,7 @@
 # WAR OF TOYS
 
+![Gameplay preview](docs/media/gameplay_preview.gif)
+
 ### Gameplay showcase (1:53, 1080p)
 
 https://github.com/user-attachments/assets/d05ffa5c-1cbb-4f25-b4ad-907cc92141b1
