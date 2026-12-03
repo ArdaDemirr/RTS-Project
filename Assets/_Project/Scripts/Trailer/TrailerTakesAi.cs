@@ -32,7 +32,8 @@ namespace Emberfront.Trailer
         {
             TrailerStage.GoldenLight(292f, 30f, 2.2f, new Color(1f, 0.84f, 0.66f));
             MuteMusic();
-            HideHud = false; HideWorldUi = true; RevealMap = true; KeepPop = false;
+            HideHud = false; HideWorldUi = !Gameplay; RevealMap = !Gameplay; KeepPop = false;
+            if (Gameplay) { SuppressThreat(true); return; }   // GI1/GI2: plain game look, health bars on
             CinematicLook.Apply(exposure: 0f, warmth: 0.35f, contrast: 10f, saturation: 4f, vignette: 0.18f);
             CinematicLook.Grain.intensity.value = 0f;
             CinematicLook.Chroma.intensity.value = 0f;
@@ -50,7 +51,7 @@ namespace Emberfront.Trailer
             if (panel == null) { Note = "no AI panel"; yield break; }
 
             // a lived-in base and a home army; a red raiding party walks in and is wiped out
-            var tc = G(175f, 41f);
+            var tc = Gameplay ? Tc1 : G(175f, 41f);   // GI1: the real base
             TrailerStage.SpawnBuilding("barracks", P1, TrailerStage.ClearSpot(tc + new Vector3(-20f, 0f, 14f), 6f, 14f), 160f);
             TrailerStage.SpawnBuilding("house", P1, TrailerStage.ClearSpot(tc + new Vector3(-14f, 0f, -8f), 3f, 10f), 180f);
             TrailerStage.SpawnBuilding("house", P1, TrailerStage.ClearSpot(tc + new Vector3(-19f, 0f, -2f), 3f, 10f), 170f);
@@ -98,7 +99,7 @@ namespace Emberfront.Trailer
             var r = lr.Response;
             LayaCheck = $"laya conf={r.Confidence:0.00} nov={r.Novelty:0.00} confident={r.Confident} heads={r.Production}/{r.Workers}/{r.Army} actions={(r.HasActions ? r.Plan.actions.Count : 0)}";
             Note = LayaCheck;
-            if (!r.Confident) yield break;   // never cue (and never spend an LLM call) when Laya is unsure
+            if (!r.Confident && !Gameplay) yield break;   // never cue (and never spend an LLM call) when Laya is unsure (GI1: the LLM answer is the point)
 
             _aiFocus = home;
             _aiStaged = true;

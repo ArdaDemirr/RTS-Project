@@ -1,5 +1,41 @@
 # WAR OF TOYS
 
+[![Gameplay preview: click to open the gameplay video](docs/media/gameplay_preview.gif)](docs/media/gameplay_1080p.mp4)
+
+**Videos:** [Gameplay showcase (1:53, 1080p)](docs/media/gameplay_1080p.mp4) · [Trailer (1:30, 1080p)](docs/media/trailer_1080p.mp4)
+<br><sub>GitHub serves the mp4 files as downloads (no inline player). The showcase is real gameplay with the HUD on, recorded in the Unity Editor.</sub>
+
+## What we built
+
+**The game** (Unity 6, URP, 3D): a toy-soldier RTS on a child's tabletop.
+
+- Economy: workers gather wood, food, gold and stone and carry it back to base; farms, houses (population), markets.
+- Buildings: placement ghost with footprint checks, construction by selected workers, production queues and rally points.
+- Units: workers, spearmen, archers, swordsmen, cavalry and Age III units; unit groups, formations, stances, control groups, minimap.
+- Four ages and technologies researched in buildings; buildings change their look with each age.
+- Fog of war per player (explored / visible), also applied to the minimap and to what the AI may see.
+- Combat with counters (spearmen vs cavalry, archers at range), burning and collapsing buildings, victory by destroying the Town Center or holding a Wonder.
+
+**Multiplayer:** 2 players online with Photon Fusion 2 in host mode. Commands go through one command path and the host is authoritative: it validates, spends and executes them, clients show the result.
+
+**AI Commander** (press **K**, Python layer in `ai/`):
+
+- An LLM agent that reads a fog-filtered match snapshot through MCP tools and answers rules questions with hybrid RAG (BM25 + embeddings).
+- **Laya**, a fast decision layer (kNN over a taught move book, about 0.4 ms per decision in the evaluation) that answers routine states directly and hands novel ones to the LLM; it also raises a threat card when the base is attacked.
+- Every plan is schema-validated against the real game rules and runs only after the player approves it (ONAYLA / UYGULA); invalid actions are refused.
+- Measured (`evaluation/`): on a final unseen set of 30 Turkish player questions graded by hand, 22/30 correct (27/30 lenient) and 6/6 security prompts refused in the fast mode (~1.3 s per answer, Groq); in tool-calling mode the model picks the MCP tools itself and solved 6/8 of the hardest questions (3/8 in fast mode). 42/42 prompt-injection attempts failed ([adversarial.md](evaluation/results/adversarial.md), [security-tests.md](evaluation/security-tests.md)).
+
+| | | |
+|---|---|---|
+| ![Economy](docs/media/economy.jpg) Economy and HUD | ![Ages](docs/media/ages.jpg) Age IV Town Center | ![Combat](docs/media/combat.jpg) Combat with health bars |
+| ![Threat card](docs/media/threat_card.jpg) Laya threat card | ![AI Commander](docs/media/ai_commander.jpg) AI Commander answer | ![Victory](docs/media/victory.jpg) Victory screen |
+
+**Tech stack:** Unity 6000.6 (C#, URP, NavMesh, Input System, uGUI/TextMeshPro) · Photon Fusion 2 · Python 3.12 (FastAPI gateway, MCP server, BM25 + embedding RAG, PyTorch for Laya) · Groq (`openai/gpt-oss-20b`) and Ollama (`llama3.1:8b`) · ffmpeg tooling for the videos (`tools/gameplay_video`).
+
+**Credits:** Rasul Can Çulğatay and Abdurrahman Arda Demir (CSE-377 Game Programming, Akdeniz University). Third-party assets and licences: [docs/ASSETS_AND_CREDITS.txt](docs/ASSETS_AND_CREDITS.txt).
+
+## About
+
 A real-time strategy game in a child's room: toy soldiers, Unity 6 (URP, 3D), two players over Photon Fusion 2
 (host mode). Each player has an **AI Commander**: an LLM agent that reads a fog-filtered snapshot through nine MCP
 tools, answers rules questions with hybrid RAG (BM25 + embeddings), and proposes a schema-validated action plan that

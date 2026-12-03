@@ -19,7 +19,9 @@ namespace Emberfront.Trailer.Editor
     {
         public const string OutputDirV1 = @"C:\Users\PC\Desktop\EmberfrontTrailer\shots";
         public const string OutputDirV2 = @"C:\Users\PC\Desktop\EmberfrontTrailer\shots_v2";
-        static string OutputDir => _file != null && (_file.StartsWith("S") || _file == "scout") ? OutputDirV1 : OutputDirV2;
+        public const string OutputDirGameplay = @"C:\Users\PC\Desktop\EmberfrontTrailer\gameplay_shots";
+        static string OutputDir => _file != null && _file.StartsWith("G") ? OutputDirGameplay
+            : _file != null && (_file.StartsWith("S") || _file == "scout") ? OutputDirV1 : OutputDirV2;
 
         static TrailerRecorder()
         {
